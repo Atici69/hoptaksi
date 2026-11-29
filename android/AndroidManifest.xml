@@ -11,7 +11,7 @@
     <application
         android:label="HopTaksi"
         android:icon="@mipmap/ic_launcher"
-        android:theme="@android:style/Theme.NoTitleBar"
+        android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false"
         android:allowBackup="false"
         android:hardwareAccelerated="true">
