@@ -279,8 +279,65 @@ var S = {
   wallet: store.get('wallet', 250),
   trips: store.get('trips', []),
   driverMode: store.get('driverMode', false),
-  earnings: store.get('earnings', 0)
+  earnings: store.get('earnings', 0),
+  rideId:null, rideCode:null, rideStatus:null
 };
+
+/* ---------- sunucu (yolcu ↔ şoför) ---------- */
+function api(path, opts){
+  opts = opts || {};
+  return fetch('/api'+path, {
+    method: opts.method || 'GET',
+    headers: {'content-type':'application/json'},
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+    cache: 'no-store'
+  }).then(function(r){ return r.json(); });
+}
+
+var ridePoll=null;
+function startRidePoll(){
+  stopRidePoll();
+  checkRide();
+  ridePoll = setInterval(checkRide, 2000);
+}
+function stopRidePoll(){ if(ridePoll){ clearInterval(ridePoll); ridePoll=null; } }
+function checkRide(){
+  if(!S.rideId) return;
+  api('/ride?id='+encodeURIComponent(S.rideId)).then(function(r){
+    if(r && r.ok && r.ride) applyRide(r.ride);
+  }).catch(function(){});
+}
+function applyRide(ride){
+  if(!ride) return;
+  S.rideStatus = ride.status;
+  if(ride.driver){
+    S.driver = {name:ride.driver.name, plate:ride.driver.plate, car:ride.driver.car,
+                rating:ride.driver.rating, trips:'—', code:ride.verify || '----'};
+  }
+  if(ride.status==='searching'){
+    if(S.phase!=='matching'){ S.phase='matching'; render(); }
+    return;
+  }
+  if(ride.status==='accepted' || ride.status==='arriving'){
+    if(S.phase!=='pickup'){ S.phase='pickup'; render(); startApproachAnim(); }
+    return;
+  }
+  if(ride.status==='arrived'){
+    if(S.phase!=='arrived'){ stopAnim(); S.phase='arrived'; render(); }
+    return;
+  }
+  if(ride.status==='riding'){
+    if(S.phase!=='trip'){ S.phase='trip'; render(); startTripAnim(); }
+    return;
+  }
+  if(ride.status==='done'){
+    if(S.phase!=='done'){ stopAnim(); S.phase='done'; S.star=0; S.tip=0; render(); }
+    return;
+  }
+  if(ride.status==='cancelled'){
+    stopRidePoll(); toast('Sürücü çağrıyı kapattı'); reset();
+  }
+}
 
 /* ---------- harita ---------- */
 var map=null, carMarker=null, pickupMarker=null, destMarker=null, routeLine=null, animId=null;
@@ -487,18 +544,21 @@ function viewMatching(){
   return '<div class="grab"></div><div class="center">'
     + '<div class="spinner"></div>'
     + '<div class="big">Sürücü aranıyor…</div>'
-    + '<div class="muted sm">Yakındaki HopTaksi sürücülerine haber verildi</div>'
+    + '<div class="muted sm">Çağrı sunucuya düştü, sürücü panelinde görünüyor</div>'
+    + (S.rideCode ? '<div class="muted sm" style="margin-top:14px">Çağrı kodu</div>'
+        + '<div style="font-size:30px;font-weight:900;letter-spacing:7px;color:var(--lime)">'+S.rideCode+'</div>' : '')
     + '<div class="meta" style="justify-content:center;margin-top:16px">'
     + '<span class="tag">'+ic('road')+S.dist.toFixed(1)+' km</span>'
-    + '<span class="tag">'+tl(fareFor(S.dist,S.dur,multOf(S.vehicle)))+'</span></div>'
-    + '<button class="btn ghost" data-act="cancel" style="margin-top:6px">İptal</button>'
+    + '<span class="tag">'+tl(S.fare || fareFor(S.dist,S.dur,multOf(S.vehicle)))+'</span></div>'
+    + '<button class="btn ghost" data-act="cancel" style="margin-top:10px">İptal</button>'
+    + '<div class="sheetnote">Şoför tarafı: Hesap → Sürücü modu (başka bir telefonda açabilirsin)</div>'
     + '</div>';
 }
 
 function driverCard(d){
   return '<div class="driver">'
     + '<span class="dava">'+d.name.charAt(0)+d.name.split(' ')[1].charAt(0)+'</span>'
-    + '<span class="dn"><b>'+d.name+'</b><small>★ '+d.rating.toFixed(2)+' · '+d.trips+' yolculuk</small>'
+    + '<span class="dn"><b>'+d.name+'</b><small>★ '+Number(d.rating||4.9).toFixed(2)+(d.trips&&d.trips!=='—'?' · '+d.trips+' yolculuk':' · doğrulanmış sürücü')+'</small>'
     + '<small>'+d.car+'</small></span>'
     + '<span class="plate"><b>'+d.plate+'</b><small>Doğrulama kodu</small><b style="background:#C8FF3D;margin-top:4px">'+d.code+'</b></span>'
     + '</div>';
@@ -613,7 +673,7 @@ function viewAcc(){
     + '<div style="flex:1"><b style="font-size:14px">Sürücü modu</b>'
     + '<div class="muted sm">Açıkken çağrı alırsın</div></div>'
     + '<div class="switch '+(S.driverMode?'on':'')+'" data-act="dmode"><i></i></div></div>'
-    + (S.driverMode?'<div class="muted sm" style="margin-top:10px">Bugünkü kazanç: <b style="color:var(--lime)">'+tl(S.earnings)+'</b></div>':'')
+    + (S.driverMode?'<button class="btn" style="margin-top:12px" data-act="openD">Sürücü panelini aç</button>':'')
     + '</div>'
     + '<div class="section-title">Hesap</div>'
     + '<div class="list">'
@@ -625,62 +685,125 @@ function viewAcc(){
   return h;
 }
 
-/* ---------- sürücü modu (panel) ---------- */
-var driverTimer=null;
+/* ---------- sürücü modu (sunucuya bağlı panel) ---------- */
+var driverPoll=null;
+var dStats={trips:0, earnings:0, rating:0};
+var dState={ride:null, verify:null, busy:false};
+var ME={name:'Mehmet Y.', plate:'34 HTK 212', car:'Fiat Egea · Beyaz', rating:4.94};
+
 function openDriverPanel(){
-  var h = '<div class="grab"></div>'
+  document.body.classList.add('riding');
+  loadDriverStats();
+  renderDriverPanel();
+  if(S.driverMode) startDriverPoll();
+}
+function closeDriverPanel(){
+  stopDriverPoll();
+  document.body.classList.remove('riding');
+  render();
+}
+function renderDriverPanel(){
+  var sheet=document.getElementById('sheet');
+  if(!sheet || !document.body.classList.contains('riding')) return;
+  sheet.innerHTML = driverHtml();
+}
+function loadDriverStats(){
+  api('/driver/stats').then(function(r){
+    if(r && r.ok){
+      dStats={trips:r.trips||0, earnings:r.earnings||0, rating:r.rating||0};
+      renderDriverPanel();
+    }
+  }).catch(function(){});
+}
+function driverHtml(){
+  return '<div class="grab"></div>'
     + '<div class="searchhead"><button class="iconbtn" data-act="closeD">‹</button>'
     + '<b style="font-size:16px">Sürücü Paneli</b></div>'
-    + '<div class="center" style="margin:18px 0"><div class="tagline">'+(S.driverMode?'AÇIK · ÇAĞRI BEKLENİYOR':'KAPALI')+'</div>'
-    + '<div class="big">'+tl(S.earnings)+'</div><div class="muted sm">Bugünkü kazanç</div></div>'
-    + '<div class="card"><div class="krow"><span>Tamamlanan yolculuk</span><span>'+store.get('dTrips',0)+'</span></div>'
-    + '<div class="krow"><span>Komisyon (%15)</span><span>'+tl(Math.round(S.earnings*0.15))+'</span></div>'
-    + '<div class="krow"><span>Puan</span><span>★ 4,94</span></div></div>'
-    + '<div id="reqArea">'+(S.driverMode?'<div class="center muted sm" style="padding:16px">Çağrı bekleniyor…</div>':'')+'</div>'
-    + '<button class="btn '+(S.driverMode?'red':'')+'" data-act="dmode">'+(S.driverMode?'Modu kapat':'Modu aç')+'</button>';
-  document.getElementById('sheet').innerHTML = h;
-  document.body.classList.add('riding');
-  if(S.driverMode) scheduleDriverRequest();
+    + '<div class="center" style="margin:16px 0"><div class="tagline">'+(S.driverMode?'AÇIK · ÇAĞRI BEKLENİYOR':'KAPALI')+'</div>'
+    + '<div class="big">'+tl(dStats.earnings||0)+'</div>'
+    + '<div class="muted sm">Sunucudaki toplam kazanç</div></div>'
+    + '<div class="card"><div class="krow"><span>Tamamlanan yolculuk</span><span>'+(dStats.trips||0)+'</span></div>'
+    + '<div class="krow"><span>Komisyon (%15)</span><span>'+tl(Math.round((dStats.earnings||0)*0.15))+'</span></div>'
+    + '<div class="krow"><span>Puan</span><span>★ '+(dStats.rating?dStats.rating.toFixed(2):'4,94')+'</span></div></div>'
+    + '<div id="reqArea">'+reqAreaHtml()+'</div>'
+    + '<button class="btn '+(S.driverMode?'red':'')+'" data-act="dmode">'+(S.driverMode?'Modu kapat':'Modu aç')+'</button>'
+    + '<div class="sheetnote">Şoför: '+ME.name+' · '+ME.plate+'</div>';
 }
-function scheduleDriverRequest(){
-  if(driverTimer) clearTimeout(driverTimer);
-  driverTimer = setTimeout(function(){
-    var area = document.getElementById('reqArea');
-    if(!area || !S.driverMode) return;
-    area.innerHTML = '<div class="card" style="border-color:#C8FF3D">'
-      + '<div style="display:flex;justify-content:space-between;margin-bottom:6px">'
-      + '<b>Yeni çağrı</b><span class="muted sm">12 sn</span></div>'
-      + '<div class="krow"><span>Yolcu</span><span>Elif K. · ★4,9</span></div>'
-      + '<div class="krow"><span>Güzergâh</span><span>Moda → Levent</span></div>'
-      + '<div class="krow"><span>Mesafe</span><span>14,2 km</span></div>'
-      + '<div class="krow"><span>Tahmini kazanç</span><span style="color:var(--lime)">'+tl(148)+'</span></div>'
-      + '<div class="btnrow" style="margin-top:12px">'
-      + '<button class="btn" data-act="accept">Kabul et</button>'
-      + '<button class="btn ghost" data-act="decline">Geç</button></div></div>';
-  }, 3200);
+function reqAreaHtml(){
+  if(!S.driverMode) return '<div class="center muted sm" style="padding:16px">Modu aç; çağrılar burada görünecek.</div>';
+  var r=dState.ride;
+  if(!r) return '<div class="card center" style="padding:20px"><div class="spinner" style="width:32px;height:32px;margin:0 auto 10px"></div>'
+    + '<div class="muted sm">Yeni çağrı bekleniyor…</div></div>';
+  if(r.status==='searching'){
+    return '<div class="card" style="border-color:#C8FF3D">'
+      + '<div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>Yeni çağrı</b><span class="muted sm">Kod '+r.code+'</span></div>'
+      + '<div class="krow"><span>Yolcu</span><span>'+(r.client||'Yolcu')+'</span></div>'
+      + '<div class="krow"><span>Güzergâh</span><span>'+r.pickup+' → '+r.dest_label+'</span></div>'
+      + '<div class="krow"><span>Mesafe</span><span>'+(r.dist||0).toFixed(1)+' km</span></div>'
+      + '<div class="krow"><span>Tahmini kazanç</span><span style="color:var(--lime)">'+tl(r.fare||0)+'</span></div>'
+      + '<div class="btnrow" style="margin-top:12px"><button class="btn" data-act="daccept">Kabul et</button>'
+      + '<button class="btn ghost" data-act="dskip">Geç</button></div></div>';
+  }
+  var st={accepted:['Kabul edildi','Yolcuya yola çık','arriving'],
+          arriving:['Yolcuya gidiliyor','Yolcuya geldim','arrived'],
+          arrived:['Yolcu bekleniyor','Yolculuğu başlat','riding'],
+          riding:['Yolculuk sürüyor','Yolculuğu bitir','done']}[r.status];
+  if(!st) return '<div class="center muted sm" style="padding:16px">Yeni çağrı bekleniyor…</div>';
+  return '<div class="card" style="border-color:#2b3b26">'
+    + '<div class="krow"><span>Durum</span><span style="color:var(--lime)">'+st[0]+'</span></div>'
+    + (dState.verify?'<div class="krow"><span>Yolcuya söyle</span><span style="letter-spacing:4px;color:var(--lime)">'+dState.verify+'</span></div>':'')
+    + '<div class="krow"><span>Yolcu</span><span>'+(r.client||'Yolcu')+'</span></div>'
+    + '<div class="krow"><span>Güzergâh</span><span>'+r.pickup+' → '+r.dest_label+'</span></div>'
+    + '<div class="krow"><span>Kazanç</span><span style="color:var(--lime)">'+tl(r.fare||0)+'</span></div>'
+    + '<button class="btn" style="margin-top:12px" data-act="dnext" data-v="'+st[2]+'">'+st[1]+'</button></div>';
 }
-function acceptRequest(){
-  var area = document.getElementById('reqArea');
-  if(!area) return;
-  area.innerHTML = '<div class="card"><div class="krow"><span>Durum</span><span style="color:var(--lime)">Yolcuya gidiliyor</span></div>'
-    + '<div class="progress"><i style="width:35%"></i></div>'
-    + '<div class="muted sm">Navigasyon başlatıldı (prototipte simüle).</div></div>';
-  setTimeout(function(){
-    var a=document.getElementById('reqArea');
-    if(!a) return;
-    a.innerHTML = '<div class="card"><div class="krow"><span>Durum</span><span style="color:var(--yellow)">Yolcu araçta · yolculuk sürüyor</span></div>'
-      + '<div class="progress"><i style="width:70%"></i></div></div>';
-    setTimeout(function(){
-      var b=document.getElementById('reqArea');
-      if(!b) return;
-      S.earnings += 148;
-      store.set('earnings', S.earnings);
-      store.set('dTrips', store.get('dTrips',0)+1);
-      b.innerHTML = '<div class="card" style="border-color:#C8FF3D"><div class="krow"><span>Tamamlandı</span><span style="color:var(--lime)">+'+tl(148)+'</span></div>'
-        + '<div class="muted sm">Kazanç hesabına işlendi.</div></div>';
-      setTimeout(function(){ if(document.getElementById('reqArea')) scheduleDriverRequest(); }, 2600);
-    }, 6000);
-  }, 5000);
+function startDriverPoll(){ stopDriverPoll(); tickDriver(); driverPoll=setInterval(tickDriver, 2500); }
+function stopDriverPoll(){ if(driverPoll){ clearInterval(driverPoll); driverPoll=null; } }
+function tickDriver(){
+  if(!S.driverMode) return;
+  if(dState.ride){
+    api('/ride?id='+encodeURIComponent(dState.ride.id)).then(function(r){
+      if(r && r.ok && r.ride && r.ride.status==='cancelled'){
+        dState.ride=null; dState.verify=null; toast('Yolcu çağrıyı iptal etti'); renderDriverPanel();
+      }
+    }).catch(function(){});
+    return;
+  }
+  api('/driver/feed').then(function(r){
+    if(!r || !r.ok || !r.rides || !r.rides.length) return;
+    dState.ride=r.rides[0]; dState.verify=null; renderDriverPanel();
+  }).catch(function(){});
+}
+function driverAccept(){
+  var r=dState.ride;
+  if(!r || dState.busy) return;
+  dState.busy=true;
+  api('/ride/accept',{method:'POST', body:{id:r.id, driver_name:ME.name, driver_plate:ME.plate,
+      driver_car:ME.car, driver_rating:ME.rating}}).then(function(res){
+    dState.busy=false;
+    if(!res || !res.ok){ toast((res&&res.error)||'Çağrı alınamadı'); dState.ride=null; renderDriverPanel(); return; }
+    dState.verify=res.verify; dState.ride.status='accepted';
+    toast('Çağrı kabul edildi');
+    renderDriverPanel();
+  }).catch(function(){ dState.busy=false; toast('Sunucuya ulaşılamadı'); });
+}
+function driverNext(step){
+  var r=dState.ride;
+  if(!r || !step || dState.busy) return;
+  dState.busy=true;
+  api('/ride/status',{method:'POST', body:{id:r.id, status:step}}).then(function(res){
+    dState.busy=false;
+    if(!res || !res.ok){ toast('Durum güncellenemedi'); renderDriverPanel(); return; }
+    if(step==='done'){
+      dState.ride=null; dState.verify=null;
+      toast('Yolculuk tamamlandı · kazanç eklendi');
+      loadDriverStats();
+      renderDriverPanel();
+    } else {
+      dState.ride.status=step;
+      renderDriverPanel();
+    }
+  }).catch(function(){ dState.busy=false; toast('Sunucuya ulaşılamadı'); });
 }
 
 /* ---------- çizim ---------- */
@@ -749,54 +872,69 @@ function pickPlace(id){
 }
 
 function orderRide(){
+  var fare = fareFor(S.dist,S.dur,multOf(S.vehicle));
+  S.fare = fare;
   S.phase = 'matching';
   render();
-  setTimeout(function(){
-    if(S.phase!=='matching') return;
-    S.driver = DRIVERS[Math.floor(Math.random()*DRIVERS.length)];
-    S.phase = 'pickup';
+  api('/ride',{method:'POST', body:{
+    pickup: PICKUP.label, dest_label: S.dest.name, vehicle: S.vehicle,
+    fare: fare, dist: S.dist, dur: S.dur, client: 'Ekin K.'
+  }}).then(function(r){
+    if(!r || !r.ok){ toast('Çağrı oluşturulamadı'); S.phase='confirm'; render(); return; }
+    S.rideId = r.id; S.rideCode = r.code; S.rideStatus = 'searching';
     render();
-    /* sürücü konumu: alınış noktasından ~1 km uzakta */
-    var ang = Math.random()*Math.PI*2;
-    var start = {
-      lat: PICKUP.lat + Math.cos(ang)*0.009,
-      lon: PICKUP.lon + Math.sin(ang)*0.013
-    };
-    var approach = curve(start, PICKUP, 40);
-    if(map && routeLine){
-      map.fitBounds(routeLine.getBounds(),{paddingTopLeft:[30,110],paddingBottomRight:[30,320]});
-    }
-    animateAlong(approach, 15000, function(p){
-      var prog = document.getElementById('prog');
-      var eta = document.getElementById('etaVal');
-      if(prog) prog.style.width = (4 + p*96) + '%';
-      if(eta) eta.textContent = Math.max(1, Math.ceil((1-p)*2)) + ' dk';
-    }, function(){
-      if(S.phase==='pickup'){ S.phase='arrived'; render(); }
-    });
-  }, 2600);
-}
-
-function startTrip(){
-  S.phase = 'trip';
-  render();
-  var pts = curve(PICKUP, S.dest, 48);
-  animateAlong(pts, 18000, function(p){
-    var prog = document.getElementById('prog');
-    var eta = document.getElementById('etaVal');
-    var lf = document.getElementById('liveFare');
-    var base = fareFor(S.dist,S.dur,multOf(S.vehicle));
-    if(prog) prog.style.width = (2 + p*96)+'%';
-    if(eta) eta.textContent = Math.max(1, Math.ceil((1-p)*S.dur)) + ' dk';
-    if(lf) lf.textContent = tl(Math.round(45 + (base-45)*p));
-  }, function(){
-    S.phase='done'; S.star=0; S.tip=0; render();
+    startRidePoll();
+  }).catch(function(){
+    toast('Sunucuya ulaşılamadı');
+    S.phase='confirm'; render();
   });
 }
 
+function startApproachAnim(){
+  if(!map) return;
+  var ang = Math.random()*Math.PI*2;
+  var start = {
+    lat: PICKUP.lat + Math.cos(ang)*0.009,
+    lon: PICKUP.lon + Math.sin(ang)*0.013
+  };
+  var approach = curve(start, PICKUP, 40);
+  if(routeLine) map.fitBounds(routeLine.getBounds(),{paddingTopLeft:[30,110],paddingBottomRight:[30,320]});
+  animateAlong(approach, 14000, function(p){
+    var prog = document.getElementById('prog');
+    var eta = document.getElementById('etaVal');
+    if(prog) prog.style.width = (4 + p*96) + '%';
+    if(eta) eta.textContent = Math.max(1, Math.ceil((1-p)*2)) + ' dk';
+  }, function(){});
+}
+
+function startTripAnim(){
+  var pts = curve(PICKUP, S.dest, 48);
+  animateAlong(pts, 20000, function(p){
+    var prog = document.getElementById('prog');
+    var eta = document.getElementById('etaVal');
+    var lf = document.getElementById('liveFare');
+    var base = S.fare || fareFor(S.dist,S.dur,multOf(S.vehicle));
+    if(prog) prog.style.width = (2 + p*96)+'%';
+    if(eta) eta.textContent = Math.max(1, Math.ceil((1-p)*S.dur)) + ' dk';
+    if(lf) lf.textContent = tl(Math.round(45 + (base-45)*p));
+  }, function(){});
+}
+
+function startTrip(){
+  if(S.rideId){
+    api('/ride/status',{method:'POST', body:{id:S.rideId, status:'riding'}}).catch(function(){});
+  }
+  S.phase = 'trip';
+  render();
+  startTripAnim();
+}
+
 function finishTrip(){
-  var base = fareFor(S.dist,S.dur,multOf(S.vehicle));
+  var base = S.fare || fareFor(S.dist,S.dur,multOf(S.vehicle));
   var total = base + S.tip;
+  if(S.rideId){
+    api('/ride/pay',{method:'POST', body:{id:S.rideId, tip:S.tip, stars:S.star||5}}).catch(function(){});
+  }
   if(S.pay==='cuzdan'){
     if(S.wallet < total){ toast('Cüzdan bakiyesi yetersiz'); return; }
     S.wallet -= total; store.set('wallet', S.wallet);
@@ -816,7 +954,9 @@ function finishTrip(){
 
 function reset(){
   stopAnim();
+  stopRidePoll();
   S.phase='idle'; S.dest=null; S.driver=null; S.tip=0; S.star=0;
+  S.rideId=null; S.rideCode=null; S.rideStatus=null;
   clearRoute();
   S.tab='home';
   render();
@@ -838,7 +978,10 @@ document.addEventListener('click', function(e){
   else if(act==='veh'){ S.vehicle=id; render(); }
   else if(act==='pay'){ S.pay = S.pay==='kart'?'nakit':S.pay==='nakit'?'cuzdan':'kart'; render(); }
   else if(act==='order'){ orderRide(); }
-  else if(act==='cancel'){ toast('Yolculuk iptal edildi'); reset(); }
+  else if(act==='cancel'){
+    if(S.rideId){ api('/ride/cancel',{method:'POST', body:{id:S.rideId}}).catch(function(){}); }
+    toast('Yolculuk iptal edildi'); reset();
+  }
   else if(act==='start'){ startTrip(); }
   else if(act==='star'){ S.star = parseInt(v,10); render(); }
   else if(act==='tip'){ S.tip = parseInt(v,10); render(); }
@@ -852,11 +995,14 @@ document.addEventListener('click', function(e){
   else if(act==='dmode'){
     S.driverMode = !S.driverMode;
     store.set('driverMode', S.driverMode);
-    openDriverPanel();
+    if(S.driverMode){ openDriverPanel(); startDriverPoll(); }
+    else { stopDriverPoll(); renderDriverPanel(); }
   }
-  else if(act==='accept'){ acceptRequest(); }
-  else if(act==='decline'){ toast('Çağrı geçildi'); scheduleDriverRequest(); }
-  else if(act==='closeD'){ if(driverTimer) clearTimeout(driverTimer); document.body.classList.remove('riding'); render(); }
+  else if(act==='openD'){ if(!S.driverMode){ S.driverMode=true; store.set('driverMode',true); } openDriverPanel(); startDriverPoll(); }
+  else if(act==='daccept'){ driverAccept(); }
+  else if(act==='dskip'){ dState.ride=null; dState.verify=null; renderDriverPanel(); }
+  else if(act==='dnext'){ driverNext(v); }
+  else if(act==='closeD'){ closeDriverPanel(); }
   else if(act==='soon'){ toast('Gerçek uygulamada açılacak'); }
 });
 
