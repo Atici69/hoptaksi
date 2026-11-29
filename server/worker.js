@@ -7,8 +7,8 @@ const JSON_HEADERS = {
 const ACTIVE = ['searching', 'accepted', 'arriving', 'arrived', 'riding'];
 
 // Çağrının bir sürücü tarafından kabul edilmesi için tanınan süre ve tur sayısı
-const ACCEPT_WINDOW_MS = 15000;
-const MAX_ROUNDS = 3;
+const ACCEPT_WINDOW_MS = 20000;
+const MAX_ROUNDS = 4;
 
 function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: JSON_HEADERS });
