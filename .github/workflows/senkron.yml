@@ -1,0 +1,25 @@
+name: Senkron
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Yayindaki dosyalari cek
+        run: |
+          set -e
+          curl -fsSL "https://hop-yozlcr.freebuff.site/?v=$RANDOM" -o index.html
+          curl -fsSL "https://hop-yozlcr.freebuff.site/hoptaksi.apk?v=$RANDOM" -o hoptaksi.apk
+          curl -fsSL "https://hop-yozlcr.freebuff.site/hoptaksi-sofor.apk?v=$RANDOM" -o hoptaksi-sofor.apk
+          git add -f index.html hoptaksi.apk hoptaksi-sofor.apk
+          if git diff --cached --quiet; then echo "degisiklik yok"; exit 0; fi
+          git config user.name "hoptaksi-sync"
+          git config user.email "sync@users.noreply.github.com"
+          git commit -m "Yayindaki surumle esitlendi: sofor baglantisi ve sofor APK"
+          git push
