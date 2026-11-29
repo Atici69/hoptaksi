@@ -97,7 +97,7 @@ public class Main extends Activity {
         if (Build.VERSION.SDK_INT >= 26) {
             s.setSafeBrowsingEnabled(true);
         }
-        s.setUserAgentString(s.getUserAgentString() + " HopTaksiApp/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " HopTaksiApp/1.1");
 
         web.addJavascriptInterface(new Bridge(), "HopTaksi");
 
@@ -187,6 +187,7 @@ public class Main extends Activity {
                 Gravity.CENTER);
         holder.addView(col, lp);
 
+        // logo ve yazı yumuşakça belirsin
         AnimationSet in = new AnimationSet(true);
         AlphaAnimation alpha = new AlphaAnimation(0f, 1f);
         alpha.setDuration(600);
