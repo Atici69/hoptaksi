@@ -634,7 +634,6 @@ function viewMatching(){
     + '<div class="krow"><span>Kabul için kalan</span><span style="color:var(--lime)"><b id="cd">'+ACCEPT_SEC+'</b> sn</span></div>'
     + '<div class="progress"><i id="cdbar" style="width:100%"></i></div>'
     + '<div class="muted sm" style="line-height:1.5">Süre dolarsa çağrı otomatik olarak diğer sürücülere iletilir ('+ACCEPT_SEC+' sn × en fazla '+MAX_ROUNDS+' tur · toplam '+totalWaitText()+').</div></div>'
-    + '<div class="sheetnote">Şoför tarafı: Hesap → Sürücü modu (başka bir telefonda açabilirsin)</div>'
     + '</div>';
 }
 
@@ -831,13 +830,6 @@ function viewAcc(){
     + '<div class="hello" style="margin-top:6px"><div class="avatar" style="width:54px;height:54px;font-size:16px">EK</div>'
     + '<div style="flex:1"><b style="font-size:16px">Ekin K.</b>'
     + '<div class="muted sm">★ 4,96 · 12 yolculuk · HopÜye</div></div></div>'
-    + '<div class="section-title">Sürücü</div>'
-    + '<div class="card"><div style="display:flex;align-items:center;gap:12px">'
-    + '<div style="flex:1"><b style="font-size:14px">Sürücü modu</b>'
-    + '<div class="muted sm">Açıkken çağrı alırsın</div></div>'
-    + '<div class="switch '+(S.driverMode?'on':'')+'" data-act="dmode"><i></i></div></div>'
-    + (S.driverMode?'<button class="btn" style="margin-top:12px" data-act="openD">Sürücü panelini aç</button>':'')
-    + '</div>'
     + '<div class="section-title">Hesap</div>'
     + '<div class="list">'
     + '<button class="row" data-act="settings"><span class="ricon">'+ic('clock')+'</span><span class="rmain"><b>Çağrı ayarları</b><small>'+ACCEPT_SEC+' sn × '+MAX_ROUNDS+' tur · toplam '+totalWaitText()+'</small></span><span class="rchev">›</span></button>'
@@ -1243,13 +1235,14 @@ document.addEventListener('input', function(e){
 });
 
 /* ---------- başlat ---------- */
+/* şoför tarafı artık ayrı bir uygulama: eski ?sofor bağlantısı yeni sayfaya aktarılır */
+if(/[?&]sofor(=1)?(&|$)/.test(location.search) || location.hash === '#sofor'){
+  location.replace('/sofor');
+}
 initMap();
 renderTabs();
 render();
-/* şoför uygulaması: ?sofor=1 ile açılırsa sürücü paneli hazır gelir */
-var SOFOR_LINK = /[?&]sofor(=1)?(&|$)/.test(location.search) || location.hash === '#sofor';
-if(SOFOR_LINK){ S.driverMode = true; store.set('driverMode', true); }
-loadSettings().then(function(){ render(); if(SOFOR_LINK) openDriverPanel(); });
+loadSettings().then(render);
 
 /* logo ekranı yerine ilk kare: haritayı rahatlat */
 setTimeout(function(){ if(map) map.invalidateSize(); }, 500);

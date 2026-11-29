@@ -111,6 +111,13 @@ async function ensure(env) {
   schemaReady = true;
 }
 
+// Türkiye saatiyle günün başlangıcı (UTC+3)
+function istanbulDayStart() {
+  const d = new Date(Date.now() + 3 * 3600 * 1000);
+  d.setUTCHours(0, 0, 0, 0);
+  return d.getTime() - 3 * 3600 * 1000;
+}
+
 function publicRide(r, forDriver, windowMs) {
   if (!r) return null;
   const win = windowMs == null ? DEFAULT_ACCEPT_SEC * 1000 : windowMs;
@@ -336,13 +343,37 @@ async function api(request, env, url) {
   if (path === '/api/driver/stats' && method === 'GET') {
     // sayaç şoför bazlı: plaka zorunlu, yoksa boş toplam döner
     const plate = str(url.searchParams.get('plate'), 16);
-    if (!plate) return json({ ok: true, trips: 0, earnings: 0, rating: 0 });
+    if (!plate) return json({ ok: true, trips: 0, earnings: 0, rating: 0, todayTrips: 0, todayEarnings: 0 });
     const row = await env.DB.prepare(
       `SELECT COUNT(*) AS trips, COALESCE(SUM(fare + tip), 0) AS earnings,
               COALESCE(AVG(CASE WHEN stars > 0 THEN stars END), 0) AS rating
        FROM rides WHERE status = 'done' AND UPPER(TRIM(driver_plate)) = UPPER(?)`
     ).bind(plate).first();
-    return json({ ok: true, trips: row.trips || 0, earnings: row.earnings || 0, rating: row.rating || 0 });
+    const today = await env.DB.prepare(
+      `SELECT COUNT(*) AS trips, COALESCE(SUM(fare + tip), 0) AS earnings
+       FROM rides WHERE status = 'done' AND UPPER(TRIM(driver_plate)) = UPPER(?) AND updated >= ?`
+    ).bind(plate, istanbulDayStart()).first();
+    return json({
+      ok: true,
+      trips: row.trips || 0,
+      earnings: row.earnings || 0,
+      rating: row.rating || 0,
+      todayTrips: today.trips || 0,
+      todayEarnings: today.earnings || 0
+    });
+  }
+
+  // --- şoför: son yolculuklar ---
+  if (path === '/api/driver/trips' && method === 'GET') {
+    const plate = str(url.searchParams.get('plate'), 16);
+    const limit = clampInt(url.searchParams.get('limit'), 1, 50, 20);
+    if (!plate) return json({ ok: true, trips: [] });
+    const rows = await env.DB.prepare(
+      `SELECT id, code, pickup, dest_label, vehicle, fare, tip, stars, dist, dur, updated
+       FROM rides WHERE status = 'done' AND UPPER(TRIM(driver_plate)) = UPPER(?)
+       ORDER BY updated DESC LIMIT ?`
+    ).bind(plate, limit).all();
+    return json({ ok: true, trips: rows.results || [] });
   }
 
   return json({ ok: false, error: 'bilinmeyen uç' }, 404);
