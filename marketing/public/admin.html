@@ -5,119 +5,304 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HopTaksi Admin — Yönetim Paneli</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<style>
+.login-wrap{min-height:100vh;display:grid;place-items:center;padding:24px}
+.login-card{width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:34px;box-shadow:var(--shadow)}
+.login-card .brand{margin-bottom:22px}
+.login-card h1{font-size:24px;margin:0 0 6px}
+.login-card p{color:var(--muted);font-size:14px;margin:0 0 22px}
+.login-card label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+.login-card input{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);padding:12px 14px;border-radius:12px;font-size:15px;margin-bottom:16px}
+.login-card input:focus{outline:none;border-color:var(--lime)}
+.login-card .btn{width:100%}
+.err{color:var(--danger);font-size:13px;min-height:18px;margin-bottom:8px}
+.hidden{display:none!important}
+.linkbtn{background:none;border:0;color:var(--muted);font-size:13px;cursor:pointer;padding:0}
+.linkbtn:hover{color:var(--lime)}
+</style>
 </head>
 <body>
 
-<div class="admin">
+<!-- giriş ekranı -->
+<div class="login-wrap" id="loginWrap">
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <div class="brand"><span class="mark">H</span>HopTaksi</div>
+    <h1>Yönetim paneli</h1>
+    <p>Devam etmek için yönetici şifreni gir.</p>
+    <label for="pw">Şifre</label>
+    <input id="pw" type="password" placeholder="••••••••" autocomplete="current-password" required>
+    <div class="err" id="err"></div>
+    <button class="btn primary" type="submit" id="loginBtn">Giriş yap</button>
+  </form>
+</div>
+
+<!-- panel -->
+<div class="admin hidden" id="adminWrap">
   <aside class="sidebar">
     <div class="brand"><span class="mark">H</span>HopTaksi</div>
     <nav>
-      <a class="active" href="#">📊 Genel bakış</a>
-      <a href="#">👥 Yolcular</a>
-      <a href="#">🚗 Şoförler</a>
-      <a href="#">🚕 Yolculuklar</a>
-      <a href="#">💰 Kazançlar</a>
-      <a href="#">🎁 Kampanyalar</a>
-      <a href="#">⚙️ Ayarlar</a>
+      <a class="active" href="#genel" data-sec="genel">📊 Genel bakış</a>
+      <a href="#soforler" data-sec="soforler">🚗 Şoförler</a>
+      <a href="#yolculuklar" data-sec="yolculuklar">🚕 Yolculuklar</a>
+      <a href="#ayarlar" data-sec="ayarlar">⚙️ Ayarlar</a>
     </nav>
-    <div class="logout">Admin · yakup@hoptaksi.com</div>
+    <div class="logout"><button class="linkbtn" id="logout">Çıkış yap</button><br><span id="whoami" style="font-size:12px">Yönetici</span></div>
   </aside>
 
   <main class="main">
     <div class="topbar">
-      <h1>Genel bakış <span style="font-size:11px;font-weight:700;color:var(--warn);border:1px solid rgba(255,176,32,.35);background:rgba(255,176,32,.1);padding:4px 9px;border-radius:999px;vertical-align:middle;margin-left:8px">DEMO VERİ</span></h1>
+      <h1>Genel bakış <span id="liveTag" style="font-size:11px;font-weight:700;color:var(--ok);border:1px solid rgba(61,220,151,.35);background:rgba(61,220,151,.1);padding:4px 9px;border-radius:999px;vertical-align:middle;margin-left:8px">CANLI</span></h1>
       <div class="user"><div class="av">YA</div><div>Yakup Atıcı<br><small style="color:var(--muted)">Süper admin</small></div></div>
     </div>
 
-    <div class="kpis">
-      <div class="kpi"><div class="lbl">Toplam yolcu</div><div class="val">52.480</div><div class="delta up">▲ %12.4 bu ay</div></div>
-      <div class="kpi"><div class="lbl">Aktif şoför</div><div class="val">12.310</div><div class="delta up">▲ %8.1 bu ay</div></div>
-      <div class="kpi"><div class="lbl">Tamamlanan yolculuk</div><div class="val">1.284.900</div><div class="delta up">▲ %18.7 bu ay</div></div>
-      <div class="kpi"><div class="lbl">Toplam kazanç</div><div class="val">₺4.2M</div><div class="delta up">▲ %15.2 bu ay</div></div>
-    </div>
+    <div id="loadErr" class="panel hidden" style="border-color:rgba(255,90,106,.4);color:var(--danger)">Veriler yüklenemedi. Bağlantını kontrol edip sayfayı yenile.</div>
 
-    <div class="grid2">
-      <div class="panel">
-        <h3>Yolculuklar — son 7 gün</h3>
-        <div class="chart" id="chart"></div>
+    <section id="sec-genel">
+      <div class="kpis">
+        <div class="kpi"><div class="lbl">Yolcu</div><div class="val" id="k-pas">—</div><div class="delta" id="k-pas-d">uygulamayı açan</div></div>
+        <div class="kpi"><div class="lbl">Şoför</div><div class="val" id="k-drv">—</div><div class="delta" id="k-drv-d">uygulamayı açan</div></div>
+        <div class="kpi"><div class="lbl">Tamamlanan yolculuk</div><div class="val" id="k-done">—</div><div class="delta" id="k-done-d"></div></div>
+        <div class="kpi"><div class="lbl">Toplam kazanç</div><div class="val" id="k-rev">—</div><div class="delta" id="k-rev-d"></div></div>
       </div>
-      <div class="panel">
-        <h3>Şehir dağılımı</h3>
-        <div style="display:flex;flex-direction:column;gap:12px;margin-top:6px">
-          <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><span>İstanbul</span><span>48%</span></div><div style="height:8px;background:var(--bg);border-radius:4px;overflow:hidden"><div style="width:48%;height:100%;background:var(--lime)"></div></div></div>
-          <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><span>Ankara</span><span>22%</span></div><div style="height:8px;background:var(--bg);border-radius:4px;overflow:hidden"><div style="width:22%;height:100%;background:var(--lime)"></div></div></div>
-          <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><span>İzmir</span><span>14%</span></div><div style="height:8px;background:var(--bg);border-radius:4px;overflow:hidden"><div style="width:14%;height:100%;background:var(--lime)"></div></div></div>
-          <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><span>Bursa</span><span>9%</span></div><div style="height:8px;background:var(--bg);border-radius:4px;overflow:hidden"><div style="width:9%;height:100%;background:var(--lime)"></div></div></div>
-          <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><span>Diğer</span><span>7%</span></div><div style="height:8px;background:var(--bg);border-radius:4px;overflow:hidden"><div style="width:7%;height:100%;background:var(--lime)"></div></div></div>
+
+      <div class="grid2">
+        <div class="panel">
+          <h3>Tamamlanan yolculuklar — son 7 gün</h3>
+          <div class="chart" id="chart"></div>
+        </div>
+        <div class="panel">
+          <h3>Yolculuk durumları</h3>
+          <div id="statusBars" style="display:flex;flex-direction:column;gap:14px;margin-top:6px"></div>
         </div>
       </div>
-    </div>
 
-    <div class="panel">
-      <h3>Son kayıtlar — şoförler</h3>
-      <div class="filters">
-        <input type="text" id="q" placeholder="İsim, plaka veya şehir ara…">
-        <select id="st"><option value="">Tüm durumlar</option><option value="ok">Onaylı</option><option value="warn">Beklemede</option><option value="off">Reddedildi</option></select>
+      <div class="grid3">
+        <div class="panel"><h3>Açık çağrılar</h3><div style="font-size:34px;font-weight:800;color:var(--lime)" id="k-active">—</div><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Şu an devam eden</p></div>
+        <div class="panel"><h3>Bugünkü ciro</h3><div style="font-size:34px;font-weight:800" id="k-todayrev">—</div><p style="color:var(--muted);font-size:13px;margin:6px 0 0" id="k-todayrides">—</p></div>
+        <div class="panel"><h3>İptal oranı</h3><div style="font-size:34px;font-weight:800" id="k-cancel">—</div><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Tüm çağrılar içinde</p></div>
       </div>
-      <table class="table" id="tbl">
-        <thead><tr><th>Şoför</th><th>Plaka</th><th>Şehir</th><th>Yolculuk</th><th>Kazanç</th><th>Puan</th><th>Durum</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
+    </section>
 
-    <div class="grid3">
-      <div class="panel"><h3>Çevrimiçi şoförler</h3><div class="val" style="font-size:34px;font-weight:800;color:var(--lime)">3.842</div><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Şu an aktif</p></div>
-      <div class="panel"><h3>Ortalama bekleme</h3><div class="val" style="font-size:34px;font-weight:800">2.4 dk</div><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Eşleşme süresi</p></div>
-      <div class="panel"><h3>İptal oranı</h3><div class="val" style="font-size:34px;font-weight:800">3.1%</div><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Son 30 gün</p></div>
-    </div>
+    <section id="sec-soforler" class="hidden">
+      <div class="panel">
+        <h3>Şoförler — tamamlanan yolculuğa göre</h3>
+        <div class="filters"><input type="text" id="q" placeholder="İsim, plaka veya araç ara…"></div>
+        <table class="table" id="tblDrv">
+          <thead><tr><th>Şoför</th><th>Plaka</th><th>Araç</th><th>Yolculuk</th><th>Kazanç</th><th>Puan</th><th>Son yolculuk</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="sec-yolculuklar" class="hidden">
+      <div class="panel">
+        <h3>Son yolculuklar</h3>
+        <table class="table" id="tblRide">
+          <thead><tr><th>Kod</th><th>Güzergâh</th><th>Plaka</th><th>Ücret</th><th>Durum</th><th>Zaman</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="sec-ayarlar" class="hidden">
+      <div class="panel" style="max-width:520px">
+        <h3>Şifre değiştir</h3>
+        <p style="color:var(--muted);font-size:13px;margin:0 0 14px">Yeni şifre en az 8 karakter olmalı. Değişiklikten sonra tekrar giriş yapman gerekir.</p>
+        <div class="filters" style="flex-direction:column">
+          <input type="password" id="npw" placeholder="Yeni şifre" style="width:100%">
+          <input type="password" id="npw2" placeholder="Yeni şifre (tekrar)" style="width:100%">
+        </div>
+        <button class="btn primary" id="savepw" style="margin-top:12px">Şifreyi kaydet</button>
+        <div id="pwmsg" style="font-size:13px;margin-top:10px;color:var(--muted)"></div>
+      </div>
+    </section>
   </main>
 </div>
 
 <script>
-const drivers = [
-  {n:'Mehmet Yılmaz',p:'34 HTK 212',c:'İstanbul',t:124,e:'₺18.420',r:'4.92',s:'ok'},
-  {n:'Ayşe Kaya',p:'06 ABC 44',c:'Ankara',t:89,e:'₺12.110',r:'4.85',s:'ok'},
-  {n:'Ali Demir',p:'35 XYZ 77',c:'İzmir',t:56,e:'₺8.900',r:'4.70',s:'warn'},
-  {n:'Fatma Şahin',p:'16 DEF 12',c:'Bursa',t:34,e:'₺5.200',r:'4.95',s:'ok'},
-  {n:'Can Öztürk',p:'41 GHI 99',c:'Kocaeli',t:12,e:'₺1.800',r:'4.60',s:'off'},
-  {n:'Zeynep Arslan',p:'34 JKL 55',c:'İstanbul',t:201,e:'₺29.300',r:'4.98',s:'ok'},
-  {n:'Burak Çelik',p:'07 MNO 33',c:'Antalya',t:67,e:'₺9.700',r:'4.78',s:'ok'},
-  {n:'Elif Yıldız',p:'26 PQR 88',c:'Eskişehir',t:41,e:'₺6.100',r:'4.88',s:'warn'},
-];
-const labels = ['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
-const vals = [1820,2140,1980,2650,3120,3890,2410];
-const max = Math.max.apply(null, vals);
-const chart = document.getElementById('chart');
-vals.forEach((v,i)=>{
-  const b = document.createElement('div');
-  b.className='bar';
-  b.style.height = (v/max*100)+'%';
-  b.innerHTML = '<span class="v">'+v+'</span><span>'+labels[i]+'</span>';
-  chart.appendChild(b);
-});
+var API = 'https://hop-yozlcr.freebuff.site';
+var TOKEN_KEY = 'hop_admin_token';
+var STATE = null;
 
-function render(filter){
-  const q = (document.getElementById('q').value||'').toLowerCase();
-  const st = document.getElementById('st').value;
-  const tb = document.querySelector('#tbl tbody');
-  tb.innerHTML='';
-  drivers.filter(d=>{
-    const ok = !q || (d.n+' '+d.p+' '+d.c).toLowerCase().indexOf(q)!==-1;
-    const ok2 = !st || d.s===st;
-    return ok && ok2;
-  }).forEach(d=>{
-    const pill = d.s==='ok'?'<span class="pill ok">Onaylı</span>':d.s==='warn'?'<span class="pill warn">Beklemede</span>':'<span class="pill off">Reddedildi</span>';
-    const tr = document.createElement('tr');
-    tr.innerHTML = '<td>'+d.n+'</td><td>'+d.p+'</td><td>'+d.c+'</td><td>'+d.t+'</td><td>'+d.e+'</td><td>'+d.r+'</td><td>'+pill+'</td>';
+function $(id){ return document.getElementById(id); }
+function esc(v){ return String(v == null ? '' : v).replace(/[&<>"]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+function money(n){ return '₺' + Number(n || 0).toLocaleString('tr-TR'); }
+function num(n){ return Number(n || 0).toLocaleString('tr-TR'); }
+function when(ms){
+  if(!ms) return '—';
+  var d = new Date(ms), now = Date.now(), diff = now - ms;
+  if(diff < 60000) return 'az önce';
+  if(diff < 3600000) return Math.floor(diff/60000) + ' dk önce';
+  if(diff < 86400000) return Math.floor(diff/3600000) + ' sa önce';
+  return d.toLocaleDateString('tr-TR') + ' ' + d.toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit'});
+}
+
+function showLogin(msg){
+  $('adminWrap').classList.add('hidden');
+  $('loginWrap').classList.remove('hidden');
+  $('err').textContent = msg || '';
+}
+
+async function login(pw){
+  var r = await fetch(API + '/api/admin/login', {
+    method: 'POST', headers: {'content-type':'application/json'},
+    body: JSON.stringify({password: pw})
+  });
+  var d = await r.json().catch(function(){ return {}; });
+  if(!r.ok || !d.token) throw new Error(d.error || 'Giriş başarısız');
+  sessionStorage.setItem(TOKEN_KEY, d.token);
+  return d.token;
+}
+
+async function load(){
+  var token = sessionStorage.getItem(TOKEN_KEY);
+  if(!token) return showLogin();
+  var r = await fetch(API + '/api/admin/stats', {headers: {'x-admin-token': token}});
+  if(r.status === 401){ sessionStorage.removeItem(TOKEN_KEY); return showLogin('Oturum süresi doldu, tekrar giriş yap.'); }
+  if(!r.ok) throw new Error('Sunucu hatası');
+  var d = await r.json();
+  STATE = d;
+  render(d);
+  $('loginWrap').classList.add('hidden');
+  $('adminWrap').classList.remove('hidden');
+  $('loadErr').classList.add('hidden');
+}
+
+function render(d){
+  $('k-pas').textContent = num(d.passengers.total);
+  $('k-pas-d').textContent = 'bugün +' + num(d.passengers.today);
+  $('k-pas-d').className = 'delta up';
+  $('k-drv').textContent = num(d.drivers.total);
+  $('k-drv-d').textContent = 'bugün +' + num(d.drivers.today);
+  $('k-drv-d').className = 'delta up';
+  $('k-done').textContent = num(d.rides.done);
+  $('k-done-d').textContent = 'bugün +' + num(d.rides.todayDone);
+  $('k-done-d').className = 'delta up';
+  $('k-rev').textContent = money(d.rides.revenue);
+  $('k-rev-d').textContent = 'bugün ' + money(d.rides.todayRevenue);
+  $('k-rev-d').className = 'delta up';
+
+  $('k-active').textContent = num(d.rides.active);
+  $('k-todayrev').textContent = money(d.rides.todayRevenue);
+  $('k-todayrides').textContent = 'bugün ' + num(d.rides.today) + ' çağrı';
+  var cancelRate = d.rides.total ? Math.round(d.rides.cancelled / d.rides.total * 1000) / 10 : 0;
+  $('k-cancel').textContent = '%' + String(cancelRate).replace('.', ',');
+
+  // 7 günlük grafik
+  var chart = $('chart');
+  chart.innerHTML = '';
+  var max = Math.max.apply(null, d.week.map(function(w){ return w.count; }).concat([1]));
+  d.week.forEach(function(w){
+    var b = document.createElement('div');
+    b.className = 'bar';
+    b.style.height = Math.max(4, w.count / max * 100) + '%';
+    b.innerHTML = '<span class="v">' + w.count + '</span><span>' + w.label + '</span>';
+    b.title = w.count + ' yolculuk · ' + money(w.revenue);
+    chart.appendChild(b);
+  });
+
+  // durum barları
+  var total = d.rides.total || 1;
+  var st = [
+    {n:'Tamamlanan', v:d.rides.done, c:'var(--ok)'},
+    {n:'Devam eden', v:d.rides.active, c:'var(--lime)'},
+    {n:'İptal', v:d.rides.cancelled, c:'var(--danger)'},
+    {n:'Diğer', v:Math.max(0, d.rides.total - d.rides.done - d.rides.active - d.rides.cancelled), c:'var(--muted)'}
+  ];
+  $('statusBars').innerHTML = st.map(function(s){
+    var pct = Math.round(s.v / total * 100);
+    return '<div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><span>' + s.n + '</span><span>' + s.v + ' · %' + pct + '</span></div>' +
+      '<div style="height:8px;background:var(--bg);border-radius:4px;overflow:hidden"><div style="width:' + pct + '%;height:100%;background:' + s.c + '"></div></div></div>';
+  }).join('');
+
+  renderDrivers();
+  renderRides();
+}
+
+function renderDrivers(){
+  var q = ($('q').value || '').toLowerCase();
+  var tb = document.querySelector('#tblDrv tbody');
+  tb.innerHTML = '';
+  var rows = (STATE.topDrivers || []).filter(function(d){
+    return !q || ((d.name || '') + ' ' + (d.plate || '') + ' ' + (d.car || '')).toLowerCase().indexOf(q) !== -1;
+  });
+  if(!rows.length){
+    tb.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">Kayıt yok.</td></tr>';
+    return;
+  }
+  rows.forEach(function(d){
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + esc(d.name || '—') + '</td><td>' + esc(d.plate) + '</td><td>' + esc(d.car || '—') + '</td>' +
+      '<td>' + num(d.trips) + '</td><td>' + money(d.earnings) + '</td><td>★ ' + (Number(d.rating) || 0).toFixed(2) + '</td><td>' + when(d.last) + '</td>';
     tb.appendChild(tr);
   });
 }
-document.getElementById('q').addEventListener('input',render);
-document.getElementById('st').addEventListener('change',render);
-render();
+
+function renderRides(){
+  var tb = document.querySelector('#tblRide tbody');
+  tb.innerHTML = '';
+  var labels = {searching:'Aranıyor', accepted:'Kabul', arriving:'Geliyor', arrived:'Geldi', riding:'Yolda', done:'Tamamlandı', cancelled:'İptal'};
+  (STATE.recent || []).forEach(function(r){
+    var cls = r.status === 'done' ? 'ok' : r.status === 'cancelled' ? 'off' : 'warn';
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td>#' + esc(r.code) + '</td><td>' + esc(r.pickup || '—') + ' → ' + esc(r.dest_label || '—') + '</td>' +
+      '<td>' + esc(r.driver_plate || '—') + '</td><td>' + money((r.fare || 0) + (r.tip || 0)) + '</td>' +
+      '<td><span class="pill ' + cls + '">' + (labels[r.status] || r.status) + '</span></td><td>' + when(r.created) + '</td>';
+    tb.appendChild(tr);
+  });
+  if(!(STATE.recent || []).length) tb.innerHTML = '<tr><td colspan="6" style="color:var(--muted)">Kayıt yok.</td></tr>';
+}
+
+$('loginForm').addEventListener('submit', async function(e){
+  e.preventDefault();
+  $('err').textContent = '';
+  $('loginBtn').disabled = true;
+  try{ await login($('pw').value); await load(); }
+  catch(err){ $('err').textContent = err.message || 'Giriş başarısız'; }
+  finally { $('loginBtn').disabled = false; }
+});
+
+$('logout').addEventListener('click', function(){
+  sessionStorage.removeItem(TOKEN_KEY);
+  showLogin('Çıkış yapıldı.');
+});
+
+document.querySelectorAll('.sidebar nav a').forEach(function(a){
+  a.addEventListener('click', function(e){
+    e.preventDefault();
+    document.querySelectorAll('.sidebar nav a').forEach(function(x){ x.classList.remove('active'); });
+    a.classList.add('active');
+    ['genel','soforler','yolculuklar','ayarlar'].forEach(function(s){
+      $('sec-' + s).classList.toggle('hidden', s !== a.dataset.sec);
+    });
+  });
+});
+
+$('q').addEventListener('input', renderDrivers);
+
+$('savepw').addEventListener('click', async function(){
+  var a = $('npw').value, b = $('npw2').value;
+  if(a.length < 8) return ($('pwmsg').textContent = 'Şifre en az 8 karakter olmalı.', $('pwmsg').style.color = 'var(--danger)');
+  if(a !== b) return ($('pwmsg').textContent = 'Şifreler aynı değil.', $('pwmsg').style.color = 'var(--danger)');
+  var r = await fetch(API + '/api/admin/password', {
+    method: 'POST', headers: {'content-type':'application/json'},
+    body: JSON.stringify({token: sessionStorage.getItem(TOKEN_KEY), password: a})
+  });
+  var d = await r.json().catch(function(){ return {}; });
+  if(r.ok){
+    $('pwmsg').textContent = 'Şifre güncellendi. Yeni şifreyle tekrar giriş yap.';
+    $('pwmsg').style.color = 'var(--ok)';
+    sessionStorage.removeItem(TOKEN_KEY);
+    setTimeout(function(){ showLogin('Yeni şifreyle giriş yap.'); }, 1400);
+  } else {
+    $('pwmsg').textContent = d.error || 'Kaydedilemedi';
+    $('pwmsg').style.color = 'var(--danger)';
+  }
+});
+
+load().catch(function(){ $('loadErr').classList.remove('hidden'); showLogin(); });
 </script>
 </body>
 </html>

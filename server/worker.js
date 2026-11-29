@@ -108,7 +108,88 @@ async function ensure(env) {
       updated INTEGER
     )`
   ).run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS visits (
+      id TEXT PRIMARY KEY,
+      kind TEXT,
+      first_seen INTEGER,
+      last_seen INTEGER
+    )`
+  ).run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS admin (
+      id INTEGER PRIMARY KEY,
+      hash TEXT,
+      updated INTEGER
+    )`
+  ).run();
   schemaReady = true;
+}
+
+// ---- yönetim paneli: şifre, oturum, CORS ----
+const ADMIN_SALT = 'hoptaksi-admin-v1';
+// İlk giriş şifresinin SHA-256 özeti. Düz şifre kodda tutulmaz; panelden değiştirilebilir.
+const DEFAULT_ADMIN_HASH = '3f476a663e228b4fa5c13cf923c81faec23dc30448fbfae69eba3c1f926d3ea6';
+const ADMIN_ORIGINS = [
+  'https://hoptaksi-tanitim-4ykvzd.freebuff.site',
+  'https://hoptaksi-tanitim-4ykvzd-preview.freebuff.site'
+];
+
+function corsHeaders(origin) {
+  const allow = ADMIN_ORIGINS.indexOf(origin) >= 0 ? origin : ADMIN_ORIGINS[0];
+  return {
+    'access-control-allow-origin': allow,
+    'access-control-allow-methods': 'GET,POST,OPTIONS',
+    'access-control-allow-headers': 'content-type,x-admin-token',
+    'access-control-max-age': '600',
+    'vary': 'Origin'
+  };
+}
+
+function jsonC(obj, status, origin) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: Object.assign({}, JSON_HEADERS, corsHeaders(origin))
+  });
+}
+
+async function sha256hex(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+}
+
+function b64url(bytes) {
+  let s = '';
+  const arr = new Uint8Array(bytes);
+  for (let i = 0; i < arr.length; i++) s += String.fromCharCode(arr[i]);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function adminHash(env) {
+  const row = await env.DB.prepare('SELECT hash FROM admin WHERE id = 1').first();
+  return (row && row.hash) || DEFAULT_ADMIN_HASH;
+}
+
+async function hmacKey(env) {
+  return crypto.subtle.importKey('raw', new TextEncoder().encode('sig:' + (await adminHash(env))),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+}
+
+async function makeToken(env) {
+  const exp = Date.now() + 12 * 3600 * 1000;
+  const key = await hmacKey(env);
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('admin|' + exp));
+  return exp + '.' + b64url(sig);
+}
+
+async function checkToken(env, token) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 2) return false;
+  const exp = Number(parts[0]);
+  if (!Number.isFinite(exp) || exp < Date.now()) return false;
+  const key = await hmacKey(env);
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('admin|' + exp));
+  return b64url(sig) === parts[1];
 }
 
 // Türkiye saatiyle günün başlangıcı (UTC+3)
@@ -175,6 +256,9 @@ export default {
 
     try {
       if (path.startsWith('/api/')) {
+        if (request.method === 'OPTIONS') {
+          return new Response(null, { status: 204, headers: corsHeaders(request.headers.get('Origin')) });
+        }
         await ensure(env);
         return await api(request, env, url);
       }
@@ -189,6 +273,127 @@ async function api(request, env, url) {
   const method = request.method;
   const path = url.pathname;
   const body = method === 'POST' ? await request.json().catch(() => ({})) : {};
+  const origin = request.headers.get('Origin');
+
+  // --- ziyaret sayacı (yolcu/şoför uygulaması açılışta bildirir) ---
+  if (path === '/api/visit' && method === 'POST') {
+    const kind = body.kind === 'd' ? 'd' : 'p';
+    const did = str(body.id, 64);
+    if (!did) return jsonC({ ok: false }, 400, origin);
+    const now = Date.now();
+    await env.DB.prepare(
+      `INSERT INTO visits (id, kind, first_seen, last_seen) VALUES (?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET last_seen = excluded.last_seen`
+    ).bind(did, kind, now, now).run();
+    return jsonC({ ok: true }, 200, origin);
+  }
+
+  // --- yönetim paneli: giriş ---
+  if (path === '/api/admin/login' && method === 'POST') {
+    const h = await sha256hex(ADMIN_SALT + ':' + String(body.password == null ? '' : body.password).slice(0, 200));
+    if (h !== (await adminHash(env))) return jsonC({ ok: false, error: 'Şifre hatalı' }, 401, origin);
+    return jsonC({ ok: true, token: await makeToken(env) }, 200, origin);
+  }
+
+  // --- yönetim paneli: şifre değiştir ---
+  if (path === '/api/admin/password' && method === 'POST') {
+    if (!(await checkToken(env, body.token))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+    const pw = String(body.password == null ? '' : body.password);
+    if (pw.length < 8) return jsonC({ ok: false, error: 'Şifre en az 8 karakter olmalı' }, 400, origin);
+    const h = await sha256hex(ADMIN_SALT + ':' + pw);
+    await env.DB.prepare(
+      `INSERT INTO admin (id, hash, updated) VALUES (1, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET hash = excluded.hash, updated = excluded.updated`
+    ).bind(h, Date.now()).run();
+    return jsonC({ ok: true }, 200, origin);
+  }
+
+  // --- yönetim paneli: gerçek sayılar ---
+  if (path === '/api/admin/stats' && method === 'GET') {
+    const token = request.headers.get('x-admin-token') || url.searchParams.get('token');
+    if (!(await checkToken(env, token))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+
+    const dayStart = istanbulDayStart();
+    const totals = await env.DB.prepare(
+      `SELECT COUNT(*) AS total,
+              COALESCE(SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END), 0) AS done,
+              COALESCE(SUM(CASE WHEN status IN ('searching','accepted','arriving','arrived','riding') THEN 1 ELSE 0 END), 0) AS active,
+              COALESCE(SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END), 0) AS cancelled,
+              COALESCE(SUM(CASE WHEN status = 'done' THEN fare + tip ELSE 0 END), 0) AS revenue
+       FROM rides`
+    ).first();
+    const today = await env.DB.prepare(
+      `SELECT COUNT(*) AS rides,
+              COALESCE(SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END), 0) AS done,
+              COALESCE(SUM(CASE WHEN status = 'done' THEN fare + tip ELSE 0 END), 0) AS revenue
+       FROM rides WHERE created >= ?`
+    ).bind(dayStart).first();
+    const visits = await env.DB.prepare(
+      `SELECT kind, COUNT(*) AS n,
+              COALESCE(SUM(CASE WHEN last_seen >= ? THEN 1 ELSE 0 END), 0) AS today
+       FROM visits GROUP BY kind`
+    ).bind(dayStart).all();
+    const drivers = await env.DB.prepare(
+      `SELECT driver_plate AS plate, driver_name AS name, driver_car AS car,
+              COUNT(*) AS trips, COALESCE(SUM(fare + tip), 0) AS earnings,
+              COALESCE(AVG(CASE WHEN stars > 0 THEN stars END), 0) AS rating,
+              MAX(updated) AS last
+       FROM rides
+       WHERE status = 'done' AND driver_plate IS NOT NULL AND TRIM(driver_plate) <> ''
+       GROUP BY UPPER(TRIM(driver_plate))
+       ORDER BY trips DESC LIMIT 50`
+    ).all();
+    const recent = await env.DB.prepare(
+      `SELECT id, code, status, pickup, dest_label, fare, tip, driver_plate, created, updated
+       FROM rides ORDER BY created DESC LIMIT 15`
+    ).all();
+    const weekRows = await env.DB.prepare(
+      `SELECT updated, fare, tip FROM rides WHERE status = 'done' AND updated >= ?`
+    ).bind(dayStart - 6 * 86400000).all();
+
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const t = dayStart - i * 86400000;
+      const d = new Date(t + 3 * 3600 * 1000);
+      days.push({ key: d.toISOString().slice(0, 10), label: ['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'][d.getUTCDay()], count: 0, revenue: 0 });
+    }
+    const byKey = {};
+    days.forEach(function (d) { byKey[d.key] = d; });
+    (weekRows.results || []).forEach(function (r) {
+      const d = new Date((r.updated || 0) + 3 * 3600 * 1000).toISOString().slice(0, 10);
+      const bucket = byKey[d];
+      if (!bucket) return;
+      bucket.count += 1;
+      bucket.revenue += (r.fare || 0) + (r.tip || 0);
+    });
+
+    const v = { p: { total: 0, today: 0 }, d: { total: 0, today: 0 } };
+    (visits.results || []).forEach(function (r) {
+      const k = r.kind === 'd' ? 'd' : 'p';
+      v[k].total += r.n || 0;
+      v[k].today += r.today || 0;
+    });
+
+    return jsonC({
+      ok: true,
+      passengers: v.p,
+      drivers: v.d,
+      rides: {
+        total: totals.total || 0,
+        done: totals.done || 0,
+        active: totals.active || 0,
+        cancelled: totals.cancelled || 0,
+        revenue: totals.revenue || 0,
+        today: today.rides || 0,
+        todayDone: today.done || 0,
+        todayRevenue: today.revenue || 0
+      },
+      week: days,
+      topDrivers: drivers.results || [],
+      recent: recent.results || [],
+      updated: Date.now()
+    }, 200, origin);
+  }
 
   // --- çağrı ayarları (uygulama içi ekran) ---
   if (path === '/api/settings' && method === 'GET') {

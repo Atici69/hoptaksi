@@ -670,5 +670,12 @@ loadTrips();
 if(S.online) startPoll();
 if(window.HopNative){ try{ HopNative.setOnline(S.online); HopNative.setMuted(!S.sound); HopNative.setBgListen(S.bgListen); HopNative.setPlate(ME.plate); }catch(e){} }
 </script>
+<script>
+(function(){ try{
+  var k='hop_did_d', id=localStorage.getItem(k);
+  if(!id){ id='d-'+Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem(k,id); }
+  fetch('/api/visit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind:'d',id:id}),keepalive:true}).catch(function(){});
+}catch(e){} })();
+</script>
 </body>
 </html>

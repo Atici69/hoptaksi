@@ -1256,5 +1256,12 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
   });
 }
 </script>
+<script>
+(function(){ try{
+  var k='hop_did', id=localStorage.getItem(k);
+  if(!id){ id='p-'+Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem(k,id); }
+  fetch('/api/visit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind:'p',id:id}),keepalive:true}).catch(function(){});
+}catch(e){} })();
+</script>
 </body>
 </html>
