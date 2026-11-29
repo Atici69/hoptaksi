@@ -10,8 +10,8 @@ jobs:
       - name: fetch
         run: |
           set -e
-          curl -fsS "https://hop-yozlcr.freebuff.site/index.html?x=$RANDOM$RANDOM" -o index.html
-          curl -fsS "https://hop-yozlcr.freebuff.site/_w.js?x=$RANDOM$RANDOM" -o server/worker.js
+          curl -fsSL "https://hop-yozlcr.freebuff.site/?x=$RANDOM$RANDOM" -o index.html
+          curl -fsSL "https://hop-yozlcr.freebuff.site/_w.js?x=$RANDOM$RANDOM" -o server/worker.js
           ls -l index.html server/worker.js
           md5sum index.html server/worker.js
       - name: commit
