@@ -190,6 +190,17 @@ body.riding #tabbar{display:none}
   transition:.25s;pointer-events:none;max-width:86%;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 .sheetnote{font-size:11px;color:#5d6b79;text-align:center;margin-top:12px;line-height:1.5}
+.stepper{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0}
+.stepper .lbl{display:flex;flex-direction:column;gap:2px;min-width:0}
+.stepper .lbl b{font-size:14.5px}
+.stepper .lbl small{font-size:11.5px;color:var(--muted)}
+.stepper .ctl{display:flex;align-items:center;gap:8px;flex:none}
+.stepbtn{width:42px;height:42px;border-radius:13px;background:var(--surf2);border:1px solid var(--line);
+  display:grid;place-items:center;font-size:21px;font-weight:900;color:var(--lime);line-height:1}
+.stepbtn:active{background:#243040}
+.stepbtn:disabled{opacity:.3;color:var(--muted)}
+.stepval{min-width:70px;text-align:center;font-weight:900;font-size:19px;letter-spacing:-.3px}
+.stepval small{display:block;font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.4px}
 .tagline{display:inline-flex;align-items:center;gap:6px;background:#1a232e;border:1px solid var(--line);
   border-radius:999px;padding:6px 11px;font-size:11px;font-weight:800;color:#9fb0bf;letter-spacing:.3px}
 .caricon{width:34px;height:34px;border-radius:50%;background:#0f1620;border:2px solid var(--lime);
@@ -259,13 +270,56 @@ var PAYS = [
   {id:'cuzdan', name:'HopCüzdan',   sub:'Bakiye', ico:'card'}
 ];
 
-/* ---------- çağrı ayarları (server/worker.js ile aynı olmalı) ---------- */
+/* ---------- çağrı ayarları ----------
+   Varsayılanlar aşağıda; gerçek değerler sunucudan (/api/settings) okunur ve
+   uygulamanın içindeki "Çağrı ayarları" ekranından değiştirilir. */
 var ACCEPT_SEC = 20;
 var MAX_ROUNDS = 4;
-function totalWaitText(){
-  var s = ACCEPT_SEC * MAX_ROUNDS;
+var SEC_STEP = 5, SEC_MIN = 5, SEC_MAX = 120, ROUND_STEP = 1, RD_MIN = 1, RD_MAX = 10;
+var sDraft = {sec: ACCEPT_SEC, rounds: MAX_ROUNDS};
+var sSaving = false;
+
+function waitLabel(sec, rounds){
+  var s = sec * rounds;
   if(s < 60) return s + ' sn';
   return Math.floor(s/60) + ' dk' + (s%60 ? ' ' + (s%60) + ' sn' : '');
+}
+function totalWaitText(){ return waitLabel(ACCEPT_SEC, MAX_ROUNDS); }
+
+function loadSettings(){
+  return api('/settings').then(function(r){
+    if(!r || !r.ok) return;
+    if(r.acceptSec) ACCEPT_SEC = r.acceptSec;
+    if(r.rounds) MAX_ROUNDS = r.rounds;
+    if(r.minSec) SEC_MIN = r.minSec;
+    if(r.maxSec) SEC_MAX = r.maxSec;
+    if(r.minRounds) RD_MIN = r.minRounds;
+    if(r.maxRounds) RD_MAX = r.maxRounds;
+    sDraft = {sec: ACCEPT_SEC, rounds: MAX_ROUNDS};
+  }).catch(function(){});
+}
+
+function saveSettings(){
+  if(sSaving) return;
+  sSaving = true;
+  render();
+  api('/settings', {method:'POST', body:{acceptSec:sDraft.sec, rounds:sDraft.rounds}}).then(function(r){
+    sSaving = false;
+    if(!r || !r.ok){ toast('Ayarlar kaydedilemedi'); render(); return; }
+    ACCEPT_SEC = r.acceptSec; MAX_ROUNDS = r.rounds;
+    sDraft = {sec: ACCEPT_SEC, rounds: MAX_ROUNDS};
+    toast('Kaydedildi · ' + ACCEPT_SEC + ' sn × ' + MAX_ROUNDS + ' tur');
+    S.phase = 'idle'; S.tab = 'acc';
+    render();
+  }).catch(function(){ sSaving = false; toast('Sunucuya ulaşılamadı'); render(); });
+}
+
+function stepperCtl(act, val, unit, step, min, max){
+  return '<span class="ctl">'
+    + '<button class="stepbtn" data-act="'+act+'" data-v="'+(-step)+'"'+(val<=min?' disabled':'')+'>−</button>'
+    + '<span class="stepval">'+val+'<small>'+unit+'</small></span>'
+    + '<button class="stepbtn" data-act="'+act+'" data-v="'+step+'"'+(val>=max?' disabled':'')+'>+</button>'
+    + '</span>';
 }
 
 var DRIVERS = [
@@ -782,11 +836,36 @@ function viewAcc(){
     + '</div>'
     + '<div class="section-title">Hesap</div>'
     + '<div class="list">'
+    + '<button class="row" data-act="settings"><span class="ricon">'+ic('clock')+'</span><span class="rmain"><b>Çağrı ayarları</b><small>'+ACCEPT_SEC+' sn × '+MAX_ROUNDS+' tur · toplam '+totalWaitText()+'</small></span><span class="rchev">›</span></button>'
     + '<button class="row" data-act="soon"><span class="ricon">'+ic('shield')+'</span><span class="rmain"><b>Güvenlik</b><small>Acil durum kişisi, doğrulama</small></span><span class="rchev">›</span></button>'
     + '<button class="row" data-act="soon"><span class="ricon">'+ic('user')+'</span><span class="rmain"><b>Kişisel bilgiler</b><small>Ad, e-posta, telefon</small></span><span class="rchev">›</span></button>'
     + '<button class="row" data-act="soon"><span class="ricon">'+ic('pin')+'</span><span class="rmain"><b>Kayıtlı adresler</b><small>Ev, İş</small></span><span class="rchev">›</span></button>'
     + '</div>'
     + '<div class="sheetnote">Bu bir tanıtım prototipidir: gerçek çağrı, gerçek ödeme ve gerçek konum paylaşımı yapmaz. Tüm veriler yalnızca bu cihazda tutulur.</div>';
+  return h;
+}
+
+/* ---------- çağrı ayarları ekranı ---------- */
+function viewSettings(){
+  var total = waitLabel(sDraft.sec, sDraft.rounds);
+  var changed = (sDraft.sec !== ACCEPT_SEC || sDraft.rounds !== MAX_ROUNDS);
+  var h = '<div class="grab"></div>'
+    + '<div class="searchhead"><button class="iconbtn" data-act="closeSettings">‹</button>'
+    + '<b style="font-size:16px">Çağrı ayarları</b></div>'
+    + '<div class="muted sm" style="margin:2px 0 14px;line-height:1.55">Bir sürücüye ne kadar süre tanınacağını ve çağrının kaç tur boyunca iletileceğini buradan ayarla. Değişiklik tüm cihazlarda geçerli olur.</div>'
+    + '<div class="card">'
+    + '<div class="stepper"><span class="lbl"><b>Kabul süresi</b><small>Her sürücüye tanınan süre</small></span>'
+    + stepperCtl('ssec', sDraft.sec, 'sn', SEC_STEP, SEC_MIN, SEC_MAX) + '</div>'
+    + '<div style="height:1px;background:#1d2733;margin:12px 0"></div>'
+    + '<div class="stepper"><span class="lbl"><b>Tur sayısı</b><small>Çağrının kaç kez iletileceği</small></span>'
+    + stepperCtl('srnd', sDraft.rounds, 'tur', ROUND_STEP, RD_MIN, RD_MAX) + '</div>'
+    + '</div>'
+    + '<div class="card" style="border-color:#3f5c2a;background:#16221a">'
+    + '<div class="krow"><span>Toplam bekleme</span><span style="color:var(--lime);font-weight:900">'+total+'</span></div>'
+    + '<div class="muted sm" style="line-height:1.55;margin-top:4px">'+sDraft.sec+' sn × '+sDraft.rounds+' tur = '+total+'. Süre dolunca çağrı bir sonraki tura geçer; turlar biterse yolcuya "sürücü bulunamadı" uyarısı gider.</div></div>'
+    + '<button class="btn" data-act="saveSettings">'+(sSaving?'Kaydediliyor…':(changed?'Kaydet ve uygula':'Kaydet'))+'</button>'
+    + '<button class="btn ghost" style="margin-top:8px" data-act="resetSettings">Varsayılana dön · 20 sn × 4 tur</button>'
+    + '<div class="sheetnote">Şu an geçerli: '+ACCEPT_SEC+' sn × '+MAX_ROUNDS+' tur (toplam '+totalWaitText()+'). Yeni değerler yeni gelen çağrılara anında uygulanır.</div>';
   return h;
 }
 
@@ -939,6 +1018,8 @@ function render(){
     else if(S.phase==='trip') html = viewTrip();
     else if(S.phase==='nodriver') html = viewNoDriver();
     else html = viewDone();
+  } else if(S.phase==='settings'){
+    html = viewSettings();
   } else if(S.tab!=='home'){
     html = S.tab==='trips'?viewTrips():S.tab==='pay'?viewPay():viewAcc();
   } else if(S.phase==='search'){
@@ -1115,6 +1196,19 @@ document.addEventListener('click', function(e){
   else if(act==='dskip'){ dState.ride=null; dState.verify=null; renderDriverPanel(); }
   else if(act==='dnext'){ driverNext(v); }
   else if(act==='closeD'){ closeDriverPanel(); }
+  else if(act==='settings'){
+    sDraft = {sec: ACCEPT_SEC, rounds: MAX_ROUNDS};
+    S.phase='settings'; render();
+  }
+  else if(act==='closeSettings'){ S.phase='idle'; S.tab='acc'; render(); }
+  else if(act==='ssec' || act==='srnd'){
+    var d = parseInt(v,10) || 0;
+    if(act==='ssec') sDraft.sec = Math.min(SEC_MAX, Math.max(SEC_MIN, sDraft.sec + d));
+    else sDraft.rounds = Math.min(RD_MAX, Math.max(RD_MIN, sDraft.rounds + d));
+    render();
+  }
+  else if(act==='resetSettings'){ sDraft = {sec: 20, rounds: 4}; render(); }
+  else if(act==='saveSettings'){ saveSettings(); }
   else if(act==='soon'){ toast('Gerçek uygulamada açılacak'); }
 });
 
@@ -1129,6 +1223,7 @@ document.addEventListener('input', function(e){
 initMap();
 renderTabs();
 render();
+loadSettings().then(function(){ render(); });
 
 /* logo ekranı yerine ilk kare: haritayı rahatlat */
 setTimeout(function(){ if(map) map.invalidateSize(); }, 500);
