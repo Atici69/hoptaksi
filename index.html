@@ -313,6 +313,7 @@ function applyRide(ride){
   if(ride.expiresIn!=null) S.rideExpiresIn = ride.expiresIn;
   if(ride.rebroadcast){
     toast('Kabul gelmedi · çağrı yeniden iletildi ('+(((ride.rounds)||1)+1)+'. tur)');
+    alertRebroadcast();
   }
   if(ride.driver){
     S.driver = {name:ride.driver.name, plate:ride.driver.plate, car:ride.driver.car,
@@ -321,6 +322,7 @@ function applyRide(ride){
   if(ride.status==='expired'){
     stopRidePoll(); stopCountdown();
     S.phase='nodriver'; S.rideExpiresIn=null; render();
+    alertNoDriver();
     return;
   }
   if(ride.status==='searching'){
@@ -654,6 +656,57 @@ function viewNoDriver(){
 }
 
 var cdTimer=null;
+
+/* ---------- ses + titreşim ---------- */
+var AC=null, AC_BAD=false;
+function audioCtx(){
+  if(AC_BAD) return null;
+  if(AC) return AC;
+  try{
+    var C = window.AudioContext || window.webkitAudioContext;
+    if(!C){ AC_BAD = true; return null; }
+    AC = new C();
+  }catch(e){ AC_BAD = true; return null; }
+  return AC;
+}
+/* tarayıcı/WebView ses çalmaya ancak bir dokunuştan sonra izin verir */
+function unlockAudio(){
+  var c = audioCtx();
+  if(!c) return;
+  try{ if(c.state === 'suspended') c.resume(); }catch(e){}
+}
+function beep(freq, at, ms, vol){
+  var c = audioCtx();
+  if(!c) return;
+  try{
+    if(c.state === 'suspended') c.resume();
+    var t0 = c.currentTime + at;
+    var o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol || 0.16, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + ms/1000);
+    o.connect(g); g.connect(c.destination);
+    o.start(t0); o.stop(t0 + ms/1000 + 0.05);
+  }catch(e){}
+}
+function vibrate(p){ try{ if(navigator.vibrate) navigator.vibrate(p); }catch(e){} }
+
+/* çağrı yeni tura geçti: kısa çift "dıt" + tek titreşim */
+function alertRebroadcast(){
+  beep(760, 0, 150);
+  beep(1040, 0.18, 190);
+  vibrate([140, 100, 140]);
+}
+/* 3 tur bitti: alçalan üç notalı uyarı + uzun titreşim */
+function alertNoDriver(){
+  beep(560, 0, 220);
+  beep(420, 0.26, 220);
+  beep(300, 0.52, 400);
+  vibrate([240, 130, 240, 130, 460]);
+}
+
 function startCountdown(ms){
   stopCountdown();
   var total = Math.max(1000, ms || 15000);
@@ -919,6 +972,7 @@ function pickPlace(id){
 }
 
 function orderRide(){
+  unlockAudio();
   var fare = fareFor(S.dist,S.dur,multOf(S.vehicle));
   S.fare = fare;
   S.phase = 'matching';
