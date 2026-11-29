@@ -6,9 +6,53 @@ const JSON_HEADERS = {
 
 const ACTIVE = ['searching', 'accepted', 'arriving', 'arrived', 'riding'];
 
-// Çağrının bir sürücü tarafından kabul edilmesi için tanınan süre ve tur sayısı
-const ACCEPT_WINDOW_MS = 20000;
-const MAX_ROUNDS = 4;
+// Çağrı ayarları: bir sürücüye tanınan süre (saniye) ve tur sayısı.
+// Bu değerler uygulamanın içindeki "Çağrı ayarları" ekranından değiştirilir ve D1'de saklanır.
+const DEFAULT_ACCEPT_SEC = 20;
+const DEFAULT_ROUNDS = 4;
+const MIN_ACCEPT_SEC = 5;
+const MAX_ACCEPT_SEC = 120;
+const MIN_ROUNDS = 1;
+const MAX_ROUNDS_LIMIT = 10;
+
+function clampInt(v, min, max, def) {
+  if (v === null || v === undefined || v === '') return def;
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n)) return def;
+  return Math.min(max, Math.max(min, n));
+}
+
+let cfgCache = { value: null, at: 0 };
+
+async function getCfg(env) {
+  if (cfgCache.value && Date.now() - cfgCache.at < 4000) return cfgCache.value;
+  let row = null;
+  try {
+    row = await env.DB.prepare('SELECT accept_sec, rounds FROM settings WHERE id = 1').first();
+  } catch (e) {
+    row = null;
+  }
+  const value = {
+    acceptSec: clampInt(row && row.accept_sec, MIN_ACCEPT_SEC, MAX_ACCEPT_SEC, DEFAULT_ACCEPT_SEC),
+    rounds: clampInt(row && row.rounds, MIN_ROUNDS, MAX_ROUNDS_LIMIT, DEFAULT_ROUNDS)
+  };
+  cfgCache = { value, at: Date.now() };
+  return value;
+}
+
+async function saveCfg(env, acceptSec, rounds) {
+  const value = {
+    acceptSec: clampInt(acceptSec, MIN_ACCEPT_SEC, MAX_ACCEPT_SEC, DEFAULT_ACCEPT_SEC),
+    rounds: clampInt(rounds, MIN_ROUNDS, MAX_ROUNDS_LIMIT, DEFAULT_ROUNDS)
+  };
+  await env.DB.prepare(
+    `INSERT INTO settings (id, accept_sec, rounds, updated) VALUES (1, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       accept_sec = excluded.accept_sec, rounds = excluded.rounds, updated = excluded.updated`
+  ).bind(value.acceptSec, value.rounds, Date.now()).run();
+  cfgCache = { value, at: Date.now() };
+  return value;
+}
 
 function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: JSON_HEADERS });
@@ -56,11 +100,20 @@ async function ensure(env) {
   } catch (e) {
     /* kolon zaten varsa yoksay */
   }
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS settings (
+      id INTEGER PRIMARY KEY,
+      accept_sec INTEGER DEFAULT 20,
+      rounds INTEGER DEFAULT 4,
+      updated INTEGER
+    )`
+  ).run();
   schemaReady = true;
 }
 
-function publicRide(r, forDriver) {
+function publicRide(r, forDriver, windowMs) {
   if (!r) return null;
+  const win = windowMs == null ? DEFAULT_ACCEPT_SEC * 1000 : windowMs;
   const base = {
     id: r.id,
     code: r.code,
@@ -78,7 +131,7 @@ function publicRide(r, forDriver) {
     created: r.created,
     updated: r.updated,
     expiresIn: r.status === 'searching'
-      ? Math.max(0, ACCEPT_WINDOW_MS - (Date.now() - r.updated))
+      ? Math.max(0, win - (Date.now() - r.updated))
       : null
   };
   if (forDriver) {
@@ -130,6 +183,21 @@ async function api(request, env, url) {
   const path = url.pathname;
   const body = method === 'POST' ? await request.json().catch(() => ({})) : {};
 
+  // --- çağrı ayarları (uygulama içi ekran) ---
+  if (path === '/api/settings' && method === 'GET') {
+    const cfg = await getCfg(env);
+    return json({ ok: true, acceptSec: cfg.acceptSec, rounds: cfg.rounds,
+      minSec: MIN_ACCEPT_SEC, maxSec: MAX_ACCEPT_SEC, minRounds: MIN_ROUNDS, maxRounds: MAX_ROUNDS_LIMIT });
+  }
+  if (path === '/api/settings' && method === 'POST') {
+    const saved = await saveCfg(env, body.acceptSec, body.rounds);
+    return json({ ok: true, acceptSec: saved.acceptSec, rounds: saved.rounds });
+  }
+
+  const cfg = await getCfg(env);
+  const windowMs = cfg.acceptSec * 1000;
+  const maxRounds = cfg.rounds;
+
   // --- çağrı oluştur (yolcu) ---
   if (path === '/api/ride' && method === 'POST') {
     const id = crypto.randomUUID();
@@ -163,9 +231,9 @@ async function api(request, env, url) {
     let rebroadcast = false;
     if (row.status === 'searching') {
       const now = Date.now();
-      if (now - row.updated >= ACCEPT_WINDOW_MS) {
+      if (now - row.updated >= windowMs) {
         const rounds = (row.rounds || 0) + 1;
-        if (rounds < MAX_ROUNDS) {
+        if (rounds < maxRounds) {
           // süre doldu: çağrıyı yeni bir tura taşı (başka sürücülere yeniden düşer)
           await env.DB.prepare('UPDATE rides SET updated = ?, rounds = ? WHERE id = ?')
             .bind(now, rounds, row.id).run();
@@ -181,7 +249,7 @@ async function api(request, env, url) {
       }
     }
 
-    const out = publicRide(row, false);
+    const out = publicRide(row, false, windowMs);
     out.rebroadcast = rebroadcast;
     return json({ ok: true, ride: out });
   }
@@ -190,8 +258,8 @@ async function api(request, env, url) {
   if (path === '/api/driver/feed' && method === 'GET') {
     const rows = await env.DB.prepare(
       `SELECT * FROM rides WHERE status = 'searching' AND updated > ? ORDER BY created DESC LIMIT 10`
-    ).bind(Date.now() - ACCEPT_WINDOW_MS).all();
-    return json({ ok: true, rides: (rows.results || []).map(r => publicRide(r, true)) });
+    ).bind(Date.now() - windowMs).all();
+    return json({ ok: true, rides: (rows.results || []).map(r => publicRide(r, true, windowMs)) });
   }
 
   // --- şoför: kodla çağrı bul ---
@@ -201,7 +269,7 @@ async function api(request, env, url) {
       `SELECT * FROM rides WHERE code = ? AND status IN ('searching','accepted','arriving','arrived','riding') ORDER BY created DESC LIMIT 1`
     ).bind(code).first();
     if (!row) return json({ ok: false, error: 'Bu kodla açık çağrı yok' }, 404);
-    return json({ ok: true, ride: publicRide(row, true) });
+    return json({ ok: true, ride: publicRide(row, true, windowMs) });
   }
 
   // --- şoför: kabul et ---
@@ -210,7 +278,7 @@ async function api(request, env, url) {
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
     if (row.status !== 'searching') return json({ ok: false, error: 'Bu çağrı artık müsait değil' }, 409);
-    if (Date.now() - row.updated > ACCEPT_WINDOW_MS) {
+    if (Date.now() - row.updated > windowMs) {
       return json({ ok: false, error: 'Çağrının süresi doldu, başka sürücüye yönlendirildi' }, 409);
     }
 
