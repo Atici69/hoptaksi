@@ -1,0 +1,19 @@
+{
+  "name": "HopTaksi Şoför",
+  "short_name": "Şoför",
+  "description": "HopTaksi şoför uygulaması — çağrı al, yolculuğu yönet, kazancını takip et.",
+  "lang": "tr",
+  "id": "./sofor",
+  "start_url": "./sofor",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B0F14",
+  "theme_color": "#0B0F14",
+  "categories": ["travel", "business"],
+  "icons": [
+    { "src": "brand/sofor-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "brand/sofor-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "brand/sofor-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
