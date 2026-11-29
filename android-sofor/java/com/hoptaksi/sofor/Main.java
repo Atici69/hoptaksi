@@ -21,6 +21,12 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.provider.Settings;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -72,9 +78,62 @@ public class Main extends Activity {
         }
     }
 
+    public static class NativeBridge {
+        private final Context ctx;
+        NativeBridge(Context c){ ctx = c; }
+        private SharedPreferences p(){ return ctx.getSharedPreferences(CallWatcherService.PREFS, Context.MODE_PRIVATE); }
+        @JavascriptInterface
+        public void setOnline(boolean b){
+            p().edit().putBoolean("online", b).apply();
+            updateService(ctx);
+        }
+        @JavascriptInterface
+        public boolean isOnline(){ return p().getBoolean("online", false); }
+        @JavascriptInterface
+        public void setMuted(boolean b){ p().edit().putBoolean("muted", b).apply(); }
+        @JavascriptInterface
+        public boolean isMuted(){ return p().getBoolean("muted", false); }
+        @JavascriptInterface
+        public void setBgListen(boolean b){
+            p().edit().putBoolean("bgListen", b).apply();
+            updateService(ctx);
+        }
+        @JavascriptInterface
+        public boolean isBgListen(){ return p().getBoolean("bgListen", true); }
+        @JavascriptInterface
+        public void setPlate(String v){ p().edit().putString("plate", v==null?"":v).apply(); }
+        @JavascriptInterface
+        public void openBatterySettings(){
+            try {
+                Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                i.setData(Uri.parse("package:" + ctx.getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+            } catch (Exception ignored) {}
+        }
+        private static void updateService(Context ctx){
+            SharedPreferences p = ctx.getSharedPreferences(CallWatcherService.PREFS, Context.MODE_PRIVATE);
+            boolean online = p.getBoolean("online", false);
+            boolean bg = p.getBoolean("bgListen", true);
+            Intent i = new Intent(ctx, CallWatcherService.class);
+            if (online && bg) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i);
+                else ctx.startService(i);
+            } else {
+                ctx.stopService(i);
+            }
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1001);
+            }
+        }
 
         Window w = getWindow();
         w.setStatusBarColor(BG);
@@ -97,9 +156,10 @@ public class Main extends Activity {
         if (Build.VERSION.SDK_INT >= 26) {
             s.setSafeBrowsingEnabled(true);
         }
-        s.setUserAgentString(s.getUserAgentString() + " HopTaksiSofor/1.1");
+        s.setUserAgentString(s.getUserAgentString() + " HopTaksiSofor/1.2");
 
         web.addJavascriptInterface(new Bridge(), "HopTaksi");
+        web.addJavascriptInterface(new NativeBridge(this), "HopNative");
 
         web.setWebViewClient(new WebViewClient() {
             @Override

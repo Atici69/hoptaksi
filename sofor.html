@@ -231,6 +231,7 @@ function saveME(){ store.set('sofor', {name:ME.name, plate:ME.plate, car:ME.car,
 var S = {
   online: store.get('online', true),
   sound: store.get('sound', true),
+  bgListen: store.get('bgListen', true),
   tab: 'req',
   ride: null,          // aktif / gelen çağrı
   verify: null,
@@ -364,6 +365,7 @@ document.addEventListener('click', function(e){
   if(act === 'online'){
     S.online = !S.online;
     store.set('online', S.online);
+    if(window.HopNative){ try{ HopNative.setOnline(S.online); }catch(e){} }
     if(S.online){ startPoll(); toast('Çevrimiçisin · çağrılar geliyor'); }
     else { stopPoll(); toast('Mola modu · yeni çağrı gelmez'); }
     render();
@@ -374,11 +376,23 @@ document.addEventListener('click', function(e){
   else if(act === 'next'){ advance(); }
   else if(act === 'cont'){ S.summary = null; render(); tick(); }
   else if(act === 'call' || act === 'msg'){ toast('Yolcuya ulaşım · numara gizli (prototip)'); }
+  else if(act === 'battery'){
+    if(window.HopNative){ try{ HopNative.openBatterySettings(); toast('Ayarlar açıldı'); }catch(e){ toast('Açılamadı'); } }
+    else { toast('Bu özellik uygulama içinde çalışır'); }
+  }
   else if(act === 'refresh'){ loadStats(); loadTrips(); toast('Güncellendi'); }
   else if(act === 'sound'){
     S.sound = !S.sound;
     store.set('sound', S.sound);
+    if(window.HopNative){ try{ HopNative.setMuted(!S.sound); }catch(e){} }
     toast(S.sound ? 'Çağrı sesi açıldı' : 'Çağrı sesi kapatıldı · sadece titreşim');
+    render();
+  }
+  else if(act === 'bglisten'){
+    S.bgListen = !S.bgListen;
+    store.set('bgListen', S.bgListen);
+    if(window.HopNative){ try{ HopNative.setBgListen(S.bgListen); }catch(e){} }
+    toast(S.bgListen ? 'Arka plan dinleme açıldı' : 'Arka plan dinleme kapalı');
     render();
   }
   else if(act === 'payout'){ toast('Haftalık ödeme talebi alındı (prototip)'); }
@@ -389,7 +403,9 @@ document.addEventListener('click', function(e){
     ME.name = nm.trim();
     ME.plate = pl.trim().toUpperCase().replace(/\s+/g,' ');
     ME.car = cr.trim() || ME.car;
-    saveME(); S.profileOpen = false; loadStats(); loadTrips();
+    saveME();
+    if(window.HopNative){ try{ HopNative.setPlate(ME.plate); }catch(e){} }
+    S.profileOpen = false; loadStats(); loadTrips();
     toast('Bilgiler kaydedildi');
     render();
   }
@@ -591,6 +607,10 @@ function viewAcc(){
     + '<div class="card"><div class="krow"><span>Çağrı sesi</span><span class="v" style="color:' + (S.sound ? 'var(--lime)' : 'var(--muted)') + '">' + (S.sound ? 'Açık' : 'Sessiz') + '</span></div>'
     + '<div class="muted sm">Kapalıyken çağrı sessiz gelir, telefon yine titrer. Gece çalışırken kullanabilirsin.</div>'
     + '<button class="btn ' + (S.sound ? 'ghost' : 'lime') + '" data-act="sound" style="margin-top:10px">' + (S.sound ? 'Sesi kapat' : 'Sesi aç') + '</button></div>'
+    + '<div class="card"><div class="krow"><span>Arka plan dinleme</span><span class="v" style="color:' + (S.bgListen ? 'var(--lime)' : 'var(--muted)') + '">' + (S.bgListen ? 'Açık' : 'Kapalı') + '</span></div>'
+    + '<div class="muted sm">Açıkken uygulama kapalıyken de çağrılar bildirim olarak gelir. Pil optimizasyonunu kapatırsan daha güvenilir çalışır.</div>'
+    + '<button class="btn ' + (S.bgListen ? 'ghost' : 'lime') + '" data-act="bglisten" style="margin-top:10px">' + (S.bgListen ? 'Arka planı kapat' : 'Arka planı aç') + '</button>'
+    + '<button class="btn ghost" data-act="battery" style="margin-top:8px">Pil optimizasyonunu kapat</button></div>'
     + '<div class="card"><div class="krow"><span>Belgeler</span><span class="v" style="color:var(--lime)">Onaylı</span></div>'
     + '<div class="krow"><span>Ehliyet · Ruhsat · Sigorta</span><span class="v muted" style="font-weight:700">Yüklü</span></div>'
     + '<div class="krow"><span>Ödeme</span><span class="v">Haftalık · IBAN</span></div></div>'
@@ -648,6 +668,7 @@ render();
 loadStats();
 loadTrips();
 if(S.online) startPoll();
+if(window.HopNative){ try{ HopNative.setOnline(S.online); HopNative.setMuted(!S.sound); HopNative.setBgListen(S.bgListen); HopNative.setPlate(ME.plate); }catch(e){} }
 </script>
 </body>
 </html>
