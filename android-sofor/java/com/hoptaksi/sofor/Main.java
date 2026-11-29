@@ -28,12 +28,14 @@ import android.widget.TextView;
 
 public class Main extends Activity {
 
-    private static final String HOME = "https://hop-yozlcr.freebuff.site/?sofor=1";
+    private static final String HOME = "https://hop-yozlcr.freebuff.site/sofor";
     private static final int BG = Color.rgb(11, 15, 20);
     private static final int MUTED = Color.rgb(139, 153, 168);
     private static final int LIME = Color.rgb(200, 255, 61);
 
+    /* Açılış ekranı en az bu kadar görünür (harita daha erken hazır olsa bile). */
     private static final int SPLASH_MIN_MS = 2200;
+    /* Harita hiç yüklenmezse bu süre sonunda yine kapanır. */
     private static final int SPLASH_MAX_MS = 9000;
 
     private static final String MAP_POLL_JS =
@@ -95,7 +97,7 @@ public class Main extends Activity {
         if (Build.VERSION.SDK_INT >= 26) {
             s.setSafeBrowsingEnabled(true);
         }
-        s.setUserAgentString(s.getUserAgentString() + " HopTaksiSofor/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " HopTaksiSofor/1.1");
 
         web.addJavascriptInterface(new Bridge(), "HopTaksi");
 
@@ -149,7 +151,7 @@ public class Main extends Activity {
         setContentView(root);
     }
 
-    /** Ekranın ortasında HopTaksi logosu + "şoför paneline bağlanılıyor" notu. */
+    /** Ekranın ortasında HopTaksi logosu + "harita yükleniyor" notu. */
     private View buildSplash() {
         FrameLayout holder = new FrameLayout(this);
         holder.setBackgroundColor(BG);
@@ -185,6 +187,7 @@ public class Main extends Activity {
                 Gravity.CENTER);
         holder.addView(col, lp);
 
+        // logo ve yazı yumuşakça belirsin
         AnimationSet in = new AnimationSet(true);
         AlphaAnimation alpha = new AlphaAnimation(0f, 1f);
         alpha.setDuration(600);
