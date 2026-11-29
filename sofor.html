@@ -200,7 +200,9 @@ function toast(msg){
   setTimeout(function(){ t.remove(); }, 2600);
 }
 function beep(){
-  try{ navigator.vibrate && navigator.vibrate([120,80,120]);
+  try{
+    navigator.vibrate && navigator.vibrate([120,80,120]);
+    if(!S.sound) return;   // sessiz mod: sadece titreşim
     var C = window.AudioContext || window.webkitAudioContext;
     if(!C) return;
     var ctx = new C();
@@ -228,6 +230,7 @@ function saveME(){ store.set('sofor', {name:ME.name, plate:ME.plate, car:ME.car,
 
 var S = {
   online: store.get('online', true),
+  sound: store.get('sound', true),
   tab: 'req',
   ride: null,          // aktif / gelen çağrı
   verify: null,
@@ -372,6 +375,12 @@ document.addEventListener('click', function(e){
   else if(act === 'cont'){ S.summary = null; render(); tick(); }
   else if(act === 'call' || act === 'msg'){ toast('Yolcuya ulaşım · numara gizli (prototip)'); }
   else if(act === 'refresh'){ loadStats(); loadTrips(); toast('Güncellendi'); }
+  else if(act === 'sound'){
+    S.sound = !S.sound;
+    store.set('sound', S.sound);
+    toast(S.sound ? 'Çağrı sesi açıldı' : 'Çağrı sesi kapatıldı · sadece titreşim');
+    render();
+  }
   else if(act === 'payout'){ toast('Haftalık ödeme talebi alındı (prototip)'); }
   else if(act === 'prof'){ S.profileOpen = !S.profileOpen; render(); }
   else if(act === 'saveprof'){
@@ -437,7 +446,7 @@ function viewReq(){
   return mapHtml(null, null, 'Yozgat · Merkez')
     + '<div class="wait"><div class="pulse"><b>hop</b></div>'
     + '<div class="h1" style="margin-bottom:4px">Yeni çağrı bekleniyor</div>'
-    + '<div class="muted sm">Çevrimiçisin · çağrı gelince telefon çalar</div></div>'
+    + '<div class="muted sm">' + (S.sound ? 'Çevrimiçisin · çağrı gelince telefon çalar' : 'Çevrimiçisin · ses kapalı, çağrı titreşimle gelir') + '</div></div>'
     + '<div class="card"><div class="krow"><span>Bugün</span><span class="v">' + S.stats.todayTrips + ' yolculuk · ' + tl(S.stats.todayEarnings) + '</span></div>'
     + '<div class="krow"><span>Haftalık kazanç</span><span class="v">' + tl(S.stats.earnings) + '</span></div>'
     + '<div class="krow"><span>Puanın</span><span class="v">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + '</span></div>'
@@ -579,6 +588,9 @@ function viewAcc(){
         + '<input class="inp" id="f_car" maxlength="50" value="' + esc(ME.car) + '" placeholder="Araç / renk">'
         + '<button class="btn lime" data-act="saveprof">Kaydet</button>'
         + '<div class="muted sm" style="margin-top:8px">Kazanç ve yolculuk sayısı plakaya göre ayrı tutulur.</div></div>' : '')
+    + '<div class="card"><div class="krow"><span>Çağrı sesi</span><span class="v" style="color:' + (S.sound ? 'var(--lime)' : 'var(--muted)') + '">' + (S.sound ? 'Açık' : 'Sessiz') + '</span></div>'
+    + '<div class="muted sm">Kapalıyken çağrı sessiz gelir, telefon yine titrer. Gece çalışırken kullanabilirsin.</div>'
+    + '<button class="btn ' + (S.sound ? 'ghost' : 'lime') + '" data-act="sound" style="margin-top:10px">' + (S.sound ? 'Sesi kapat' : 'Sesi aç') + '</button></div>'
     + '<div class="card"><div class="krow"><span>Belgeler</span><span class="v" style="color:var(--lime)">Onaylı</span></div>'
     + '<div class="krow"><span>Ehliyet · Ruhsat · Sigorta</span><span class="v muted" style="font-weight:700">Yüklü</span></div>'
     + '<div class="krow"><span>Ödeme</span><span class="v">Haftalık · IBAN</span></div></div>'
