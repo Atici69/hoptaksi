@@ -280,7 +280,7 @@ var S = {
   trips: store.get('trips', []),
   driverMode: store.get('driverMode', false),
   earnings: store.get('earnings', 0),
-  rideId:null, rideCode:null, rideStatus:null
+  rideId:null, rideCode:null, rideStatus:null, rideExpiresIn:null
 };
 
 /* ---------- sunucu (yolcu ↔ şoför) ---------- */
@@ -310,12 +310,22 @@ function checkRide(){
 function applyRide(ride){
   if(!ride) return;
   S.rideStatus = ride.status;
+  if(ride.expiresIn!=null) S.rideExpiresIn = ride.expiresIn;
+  if(ride.rebroadcast){
+    toast('Kabul gelmedi · çağrı yeniden iletildi ('+(((ride.rounds)||1)+1)+'. tur)');
+  }
   if(ride.driver){
     S.driver = {name:ride.driver.name, plate:ride.driver.plate, car:ride.driver.car,
                 rating:ride.driver.rating, trips:'—', code:ride.verify || '----'};
   }
+  if(ride.status==='expired'){
+    stopRidePoll(); stopCountdown();
+    S.phase='nodriver'; S.rideExpiresIn=null; render();
+    return;
+  }
   if(ride.status==='searching'){
     if(S.phase!=='matching'){ S.phase='matching'; render(); }
+    else if(ride.expiresIn!=null){ startCountdown(ride.expiresIn); }
     return;
   }
   if(ride.status==='accepted' || ride.status==='arriving'){
@@ -551,6 +561,10 @@ function viewMatching(){
     + '<span class="tag">'+ic('road')+S.dist.toFixed(1)+' km</span>'
     + '<span class="tag">'+tl(S.fare || fareFor(S.dist,S.dur,multOf(S.vehicle)))+'</span></div>'
     + '<button class="btn ghost" data-act="cancel" style="margin-top:10px">İptal</button>'
+    + '<div class="card" style="margin-top:14px;border-color:#2b3b26;text-align:left">'
+    + '<div class="krow"><span>Kabul için kalan</span><span style="color:var(--lime)"><b id="cd">15</b> sn</span></div>'
+    + '<div class="progress"><i id="cdbar" style="width:100%"></i></div>'
+    + '<div class="muted sm" style="line-height:1.5">Süre dolarsa çağrı otomatik olarak diğer sürücülere iletilir (en fazla 3 tur).</div></div>'
     + '<div class="sheetnote">Şoför tarafı: Hesap → Sürücü modu (başka bir telefonda açabilirsin)</div>'
     + '</div>';
 }
@@ -628,6 +642,35 @@ function viewDone(){
     + '<div class="sheetnote">Ödeme: '+payName()+(S.pay==='cuzdan'?' · kalan '+tl(Math.max(0,S.wallet-total)):'')+'</div>';
 }
 function payName(){ var p=PAYS.filter(function(x){return x.id===S.pay;})[0]; return p?p.name:'Hop Kart'; }
+
+function viewNoDriver(){
+  return '<div class="grab"></div><div class="center">'
+    + '<div style="font-size:44px;margin:4px 0 2px">🚕</div>'
+    + '<div class="big">Şu an sürücü bulunamadı</div>'
+    + '<div class="muted sm" style="line-height:1.6">Çağrın 3 tur boyunca sürücülere iletildi ama kimse kabul etmedi.<br>Biraz sonra yeniden deneyebilirsin.</div>'
+    + '<button class="btn" style="margin-top:16px" data-act="retry">Yeniden çağır</button>'
+    + '<button class="btn ghost" style="margin-top:9px" data-act="cancel">Vazgeç</button>'
+    + '</div>';
+}
+
+var cdTimer=null;
+function startCountdown(ms){
+  stopCountdown();
+  var total = Math.max(1000, ms || 15000);
+  var end = Date.now() + total;
+  function tick(){
+    var left = Math.max(0, end - Date.now());
+    var el = document.getElementById('cd');
+    var bar = document.getElementById('cdbar');
+    if(!el){ stopCountdown(); return; }
+    el.textContent = Math.ceil(left/1000);
+    if(bar) bar.style.width = Math.max(0, (left/total)*100) + '%';
+    if(left <= 0) stopCountdown();
+  }
+  tick();
+  cdTimer = setInterval(tick, 250);
+}
+function stopCountdown(){ if(cdTimer){ clearInterval(cdTimer); cdTimer=null; } }
 
 function viewTrips(){
   var list = S.trips;
@@ -741,6 +784,7 @@ function reqAreaHtml(){
       + '<div class="krow"><span>Güzergâh</span><span>'+r.pickup+' → '+r.dest_label+'</span></div>'
       + '<div class="krow"><span>Mesafe</span><span>'+(r.dist||0).toFixed(1)+' km</span></div>'
       + '<div class="krow"><span>Tahmini kazanç</span><span style="color:var(--lime)">'+tl(r.fare||0)+'</span></div>'
+      + '<div class="krow"><span>Yanıt süresi</span><span>'+(r.expiresIn!=null?Math.max(0,Math.ceil(r.expiresIn/1000)):15)+' sn</span></div>'
       + '<div class="btnrow" style="margin-top:12px"><button class="btn" data-act="daccept">Kabul et</button>'
       + '<button class="btn ghost" data-act="dskip">Geç</button></div></div>';
   }
@@ -822,7 +866,7 @@ function renderTabs(){
 }
 
 function render(){
-  var riding = ['matching','pickup','arrived','trip','done'].indexOf(S.phase)>-1;
+  var riding = ['matching','pickup','arrived','trip','done','nodriver'].indexOf(S.phase)>-1;
   document.body.classList.toggle('riding', riding);
   var el = document.getElementById('sheet');
   var html = '';
@@ -831,6 +875,7 @@ function render(){
     else if(S.phase==='pickup') html = viewPickup();
     else if(S.phase==='arrived') html = viewArrived();
     else if(S.phase==='trip') html = viewTrip();
+    else if(S.phase==='nodriver') html = viewNoDriver();
     else html = viewDone();
   } else if(S.tab!=='home'){
     html = S.tab==='trips'?viewTrips():S.tab==='pay'?viewPay():viewAcc();
@@ -843,6 +888,8 @@ function render(){
   }
   el.innerHTML = html;
   el.scrollTop = 0;
+  if(S.phase==='matching') startCountdown(S.rideExpiresIn || 15000);
+  else stopCountdown();
   if(S.phase==='search'){
     var q = document.getElementById('q');
     if(q) q.focus();
@@ -955,8 +1002,9 @@ function finishTrip(){
 function reset(){
   stopAnim();
   stopRidePoll();
+  stopCountdown();
   S.phase='idle'; S.dest=null; S.driver=null; S.tip=0; S.star=0;
-  S.rideId=null; S.rideCode=null; S.rideStatus=null;
+  S.rideId=null; S.rideCode=null; S.rideStatus=null; S.rideExpiresIn=null;
   clearRoute();
   S.tab='home';
   render();
@@ -978,6 +1026,7 @@ document.addEventListener('click', function(e){
   else if(act==='veh'){ S.vehicle=id; render(); }
   else if(act==='pay'){ S.pay = S.pay==='kart'?'nakit':S.pay==='nakit'?'cuzdan':'kart'; render(); }
   else if(act==='order'){ orderRide(); }
+  else if(act==='retry'){ orderRide(); }
   else if(act==='cancel'){
     if(S.rideId){ api('/ride/cancel',{method:'POST', body:{id:S.rideId}}).catch(function(){}); }
     toast('Yolculuk iptal edildi'); reset();
