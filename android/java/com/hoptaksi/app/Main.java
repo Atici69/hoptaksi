@@ -6,12 +6,15 @@ import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.animation.AlphaAnimation;
 import android.view.animation.Animation;
+import android.view.animation.AnimationSet;
+import android.view.animation.DecelerateInterpolator;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -27,11 +30,14 @@ public class Main extends Activity {
 
     private static final String HOME = "https://hop-yozlcr.freebuff.site/";
     private static final int BG = Color.rgb(11, 15, 20);
-    private static final int LIME = Color.rgb(200, 255, 61);
     private static final int MUTED = Color.rgb(139, 153, 168);
-    private static final int SPLASH_MAX_MS = 12000;
+    private static final int LIME = Color.rgb(200, 255, 61);
 
-    /* Harita karoları yüklenince JS tarafı window.HopTaksi.mapReady() çağırır. */
+    /* Açılış ekranı en az bu kadar görünür (harita daha erken hazır olsa bile). */
+    private static final int SPLASH_MIN_MS = 2200;
+    /* Harita hiç yüklenmezse bu süre sonunda yine kapanır. */
+    private static final int SPLASH_MAX_MS = 9000;
+
     private static final String MAP_POLL_JS =
             "(function(){var n=0;var t=setInterval(function(){n++;"
           + "var c=document.querySelectorAll('.leaflet-tile-loaded').length;"
@@ -45,9 +51,10 @@ public class Main extends Activity {
     private View splash;
     private TextView offline;
     private boolean splashGone = false;
+    private long splashStart = 0;
     private final Handler ui = new Handler();
 
-    private final Runnable splashFallback = new Runnable() {
+    private final Runnable fadeOut = new Runnable() {
         public void run() { hideSplash(); }
     };
 
@@ -55,7 +62,12 @@ public class Main extends Activity {
         @JavascriptInterface
         public void mapReady() {
             runOnUiThread(new Runnable() {
-                public void run() { hideSplash(); }
+                public void run() {
+                    long elapsed = SystemClock.uptimeMillis() - splashStart;
+                    long wait = Math.max(0, SPLASH_MIN_MS - elapsed);
+                    ui.removeCallbacks(fadeOut);
+                    ui.postDelayed(fadeOut, wait);
+                }
             });
         }
     }
@@ -102,8 +114,6 @@ public class Main extends Activity {
             public void onPageFinished(WebView view, String url) {
                 if (offline != null) offline.setVisibility(View.GONE);
                 view.evaluateJavascript(MAP_POLL_JS, null);
-                ui.removeCallbacks(splashFallback);
-                ui.postDelayed(splashFallback, SPLASH_MAX_MS);
             }
 
             @Override
@@ -132,6 +142,8 @@ public class Main extends Activity {
         });
 
         splash = buildSplash();
+        splashStart = SystemClock.uptimeMillis();
+        ui.postDelayed(fadeOut, SPLASH_MAX_MS);
 
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         root.addView(offline, new FrameLayout.LayoutParams(-1, -1));
@@ -139,7 +151,7 @@ public class Main extends Activity {
         setContentView(root);
     }
 
-    /** Koyu zemin üzerinde HopTaksi ikonu ve adı. */
+    /** Ekranın ortasında HopTaksi logosu + "harita yükleniyor" notu. */
     private View buildSplash() {
         FrameLayout holder = new FrameLayout(this);
         holder.setBackgroundColor(BG);
@@ -149,41 +161,48 @@ public class Main extends Activity {
         col.setGravity(Gravity.CENTER_HORIZONTAL);
 
         float d = getResources().getDisplayMetrics().density;
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int logoW = (int) (screenW * 0.80f);
 
         ImageView logo = new ImageView(this);
-        logo.setImageResource(R.mipmap.ic_launcher);
-        int size = (int) (116 * d);
-        col.addView(logo, new LinearLayout.LayoutParams(size, size));
-
-        TextView name = new TextView(this);
-        name.setText("HopTaksi");
-        name.setTextColor(LIME);
-        name.setTextSize(26f);
-        name.setTypeface(Typeface.DEFAULT_BOLD);
-        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-2, -2);
-        nlp.topMargin = (int) (18 * d);
-        col.addView(name, nlp);
+        logo.setImageResource(R.drawable.splash_logo);
+        logo.setAdjustViewBounds(true);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        col.addView(logo, new LinearLayout.LayoutParams(logoW,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
 
         TextView sub = new TextView(this);
         sub.setText("harita yükleniyor…");
         sub.setTextColor(MUTED);
-        sub.setTextSize(12.5f);
+        sub.setTextSize(13f);
+        sub.setTypeface(Typeface.DEFAULT_BOLD);
+        sub.setLetterSpacing(0.06f);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
-        slp.topMargin = (int) (8 * d);
+        slp.topMargin = (int) (34 * d);
         col.addView(sub, slp);
 
-        FrameLayout.LayoutParams lp =
-                new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER);
         holder.addView(col, lp);
+
+        AnimationSet in = new AnimationSet(true);
+        AlphaAnimation alpha = new AlphaAnimation(0f, 1f);
+        alpha.setDuration(600);
+        in.addAnimation(alpha);
+        in.setInterpolator(new DecelerateInterpolator());
+        col.startAnimation(in);
+
         return holder;
     }
 
     private void hideSplash() {
         if (splashGone || splash == null) return;
         splashGone = true;
-        ui.removeCallbacks(splashFallback);
+        ui.removeCallbacks(fadeOut);
         AlphaAnimation fade = new AlphaAnimation(1f, 0f);
-        fade.setDuration(280);
+        fade.setDuration(380);
         fade.setAnimationListener(new Animation.AnimationListener() {
             public void onAnimationStart(Animation a) { }
             public void onAnimationRepeat(Animation a) { }
@@ -209,7 +228,7 @@ public class Main extends Activity {
 
     @Override
     protected void onDestroy() {
-        ui.removeCallbacks(splashFallback);
+        ui.removeCallbacks(fadeOut);
         if (web != null) web.destroy();
         super.onDestroy();
     }
