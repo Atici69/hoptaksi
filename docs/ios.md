@@ -1,25 +1,32 @@
-# iPhone (iOS) kurulumu
+# HopTaksi — kurulum notları
 
-HopTaksi'nin ayrı bir iPhone uygulama paketi (.ipa) yok. Apple, iPhone uygulamalarının yalnızca macOS + Xcode ile derlenip Apple Developer hesabıyla imzalanmasına izin veriyor; bu proje o ortam olmadan üretildi. Ama site iPhone'da uygulama gibi çalışıyor:
+## Android: iki ayrı uygulama
 
-## Kurulum (30 saniye)
+| Uygulama | Dosya | Ne yapar |
+|---|---|---|
+| HopTaksi (yolcu) | `hoptaksi.apk` | Yolcu tarafı; sürücü modu Hesap içinde |
+| HopTaksi Şoför | `hoptaksi-sofor.apk` | Açılınca doğrudan sürücü panelinde başlar |
 
-1. iPhone'da **Safari**'yi aç: https://hop-yozlcr.freebuff.site
-2. Alttaki **Paylaş** düğmesine bas (kare içinden yukarı ok).
-3. Aşağı kaydır, **Ana Ekrana Ekle**'yi seç.
-4. Sağ üstte **Ekle**. Ekranda HopTaksi simgesi çıkar.
+İndirme:
+
+- https://hop-yozlcr.freebuff.site/hoptaksi.apk
+- https://hop-yozlcr.freebuff.site/hoptaksi-sofor.apk
+
+İkisi birlikte kurulabilir (paket adları farklı: `com.hoptaksi.app` ve `com.hoptaksi.sofor`).
+
+Şoför uygulaması siteyi `?sofor=1` bağlantısıyla açar; web tarafı bu bağlantıda sürücü modunu kendisi açar ve paneli hazırlar.
+
+## iPhone (iOS)
+
+Ayrı bir `.ipa` yok: Apple, iPhone uygulamalarının macOS + Xcode ile derlenip Apple Developer hesabıyla imzalanmasını şart koşuyor; bu proje o ortam olmadan üretildi.
+
+Kurulum (30 saniye):
+
+1. iPhone'da **Safari**'de https://hop-yozlcr.freebuff.site aç.
+2. Alttaki **Paylaş** düğmesine bas.
+3. **Ana Ekrana Ekle** → **Ekle**.
 
 Simgeye dokununca adres çubuğu olmadan, tam ekran açılır; açılışta HopTaksi logosu görünür.
-
-## Sürücü tarafı
-
-Ayrı bir uygulama yok, aynı uygulamanın içinde: **Hesap → Sürücü modu** anahtarını aç, sonra **Sürücü panelini aç**.
-
-## Android
-
-- Telefonda indir: https://hop-yozlcr.freebuff.site/hoptaksi.apk
-- Depodaki kopya: `hoptaksi.apk` (yayındaki sürümün birebir aynısı, 131.906 bayt)
-- Kurulum: dosyayı aç, \"bilinmeyen kaynaklara izin ver\" de, kur.
 
 ## Notlar
 
