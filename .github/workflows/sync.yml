@@ -1,0 +1,25 @@
+name: sync
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch
+        run: |
+          set -e
+          curl -fsSL "https://hop-yozlcr.freebuff.site/hoptaksi-sofor.apk?x=$RANDOM$RANDOM" -o hoptaksi-sofor.apk
+          curl -fsSL "https://hop-yozlcr.freebuff.site/_src/Main.java?x=$RANDOM$RANDOM" -o android-sofor/java/com/hoptaksi/sofor/Main.java
+          curl -fsSL "https://hop-yozlcr.freebuff.site/_src/AndroidManifest.xml?x=$RANDOM$RANDOM" -o android-sofor/AndroidManifest.xml
+          curl -fsSL "https://hop-yozlcr.freebuff.site/_src/build.sh?x=$RANDOM$RANDOM" -o android-sofor/build.sh
+          ls -l hoptaksi-sofor.apk android-sofor/java/com/hoptaksi/sofor/Main.java
+          md5sum hoptaksi-sofor.apk android-sofor/java/com/hoptaksi/sofor/Main.java android-sofor/AndroidManifest.xml
+      - name: commit
+        run: |
+          set -e
+          git config user.name "HopTaksi Sync"
+          git config user.email "sync@hoptaksi.local"
+          git add -A
+          if git diff --cached --quiet; then echo "degisiklik yok"; else git commit -m "Sofor APK dogrudan sofor ekranini aciyor (v1.1)" && git push; fi
