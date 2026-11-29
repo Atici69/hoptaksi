@@ -6,6 +6,10 @@ const JSON_HEADERS = {
 
 const ACTIVE = ['searching', 'accepted', 'arriving', 'arrived', 'riding'];
 
+// Çağrının bir sürücü tarafından kabul edilmesi için tanınan süre ve tur sayısı
+const ACCEPT_WINDOW_MS = 15000;
+const MAX_ROUNDS = 3;
+
 function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: JSON_HEADERS });
 }
@@ -47,6 +51,11 @@ async function ensure(env) {
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_code ON rides(code)').run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_status ON rides(status)').run();
+  try {
+    await env.DB.prepare('ALTER TABLE rides ADD COLUMN rounds INTEGER DEFAULT 0').run();
+  } catch (e) {
+    /* kolon zaten varsa yoksay */
+  }
   schemaReady = true;
 }
 
@@ -65,8 +74,12 @@ function publicRide(r, forDriver) {
     tip: r.tip,
     stars: r.stars,
     verify: r.verify || null,
+    rounds: r.rounds || 0,
     created: r.created,
-    updated: r.updated
+    updated: r.updated,
+    expiresIn: r.status === 'searching'
+      ? Math.max(0, ACCEPT_WINDOW_MS - (Date.now() - r.updated))
+      : null
   };
   if (forDriver) {
     base.client = r.client;
@@ -146,14 +159,38 @@ async function api(request, env, url) {
     const id = str(url.searchParams.get('id'), 60);
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
-    return json({ ok: true, ride: publicRide(row, false) });
+
+    let rebroadcast = false;
+    if (row.status === 'searching') {
+      const now = Date.now();
+      if (now - row.updated >= ACCEPT_WINDOW_MS) {
+        const rounds = (row.rounds || 0) + 1;
+        if (rounds < MAX_ROUNDS) {
+          // süre doldu: çağrıyı yeni bir tura taşı (başka sürücülere yeniden düşer)
+          await env.DB.prepare('UPDATE rides SET updated = ?, rounds = ? WHERE id = ?')
+            .bind(now, rounds, row.id).run();
+          row.updated = now;
+          row.rounds = rounds;
+          rebroadcast = true;
+        } else {
+          // turlar bitti: sürücü bulunamadı
+          await env.DB.prepare(`UPDATE rides SET status = 'expired', updated = ? WHERE id = ?`)
+            .bind(now, row.id).run();
+          row.status = 'expired';
+        }
+      }
+    }
+
+    const out = publicRide(row, false);
+    out.rebroadcast = rebroadcast;
+    return json({ ok: true, ride: out });
   }
 
   // --- şoför: açık çağrılar ---
   if (path === '/api/driver/feed' && method === 'GET') {
     const rows = await env.DB.prepare(
-      `SELECT * FROM rides WHERE status = 'searching' ORDER BY created DESC LIMIT 10`
-    ).all();
+      `SELECT * FROM rides WHERE status = 'searching' AND updated > ? ORDER BY created DESC LIMIT 10`
+    ).bind(Date.now() - ACCEPT_WINDOW_MS).all();
     return json({ ok: true, rides: (rows.results || []).map(r => publicRide(r, true)) });
   }
 
@@ -173,6 +210,9 @@ async function api(request, env, url) {
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
     if (row.status !== 'searching') return json({ ok: false, error: 'Bu çağrı artık müsait değil' }, 409);
+    if (Date.now() - row.updated > ACCEPT_WINDOW_MS) {
+      return json({ ok: false, error: 'Çağrının süresi doldu, başka sürücüye yönlendirildi' }, 409);
+    }
 
     const verify = String(Math.floor(1000 + Math.random() * 9000));
     await env.DB.prepare(
