@@ -1,0 +1,233 @@
+package com.hoptaksi.sofor;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.Window;
+import android.view.animation.AlphaAnimation;
+import android.view.animation.Animation;
+import android.view.animation.AnimationSet;
+import android.view.animation.DecelerateInterpolator;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+public class Main extends Activity {
+
+    private static final String HOME = "https://hop-yozlcr.freebuff.site/?sofor=1";
+    private static final int BG = Color.rgb(11, 15, 20);
+    private static final int MUTED = Color.rgb(139, 153, 168);
+    private static final int LIME = Color.rgb(200, 255, 61);
+
+    private static final int SPLASH_MIN_MS = 2200;
+    private static final int SPLASH_MAX_MS = 9000;
+
+    private static final String MAP_POLL_JS =
+            "(function(){var n=0;var t=setInterval(function(){n++;"
+          + "var c=document.querySelectorAll('.leaflet-tile-loaded').length;"
+          + "var has=!!document.querySelector('.leaflet-container');"
+          + "if(has && (c>=6 || n>48)){clearInterval(t);"
+          + "try{window.HopTaksi.mapReady();}catch(e){}}"
+          + "},250);})();";
+
+    private WebView web;
+    private FrameLayout root;
+    private View splash;
+    private TextView offline;
+    private boolean splashGone = false;
+    private long splashStart = 0;
+    private final Handler ui = new Handler();
+
+    private final Runnable fadeOut = new Runnable() {
+        public void run() { hideSplash(); }
+    };
+
+    private class Bridge {
+        @JavascriptInterface
+        public void mapReady() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    long elapsed = SystemClock.uptimeMillis() - splashStart;
+                    long wait = Math.max(0, SPLASH_MIN_MS - elapsed);
+                    ui.removeCallbacks(fadeOut);
+                    ui.postDelayed(fadeOut, wait);
+                }
+            });
+        }
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        Window w = getWindow();
+        w.setStatusBarColor(BG);
+        w.setNavigationBarColor(BG);
+
+        root = new FrameLayout(this);
+        root.setBackgroundColor(BG);
+
+        web = new WebView(this);
+        web.setBackgroundColor(BG);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setUseWideViewPort(true);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if (Build.VERSION.SDK_INT >= 26) {
+            s.setSafeBrowsingEnabled(true);
+        }
+        s.setUserAgentString(s.getUserAgentString() + " HopTaksiSofor/1.0");
+
+        web.addJavascriptInterface(new Bridge(), "HopTaksi");
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                String u = request.getUrl().toString();
+                return !(u.startsWith("https://hop-yozlcr.freebuff.site")
+                        || u.startsWith("https://tile.openstreetmap.org")
+                        || u.startsWith("https://unpkg.com"));
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (offline != null) offline.setVisibility(View.GONE);
+                view.evaluateJavascript(MAP_POLL_JS, null);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    hideSplash();
+                    showOffline();
+                }
+            }
+        });
+
+        web.loadUrl(HOME);
+
+        offline = new TextView(this);
+        offline.setText("Bağlantı kurulamadı.\n\nİnternetini kontrol edip\nuygulamayı yeniden aç.");
+        offline.setTextColor(LIME);
+        offline.setTextSize(16f);
+        offline.setGravity(Gravity.CENTER);
+        offline.setBackgroundColor(BG);
+        offline.setVisibility(View.GONE);
+        offline.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                offline.setVisibility(View.GONE);
+                web.loadUrl(HOME);
+            }
+        });
+
+        splash = buildSplash();
+        splashStart = SystemClock.uptimeMillis();
+        ui.postDelayed(fadeOut, SPLASH_MAX_MS);
+
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(offline, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(splash, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
+    }
+
+    /** Ekranın ortasında HopTaksi logosu + "şoför paneline bağlanılıyor" notu. */
+    private View buildSplash() {
+        FrameLayout holder = new FrameLayout(this);
+        holder.setBackgroundColor(BG);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        float d = getResources().getDisplayMetrics().density;
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int logoW = (int) (screenW * 0.80f);
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.splash_logo);
+        logo.setAdjustViewBounds(true);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        col.addView(logo, new LinearLayout.LayoutParams(logoW,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        TextView sub = new TextView(this);
+        sub.setText("şoför paneline bağlanılıyor…");
+        sub.setTextColor(MUTED);
+        sub.setTextSize(13f);
+        sub.setTypeface(Typeface.DEFAULT_BOLD);
+        sub.setLetterSpacing(0.06f);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
+        slp.topMargin = (int) (34 * d);
+        col.addView(sub, slp);
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER);
+        holder.addView(col, lp);
+
+        AnimationSet in = new AnimationSet(true);
+        AlphaAnimation alpha = new AlphaAnimation(0f, 1f);
+        alpha.setDuration(600);
+        in.addAnimation(alpha);
+        in.setInterpolator(new DecelerateInterpolator());
+        col.startAnimation(in);
+
+        return holder;
+    }
+
+    private void hideSplash() {
+        if (splashGone || splash == null) return;
+        splashGone = true;
+        ui.removeCallbacks(fadeOut);
+        AlphaAnimation fade = new AlphaAnimation(1f, 0f);
+        fade.setDuration(380);
+        fade.setAnimationListener(new Animation.AnimationListener() {
+            public void onAnimationStart(Animation a) { }
+            public void onAnimationRepeat(Animation a) { }
+            public void onAnimationEnd(Animation a) {
+                splash.setVisibility(View.GONE);
+            }
+        });
+        splash.startAnimation(fade);
+    }
+
+    private void showOffline() {
+        if (offline != null) offline.setVisibility(View.VISIBLE);
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_BACK && web != null && web.canGoBack()) {
+            web.goBack();
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    protected void onDestroy() {
+        ui.removeCallbacks(fadeOut);
+        if (web != null) web.destroy();
+        super.onDestroy();
+    }
+}
