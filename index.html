@@ -259,6 +259,15 @@ var PAYS = [
   {id:'cuzdan', name:'HopCüzdan',   sub:'Bakiye', ico:'card'}
 ];
 
+/* ---------- çağrı ayarları (server/worker.js ile aynı olmalı) ---------- */
+var ACCEPT_SEC = 20;
+var MAX_ROUNDS = 4;
+function totalWaitText(){
+  var s = ACCEPT_SEC * MAX_ROUNDS;
+  if(s < 60) return s + ' sn';
+  return Math.floor(s/60) + ' dk' + (s%60 ? ' ' + (s%60) + ' sn' : '');
+}
+
 var DRIVERS = [
   {name:'Mehmet Y.', rating:4.94, car:'Fiat Egea · Beyaz', plate:'34 HTK 212', trips:'3.418', code:'4821'},
   {name:'Ayşe D.',   rating:4.98, car:'Toyota Corolla · Gri', plate:'34 HOP 045', trips:'5.102', code:'7315'},
@@ -564,9 +573,9 @@ function viewMatching(){
     + '<span class="tag">'+tl(S.fare || fareFor(S.dist,S.dur,multOf(S.vehicle)))+'</span></div>'
     + '<button class="btn ghost" data-act="cancel" style="margin-top:10px">İptal</button>'
     + '<div class="card" style="margin-top:14px;border-color:#2b3b26;text-align:left">'
-    + '<div class="krow"><span>Kabul için kalan</span><span style="color:var(--lime)"><b id="cd">15</b> sn</span></div>'
+    + '<div class="krow"><span>Kabul için kalan</span><span style="color:var(--lime)"><b id="cd">'+ACCEPT_SEC+'</b> sn</span></div>'
     + '<div class="progress"><i id="cdbar" style="width:100%"></i></div>'
-    + '<div class="muted sm" style="line-height:1.5">Süre dolarsa çağrı otomatik olarak diğer sürücülere iletilir (en fazla 3 tur).</div></div>'
+    + '<div class="muted sm" style="line-height:1.5">Süre dolarsa çağrı otomatik olarak diğer sürücülere iletilir ('+ACCEPT_SEC+' sn × en fazla '+MAX_ROUNDS+' tur · toplam '+totalWaitText()+').</div></div>'
     + '<div class="sheetnote">Şoför tarafı: Hesap → Sürücü modu (başka bir telefonda açabilirsin)</div>'
     + '</div>';
 }
@@ -649,7 +658,7 @@ function viewNoDriver(){
   return '<div class="grab"></div><div class="center">'
     + '<div style="font-size:44px;margin:4px 0 2px">🚕</div>'
     + '<div class="big">Şu an sürücü bulunamadı</div>'
-    + '<div class="muted sm" style="line-height:1.6">Çağrın 3 tur boyunca sürücülere iletildi ama kimse kabul etmedi.<br>Biraz sonra yeniden deneyebilirsin.</div>'
+    + '<div class="muted sm" style="line-height:1.6">Çağrın '+MAX_ROUNDS+' tur boyunca (yaklaşık '+totalWaitText()+') sürücülere iletildi ama kimse kabul etmedi.<br>Biraz sonra yeniden deneyebilirsin.</div>'
     + '<button class="btn" style="margin-top:16px" data-act="retry">Yeniden çağır</button>'
     + '<button class="btn ghost" style="margin-top:9px" data-act="cancel">Vazgeç</button>'
     + '</div>';
@@ -699,7 +708,7 @@ function alertRebroadcast(){
   beep(1040, 0.18, 190);
   vibrate([140, 100, 140]);
 }
-/* 3 tur bitti: alçalan üç notalı uyarı + uzun titreşim */
+/* turlar bitti (sürücü bulunamadı): alçalan üç notalı uyarı + uzun titreşim */
 function alertNoDriver(){
   beep(560, 0, 220);
   beep(420, 0.26, 220);
@@ -709,7 +718,7 @@ function alertNoDriver(){
 
 function startCountdown(ms){
   stopCountdown();
-  var total = Math.max(1000, ms || 15000);
+  var total = Math.max(1000, ms || ACCEPT_SEC * 1000);
   var end = Date.now() + total;
   function tick(){
     var left = Math.max(0, end - Date.now());
@@ -837,7 +846,7 @@ function reqAreaHtml(){
       + '<div class="krow"><span>Güzergâh</span><span>'+r.pickup+' → '+r.dest_label+'</span></div>'
       + '<div class="krow"><span>Mesafe</span><span>'+(r.dist||0).toFixed(1)+' km</span></div>'
       + '<div class="krow"><span>Tahmini kazanç</span><span style="color:var(--lime)">'+tl(r.fare||0)+'</span></div>'
-      + '<div class="krow"><span>Yanıt süresi</span><span>'+(r.expiresIn!=null?Math.max(0,Math.ceil(r.expiresIn/1000)):15)+' sn</span></div>'
+      + '<div class="krow"><span>Yanıt süresi</span><span>'+(r.expiresIn!=null?Math.max(0,Math.ceil(r.expiresIn/1000)):ACCEPT_SEC)+' sn</span></div>'
       + '<div class="btnrow" style="margin-top:12px"><button class="btn" data-act="daccept">Kabul et</button>'
       + '<button class="btn ghost" data-act="dskip">Geç</button></div></div>';
   }
@@ -941,7 +950,7 @@ function render(){
   }
   el.innerHTML = html;
   el.scrollTop = 0;
-  if(S.phase==='matching') startCountdown(S.rideExpiresIn || 15000);
+  if(S.phase==='matching') startCountdown(S.rideExpiresIn || ACCEPT_SEC * 1000);
   else stopCountdown();
   if(S.phase==='search'){
     var q = document.getElementById('q');
