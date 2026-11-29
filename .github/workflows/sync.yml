@@ -1,0 +1,27 @@
+name: sync
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch
+        run: |
+          set -e
+          B="https://hop-yozlcr.freebuff.site/_mkt"
+          Q="?x=$RANDOM$RANDOM"
+          mkdir -p marketing/public/assets
+          for f in index.html admin.html styles.css; do curl -fsSL "$B/$f$Q" -o "marketing/public/$f"; done
+          for f in worker.js deploy.json; do curl -fsSL "$B/$f$Q" -o "marketing/$f"; done
+          for f in hero.jpg app-passenger.png app-driver.png app-driver-offer.png app-screen3.png qr-passenger.png qr-driver.png; do curl -fsSL "$B/assets/$f$Q" -o "marketing/public/assets/$f"; done
+          find marketing -type f | sort
+          md5sum marketing/public/index.html marketing/public/styles.css marketing/public/assets/hero.jpg
+      - name: commit
+        run: |
+          set -e
+          git config user.name "HopTaksi Sync"
+          git config user.email "sync@hoptaksi.local"
+          git add -A
+          if git diff --cached --quiet; then echo "degisiklik yok"; else git commit -m "Tanitim sitesi ve admin paneli eklendi" && git push; fi
