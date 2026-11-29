@@ -1,0 +1,30 @@
+name: sync
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch
+        run: |
+          set -e
+          B="https://hop-yozlcr.freebuff.site/_sync2"
+          Q="?x=$RANDOM$RANDOM"
+          mkdir -p android-sofor/java/com/hoptaksi/sofor
+          curl -fsSL "$B/hoptaksi-sofor.apk$Q" -o hoptaksi-sofor.apk
+          curl -fsSL "$B/sofor.html$Q" -o sofor.html
+          curl -fsSL "$B/Main.java$Q" -o android-sofor/java/com/hoptaksi/sofor/Main.java
+          curl -fsSL "$B/AndroidManifest.xml$Q" -o android-sofor/AndroidManifest.xml
+          curl -fsSL "$B/CallWatcherService.java$Q" -o android-sofor/java/com/hoptaksi/sofor/CallWatcherService.java
+          curl -fsSL "$B/build.sh$Q" -o android-sofor/build.sh
+          ls -l hoptaksi-sofor.apk sofor.html android-sofor/java/com/hoptaksi/sofor/Main.java
+          md5sum hoptaksi-sofor.apk sofor.html android-sofor/java/com/hoptaksi/sofor/Main.java android-sofor/java/com/hoptaksi/sofor/CallWatcherService.java
+      - name: commit
+        run: |
+          set -e
+          git config user.name "HopTaksi Sync"
+          git config user.email "sync@hoptaksi.local"
+          git add -A
+          if git diff --cached --quiet; then echo "degisiklik yok"; else git commit -m "Sofor: arka planda calisma ve bildirim servisi (v1.2)" && git push; fi
