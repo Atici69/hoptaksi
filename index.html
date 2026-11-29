@@ -1223,7 +1223,10 @@ document.addEventListener('input', function(e){
 initMap();
 renderTabs();
 render();
-loadSettings().then(function(){ render(); });
+/* şoför uygulaması: ?sofor=1 ile açılırsa sürücü paneli hazır gelir */
+var SOFOR_LINK = /[?&]sofor(=1)?(&|$)/.test(location.search) || location.hash === '#sofor';
+if(SOFOR_LINK){ S.driverMode = true; store.set('driverMode', true); }
+loadSettings().then(function(){ render(); if(SOFOR_LINK) openDriverPanel(); });
 
 /* logo ekranı yerine ilk kare: haritayı rahatlat */
 setTimeout(function(){ if(map) map.invalidateSize(); }, 500);
