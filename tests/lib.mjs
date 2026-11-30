@@ -1,0 +1,29 @@
+export const B = process.env.B || 'http://127.0.0.1:3911';
+export async function call(method, path, body, headers = {}) {
+  const t0 = performance.now();
+  const r = await fetch(B + path, { method, headers: { 'content-type': 'application/json', ...headers }, body: body ? JSON.stringify(body) : undefined });
+  const ms = performance.now() - t0;
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  return { status: r.status, ms, ...j };
+}
+export const get = (p, h) => call('GET', p, null, h);
+export const post = (p, b, h) => call('POST', p, b, h);
+let fails = 0, passes = 0; export const results = [];
+export function check(name, cond, info = '') {
+  if (cond) passes++; else fails++;
+  results.push({ name, ok: !!cond, info });
+  console.log((cond ? '  ✓ ' : '  ✗ ') + name + (cond ? '' : '  → ' + info));
+}
+export function summary() { console.log(`\n${passes} geçti, ${fails} kaldı`); return fails; }
+export async function admin() { const r = await post('/api/admin/login', { password: 'testpass123' }); return { 'x-admin-token': r.token }; }
+export async function mkDriver(A, n, withVehicle = true) {
+  const email = `surucu${n}@test.com`;
+  const d = await post('/api/admin/drivers', { name: 'Sürücü ' + n, email, phone: '0532000' + String(n).padStart(4, '0'), password: 'sifre1234' }, A);
+  if (withVehicle) await post('/api/admin/vehicle', { driver_id: d.id, plate: `34 T ${100 + n}`, brand: 'Fiat', model: 'Egea', class: 'standart' }, A);
+  const l = await post('/api/driver/login', { email, password: 'sifre1234' });
+  return { id: d.id, H: { 'x-driver-token': l.token } };
+}
+export function ride(i = 0) {
+  return { pickup: 'Taksim ' + i, dest_label: 'Kadıköy', vehicle: 'standart', fare: 409, dist: 6.4, dur: 17, client: 'Test Yolcu ' + i,
+    client_phone: '0555' + String(1000000 + i).slice(-7), pickup_lat: 41.037, pickup_lon: 28.985, dest_lat: 40.99, dest_lon: 29.02 };
+}

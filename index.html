@@ -41,9 +41,9 @@ svg{width:20px;height:20px;fill:currentColor;flex:none}
 
 #sheet{position:absolute;left:0;right:0;bottom:70px;z-index:600;background:var(--surf);
   border-radius:26px 26px 0 0;padding:8px 18px calc(16px + env(safe-area-inset-bottom));
-  max-height:76vh;overflow-y:auto;box-shadow:0 -14px 44px rgba(0,0,0,.55);
+  max-height:60vh;overflow-y:auto;box-shadow:0 -14px 44px rgba(0,0,0,.55);
   animation:up .26s ease;border-top:1px solid #202a35}
-body.riding #sheet{bottom:0;max-height:88vh}
+body.riding #sheet{bottom:0;max-height:62vh}
 @keyframes up{from{transform:translateY(22px);opacity:.5}to{transform:none;opacity:1}}
 .grab{width:40px;height:4px;border-radius:4px;background:#33414f;margin:6px auto 14px}
 
@@ -264,9 +264,10 @@ var PLACES = [
 ];
 
 var VEHICLES = [
-  {id:'standart', name:'HeroTaksi', desc:'4 kişilik · ekonomik', mult:1.00, eta:'2 dk', ico:'🚕'},
-  {id:'konfor',   name:'HeroKonfor', desc:'4 kişilik · geniş araç', mult:1.35, eta:'4 dk', ico:'🚙'},
-  {id:'xl',       name:'HeroXL',    desc:'6 kişilik · bagajlı', mult:1.60, eta:'6 dk', ico:'🚐'}
+  {id:'standart', name:'Sarı taksi',    desc:'4 kişilik · standart', mult:1.00, eta:'', ico:'🚕'},
+  {id:'konfor',   name:'Turkuaz taksi', desc:'4 kişilik · geniş araç', mult:1.15, eta:'', ico:'🚙'},
+  {id:'xl',       name:'8+1 taksi',     desc:'8 kişilik · bagajlı', mult:1.30, eta:'', ico:'🚐'},
+  {id:'luks',     name:'Lüks taksi',    desc:'4 kişilik · siyah taksi', mult:1.70, eta:'', ico:'🚘'}
 ];
 
 var PAYS = [
@@ -575,13 +576,7 @@ function viewIdle(){
     h += '</div>';
   }
 
-  h += '<div class="section-title">Yakındaki popüler noktalar</div><div class="list">';
-  ['nisantasi','ortakoy','uskudar'].forEach(function(id){
-    var p = PLACES.filter(function(x){return x.id===id;})[0];
-    if(p) h += placeRow(p);
-  });
-  h += '</div>'
-   + '<div class="sheetnote">Çağrın yakındaki HeroTaksi sürücülerine iletilir · ücret yolculuk sonunda taksimetreye göre ödenir</div>';
+  h += '<div class="sheetnote">Çağrın yakındaki HeroTaksi sürücülerine iletilir · ücret yolculuk sonunda taksimetreye göre ödenir</div>';
   return h;
 }
 
@@ -598,6 +593,7 @@ function resultsHtml(q){
   var list = PLACES.filter(function(p){
     return !q || p.name.toLowerCase().indexOf(q)>-1 || p.addr.toLowerCase().indexOf(q)>-1;
   });
+  if(!q) list = [];  /* boşken liste gösterme, harita görünsün */
   var saved = list.filter(function(p){return p.tag==='Kayıtlı';});
   var rest  = list.filter(function(p){return p.tag!=='Kayıtlı';});
   var h='';
@@ -606,7 +602,7 @@ function resultsHtml(q){
   if(q && ph.length){ h += '<div class="section-title">Adresler</div><div class="list">'; ph.forEach(function(p){h+=placeRow(p);}); h+='</div>'; }
   if(saved.length){ h += '<div class="section-title">Kayıtlı yerler</div><div class="list">'; saved.forEach(function(p){h+=placeRow(p);}); h+='</div>'; }
   if(rest.length){ h += '<div class="section-title">'+(q?'Sonuçlar':'Popüler noktalar')+'</div><div class="list">'; rest.forEach(function(p){h+=placeRow(p);}); h+='</div>'; }
-  if(!list.length && !(q && ph.length)) h += '<div class="center muted" style="padding:26px 0">'+(q.length<3?'Aramak için en az 3 harf yaz.':'Aranıyor…')+'</div>';
+  if(!list.length && !(q && ph.length)) h += '<div class="center muted" style="padding:18px 0">'+(q.length<3?'Adres, semt ya da mekân adı yaz (en az 3 harf).':'Aranıyor…')+'</div>';
   return h;
 }
 
@@ -633,7 +629,7 @@ function viewConfirm(){
     var f = fareFor(S.dist,S.dur,v.id);
     h += '<button class="veh '+(S.vehicle===v.id?'on':'')+'" data-act="veh" data-id="'+v.id+'">'
       + '<span class="vi">'+v.ico+'</span>'
-      + '<span class="vm"><b>'+v.name+'</b><small>'+v.desc+' · '+v.eta+' uzakta</small></span>'
+      + '<span class="vm"><b>'+v.name+'</b><small>'+v.desc+'</small></span>'
       + '<span class="vp">'+tl(f)+'<small>'+(S.pay==='nakit'?'nakit':S.pay==='cuzdan'?'cüzdan':'kart')+'</small></span>'
       + '</button>';
   });

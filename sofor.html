@@ -253,7 +253,7 @@ function doLogin(){
       el('gatePw').value = '';
       gate(false);
       loadMe().then(function(){ toast('Giriş yapıldı · ' + ME.name); });
-      if(S.online) startPoll();
+      if(S.online){ startPoll(); startGeo(); }
       render();
     } else {
       el('gateErr').textContent = (r && r.error) || 'Giriş yapılamadı';
@@ -371,7 +371,9 @@ function tick(){
   if(S.summary){ refreshSummary(); return; }
   if(S.ride && S.ride.id) return syncRide();
   api('/driver/feed').then(function(r){
+    if(r && r.__status === 401){ needLogin(); return; }
     if(!r || !r.ok) return;
+    if(S.located !== r.located || S.noVehicle !== (r.note === 'arac-yok')){ S.located = r.located; S.noVehicle = r.note === 'arac-yok'; if(!S.ride) render(); }
     var rides = r.rides || [];
     if(!rides.length) return;
     if(S.ride) return;
@@ -646,7 +648,10 @@ function viewReq(){
   return mapHtml(null, null, 'Konumun')
     + '<div class="wait"><div class="pulse"><b>hero</b></div>'
     + '<div class="h1" style="margin-bottom:4px">Yeni çağrı bekleniyor</div>'
-    + '<div class="muted sm">' + (S.sound ? 'Çevrimiçisin · çağrı gelince telefon çalar' : 'Çevrimiçisin · ses kapalı, çağrı titreşimle gelir') + '</div></div>'
+    + '<div class="muted sm">' + (S.sound ? 'Çevrimiçisin · çağrı gelince telefon çalar' : 'Çevrimiçisin · ses kapalı, çağrı titreşimle gelir') + '</div>'
+    + (S.noVehicle ? '<div class="muted sm" style="color:var(--danger);margin-top:8px">Hesabına araç tanımlı değil; çağrı gelmez. Yöneticinden aracını eklemesini iste.</div>'
+       : S.located === false ? '<div class="muted sm" style="color:var(--warn,#FFC24B);margin-top:8px">Konumun alınamıyor. Konum iznini aç; yakınındaki çağrılar önce sana gelsin.</div>' : '')
+    + '</div>'
     + '<div class="card"><div class="krow"><span>Bugün</span><span class="v">' + S.stats.todayTrips + ' yolculuk · ' + tl(S.stats.todayEarnings) + '</span></div>'
     + '<div class="krow"><span>Bu hafta net</span><span class="v">' + tl(S.stats.week ? S.stats.week.net : 0) + '</span></div>'
     + '<div class="krow"><span>Puanın</span><span class="v">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + '</span></div>'
@@ -711,7 +716,8 @@ function viewIncoming(r){
     + '<div class="route"><div class="dots"><i></i><u></u><i class="end"></i></div>'
     + '<div class="txt"><div><span>Alış</span>' + esc(r.pickup || '—') + '</div>'
     + '<div><span>Varış</span>' + esc(r.dest_label || '—') + '</div></div></div>'
-    + '<div class="krow"><span>Mesafe / süre</span><span class="v">' + km(r.dist) + ' · ' + dk(r.dur) + '</span></div>'
+    + (r.pickupKm != null ? '<div class="krow"><span>Yolcuya uzaklığın</span><span class="v">' + km(r.pickupKm) + '</span></div>' : '')
+    + '<div class="krow"><span>Yolculuk mesafe / süre</span><span class="v">' + km(r.dist) + ' · ' + dk(r.dur) + '</span></div>'
     + '<div class="krow"><span>Yolcu</span><span class="v">' + esc(r.client || 'Yolcu') + '</span></div>'
     + '<div class="row" style="margin-top:12px"><button class="btn red" data-act="reject">Reddet</button>'
     + '<button class="btn lime" data-act="accept"' + (S.busy ? ' disabled' : '') + '>Kabul et</button></div>'

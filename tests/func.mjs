@@ -1,0 +1,65 @@
+import { get, post, check, summary, admin, mkDriver, ride } from './lib.mjs';
+const A = await admin();
+check('yönetici girişi', !!A['x-admin-token']);
+console.log('\n— Yetki');
+check('yanlış yönetici şifresi reddedilir', (await post('/api/admin/login', { password: 'yanlis' })).status === 401);
+check('anahtarsız sürücü listesi reddedilir', (await get('/api/admin/drivers')).status === 401);
+check('anahtarsız sürücü akışı reddedilir', (await get('/api/driver/feed')).status === 401);
+check('sahte sürücü anahtarı reddedilir', (await get('/api/driver/feed', { 'x-driver-token': 'd.x.9999999999999.abc' })).status === 401);
+const d1 = await mkDriver(A, 1), d2 = await mkDriver(A, 2), d3 = await mkDriver(A, 3, false);
+check('yanlış sürücü şifresi reddedilir', (await post('/api/driver/login', { email: 'surucu1@test.com', password: 'yanlis123' })).status === 401);
+check('aynı e-postayla ikinci sürücü eklenemez', (await post('/api/admin/drivers', { name: 'XY', email: 'SURUCU1@test.com', password: 'sifre1234' }, A)).status === 409);
+check('kısa şifreyle sürücü eklenemez', (await post('/api/admin/drivers', { name: 'X', email: 'k@test.com', password: '123' }, A)).status === 400);
+check('geçersiz plaka reddedilir', (await post('/api/admin/vehicle', { driver_id: d1.id, plate: 'ABC' }, A)).status === 400);
+check('geçersiz IBAN reddedilir', (await post('/api/admin/driver/update', { id: d1.id, fields: { iban: 'TR12' } }, A)).status === 400);
+
+console.log('\n— Çağrı ve kabul');
+const r1 = await post('/api/ride', ride(1));
+check('çağrı oluşur', r1.ok && r1.id);
+const feed = await get('/api/driver/feed', d1.H);
+check('çağrı sürücü akışında görünür', (feed.rides || []).some(x => x.id === r1.id));
+const both = await Promise.all([post('/api/ride/accept', { id: r1.id }, d1.H), post('/api/ride/accept', { id: r1.id }, d2.H)]);
+check('aynı anda iki kabulden yalnızca biri kazanır', both.filter(x => x.ok).length === 1, JSON.stringify(both.map(x => x.ok)));
+const winner = both[0].ok ? d1 : d2, loser = both[0].ok ? d2 : d1;
+const r2 = await post('/api/ride', ride(2));
+check('aracı olmayan sürücü kabul edemez', !(await post('/api/ride/accept', { id: r2.id }, d3.H)).ok);
+check('devam eden yolculuğu olan sürücü ikinci çağrıyı alamaz', !(await post('/api/ride/accept', { id: r2.id }, winner.H)).ok);
+check('başka sürücü, kabul edilmemiş yolculuğu ilerletemez',
+  !(await post('/api/ride/status', { id: r1.id, status: 'arriving' }, loser.H)).ok, 'diğer sürücü durumu değiştirebiliyor');
+check('başka sürücü yolculuğu bitiremez',
+  !(await post('/api/ride/status', { id: r1.id, status: 'done', fare: 400 }, loser.H)).ok);
+for (const st of ['arriving', 'arrived', 'riding']) await post('/api/ride/status', { id: r1.id, status: st }, winner.H);
+check('tutar aralık dışındaysa reddedilir', !(await post('/api/ride/status', { id: r1.id, status: 'done', fare: 5 }, winner.H)).ok);
+check('tutar girilince yolculuk biter', (await post('/api/ride/status', { id: r1.id, status: 'done', fare: 420 }, winner.H)).ok);
+check('eksi bahşiş kabul edilmez', !(await post('/api/ride/pay', { id: r1.id, tip: -500, stars: 5, payment: 'nakit' })).ok, 'eksi bahşiş kabul edildi');
+check('6+ yıldız kabul edilmez', !(await post('/api/ride/pay', { id: r1.id, tip: 0, stars: 99, payment: 'nakit' })).ok, '99 yıldız kabul edildi');
+const pay = await post('/api/ride/pay', { id: r1.id, tip: 20, stars: 5, payment: 'nakit' });
+check('ödeme onaylanır', pay.ok);
+check('biten yolculuk iptal edilemez', !(await post('/api/ride/cancel', { id: r1.id })).ok || (await get('/api/ride?id=' + r1.id)).ride.status === 'done', 'biten yolculuk iptale çevrildi');
+check('biten yolculuk hâlâ tamamlandı görünür', (await get('/api/ride?id=' + r1.id)).ride.status === 'done');
+
+console.log('\n— Girdi doğrulama');
+check('boş çağrı reddedilir', !(await post('/api/ride', {})).ok, 'boş çağrı oluştu');
+check('koordinatsız çağrı reddedilir', !(await post('/api/ride', { ...ride(3), pickup_lat: null })).ok, 'koordinatsız çağrı oluştu');
+check('çok uzun metin kırpılır', (await (async () => { const r = await post('/api/ride', { ...ride(4), pickup: 'x'.repeat(5000) }); const g = await get('/api/ride?id=' + r.id); return !g.ride || g.ride.pickup.length <= 120; })()));
+check('olmayan yolculuk 404', (await get('/api/ride?id=yok')).status === 404);
+check('geçersiz durum reddedilir', !(await post('/api/ride/status', { id: r2.id, status: 'hack' }, d2.H)).ok);
+check('kayıp eşya: boş tarif reddedilir', !(await post('/api/lost', { ride_id: r1.id, contact: '0555', description: '' })).ok);
+let lostOk = 0; for (let i = 0; i < 5; i++) if ((await post('/api/lost', { ride_id: r1.id, contact: '05551112233', description: 'Çanta ' + i })).ok) lostOk++;
+check('kayıp eşya: bir yolculuk için en fazla 3 bildirim', lostOk === 3, 'kabul edilen: ' + lostOk);
+check('kayıp eşya: olmayan yolculuk', (await post('/api/lost', { ride_id: 'yok', contact: '0555', description: 'çanta' })).status === 404);
+
+console.log('\n— Sahte çağrı koruması');
+let made = 0; for (let i = 0; i < 15; i++) if ((await post('/api/ride', { ...ride(9), client_phone: '05559999999' })).ok) made++;
+check('aynı telefondan art arda çağrı sınırlanır', made <= 3, 'aynı numarayla ' + made + ' çağrı açıldı');
+
+console.log('\n— Sürücü hesabı');
+await post('/api/admin/driver/update', { id: d2.id, fields: { status: 'passive' } }, { ...A });
+check('pasif sürücünün anahtarı geçersiz olur', (await get('/api/driver/feed', d2.H)).status === 401);
+check('pasif sürücü giriş yapamaz', (await post('/api/driver/login', { email: 'surucu2@test.com', password: 'sifre1234' })).status === 403);
+const me = await get('/api/driver/me', winner.H);
+check('komisyonsuz hak 1 azalır', me.summary && me.summary.freeLeft === 49, JSON.stringify(me.summary));
+const det = await get('/api/admin/driver?id=' + winner.id, A);
+check('yönetici yolculuğu ve kayıp eşyayı görür', det.trips.length >= 1 && det.lost.length === 3);
+check('şifre özeti yöneticiye gönderilmez', !('pw' in det.driver));
+process.exit(summary() ? 1 : 0);

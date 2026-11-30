@@ -1,0 +1,11 @@
+# Testler
+
+Sunucunun birebir kopyası (`natro/` Node.js sürümü, yerel SQLite) üzerinde çalışır; canlı sunucuya dokunmaz.
+
+```bash
+bash natro/build.sh /tmp/ht && cd /tmp/ht/app
+ADMIN_PASSWORD=testpass123 DB_PATH=/tmp/ht/t.db PORT=3911 node app.cjs &
+cd - && node tests/func.mjs && node tests/dispatch.mjs   # işlev, güvenlik, çağrı dağıtımı
+node tests/e2e.mjs                                       # Chrome ile yolcu + sürücü uçtan uca
+RIDE_IP_LIMIT=100000 D=60 P=500 node tests/load.mjs      # yük testi (temiz veritabanıyla)
+```

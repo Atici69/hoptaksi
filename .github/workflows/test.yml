@@ -1,0 +1,37 @@
+name: Testler
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Sunucuyu başlat
+        run: |
+          bash natro/build.sh "$RUNNER_TEMP/ht"
+          cd "$RUNNER_TEMP/ht/app"
+          RIDE_IP_LIMIT=1000 ADMIN_PASSWORD=testpass123 DB_PATH="$RUNNER_TEMP/t.db" PORT=3911 nohup node app.cjs > "$RUNNER_TEMP/server.log" 2>&1 &
+          sleep 3
+      - name: İşlev ve güvenlik
+        run: node tests/func.mjs
+      - name: Çağrı dağıtımı
+        run: node tests/dispatch.mjs
+      - name: Uçtan uca (Chrome)
+        run: node tests/e2e.mjs
+      - name: Ekran görüntüleri
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ekran-goruntuleri
+          path: /tmp/e2e-*.png
+      - name: Sunucu kaydı
+        if: failure()
+        run: tail -50 "$RUNNER_TEMP/server.log"
