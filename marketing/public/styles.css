@@ -198,3 +198,33 @@ footer .links{display:flex;gap:20px}
   .hero h1{font-size:34px}
   .container{padding:0 18px}
 }
+
+/* ---- düzen düzeltmeleri (masaüstü + mobil) ---- */
+.main section{padding:0}
+.sidebar{display:flex;flex-direction:column}
+.camp h3{padding-right:96px}
+.step h3,.step p{padding-right:36px}
+@media (max-width:900px){
+  .admin{grid-template-rows:auto 1fr;align-content:start}
+  .sidebar{position:sticky;top:0;z-index:20;flex-direction:row;align-items:center;gap:12px;
+    padding:10px 14px;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}
+  .sidebar .brand{margin:0;font-size:16px;flex:none}
+  .sidebar .brand .mark{width:28px;height:28px}
+  .sidebar nav{display:flex;gap:4px;flex:none}
+  .sidebar nav a{margin:0;padding:8px 12px;white-space:nowrap}
+  .sidebar .logout{margin:0 0 0 auto;flex:none;white-space:nowrap}
+  .sidebar .logout br,.sidebar #whoami{display:none}
+  .main{padding:20px 16px}
+  .topbar{flex-wrap:wrap;gap:12px}
+  .panel{overflow-x:auto}
+}
+@media (max-width:600px){
+  nav.top .cta .btn.ghost{display:none}
+  .hero .stats{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .kpis{grid-template-columns:1fr 1fr;gap:12px}
+  .kpi{padding:16px}
+  .kpi .val{font-size:22px}
+  .topbar h1{font-size:22px}
+  .topbar .user{display:none}
+  .camp h3{padding-right:0;margin-top:22px}
+}
