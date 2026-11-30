@@ -37,6 +37,10 @@ jobs:
           fi
           npm i -g wrangler@4 >/dev/null 2>&1
           wrangler --version
+          # Anahtarı doğrula
+          V=$(curl -sS https://api.cloudflare.com/client/v4/user/tokens/verify -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
+          echo "$V" | grep -q '"status":"active"' || { echo "::error::Cloudflare anahtarı geçersiz ya da etkin değil: $(echo "$V" | head -c 300)"; exit 1; }
+          echo "Anahtar geçerli."
 
       - name: Dosyaları hazırla
         run: |
@@ -53,10 +57,10 @@ jobs:
       - name: Veritabanı (D1)
         run: |
           set -e
-          ID=$(wrangler d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const l=JSON.parse(s);const d=l.find(x=>x.name==='herotaksi-db');console.log(d?d.uuid:'')})")
+          ID=$(wrangler d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const l=JSON.parse(s.slice(s.indexOf('[')));const d=l.find(x=>x.name==='herotaksi-db');console.log(d?d.uuid:'')})")
           if [ -z "$ID" ]; then
             wrangler d1 create herotaksi-db --location=eeur
-            ID=$(wrangler d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{console.log(JSON.parse(s).find(x=>x.name==='herotaksi-db').uuid)})")
+            ID=$(wrangler d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{console.log(JSON.parse(s.slice(s.indexOf('['))).find(x=>x.name==='herotaksi-db').uuid)})")
           fi
           echo "D1: $ID"
           sed -i "s/D1_ID_PLACEHOLDER/$ID/" cloudflare/app.toml
