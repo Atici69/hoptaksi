@@ -44,7 +44,7 @@
     <div class="brand"><span class="mark">H</span>HeroTaksi</div>
     <nav>
       <a class="active" href="#genel" data-sec="genel">📊 Genel bakış</a>
-      <a href="#soforler" data-sec="soforler">🚗 Şoförler</a>
+      <a href="#soforler" data-sec="soforler">🚗 Sürücüler</a>
       <a href="#yolculuklar" data-sec="yolculuklar">🚕 Yolculuklar</a>
       <a href="#ayarlar" data-sec="ayarlar">⚙️ Ayarlar</a>
     </nav>
@@ -62,7 +62,7 @@
     <section id="sec-genel">
       <div class="kpis">
         <div class="kpi"><div class="lbl">Yolcu</div><div class="val" id="k-pas">—</div><div class="delta" id="k-pas-d">uygulamayı açan</div></div>
-        <div class="kpi"><div class="lbl">Şoför</div><div class="val" id="k-drv">—</div><div class="delta" id="k-drv-d">uygulamayı açan</div></div>
+        <div class="kpi"><div class="lbl">Sürücü</div><div class="val" id="k-drv">—</div><div class="delta" id="k-drv-d">uygulamayı açan</div></div>
         <div class="kpi"><div class="lbl">Tamamlanan yolculuk</div><div class="val" id="k-done">—</div><div class="delta" id="k-done-d"></div></div>
         <div class="kpi"><div class="lbl">Toplam kazanç</div><div class="val" id="k-rev">—</div><div class="delta" id="k-rev-d"></div></div>
       </div>
@@ -87,10 +87,10 @@
 
     <section id="sec-soforler" class="hidden">
       <div class="panel">
-        <h3>Şoförler — tamamlanan yolculuğa göre</h3>
+        <h3>Sürücüler — tamamlanan yolculuğa göre</h3>
         <div class="filters"><input type="text" id="q" placeholder="İsim, plaka veya araç ara…"></div>
         <table class="table" id="tblDrv">
-          <thead><tr><th>Şoför</th><th>Plaka</th><th>Araç</th><th>Yolculuk</th><th>Kazanç</th><th>Puan</th><th>Son yolculuk</th></tr></thead>
+          <thead><tr><th>Sürücü</th><th>Plaka</th><th>Araç</th><th>Yolculuk</th><th>Kazanç</th><th>Puan</th><th>Son yolculuk</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -108,21 +108,8 @@
 
     <section id="sec-ayarlar" class="hidden">
       <div class="panel" style="max-width:520px;margin-bottom:16px">
-        <h3>Çağrı ayarları</h3>
-        <p style="color:var(--muted);font-size:13px;margin:0 0 14px">Bir şoföre tanınan süre ve çağrının kaç tur iletileceği. Değişiklik yeni gelen çağrılara anında uygulanır.</p>
-        <div class="filters" style="flex-direction:column">
-          <label for="cfgSec" style="font-size:12px;color:var(--muted)">Kabul süresi (saniye · 5–120)</label>
-          <input type="number" id="cfgSec" min="5" max="120" step="5" style="width:100%">
-          <label for="cfgRounds" style="font-size:12px;color:var(--muted);margin-top:10px">Tur sayısı (1–10)</label>
-          <input type="number" id="cfgRounds" min="1" max="10" step="1" style="width:100%">
-        </div>
-        <button class="btn primary" id="saveCfg" style="margin-top:12px">Çağrı ayarlarını kaydet</button>
-        <div id="cfgMsg" style="font-size:13px;margin-top:10px;color:var(--muted)"></div>
-      </div>
-
-      <div class="panel" style="max-width:520px;margin-bottom:16px">
-        <h3>Şoför giriş kodu</h3>
-        <p style="color:var(--muted);font-size:13px;margin:0 0 14px">Şoför uygulaması ilk açılışta bu kodu ister. Kodu değiştirirsen tüm cihazlar yeniden giriş yapar. <span id="drvDefault"></span></p>
+        <h3>Sürücü giriş kodu</h3>
+        <p style="color:var(--muted);font-size:13px;margin:0 0 14px">Sürücü uygulaması ilk açılışta bu kodu ister. Kodu değiştirirsen tüm cihazlar yeniden giriş yapar. <span id="drvDefault"></span></p>
         <div class="filters" style="flex-direction:column">
           <input type="text" id="drvCode" placeholder="Yeni kod (en az 6 karakter)" style="width:100%" autocomplete="off" autocapitalize="characters">
         </div>
@@ -313,33 +300,11 @@ async function loadCfg(){
     var r = await fetch(API + '/api/admin/settings', {headers: {'x-admin-token': token}});
     if(!r.ok) return;
     var d = await r.json();
-    $('cfgSec').value = d.acceptSec;
-    $('cfgRounds').value = d.rounds;
     $('drvDefault').textContent = d.driverCodeDefault
       ? 'Şu an fabrika kodu kullanılıyor: HOPT-4821'
       : 'Şu an özel bir kod tanımlı.';
   }catch(err){}
 }
-
-$('saveCfg').addEventListener('click', async function(){
-  var sec = parseInt($('cfgSec').value, 10), rounds = parseInt($('cfgRounds').value, 10);
-  if(!(sec >= 5 && sec <= 120)) return ($('cfgMsg').textContent = 'Kabul süresi 5–120 saniye olmalı.', $('cfgMsg').style.color = 'var(--danger)');
-  if(!(rounds >= 1 && rounds <= 10)) return ($('cfgMsg').textContent = 'Tur sayısı 1–10 olmalı.', $('cfgMsg').style.color = 'var(--danger)');
-  try{
-    var r = await fetch(API + '/api/admin/settings', {
-      method:'POST',
-      headers: {'content-type':'application/json','x-admin-token': sessionStorage.getItem(TOKEN_KEY)},
-      body: JSON.stringify({acceptSec: sec, rounds: rounds})
-    });
-    var d = await r.json().catch(function(){ return {}; });
-    if(!r.ok) throw new Error(d.error || 'Kaydedilemedi');
-    $('cfgMsg').textContent = 'Kaydedildi · ' + d.acceptSec + ' sn × ' + d.rounds + ' tur';
-    $('cfgMsg').style.color = 'var(--ok)';
-  }catch(err){
-    $('cfgMsg').textContent = err.message || 'Kaydedilemedi';
-    $('cfgMsg').style.color = 'var(--danger)';
-  }
-});
 
 $('saveDrv').addEventListener('click', async function(){
   var code = ($('drvCode').value || '').trim();
@@ -353,7 +318,7 @@ $('saveDrv').addEventListener('click', async function(){
     var d = await r.json().catch(function(){ return {}; });
     if(!r.ok) throw new Error(d.error || 'Kaydedilemedi');
     $('drvCode').value = '';
-    $('drvMsg').textContent = 'Şoför giriş kodu güncellendi. Yeni kodu şoförlerle paylaş.';
+    $('drvMsg').textContent = 'Sürücü giriş kodu güncellendi. Yeni kodu sürücülerle paylaş.';
     $('drvMsg').style.color = 'var(--ok)';
     $('drvDefault').textContent = 'Şu an özel bir kod tanımlı.';
   }catch(err){

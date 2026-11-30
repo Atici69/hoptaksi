@@ -51,13 +51,13 @@ jobs:
       - name: APK'ları depoya koy
         run: |
           cp android/herotaksi.apk herotaksi.apk
-          cp android-sofor/herotaksi-sofor.apk herotaksi-sofor.apk
-          git rm -q --ignore-unmatch hoptaksi.apk hoptaksi-sofor.apk
+          cp android-sofor/herotaksi-surucu.apk herotaksi-surucu.apk
+          git rm -q --ignore-unmatch hoptaksi.apk hoptaksi-sofor.apk herotaksi-sofor.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           # İlk derlemede oluşan imza anahtarları depoda (gizli) saklanır; sonraki
           # sürümler aynı imzayla çıkar ve telefondaki uygulama silinmeden güncellenir.
-          git add herotaksi.apk herotaksi-sofor.apk android/hoptaksi-keystore.jks android-sofor/hoptaksi-keystore.jks
+          git add herotaksi.apk herotaksi-surucu.apk android/hoptaksi-keystore.jks android-sofor/hoptaksi-keystore.jks
           git diff --cached --quiet || git commit -m "APK'lar yeniden derlendi [skip ci]"
           git pull --rebase -q origin main && git push
 
@@ -66,4 +66,4 @@ jobs:
           name: herotaksi-apk
           path: |
             herotaksi.apk
-            herotaksi-sofor.apk
+            herotaksi-surucu.apk

@@ -2,7 +2,7 @@
 
 | Adres | İçerik | cPanel |
 |---|---|---|
-| `https://app.herotaksi.com.tr` | Yolcu (`/`) ve şoför (`/sofor`) uygulaması, API (`/api/*`), APK'lar | Setup Node.js App |
+| `https://app.herotaksi.com.tr` | Yolcu (`/`) ve sürücü (`/sofor`) uygulaması, API (`/api/*`), APK'lar | Setup Node.js App |
 | `https://herotaksi.com.tr` | Tanıtım sitesi, yönetim paneli (`/admin.html`) | public_html (statik) |
 
 Paketler: `bash natro/build.sh` ya da GitHub › Actions › **Natro paketleri** › Artifacts.
@@ -25,5 +25,5 @@ Güncelleme: yeni zip'i aynı klasöre yükleyip Extract (üzerine yaz) → Rest
 `herotaksi.com.tr` belge kökünü (public_html) boşalt, `herotaksi-site.zip` yükle, Extract.
 
 ## Sunucu ilk açılış bilgileri
-- Yönetim paneli şifresi ve şoför giriş kodu, Cloudflare'deki ile aynı varsayılanlarla başlar;
+- Yönetim paneli şifresi ve sürücü giriş kodu, Cloudflare'deki ile aynı varsayılanlarla başlar;
   ilk girişte panelden değiştir. Eski sunucudaki yolculuk kayıtları taşınmaz.

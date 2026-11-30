@@ -5,7 +5,7 @@ Bu klasör, iPhone için iki uygulamayı **tek Xcode projesi içinde iki ayrı h
 | Şema (Scheme) | Uygulama | Açtığı adres | Bundle ID |
 |---|---|---|---|
 | `HopTaksi` | HeroTaksi (yolcu) | `https://app.herotaksi.com.tr/` | `com.hoptaksi.yolcu` |
-| `HopTaksiSofor` | HeroTaksi Şoför | `https://app.herotaksi.com.tr/sofor` | `com.hoptaksi.sofor` |
+| `HopTaksiSofor` | HeroTaksi Sürücü | `https://app.herotaksi.com.tr/sofor` | `com.hoptaksi.sofor` |
 
 İki hedef aynı ekran kodunu (`Shared/`), kendi başlangıç adresini ve kendi simgesini kullanır. Ortak kod `Shared/` altında olduğu için birinde yapılan düzeltme diğerine de yansır.
 
@@ -14,7 +14,7 @@ Bu klasör, iPhone için iki uygulamayı **tek Xcode projesi içinde iki ayrı h
 - Tam ekran web görünümü (SwiftUI + WKWebView)
 - Açılışta koyu `#0B0F14` zemin ve yükleme göstergesi
 - İnternet yoksa "Bağlantı kurulamadı → Tekrar dene" ekranı
-- `tel:` bağlantıları (şoförü arama) telefon uygulamasında açılır
+- `tel:` bağlantıları (sürücüyü arama) telefon uygulamasında açılır
 - Konum izni açıklama metni (sitedeki harita için gerekli)
 - 1024 px uygulama simgeleri (saydamlık yok, App Store şartı)
 - Yalnızca dikey yön, koyu arayüz
@@ -41,11 +41,11 @@ Bu klasör, iPhone için iki uygulamayı **tek Xcode projesi içinde iki ayrı h
 ## Adres değiştirmek istersen
 
 - Yolcu: `Yolcu/YolcuApp.swift` içindeki tek satır (`startURL`)
-- Şoför: `Sofor/SoforApp.swift` içindeki tek satır (`startURL`)
+- Sürücü: `Sofor/SoforApp.swift` içindeki tek satır (`startURL`)
 
 ## Şu an olmayanlar
 
-- **Gerçek çağrı bildirimi (APNs):** Şoför uygulaması arka planda çağrı sesi çalamaz; iOS'ta bunun tek yolu Apple Push Notification servisi. Sunucu tarafı ayrı bir iş (APNs anahtarı + gönderim kodu).
+- **Gerçek çağrı bildirimi (APNs):** Sürücü uygulaması arka planda çağrı sesi çalamaz; iOS'ta bunun tek yolu Apple Push Notification servisi. Sunucu tarafı ayrı bir iş (APNs anahtarı + gönderim kodu).
 - **App Store vitrini:** Apple, "sadece web sitesini gösteren" uygulamaları mağazada geri çevirebilir (kılavuz 4.2). TestFlight için sorun değil.
 - **iPad düzeni:** uygulamalar iPhone için ayarlandı (`TARGETED_DEVICE_FAMILY = 1`).
 
