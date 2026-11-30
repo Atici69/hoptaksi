@@ -59,7 +59,7 @@ jobs:
           # sürümler aynı imzayla çıkar ve telefondaki uygulama silinmeden güncellenir.
           git add herotaksi.apk herotaksi-surucu.apk android/hoptaksi-keystore.jks android-sofor/hoptaksi-keystore.jks
           git diff --cached --quiet || git commit -m "APK'lar yeniden derlendi [skip ci]"
-          git pull --rebase -q origin main && git push
+          git pull --rebase -q origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"
 
       - uses: actions/upload-artifact@v4
         with:
