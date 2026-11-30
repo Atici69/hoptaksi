@@ -5,7 +5,7 @@ Bu klasör, HeroTaksi'nin telefona kurulabilen Android sürümünü üretir.
 ## Ne bu?
 
 Android tarafında küçük bir yerel kabuk (native shell): uygulama açılınca tam ekran bir WebView içinde
-yayındaki HeroTaksi arayüzünü (`https://hop-yozlcr.freebuff.site/`) yükler. Yani buton, harita, akış ve
+yayındaki HeroTaksi arayüzünü (`https://app.herotaksi.com.tr/`) yükler. Yani buton, harita, akış ve
 tasarım web sürümüyle birebir aynıdır; APK sadece onu telefonda bağımsız bir uygulama gibi açar
 (kendi ikonu, tam ekran, adres çubuğu yok, çevrimdışıyken uyarı ekranı).
 

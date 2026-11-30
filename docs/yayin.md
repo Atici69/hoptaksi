@@ -17,8 +17,8 @@ Deploy manifesti (`site/deploy.json`):
 
 Yayındaki adresler:
 
-- Uygulama: https://hop-yozlcr.freebuff.site
-- APK: https://hop-yozlcr.freebuff.site/hoptaksi.apk
+- Uygulama: https://app.herotaksi.com.tr
+- APK: https://app.herotaksi.com.tr/hoptaksi.apk
 
 Not: depoda kökteki `index.html` yayındaki uygulamayla birebir aynıdır (52.290 bayt).
 Yayın paketindeki `public/index.html` bu dosyanın kopyasıdır.

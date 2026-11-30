@@ -1,0 +1,37 @@
+name: Natro paketleri
+
+# app.herotaksi.com.tr (uygulama + API) ve herotaksi.com.tr (tanıtım + yönetim paneli)
+# için yüklemeye hazır zip dosyalarını üretir: Actions › son çalışma › Artifacts.
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ['APK derle (yolcu + şoför)']
+    types: [completed]
+  workflow_dispatch:
+
+jobs:
+  paket:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Paketleri hazırla
+        run: bash natro/build.sh "$RUNNER_TEMP/natro"
+      - name: Sunucuyu dene
+        run: |
+          cd "$RUNNER_TEMP/natro/app"
+          DB_PATH="$RUNNER_TEMP/t.db" PORT=3901 node app.cjs & sleep 3
+          curl -fsS http://127.0.0.1:3901/ -o /dev/null
+          curl -fsS http://127.0.0.1:3901/sofor -o /dev/null
+          curl -fsS http://127.0.0.1:3901/api/driver/stats
+      - uses: actions/upload-artifact@v4
+        with:
+          name: herotaksi-natro
+          path: |
+            ${{ runner.temp }}/natro/herotaksi-app.zip
+            ${{ runner.temp }}/natro/herotaksi-site.zip

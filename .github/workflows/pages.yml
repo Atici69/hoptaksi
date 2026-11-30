@@ -2,7 +2,7 @@ name: Web sitesi + yönetim paneli (GitHub Pages)
 
 # Adres: https://atici69.github.io/hoptaksi/
 #   /            tanıtım sitesi (marketing/public)
-#   /admin.html  yönetim paneli (sunucu: hop-yozlcr.freebuff.site)
+#   /admin.html  yönetim paneli (sunucu: app.herotaksi.com.tr)
 #   /kampanyalar.html, /gizlilik.html, /hoptaksi.apk, /hoptaksi-sofor.apk
 on:
   push:
@@ -32,7 +32,7 @@ jobs:
       - name: Siteyi hazırla
         run: |
           set -e
-          APP=https://hop-yozlcr.freebuff.site
+          APP=https://app.herotaksi.com.tr
           mkdir -p _site
           cp -r marketing/public/. _site/
           cp kampanyalar.html gizlilik.html manifest.webmanifest hoptaksi.apk hoptaksi-sofor.apk _site/
