@@ -1,9 +1,10 @@
 /* HopTaksi · uygulama kabuğu önbelleği (yolcu + şoför) */
-var CACHE = 'hop-v2';
+var CACHE = 'hop-v3';
 var SHELL = [
   './',
   './index.html',
   './sofor',
+  './kampanyalar.html',
   './brand/icon-192.png',
   './brand/icon-512.png',
   './brand/sofor-192.png'
@@ -42,7 +43,9 @@ self.addEventListener('fetch', function (e) {
     fetch(e.request).catch(function () {
       return caches.match(e.request).then(function (r) {
         if (r) return r;
-        var fallback = url.pathname.indexOf('/sofor') === 0 ? './sofor' : './index.html';
+        var fallback = url.pathname.indexOf('/sofor') === 0 ? './sofor'
+          : url.pathname.indexOf('/kampanyalar') === 0 ? './kampanyalar.html'
+          : './index.html';
         return caches.match(fallback);
       });
     })
