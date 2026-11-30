@@ -15,7 +15,8 @@ Türkçe taksi uygulaması: yolcu tarafı, sürücü tarafı ve ikisini birbirin
 | `server/worker.js` | Sunucu: statik dosya servisi + yolcu/sürücü eşleştirme API'si (D1) |
 | `android/` | APK kaynak kodu (Java + manifest + derleme betiği) |
 | `brand/` | Logo, ikonlar, açılış ekranı görseli |
-| `docs/` | İki taraflı akış ve yayın notları |
+| `sifre-yenile.html` | E-postadaki bağlantının açtığı şifre yenileme sayfası (yolcu · sürücü · yönetici) |
+| `docs/` | İki taraflı akış, üyelik ve yayın notları |
 | `manifest.webmanifest`, `sw.js` | Ana ekrana ekleme / çevrimdışı kabuk |
 
 ## İki taraflı akış (kısa)
@@ -26,4 +27,5 @@ verir, ödeme sunucuya işlenir. Ayrıntı: `docs/iki-tarafli-akis.md`.
 
 ## Sınırlar
 
-Hesap/giriş yok, gerçek GPS yok, gerçek ödeme yok. Sürücü kimliği sabit. Bu bir demodur.
+Yolcular e-posta + şifreyle üye olur; sürücü, yolcu ve yönetici "Şifremi unuttum" ile e-postadan şifre yeniler
+(ayrıntı: `docs/uyelik.md`). SMS ile giriş hazır ama kapalı. Uygulama içi kartla ödeme henüz yok.

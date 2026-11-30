@@ -178,6 +178,8 @@ nav svg{width:21px;height:21px;fill:currentColor}
 .gate input:focus{outline:none;border-color:var(--lime)}
 .gate .err{color:var(--red);font-size:12.5px;min-height:17px;margin-bottom:6px}
 .gate .btn{margin-top:4px}
+.gate .linkbtn{display:block;margin:14px auto 0;color:var(--muted);font-size:13px;font-weight:800;text-decoration:underline}
+.gate .err.ok{color:var(--lime)}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -204,6 +206,13 @@ nav svg{width:21px;height:21px;fill:currentColor}
     <input id="gatePw" type="password" autocomplete="current-password" placeholder="Şifre">
     <div class="err" id="gateErr"></div>
     <button class="btn lime" id="gateBtn">Giriş yap</button>
+    <button class="linkbtn" id="gateForgot" type="button">Şifremi unuttum</button>
+    <div id="forgotBox" style="display:none">
+      <p style="margin-top:14px">E-posta adresini yaz, şifreni yenilemen için bir bağlantı gönderelim.</p>
+      <input id="forgotEmail" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="E-posta">
+      <div class="err" id="forgotMsg"></div>
+      <button class="btn ghost" id="forgotBtn" type="button">Bağlantı gönder</button>
+    </div>
   </div>
 </div>
 
@@ -262,6 +271,24 @@ function doLogin(){
     el('gateBtn').disabled = false;
     el('gateErr').textContent = 'Sunucuya ulaşılamadı';
   });
+}
+
+/* ---- şifremi unuttum ---- */
+function toggleForgot(){
+  var b = el('forgotBox'), on = b.style.display === 'none';
+  b.style.display = on ? 'block' : 'none';
+  if(on){ el('forgotEmail').value = (el('gateEmail').value || '').trim(); el('forgotMsg').textContent = ''; el('forgotEmail').focus(); }
+}
+function sendForgot(){
+  var email = (el('forgotEmail').value || '').trim(), m = el('forgotMsg');
+  m.classList.remove('ok');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ m.textContent = 'Geçerli bir e-posta yaz.'; return; }
+  el('forgotBtn').disabled = true;
+  api('/auth/forgot', { method:'POST', body:{ kind:'d', email:email } }).then(function(r){
+    el('forgotBtn').disabled = false;
+    if(r && r.ok){ m.classList.add('ok'); m.textContent = r.message; }
+    else m.textContent = (r && r.error) || 'Gönderilemedi';
+  }).catch(function(){ el('forgotBtn').disabled = false; m.textContent = 'Sunucuya ulaşılamadı'; });
 }
 
 function api(path, opts){
@@ -952,6 +979,9 @@ function tickCountdown(){
 render();
 if(DTOKEN){ loadStats(); loadTrips(); }
 el('gateBtn').addEventListener('click', doLogin);
+el('gateForgot').addEventListener('click', toggleForgot);
+el('forgotBtn').addEventListener('click', sendForgot);
+el('forgotEmail').addEventListener('keydown', function(e){ if(e.key==='Enter') sendForgot(); });
 el('gatePw').addEventListener('keydown', function(e){ if(e.key === 'Enter') doLogin(); });
 
 document.addEventListener('input', function(e){

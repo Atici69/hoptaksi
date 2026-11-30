@@ -328,8 +328,12 @@ var S = {
   earnings: store.get('earnings', 0),
   rideId:null, rideCode:null, rideStatus:null, rideExpiresIn:null,
   me: store.get('me2', {name:'', phone:''}),
-  searchFor:'dest', routePts:null, drvPos:null, lostFor:null
+  searchFor:'dest', routePts:null, drvPos:null, lostFor:null,
+  /* üyelik: giriş anahtarı ve hesap bilgisi */
+  ptok: store.get('ptok', ''), user: store.get('puser', null),
+  authMode:'login', authMsg:'', authOk:false, smsOn:false, smsSent:false, afterAuth:false
 };
+if(S.user){ S.me = {name:S.user.name, phone:S.user.phone}; }
 function initials(n){ n=String(n||'').trim(); if(!n) return '🙂'; var p=n.split(/\s+/); return ((p[0]||'')[0]+((p[1]||'')[0]||'')).toLocaleUpperCase('tr-TR'); }
 
 /* ---------- sunucu (yolcu ↔ sürücü) ---------- */
@@ -338,6 +342,7 @@ function api(path, opts){
   opts = opts || {};
   var h = {'content-type':'application/json'};
   if(DTOK) h['x-driver-token'] = DTOK;
+  if(S.ptok) h['x-passenger-token'] = S.ptok;
   return fetch('/api'+path, {
     method: opts.method || 'GET',
     headers: h,
@@ -910,23 +915,170 @@ function viewPay(){
   return h;
 }
 
+var INP = 'width:100%;padding:12px;margin:4px 0;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:inherit;font:inherit;font-size:16px';
+function authMsgHtml(){
+  return S.authMsg ? '<div id="authMsg" class="sm" style="margin:6px 0 10px;color:'+(S.authOk?'var(--lime)':'var(--red)')+'">'+esc(S.authMsg)+'</div>' : '<div id="authMsg" style="height:8px"></div>';
+}
+function linkBtn(act, label, v){
+  return '<button data-act="'+act+'"'+(v?' data-v="'+v+'"':'')+' style="display:block;margin:12px auto 0;color:var(--muted);font-size:13px;font-weight:700;text-decoration:underline">'+label+'</button>';
+}
+function viewAuth(){
+  var m = S.authMode, h = '<div class="grab"></div>';
+  if(S.afterAuth) h += '<div class="sheetnote" style="margin:0 0 10px">Taksi çağırmak için üye girişi yap. Üyelik ücretsiz.</div>';
+  if(m!=='forgot' && m!=='sms'){
+    h += '<div style="display:flex;gap:6px;margin:6px 0 12px">'
+      + '<button class="btn'+(m==='login'?'':' ghost')+'" data-act="authmode" data-v="login" style="flex:1">Giriş yap</button>'
+      + '<button class="btn'+(m==='register'?'':' ghost')+'" data-act="authmode" data-v="register" style="flex:1">Üye ol</button></div>';
+  }
+  h += '<div class="card" style="text-align:left">';
+  if(m==='register'){
+    h += '<input id="regName" maxlength="40" autocomplete="name" placeholder="Ad soyad" style="'+INP+'">'
+      + '<input id="regEmail" type="email" maxlength="120" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="E-posta" style="'+INP+'">'
+      + '<input id="regPhone" type="tel" maxlength="20" autocomplete="tel" placeholder="Cep telefonu (05xx xxx xx xx)" style="'+INP+'">'
+      + '<input id="regPw" type="password" maxlength="200" autocomplete="new-password" placeholder="Şifre (en az 8 karakter)" style="'+INP+'">'
+      + '<label class="sm muted" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0 0"><input id="regKvkk" type="checkbox" style="margin-top:2px">'
+      + '<span><a href="gizlilik.html" style="color:var(--lime)">Gizlilik politikasını</a> okudum, kabul ediyorum.</span></label>'
+      + authMsgHtml() + '<button class="btn" data-act="register">Üye ol</button>';
+  } else if(m==='forgot'){
+    h += '<b>Şifremi unuttum</b><div class="muted sm" style="margin:6px 0 8px">Üye olurken yazdığın e-postayı gir, şifreni yenilemen için bir bağlantı gönderelim.</div>'
+      + '<input id="fgEmail" type="email" maxlength="120" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="E-posta" value="'+esc(S.lastEmail||'')+'" style="'+INP+'">'
+      + authMsgHtml() + '<button class="btn" data-act="forgot">Bağlantı gönder</button>'
+      + linkBtn('authmode', 'Girişe dön', 'login');
+  } else if(m==='sms'){
+    h += '<b>SMS kodu ile giriş</b><div class="muted sm" style="margin:6px 0 8px">Üyeliğindeki cep numarasına tek kullanımlık kod gönderilir.</div>'
+      + '<input id="smsPhone" type="tel" maxlength="20" autocomplete="tel" placeholder="Cep telefonu" value="'+esc(S.smsPhone||'')+'" style="'+INP+'">'
+      + (S.smsSent ? '<input id="smsCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 haneli kod" style="'+INP+'">' : '')
+      + authMsgHtml() + (S.smsSent ? '<button class="btn" data-act="smsverify">Giriş yap</button>' + linkBtn('smssend', 'Kodu tekrar gönder') : '<button class="btn" data-act="smssend">Kod gönder</button>')
+      + linkBtn('authmode', 'E-postayla giriş yap', 'login');
+  } else {
+    h += '<input id="lgEmail" type="email" maxlength="120" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="E-posta" value="'+esc(S.lastEmail||'')+'" style="'+INP+'">'
+      + '<input id="lgPw" type="password" maxlength="200" autocomplete="current-password" placeholder="Şifre" style="'+INP+'">'
+      + authMsgHtml() + '<button class="btn" data-act="login">Giriş yap</button>'
+      + linkBtn('authmode', 'Şifremi unuttum', 'forgot');
+  }
+  h += '</div>';
+  if(m==='login' || m==='register'){
+    h += S.smsOn
+      ? '<button class="btn ghost" data-act="authmode" data-v="sms" style="margin-top:10px">SMS kodu ile giriş</button>'
+      : '<button class="btn ghost" disabled style="margin-top:10px;opacity:.5">SMS kodu ile giriş · yakında</button>';
+  }
+  h += '<div class="sheetnote">Sürücü seni üyelikteki adınla tanır ve gerekirse cep numarandan arar.</div>';
+  return h;
+}
+
 function viewAcc(){
+  if(!S.ptok || !S.user) return viewAuth();
+  var u = S.user;
   var h = '<div class="grab"></div>'
-    + '<div class="hello" style="margin-top:6px"><div class="avatar" style="width:54px;height:54px;font-size:16px">'+esc(initials(S.me.name))+'</div>'
-    + '<div style="flex:1"><b style="font-size:16px">'+esc(S.me.name || 'Adını yaz')+'</b>'
-    + '<div class="muted sm">'+(S.trips.length ? S.trips.length+' yolculuk' : 'Henüz yolculuk yok')+'</div></div></div>'
+    + '<div class="hello" style="margin-top:6px"><div class="avatar" style="width:54px;height:54px;font-size:16px">'+esc(initials(u.name))+'</div>'
+    + '<div style="flex:1;min-width:0"><b style="font-size:16px">'+esc(u.name)+'</b>'
+    + '<div class="muted sm" style="overflow:hidden;text-overflow:ellipsis">'+esc(u.email)+'</div></div></div>'
     + '<div class="section-title">Kişisel bilgiler</div>'
     + '<div class="card" style="text-align:left">'
     + '<div class="muted sm" style="margin-bottom:6px">Sürücü seni bu adla tanır ve gerekirse bu numaradan arar.</div>'
-    + '<input id="meName" class="inp" maxlength="40" placeholder="Ad soyad" value="'+esc(S.me.name)+'" style="width:100%;padding:12px;margin:4px 0;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:inherit;font:inherit">'
-    + '<input id="mePhone" class="inp" maxlength="20" type="tel" placeholder="Telefon (05xx xxx xx xx)" value="'+esc(S.me.phone)+'" style="width:100%;padding:12px;margin:4px 0 10px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:inherit;font:inherit">'
+    + '<input id="meName" maxlength="40" placeholder="Ad soyad" value="'+esc(u.name)+'" style="'+INP+'">'
+    + '<input id="mePhone" maxlength="20" type="tel" placeholder="Cep telefonu (05xx xxx xx xx)" value="'+esc(u.phone)+'" style="'+INP+';margin-bottom:10px">'
     + '<button class="btn" data-act="saveme">Kaydet</button></div>'
+    + '<div class="section-title">Şifre değiştir</div>'
+    + '<div class="card" style="text-align:left">'
+    + '<input id="pwOld" type="password" maxlength="200" autocomplete="current-password" placeholder="Mevcut şifre" style="'+INP+'">'
+    + '<input id="pwNew" type="password" maxlength="200" autocomplete="new-password" placeholder="Yeni şifre (en az 8 karakter)" style="'+INP+';margin-bottom:10px">'
+    + '<button class="btn ghost" data-act="chpw">Şifreyi değiştir</button></div>'
     + '<div class="list" style="margin-top:12px">'
     + '<a class="row" href="kampanyalar.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('star')+'</span><span class="rmain"><b>Kampanyalar</b><small>İlk yolculuğa %50 indirim</small></span><span class="rchev">›</span></a>'
     + '<a class="row" href="gizlilik.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('shield')+'</span><span class="rmain"><b>Gizlilik politikası</b><small>Verilerin nasıl kullanıldığı · KVKK</small></span><span class="rchev">›</span></a>'
     + '</div>'
+    + '<button class="btn red" data-act="logout" style="margin-top:12px">Çıkış yap</button>'
     + '<div class="sheetnote">Çağrıların HeroTaksi sunucusu üzerinden sürücülere iletilir. Ücret yolculuk sonunda taksimetreye göre ödenir.</div>';
   return h;
+}
+
+/* ---------- üyelik işlemleri ---------- */
+function setUser(token, user){
+  S.ptok = token || ''; S.user = user || null;
+  store.set('ptok', S.ptok); store.set('puser', S.user);
+  S.me = user ? {name:user.name, phone:user.phone} : {name:'', phone:''};
+  store.set('me2', S.me);
+}
+function authDone(r, msg){
+  setUser(r.token, r.passenger);
+  S.authMsg = ''; S.smsSent = false;
+  toast(msg);
+  if(S.afterAuth){ S.afterAuth = false; S.tab = 'home'; }
+  render();
+}
+/* mesajı formu yeniden çizmeden göster (yazılanlar silinmesin) */
+function authNote(msg, ok){
+  S.authOk = !!ok; S.authMsg = msg;
+  var m = document.getElementById('authMsg');
+  if(m) m.outerHTML = authMsgHtml(); else render();
+}
+function authFail(r){ authNote((r && r.error) || 'İşlem yapılamadı', false); }
+function val(id){ return ((document.getElementById(id)||{}).value||'').trim(); }
+function authAct(act, v){
+  if(act==='authmode'){ S.authMode = v; S.authMsg = ''; S.smsSent = false; render(); return; }
+  if(act==='login'){
+    var em = val('lgEmail'), pw = (document.getElementById('lgPw')||{}).value||'';
+    S.lastEmail = em;
+    if(!em || !pw){ authFail({error:'E-posta ve şifreni yaz'}); return; }
+    api('/p/login',{method:'POST', body:{email:em, password:pw}}).then(function(r){
+      if(r && r.ok) authDone(r, 'Hoş geldin, '+r.passenger.name.split(' ')[0]); else authFail(r);
+    }).catch(function(){ authFail({error:'Sunucuya ulaşılamadı'}); });
+  }
+  else if(act==='register'){
+    var body = {name:val('regName'), email:val('regEmail'), phone:val('regPhone'),
+      password:(document.getElementById('regPw')||{}).value||'', kvkk:!!(document.getElementById('regKvkk')||{}).checked};
+    if(!body.kvkk){ authFail({error:'Gizlilik politikasını onaylaman gerekiyor'}); return; }
+    api('/p/register',{method:'POST', body:body}).then(function(r){
+      if(r && r.ok) authDone(r, 'Üyeliğin oluşturuldu'); else authFail(r);
+    }).catch(function(){ authFail({error:'Sunucuya ulaşılamadı'}); });
+  }
+  else if(act==='forgot'){
+    var fe = val('fgEmail'); S.lastEmail = fe;
+    api('/auth/forgot',{method:'POST', body:{kind:'p', email:fe}}).then(function(r){
+      if(r && r.ok) authNote(r.message, true); else authFail(r);
+    }).catch(function(){ authFail({error:'Sunucuya ulaşılamadı'}); });
+  }
+  else if(act==='smssend'){
+    S.smsPhone = val('smsPhone');
+    api('/p/sms/send',{method:'POST', body:{phone:S.smsPhone}}).then(function(r){
+      if(r && r.ok){ S.smsSent = true; S.authOk = true; S.authMsg = 'Kod gönderildi'; render(); }
+      else { if(r && r.sms===false){ S.smsOn = false; S.authMode = 'login'; } authFail(r); }
+    }).catch(function(){ authFail({error:'Sunucuya ulaşılamadı'}); });
+  }
+  else if(act==='smsverify'){
+    api('/p/sms/verify',{method:'POST', body:{phone:S.smsPhone, code:val('smsCode')}}).then(function(r){
+      if(r && r.ok && r.token) authDone(r, 'Giriş yapıldı'); else authFail(r);
+    }).catch(function(){ authFail({error:'Sunucuya ulaşılamadı'}); });
+  }
+  else if(act==='saveme'){
+    api('/p/profile',{method:'POST', body:{name:val('meName'), phone:val('mePhone')}}).then(function(r){
+      if(r && r.__status===401) return sessionEnded();
+      if(r && r.ok){ setUser(S.ptok, r.passenger); toast('Bilgilerin kaydedildi'); render(); }
+      else toast((r && r.error) || 'Kaydedilemedi');
+    }).catch(function(){ toast('Sunucuya ulaşılamadı'); });
+  }
+  else if(act==='chpw'){
+    api('/p/password',{method:'POST', body:{old:(document.getElementById('pwOld')||{}).value||'', password:(document.getElementById('pwNew')||{}).value||''}}).then(function(r){
+      if(r && r.__status===401) return sessionEnded();
+      if(r && r.ok){ setUser(r.token, S.user); toast('Şifren değişti'); render(); }
+      else toast((r && r.error) || 'Değiştirilemedi');
+    }).catch(function(){ toast('Sunucuya ulaşılamadı'); });
+  }
+  else if(act==='logout'){ setUser('', null); S.authMode = 'login'; S.authMsg = ''; toast('Çıkış yapıldı'); render(); }
+}
+function sessionEnded(){
+  setUser('', null); S.authMode = 'login'; S.tab = 'acc';
+  S.authOk = false; S.authMsg = 'Oturumun sona erdi. Yeniden giriş yap.';
+  render();
+}
+function loadAuth(){
+  api('/auth/options').then(function(r){ if(r && r.ok){ S.smsOn = !!r.sms; if(S.tab==='acc') render(); } }).catch(function(){});
+  if(!S.ptok) return;
+  api('/p/me').then(function(r){
+    if(r && r.__status===401){ setUser('', null); if(S.tab==='acc') render(); return; }
+    if(r && r.ok){ setUser(S.ptok, r.passenger); if(S.tab==='acc') render(); }
+  }).catch(function(){});
 }
 
 /* ---------- sürücü modu (sunucuya bağlı panel) ---------- */
@@ -1317,7 +1469,7 @@ function searchAddr(q){
 
 function orderRide(){
   unlockAudio();
-  if(!S.me.name || !S.me.phone){ toast('Önce adını ve telefonunu yaz'); S.tab='acc'; render(); return; }
+  if(!S.ptok || !S.user){ toast('Taksi çağırmak için üye girişi yap'); S.afterAuth=true; S.authMode = 'register'; S.authMsg=''; S.tab='acc'; render(); return; }
   if(!PICKUP.real){ toast('Önce alınış noktasını seç'); S.searchFor='pickup'; S.phase='search'; render(); return; }
   var fare = fareFor(S.dist,S.dur,S.vehicle);
   S.fare = fare;
@@ -1328,7 +1480,8 @@ function orderRide(){
     fare: fare, dist: S.dist, dur: S.dur, client: S.me.name, client_phone: S.me.phone,
     pickup_lat: PICKUP.lat, pickup_lon: PICKUP.lon, dest_lat: S.dest.lat, dest_lon: S.dest.lon
   }}).then(function(r){
-    if(!r || !r.ok){ toast('Çağrı oluşturulamadı'); S.phase='confirm'; render(); return; }
+    if(r && r.__status===401){ S.phase='confirm'; S.afterAuth=true; sessionEnded(); return; }
+    if(!r || !r.ok){ toast((r && r.error) || 'Çağrı oluşturulamadı'); S.phase='confirm'; render(); return; }
     S.rideId = r.id; S.rideCode = r.code; S.rideStatus = 'searching';
     render();
     startRidePoll();
@@ -1412,6 +1565,13 @@ function reset(){
   render();
 }
 
+/* Enter ile giriş / üyelik */
+document.addEventListener('keydown', function(e){
+  if(e.key!=='Enter' || !e.target || !e.target.id) return;
+  var map = {lgPw:'login', lgEmail:'login', regPw:'register', fgEmail:'forgot', smsCode:'smsverify'};
+  if(map[e.target.id]){ e.preventDefault(); authAct(map[e.target.id]); }
+});
+
 /* ---------- olaylar ---------- */
 document.addEventListener('click', function(e){
   var el = e.target.closest ? e.target.closest('[data-act]') : null;
@@ -1432,13 +1592,7 @@ document.addEventListener('click', function(e){
   else if(act==='pickok'){ confirmMapPick(); }
   else if(act==='pickgps'){ S.mapFor='pickup'; locate(false); }
   else if(act==='pickcancel'){ endMapPick(); S.phase = S.dest ? 'confirm' : 'idle'; render(); }
-  else if(act==='saveme'){
-    var nm=(document.getElementById('meName')||{}).value||'', ph=(document.getElementById('mePhone')||{}).value||'';
-    nm=nm.trim(); ph=ph.replace(/[^0-9+]/g,'');
-    if(nm.length<2){ toast('Adını yaz'); return; }
-    if(ph.length<10){ toast('Geçerli bir telefon numarası yaz'); return; }
-    S.me={name:nm, phone:ph}; store.set('me2', S.me); toast('Bilgilerin kaydedildi'); S.tab='home'; render();
-  }
+  else if(['authmode','login','register','forgot','smssend','smsverify','saveme','chpw','logout'].indexOf(act)>-1){ authAct(act, v); }
   else if(act==='lost'){ e.preventDefault(); S.lostFor=id; render(); }
   else if(act==='lostcancel'){ S.lostFor=null; render(); }
   else if(act==='lostsend'){
@@ -1509,6 +1663,7 @@ render();
 locate(true);
 document.addEventListener('visibilitychange', function(){ if(!document.hidden && !PICKUP.real && S.locHelp){ locate(true); } });
 loadSettings().then(render);
+loadAuth();
 
 /* logo ekranı yerine ilk kare: haritayı rahatlat */
 setTimeout(function(){ if(map) map.invalidateSize(); }, 500);

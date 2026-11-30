@@ -123,7 +123,15 @@ export function makeHandler(env) {
 }
 
 export function start(port) {
-  const env = { DB: d1(openDb(DB_PATH)), ASSETS: assets, ADMIN_PASSWORD: process.env.ADMIN_PASSWORD, RIDE_IP_LIMIT: process.env.RIDE_IP_LIMIT };
+  const E = process.env;
+  const env = { DB: d1(openDb(DB_PATH)), ASSETS: assets, ADMIN_PASSWORD: E.ADMIN_PASSWORD, RIDE_IP_LIMIT: E.RIDE_IP_LIMIT, REG_IP_LIMIT: E.REG_IP_LIMIT,
+    ADMIN_EMAIL: E.ADMIN_EMAIL, APP_URL: E.APP_URL, RESEND_API_KEY: E.RESEND_API_KEY, MAIL_FROM: E.MAIL_FROM,
+    NETGSM_USER: E.NETGSM_USER, NETGSM_PASS: E.NETGSM_PASS, NETGSM_HEADER: E.NETGSM_HEADER };
+  // Test/deneme: e-postaları ve SMS'leri göndermek yerine dosyaya yaz (MAIL_OUTBOX=/yol/outbox.jsonl)
+  if (E.MAIL_OUTBOX) {
+    env.MAIL_HOOK = async (m) => fs.appendFileSync(E.MAIL_OUTBOX, JSON.stringify({ type: 'mail', ...m }) + '\n');
+    if (E.SMS_TEST === '1') env.SMS_HOOK = async (m) => fs.appendFileSync(E.MAIL_OUTBOX, JSON.stringify({ type: 'sms', ...m }) + '\n');
+  }
   const server = http.createServer(makeHandler(env));
   server.listen(port, () => console.log('HeroTaksi çalışıyor · port ' + port + ' · veritabanı ' + DB_PATH));
   return server;

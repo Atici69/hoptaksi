@@ -2,7 +2,7 @@ name: Cloudflare'e yayınla
 
 # app.herotaksi.com.tr  → yolcu + şoför uygulaması ve API (Worker + D1)
 # herotaksi.com.tr      → tanıtım sitesi ve yönetim paneli
-# Gerekli gizli değişken: CLOUDFLARE_API_TOKEN (isteğe bağlı: ADMIN_PASSWORD)
+# Gerekli gizli değişken: CLOUDFLARE_API_TOKEN (isteğe bağlı: ADMIN_PASSWORD, ADMIN_EMAIL, RESEND_API_KEY, MAIL_FROM, NETGSM_*)
 on:
   push:
     branches: [main]
@@ -47,7 +47,7 @@ jobs:
           set -e
           mkdir -p _cf/app _cf/site
           cp sofor.html _cf/app/surucu.html
-          cp index.html sofor.html kampanyalar.html gizlilik.html sw.js manifest.webmanifest sofor.webmanifest _cf/app/
+          cp index.html sofor.html kampanyalar.html gizlilik.html sifre-yenile.html sw.js manifest.webmanifest sofor.webmanifest _cf/app/
           cp *.apk _cf/app/ 2>/dev/null || true
           # eski bağlantılar çalışsın diye eski adlarla da
           [ -f herotaksi.apk ] && cp herotaksi.apk _cf/app/hoptaksi.apk
@@ -124,12 +124,24 @@ jobs:
       - name: Uygulama + API
         env:
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          NETGSM_USER: ${{ secrets.NETGSM_USER }}
+          NETGSM_PASS: ${{ secrets.NETGSM_PASS }}
+          NETGSM_HEADER: ${{ secrets.NETGSM_HEADER }}
         run: |
           cd cloudflare
           wrangler deploy -c app.toml
-          if [ -n "$ADMIN_PASSWORD" ]; then
-            printf '%s' "$ADMIN_PASSWORD" | wrangler secret put ADMIN_PASSWORD -c app.toml
-          fi
+          # Yalnızca GitHub'da tanımlı olan gizli değişkenler Worker'a aktarılır.
+          # E-posta: RESEND_API_KEY (+ isteğe bağlı MAIL_FROM, ADMIN_EMAIL)
+          # SMS (şimdilik kapalı): NETGSM_USER, NETGSM_PASS, NETGSM_HEADER — eklense bile panelden açılana kadar SMS gitmez
+          for NAME in ADMIN_PASSWORD ADMIN_EMAIL RESEND_API_KEY MAIL_FROM NETGSM_USER NETGSM_PASS NETGSM_HEADER; do
+            VAL="${!NAME}"
+            if [ -n "$VAL" ]; then
+              printf '%s' "$VAL" | wrangler secret put "$NAME" -c app.toml
+            fi
+          done
 
       - name: Tanıtım sitesi + yönetim paneli
         run: cd cloudflare && wrangler deploy -c site.toml

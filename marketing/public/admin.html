@@ -55,6 +55,14 @@
     <input id="pw" type="password" placeholder="••••••••" autocomplete="current-password" required>
     <div class="err" id="err"></div>
     <button class="btn primary" type="submit" id="loginBtn">Giriş yap</button>
+    <button class="linkbtn" type="button" id="forgotLink" style="display:block;margin:16px auto 0">Şifremi unuttum</button>
+    <div id="forgotBox" class="hidden" style="margin-top:16px;border-top:1px solid var(--line);padding-top:16px">
+      <p style="margin:0 0 12px">Kurtarma e-postanı yaz. Panelde tanımlı adresle eşleşirse şifre yenileme bağlantısı gönderilir.</p>
+      <label for="femail">Kurtarma e-postası</label>
+      <input id="femail" type="email" autocomplete="email" placeholder="ornek@herotaksi.com.tr">
+      <div class="err" id="fmsg"></div>
+      <button class="btn" type="button" id="forgotBtn" style="width:100%">Bağlantı gönder</button>
+    </div>
   </form>
 </div>
 
@@ -81,7 +89,7 @@
 
     <section id="sec-genel">
       <div class="kpis">
-        <div class="kpi"><div class="lbl">Yolcu</div><div class="val" id="k-pas">—</div><div class="delta" id="k-pas-d">uygulamayı açan</div></div>
+        <div class="kpi"><div class="lbl">Üye yolcu</div><div class="val" id="k-pas">—</div><div class="delta" id="k-pas-d">kayıtlı</div></div>
         <div class="kpi"><div class="lbl">Sürücü</div><div class="val" id="k-drv">—</div><div class="delta" id="k-drv-d">uygulamayı açan</div></div>
         <div class="kpi"><div class="lbl">Tamamlanan yolculuk</div><div class="val" id="k-done">—</div><div class="delta" id="k-done-d"></div></div>
         <div class="kpi"><div class="lbl">Toplam kazanç</div><div class="val" id="k-rev">—</div><div class="delta" id="k-rev-d"></div></div>
@@ -251,6 +259,19 @@
         <button class="btn primary" id="savepw" style="margin-top:12px">Şifreyi kaydet</button>
         <div id="pwmsg" style="font-size:13px;margin-top:10px;color:var(--muted)"></div>
       </div>
+      <div class="panel" style="max-width:520px;margin-top:16px">
+        <h3>Şifre kurtarma e-postası</h3>
+        <p style="color:var(--muted);font-size:13px;margin:0 0 14px">Şifreni unutursan giriş ekranındaki "Şifremi unuttum" ile yenileme bağlantısı bu adrese gider.</p>
+        <input type="email" id="recEmail" placeholder="ornek@herotaksi.com.tr" style="width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);padding:11px 13px;border-radius:10px;font:inherit">
+        <button class="btn primary" id="saveRec" style="margin-top:12px">Kaydet</button>
+        <div id="recmsg" style="font-size:13px;margin-top:10px;color:var(--muted)"></div>
+      </div>
+      <div class="panel" style="max-width:520px;margin-top:16px">
+        <h3>SMS ile giriş</h3>
+        <p style="color:var(--muted);font-size:13px;margin:0 0 14px">Yolcular telefonlarına gelen kodla giriş yapar. SMS ücretli olduğu için şimdilik kapalı; yolcular e-posta ve şifreyle üye olur.</p>
+        <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer"><input type="checkbox" id="smsOn"> SMS ile girişi aç</label>
+        <div id="smsmsg" style="font-size:13px;margin-top:10px;color:var(--muted)"></div>
+      </div>
     </section>
   </main>
 </div>
@@ -307,8 +328,9 @@ async function load(){
 }
 
 function render(d){
-  $('k-pas').textContent = num(d.passengers.total);
-  $('k-pas-d').textContent = 'bugün +' + num(d.passengers.today);
+  var mem = d.members || { total: 0, today: 0 };
+  $('k-pas').textContent = num(mem.total);
+  $('k-pas-d').textContent = 'bugün +' + num(mem.today) + ' · uygulamayı açan ' + num(d.passengers.total);
   $('k-pas-d').className = 'delta up';
   $('k-drv').textContent = num(d.drivers.total);
   $('k-drv-d').textContent = 'bugün +' + num(d.drivers.today);
@@ -662,8 +684,58 @@ async function loadCfg(){
     var r = await fetch(API + '/api/admin/settings', {headers: {'x-admin-token': token}});
     if(!r.ok) return;
     var d = await r.json();
+    $('recEmail').value = d.recoveryEmail || '';
+    $('recmsg').style.color = 'var(--muted)';
+    $('recmsg').textContent = !d.mailReady
+      ? 'E-posta gönderim servisi (Resend) henüz bağlı değil; bağlanana kadar yenileme e-postaları gitmez.'
+      : (d.recoveryEmail ? 'Yenileme bağlantıları bu adrese gider.' : (d.recoveryFromEnv ? 'Sunucu ayarındaki adres kullanılıyor.' : 'Henüz adres tanımlı değil.'));
+    $('smsOn').checked = !!d.smsEnabled;
+    $('smsOn').disabled = !d.smsConfigured;
+    $('smsmsg').style.color = 'var(--muted)';
+    $('smsmsg').textContent = d.smsConfigured
+      ? (d.smsEnabled ? 'Açık · her kod için SMS ücreti çıkar.' : 'Kapalı · SMS gönderilmiyor, ücret çıkmaz.')
+      : 'Kapalı · SMS sağlayıcısı (Netgsm) hesabı tanımlanınca açılabilir. Ücret çıkmaz.';
   }catch(err){}
 }
+
+async function postAdmin(path, body){
+  var r = await fetch(API + path, { method:'POST', headers:{ 'content-type':'application/json', 'x-admin-token': sessionStorage.getItem(TOKEN_KEY) || '' }, body: JSON.stringify(body) });
+  var d = await r.json().catch(function(){ return {}; });
+  if(r.status === 401){ sessionStorage.removeItem(TOKEN_KEY); showLogin('Oturum süresi doldu, tekrar giriş yap.'); }
+  return d;
+}
+$('saveRec').addEventListener('click', async function(){
+  var d = await postAdmin('/api/admin/recovery', { email: $('recEmail').value.trim() });
+  $('recmsg').style.color = d.ok ? 'var(--ok)' : 'var(--danger)';
+  $('recmsg').textContent = d.ok ? (d.email ? 'Kaydedildi. Yenileme bağlantıları ' + d.email + ' adresine gider.' : 'Adres kaldırıldı.') : (d.error || 'Kaydedilemedi');
+});
+$('smsOn').addEventListener('change', async function(){
+  var want = $('smsOn').checked;
+  if(want && !confirm('SMS ile girişi açarsan her giriş kodu için SMS ücreti ödenir. Açılsın mı?')){ $('smsOn').checked = false; return; }
+  var d = await postAdmin('/api/admin/sms', { enabled: want });
+  if(!d.ok){ $('smsOn').checked = !want; $('smsmsg').style.color = 'var(--danger)'; $('smsmsg').textContent = d.error || 'Kaydedilemedi'; return; }
+  loadCfg();
+});
+
+$('forgotLink').addEventListener('click', function(){
+  $('forgotBox').classList.toggle('hidden');
+  $('fmsg').textContent = '';
+  if(!$('forgotBox').classList.contains('hidden')) $('femail').focus();
+});
+$('femail').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); $('forgotBtn').click(); } });
+$('forgotBtn').addEventListener('click', async function(){
+  var email = $('femail').value.trim();
+  $('fmsg').style.color = 'var(--danger)';
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ $('fmsg').textContent = 'Geçerli bir e-posta yaz.'; return; }
+  $('forgotBtn').disabled = true;
+  try{
+    var r = await fetch(API + '/api/auth/forgot', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ kind:'a', email: email }) });
+    var d = await r.json().catch(function(){ return {}; });
+    $('fmsg').style.color = d.ok ? 'var(--ok)' : 'var(--danger)';
+    $('fmsg').textContent = d.ok ? d.message : (d.error || 'Gönderilemedi');
+  }catch(err){ $('fmsg').textContent = 'Sunucuya ulaşılamadı'; }
+  finally{ $('forgotBtn').disabled = false; }
+});
 
 
 

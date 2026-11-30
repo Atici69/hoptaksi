@@ -18,12 +18,14 @@ jobs:
         run: |
           bash natro/build.sh "$RUNNER_TEMP/ht"
           cd "$RUNNER_TEMP/ht/app"
-          RIDE_IP_LIMIT=1000 ADMIN_PASSWORD=testpass123 DB_PATH="$RUNNER_TEMP/t.db" PORT=3911 nohup node app.cjs > "$RUNNER_TEMP/server.log" 2>&1 &
+          RIDE_IP_LIMIT=1000 REG_IP_LIMIT=1000 MAIL_OUTBOX="$RUNNER_TEMP/outbox.jsonl" ADMIN_PASSWORD=testpass123 DB_PATH="$RUNNER_TEMP/t.db" PORT=3911 nohup node app.cjs > "$RUNNER_TEMP/server.log" 2>&1 &
           sleep 3
       - name: İşlev ve güvenlik
         run: node tests/func.mjs
       - name: Çağrı dağıtımı
         run: node tests/dispatch.mjs
+      - name: Üyelik ve şifre sıfırlama
+        run: OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/auth.mjs
       - name: Uçtan uca (Chrome)
         run: node tests/e2e.mjs
       - name: Ekran görüntüleri
