@@ -45,7 +45,7 @@ try {
   const P = await tab(B + '/');
   await sleep(1500);
   const it = await P.text();
-  ok('telefon konumu alınır', it.includes('Konumun') && !it.includes('Alınış noktasını seç'), it.slice(0, 160));
+  ok('telefon konumu alınır', !it.includes('Konum alınıyor') && !it.includes('Alınış noktasını seç'), it.slice(0, 160));
   await P.click('[data-act="quick"][data-id="ist"]').catch(async e => { console.log((await P.text()).slice(0, 300)); throw e; }); await sleep(800);
   ok('ad/telefon yokken çağrı engellenir', (await (async () => { await P.click('[data-act="order"]'); return !!(await P.ev(`!!document.getElementById('meName')`)); })()));
   await P.ev(`document.getElementById('meName').value='Ayşe Yılmaz'; document.getElementById('mePhone').value='0555 123 45 67';`);

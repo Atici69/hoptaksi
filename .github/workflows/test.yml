@@ -26,6 +26,12 @@ jobs:
         run: node tests/dispatch.mjs
       - name: Uçtan uca (Chrome)
         run: node tests/e2e.mjs
+      - name: Ekran görüntüleri
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ekran-goruntuleri
+          path: /tmp/e2e-*.png
       - name: Sunucu kaydı
         if: failure()
         run: tail -50 "$RUNNER_TEMP/server.log"
