@@ -232,7 +232,7 @@ public class Main extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
         TextView sub = new TextView(this);
-        sub.setText("şoför paneline bağlanılıyor…");
+        sub.setText("sürücü paneline bağlanılıyor…");
         sub.setTextColor(MUTED);
         sub.setTextSize(13f);
         sub.setTypeface(Typeface.DEFAULT_BOLD);

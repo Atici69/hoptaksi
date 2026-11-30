@@ -20,7 +20,7 @@ cd "$OUT"
   --manifest "$APP_DIR/AndroidManifest.xml" \
   -R res.zip --java gen --auto-add-overlay
 
-javac -nowarn -source 8 -target 8 -bootclasspath "$PLATFORM" \
+javac -encoding UTF-8 -nowarn -source 8 -target 8 -bootclasspath "$PLATFORM" \
   -d classes $(find "$APP_DIR/java" gen -name '*.java')
 
 "$BT/d8" --lib "$PLATFORM" --min-api 24 --output dex $(find classes -name '*.class')

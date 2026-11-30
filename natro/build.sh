@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # HeroTaksi · Natro paketlerini hazırlar.
-#   dist/herotaksi-app.zip  → app.herotaksi.com.tr  (yolcu + şoför uygulaması + API, Node.js)
+#   dist/herotaksi-app.zip  → app.herotaksi.com.tr  (yolcu + sürücü uygulaması + API, Node.js)
 #   dist/herotaksi-site.zip → herotaksi.com.tr      (tanıtım sitesi + yönetim paneli, statik)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B0F14">
-<title>HeroTaksi Şoför</title>
+<title>HeroTaksi Sürücü</title>
 <link rel="manifest" href="sofor.webmanifest">
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32">
 <link rel="icon" href="brand/sofor-192.png" sizes="192x192">
@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Şoför">
-<meta name="application-name" content="HeroTaksi Şoför">
-<meta name="description" content="HeroTaksi şoför uygulaması — çağrı al, yolculuğu yönet, kazancını takip et.">
+<meta name="apple-mobile-web-app-title" content="Sürücü">
+<meta name="application-name" content="HeroTaksi Sürücü">
+<meta name="description" content="HeroTaksi sürücü uygulaması — çağrı al, yolculuğu yönet, kazancını takip et.">
 <style>
 :root{
   --bg:#0B0F14; --surf:#151C24; --surf2:#1D2632; --line:#26313D;
@@ -183,7 +183,7 @@ nav svg{width:21px;height:21px;fill:currentColor}
 <body>
 <div id="app">
   <header>
-    <div class="brand"><span class="logo">hero</span><span class="sub">ŞOFÖR</span></div>
+    <div class="brand"><span class="logo">hero</span><span class="sub">SÜRÜCÜ</span></div>
     <button class="online" id="onlineBox" data-act="online">
       <span class="dot"></span><span class="lab" id="onlineLab">ÇEVRİMİÇİ</span>
       <span class="switch"><i></i></span>
@@ -195,7 +195,7 @@ nav svg{width:21px;height:21px;fill:currentColor}
 
 <div class="gate" id="gate">
   <div class="box">
-    <h2>Şoför girişi</h2>
+    <h2>Sürücü girişi</h2>
     <p>Çağrıları görebilmek ve kabul edebilmek için sana verilen giriş kodunu gir. Bu cihazda bir kez girmen yeterli.</p>
     <input id="gateCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="GİRİŞ KODU">
     <div class="err" id="gateErr"></div>
@@ -221,7 +221,7 @@ var store = {
   get: function(k, d){ try{ var v = localStorage.getItem('hop_'+k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
   set: function(k, v){ try{ localStorage.setItem('hop_'+k, JSON.stringify(v)); }catch(e){} }
 };
-/* ---- şoför giriş kapısı ---- */
+/* ---- sürücü giriş kapısı ---- */
 var DTOKEN = store.get('dtok', '');
 function gate(show, msg){
   var g = el('gate');
@@ -297,7 +297,7 @@ function beep(){
   }catch(e){}
 }
 
-/* ================= şoför ================= */
+/* ================= sürücü ================= */
 var ME = (function(){
   var d = { name:'Mehmet Y.', plate:'34 HTK 212', car:'Fiat Egea · Beyaz', rating:4.94, city:'Yozgat' };
   var s = store.get('sofor', null);
@@ -613,7 +613,7 @@ function viewRide(){
     + '<div class="txt"><div><span>Alış</span>' + esc(r.pickup || '—') + '</div>'
     + '<div><span>Varış</span>' + esc(r.dest_label || '—') + '</div></div></div>'
     + (ridingNow
-        ? '<div class="krow" style="border:0;padding-bottom:2px"><span>Taksimetre tutarı (₺)</span><span class="v">şoför girer</span></div>'
+        ? '<div class="krow" style="border:0;padding-bottom:2px"><span>Taksimetre tutarı (₺)</span><span class="v">sürücü girer</span></div>'
           + '<input id="meterIn" type="number" inputmode="decimal" min="0" step="1" placeholder="0" value="' + esc(S.meter) + '"'
           + ' style="width:100%;padding:16px;margin:4px 0 6px;border-radius:14px;background:var(--bg);border:1px solid var(--line);'
           + 'color:var(--fg);font-size:30px;font-weight:800;text-align:center;letter-spacing:1px">'
@@ -757,14 +757,14 @@ function viewHist(){
 function viewAcc(){
   var st = S.stats;
   return '<div class="h1">Hesap</div>'
-    + '<div class="card"><div class="krow"><span>Şoför</span><span class="v">' + esc(ME.name) + '</span></div>'
+    + '<div class="card"><div class="krow"><span>Sürücü</span><span class="v">' + esc(ME.name) + '</span></div>'
     + '<div class="krow"><span>Plaka</span><span class="v">' + esc(ME.plate) + '</span></div>'
     + '<div class="krow"><span>Araç</span><span class="v">' + esc(ME.car) + '</span></div>'
     + '<div class="krow"><span>Bölge</span><span class="v">' + esc(ME.city) + '</span></div>'
     + '<div class="krow"><span>Puan</span><span class="v">★ ' + (st.rating ? st.rating.toFixed(2) : '—') + '</span></div>'
     + '<div class="krow"><span>Toplam yolculuk</span><span class="v">' + st.trips + '</span></div>'
     + '<button class="btn ghost" data-act="prof">' + (S.profileOpen ? 'Bilgileri kapat' : 'Bilgileri düzenle') + '</button></div>'
-    + (S.profileOpen ? '<div class="card"><div class="muted sm">Şoför bilgileri</div>'
+    + (S.profileOpen ? '<div class="card"><div class="muted sm">Sürücü bilgileri</div>'
         + '<input class="inp" id="f_name" maxlength="40" value="' + esc(ME.name) + '" placeholder="Ad Soyad">'
         + '<input class="inp" id="f_plate" maxlength="16" value="' + esc(ME.plate) + '" placeholder="34 ABC 123">'
         + '<input class="inp" id="f_car" maxlength="50" value="' + esc(ME.car) + '" placeholder="Araç / renk">'
@@ -783,8 +783,8 @@ function viewAcc(){
     + '<div class="card"><a class="btn lime" style="text-decoration:none;text-align:center;margin-bottom:8px" href="kampanyalar.html#sofor">Kampanyalar · komisyon indirimleri ve primler</a>'
     + '<a class="btn ghost" style="text-decoration:none;text-align:center" href="gizlilik.html">Gizlilik politikası · KVKK</a></div>'
     + '<div class="card"><div class="krow"><span>Destek</span><span class="v muted">7/24</span></div>'
-    + '<div class="krow"><span>Sürüm</span><span class="v">1.1 · Şoför</span></div></div>'
-    + '<div class="center muted sm" style="padding:6px 0 10px">HeroTaksi Şoför · Yozgat</div>';
+    + '<div class="krow"><span>Sürüm</span><span class="v">1.1 · Sürücü</span></div></div>'
+    + '<div class="center muted sm" style="padding:6px 0 10px">HeroTaksi Sürücü · Yozgat</div>';
 }
 
 function render(){

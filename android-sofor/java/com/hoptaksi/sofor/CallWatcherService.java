@@ -75,11 +75,11 @@ public class CallWatcherService extends Service {
     private void createChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            NotificationChannel fg = new NotificationChannel(CH_FOREGROUND, "Sofor durumu", NotificationManager.IMPORTANCE_LOW);
-            fg.setDescription("Arka planda cagri izleme");
+            NotificationChannel fg = new NotificationChannel(CH_FOREGROUND, "Sürücü durumu", NotificationManager.IMPORTANCE_LOW);
+            fg.setDescription("Arka planda çağrı izleme");
             nm.createNotificationChannel(fg);
-            NotificationChannel calls = new NotificationChannel(CH_CALLS, "Yeni cagrilar", NotificationManager.IMPORTANCE_HIGH);
-            calls.setDescription("Gelen taksi cagrilari");
+            NotificationChannel calls = new NotificationChannel(CH_CALLS, "Yeni çağrılar", NotificationManager.IMPORTANCE_HIGH);
+            calls.setDescription("Gelen taksi çağrıları");
             calls.enableVibration(true);
             nm.createNotificationChannel(calls);
         }
@@ -102,7 +102,7 @@ public class CallWatcherService extends Service {
         } else {
             b = new Notification.Builder(this);
         }
-        return b.setContentTitle("HeroTaksi Sofor - cevrimeci")
+        return b.setContentTitle("HeroTaksi Sürücü - çevrimiçi")
             .setContentText("Cagrilar arka planda izleniyor")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setContentIntent(pi)
@@ -164,7 +164,7 @@ public class CallWatcherService extends Service {
         } else {
             b = new Notification.Builder(this);
         }
-        b.setContentTitle("Yeni cagri")
+        b.setContentTitle("Yeni çağrı")
             .setContentText(pickup + " -> " + dest + " - " + fare + " TL")
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentIntent(pi)

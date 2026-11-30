@@ -1,7 +1,7 @@
 {
-  "name": "HeroTaksi Şoför",
-  "short_name": "Şoför",
-  "description": "HeroTaksi şoför uygulaması — çağrı al, yolculuğu yönet, kazancını takip et.",
+  "name": "HeroTaksi Sürücü",
+  "short_name": "Sürücü",
+  "description": "HeroTaksi sürücü uygulaması — çağrı al, yolculuğu yönet, kazancını takip et.",
   "lang": "tr",
   "id": "./sofor",
   "start_url": "./sofor",

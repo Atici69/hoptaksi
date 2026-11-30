@@ -269,8 +269,8 @@ var VEHICLES = [
 ];
 
 var PAYS = [
-  {id:'kart',   name:'Kart',        sub:'Şoförün POS cihazıyla', ico:'card'},
-  {id:'nakit',  name:'Nakit',       sub:'Şoföre elden', ico:'cash'}
+  {id:'kart',   name:'Kart',        sub:'Sürücünün POS cihazıyla', ico:'card'},
+  {id:'nakit',  name:'Nakit',       sub:'Sürücüye elden', ico:'cash'}
 ];
 
 /* ---------- çağrı ayarları ----------
@@ -323,7 +323,7 @@ var S = {
   rideId:null, rideCode:null, rideStatus:null, rideExpiresIn:null
 };
 
-/* ---------- sunucu (yolcu ↔ şoför) ---------- */
+/* ---------- sunucu (yolcu ↔ sürücü) ---------- */
 var DTOK = store.get('dtok', '');
 function api(path, opts){
   opts = opts || {};
@@ -389,7 +389,7 @@ function applyRide(ride){
     return;
   }
   if(ride.status==='done'){
-    S.fare = ride.fare || 0;   /* şoförün taksimetre tutarı */
+    S.fare = ride.fare || 0;   /* sürücünün taksimetre tutarı */
     if(ride.tip) S.tip = ride.tip;
     if(S.phase!=='done'){ stopAnim(); S.phase='done'; S.star=0; S.tip=0; render(); }
     return;
@@ -559,7 +559,7 @@ function viewIdle(){
     if(p) h += placeRow(p);
   });
   h += '</div>'
-   + '<div class="sheetnote">Çağrın yakındaki HeroTaksi şoförlerine iletilir · ücret yolculuk sonunda taksimetreye göre ödenir</div>';
+   + '<div class="sheetnote">Çağrın yakındaki HeroTaksi sürücülerine iletilir · ücret yolculuk sonunda taksimetreye göre ödenir</div>';
   return h;
 }
 
@@ -700,7 +700,7 @@ function viewDone(){
   if(!base){
     return '<div class="grab"></div><div class="center" style="padding:26px 8px">'
       + '<div class="big">Yolculuk tamamlandı</div>'
-      + '<div class="muted sm" style="line-height:1.7;margin-top:8px">Şoför taksimetre tutarını giriyor…<br>Tutar gelince burada görünecek.</div>'
+      + '<div class="muted sm" style="line-height:1.7;margin-top:8px">Sürücü taksimetre tutarını giriyor…<br>Tutar gelince burada görünecek.</div>'
       + '<button class="btn ghost" style="margin-top:16px" data-act="cancel">Kapat</button></div>';
   }
   return '<div class="grab"></div>'
@@ -725,7 +725,7 @@ function viewDone(){
     + [1,2,3,4,5].map(function(n){ return '<button class="'+(S.star>=n?'on':'')+'" data-act="star" data-v="'+n+'">★</button>'; }).join('')
     + '</div>'
     + '<button class="btn" data-act="finish">Onayla · '+tl(total)+' '+payWord()+'</button>'
-    + '<div class="sheetnote">Tutarı şoför taksimetreden girdi. Onayladığında şoföre “'
+    + '<div class="sheetnote">Tutarı sürücü taksimetreden girdi. Onayladığında sürücüye “'
     + payName() + '” bilgisi düşer' + (S.pay==='cuzdan'?' · kalan '+tl(Math.max(0,S.wallet-total)):'') + '.</div>';
 }
 function payWord(){ return S.pay==='nakit' ? 'nakit öde' : S.pay==='cuzdan' ? 'cüzdandan öde' : 'kartla öde'; }
@@ -814,7 +814,7 @@ function stopCountdown(){ if(cdTimer){ clearInterval(cdTimer); cdTimer=null; } }
 function shareTrip(){
   var plate = (S.driver && S.driver.plate) ? S.driver.plate : '';
   var txt = 'HeroTaksi yolculuğum: ' + (S.dest ? S.dest.name : '') + (plate ? ' · Araç: ' + plate : '')
-          + (S.driver && S.driver.name ? ' · Şoför: ' + S.driver.name : '');
+          + (S.driver && S.driver.name ? ' · Sürücü: ' + S.driver.name : '');
   if (navigator.share) { navigator.share({ title:'HeroTaksi yolculuğum', text: txt }).catch(function(){}); }
   else if (navigator.clipboard) { navigator.clipboard.writeText(txt).then(function(){ toast('Yolculuk bilgisi kopyalandı'); }, function(){ toast(txt); }); }
   else { toast(txt); }
@@ -840,16 +840,16 @@ function viewPay(){
   var h = '<div class="grab"></div><div class="big" style="margin-top:0">Ödeme</div>'
     + '<div class="section-title">Ödeme yöntemleri</div>'
     + '<div class="card" style="margin-top:4px"><div class="payrow" style="margin:0;border:0;background:none;padding:0">'
-    + '<span class="pi">'+ic('cash')+'</span><span style="flex:1"><b>Nakit</b><small>Yolculuk sonunda şoföre elden</small></span></div></div>'
+    + '<span class="pi">'+ic('cash')+'</span><span style="flex:1"><b>Nakit</b><small>Yolculuk sonunda sürücüye elden</small></span></div></div>'
     + '<div class="card"><div class="payrow" style="margin:0;border:0;background:none;padding:0">'
-    + '<span class="pi">'+ic('card')+'</span><span style="flex:1"><b>Kredi / banka kartı</b><small>Yolculuk sonunda şoförün POS cihazıyla</small></span></div></div>'
+    + '<span class="pi">'+ic('card')+'</span><span style="flex:1"><b>Kredi / banka kartı</b><small>Yolculuk sonunda sürücünün POS cihazıyla</small></span></div></div>'
     + '<div class="card"><div class="payrow" style="margin:0;border:0;background:none;padding:0">'
     + '<span class="pi">'+ic('card')+'</span><span style="flex:1"><b>HeroCüzdan</b><small>Yakında · uygulama içi ödeme ve kampanya kredileri</small></span></div></div>'
     + '<div class="section-title">Kupon</div>'
     + '<div class="card"><div class="payrow" style="margin:0;border:0;background:none;padding:0">'
     + '<span class="pi" style="color:var(--lime)">'+ic('star')+'</span>'
     + '<span style="flex:1"><b>HERO50</b><small>İlk yolculuğa 50 ₺ indirim</small></span></div></div>'
-    + '<div class="sheetnote">Ücret taksimetreye göre yolculuk sonunda şoföre ödenir. Kart bilgin uygulamada istenmez ve saklanmaz.</div>';
+    + '<div class="sheetnote">Ücret taksimetreye göre yolculuk sonunda sürücüye ödenir. Kart bilgin uygulamada istenmez ve saklanmaz.</div>';
   return h;
 }
 
@@ -860,14 +860,13 @@ function viewAcc(){
     + '<div class="muted sm">★ 4,96 · 12 yolculuk · HeroÜye</div></div></div>'
     + '<div class="section-title">Hesap</div>'
     + '<div class="list">'
-    + '<div class="row"><span class="ricon">'+ic('clock')+'</span><span class="rmain"><b>Çağrı ayarları</b><small>'+ACCEPT_SEC+' sn × '+MAX_ROUNDS+' tur · yönetim panelinden değiştirilir</small></span></div>'
     + '<button class="row" data-act="soon"><span class="ricon">'+ic('shield')+'</span><span class="rmain"><b>Güvenlik</b><small>Acil durum kişisi, doğrulama</small></span><span class="rchev">›</span></button>'
     + '<button class="row" data-act="soon"><span class="ricon">'+ic('user')+'</span><span class="rmain"><b>Kişisel bilgiler</b><small>Ad, e-posta, telefon</small></span><span class="rchev">›</span></button>'
     + '<button class="row" data-act="soon"><span class="ricon">'+ic('pin')+'</span><span class="rmain"><b>Kayıtlı adresler</b><small>Ev, İş</small></span><span class="rchev">›</span></button>'
     + '<a class="row" href="kampanyalar.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('star')+'</span><span class="rmain"><b>Kampanyalar</b><small>İndirimler ve HeroCüzdan kredisi</small></span><span class="rchev">›</span></a>'
     + '<a class="row" href="gizlilik.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('shield')+'</span><span class="rmain"><b>Gizlilik politikası</b><small>Verilerin nasıl kullanıldığı · KVKK</small></span><span class="rchev">›</span></a>'
     + '</div>'
-    + '<div class="sheetnote">Çağrıların HeroTaksi sunucusu üzerinden şoförlere iletilir. Ücret yolculuk sonunda taksimetreye göre şoföre nakit ya da kartla ödenir. <a href="gizlilik.html" style="color:inherit">Gizlilik</a></div>';
+    + '<div class="sheetnote">Çağrıların HeroTaksi sunucusu üzerinden sürücülere iletilir. Ücret yolculuk sonunda taksimetreye göre sürücüye nakit ya da kartla ödenir. <a href="gizlilik.html" style="color:inherit">Gizlilik</a></div>';
   return h;
 }
 
@@ -920,15 +919,15 @@ function driverHtml(){
     + '<div id="reqArea">'+reqAreaHtml()+'</div>'
     + (DTOK
         ? '<button class="btn '+(S.driverMode?'red':'')+'" data-act="dmode">'+(S.driverMode?'Modu kapat':'Modu aç')+'</button>'
-        : '<div class="card"><b style="font-size:14px">Şoför girişi gerekli</b><div class="muted sm" style="margin:4px 0 10px;line-height:1.5">Çağrı almak için şoför giriş kodunu gir. Bu cihazda bir kez girmen yeterli.</div>'
+        : '<div class="card"><b style="font-size:14px">Sürücü girişi gerekli</b><div class="muted sm" style="margin:4px 0 10px;line-height:1.5">Çağrı almak için sürücü giriş kodunu gir. Bu cihazda bir kez girmen yeterli.</div>'
           + '<input id="dcode" class="inp" placeholder="Giriş kodu" autocomplete="off" autocapitalize="characters">'
           + '<button class="btn" style="margin-top:10px" data-act="dlogin">Giriş yap</button></div>')
-    + '<div class="card"><div class="muted sm" style="margin-bottom:2px">Şoför bilgisi</div>'
+    + '<div class="card"><div class="muted sm" style="margin-bottom:2px">Sürücü bilgisi</div>'
     + '<input id="dpname" class="inp" maxlength="40" value="'+esc(ME.name)+'" placeholder="Ad Soyad">'
     + '<input id="dpplate" class="inp" maxlength="16" value="'+esc(ME.plate)+'" placeholder="34 ABC 123">'
     + '<button class="btn ghost" style="margin-top:10px" data-act="dsave">Bilgileri kaydet</button>'
     + '<div class="muted sm" style="margin-top:8px">Kazanç ve yolculuk sayısı plakaya göre ayrı tutulur.</div></div>'
-    + '<div class="sheetnote">Şoför: '+esc(ME.name)+' · '+esc(ME.plate)+'</div>';
+    + '<div class="sheetnote">Sürücü: '+esc(ME.name)+' · '+esc(ME.plate)+'</div>';
 }
 function reqAreaHtml(){
   if(!S.driverMode) return '<div class="center muted sm" style="padding:16px">Modu aç; çağrılar burada görünecek.</div>';
@@ -983,7 +982,7 @@ function driverLogin(){
   api('/driver/login',{method:'POST', body:{code:code}}).then(function(r){
     if(!r || !r.ok || !r.token){ toast((r&&r.error)||'Giriş yapılamadı'); return; }
     DTOK = r.token; store.set('dtok', r.token);
-    toast('Şoför girişi yapıldı');
+    toast('Sürücü girişi yapıldı');
     if(S.driverMode) startDriverPoll();
     renderDriverPanel();
   }).catch(function(){ toast('Sunucuya ulaşılamadı'); });
@@ -995,7 +994,7 @@ function driverAccept(){
   api('/ride/accept',{method:'POST', body:{id:r.id, driver_name:ME.name, driver_plate:ME.plate,
       driver_car:ME.car, driver_rating:ME.rating}}).then(function(res){
     dState.busy=false;
-    if(res && res.__status===401){ DTOK=''; store.set('dtok',''); toast('Şoför girişi gerekli'); renderDriverPanel(); return; }
+    if(res && res.__status===401){ DTOK=''; store.set('dtok',''); toast('Sürücü girişi gerekli'); renderDriverPanel(); return; }
     if(!res || !res.ok){ toast((res&&res.error)||'Çağrı alınamadı'); dState.ride=null; renderDriverPanel(); return; }
     dState.verify=res.verify; dState.ride.status='accepted';
     toast('Çağrı kabul edildi');
@@ -1008,7 +1007,7 @@ function driverNext(step){
   dState.busy=true;
   api('/ride/status',{method:'POST', body:{id:r.id, status:step}}).then(function(res){
     dState.busy=false;
-    if(res && res.__status===401){ DTOK=''; store.set('dtok',''); toast('Şoför girişi gerekli'); renderDriverPanel(); return; }
+    if(res && res.__status===401){ DTOK=''; store.set('dtok',''); toast('Sürücü girişi gerekli'); renderDriverPanel(); return; }
     if(!res || !res.ok){ toast('Durum güncellenemedi'); renderDriverPanel(); return; }
     if(step==='done'){
       dState.ride=null; dState.verify=null;
@@ -1207,7 +1206,7 @@ document.addEventListener('click', function(e){
   else if(act==='tip'){ S.tip = parseInt(v,10); render(); }
   else if(act==='paym'){ S.pay = (v==='nakit' ? 'nakit' : 'kart'); render(); }
   else if(act==='finish'){ finishTrip(); }
-  else if(act==='msg' || act==='call'){ toast('Şoförle uygulama içi arama ve mesaj yakında'); }
+  else if(act==='msg' || act==='call'){ toast('Sürücüyle uygulama içi arama ve mesaj yakında'); }
   else if(act==='share'){ shareTrip(); }
   else if(act==='sos'){ if(confirm('112 Acil Çağrı Merkezi aransın mı?')) location.href='tel:112'; }
   else if(act==='dmode'){
@@ -1227,7 +1226,7 @@ document.addEventListener('click', function(e){
     var nm=(nEl?nEl.value:'').trim(), pl=(pEl?pEl.value:'').trim().toUpperCase().replace(/\s+/g,' ');
     if(!nm || !pl){ toast('Ad ve plaka gerekli'); return; }
     ME.name=nm; ME.plate=pl; saveME();
-    toast('Şoför bilgisi kaydedildi: '+pl);
+    toast('Sürücü bilgisi kaydedildi: '+pl);
     loadDriverStats();
   }
   else if(act==='soon'){ toast('Gerçek uygulamada açılacak'); }
@@ -1241,7 +1240,7 @@ document.addEventListener('input', function(e){
 });
 
 /* ---------- başlat ---------- */
-/* şoför tarafı artık ayrı bir uygulama: eski ?sofor bağlantısı yeni sayfaya aktarılır */
+/* sürücü tarafı artık ayrı bir uygulama: eski ?sofor bağlantısı yeni sayfaya aktarılır */
 if(/[?&]sofor(=1)?(&|$)/.test(location.search) || location.hash === '#sofor'){
   location.replace('/sofor');
 }

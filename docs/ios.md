@@ -5,16 +5,16 @@
 | Uygulama | Dosya | Ne yapar |
 |---|---|---|
 | HeroTaksi (yolcu) | `herotaksi.apk` | Yolcu tarafı; sürücü modu Hesap içinde |
-| HeroTaksi Şoför | `herotaksi-sofor.apk` | Açılınca doğrudan sürücü panelinde başlar |
+| HeroTaksi Sürücü | `herotaksi-surucu.apk` | Açılınca doğrudan sürücü panelinde başlar |
 
 İndirme:
 
 - https://app.herotaksi.com.tr/herotaksi.apk
-- https://app.herotaksi.com.tr/herotaksi-sofor.apk
+- https://app.herotaksi.com.tr/herotaksi-surucu.apk
 
 İkisi birlikte kurulabilir (paket adları farklı: `com.hoptaksi.app` ve `com.hoptaksi.sofor`).
 
-Şoför uygulaması siteyi `?sofor=1` bağlantısıyla açar; web tarafı bu bağlantıda sürücü modunu kendisi açar ve paneli hazırlar.
+Sürücü uygulaması siteyi `?sofor=1` bağlantısıyla açar; web tarafı bu bağlantıda sürücü modunu kendisi açar ve paneli hazırlar.
 
 ## iPhone (iOS)
 

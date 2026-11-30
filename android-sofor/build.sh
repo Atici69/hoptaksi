@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# HeroTaksi Şoför APK derleme betiği (Gradle kullanmadan, Android build-tools ile)
+# HeroTaksi Sürücü APK derleme betiği (Gradle kullanmadan, Android build-tools ile)
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -23,7 +23,7 @@ echo "2/7 bağlanıyor (aapt2 link)"
   -R res.zip --java gen --auto-add-overlay
 
 echo "3/7 Java derleniyor"
-javac -nowarn -source 8 -target 8 -bootclasspath "$PLATFORM" \
+javac -encoding UTF-8 -nowarn -source 8 -target 8 -bootclasspath "$PLATFORM" \
   -d classes $(find "$APP_DIR/java" gen -name '*.java')
 
 echo "4/7 dex üretiliyor (d8)"
@@ -44,7 +44,7 @@ fi
 echo "7/7 imzalanıyor (apksigner)"
 "$BT/apksigner" sign --ks "$KS" --ks-key-alias "$KEY_ALIAS" \
   --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
-  --out "$APP_DIR/herotaksi-sofor.apk" aligned.apk
+  --out "$APP_DIR/herotaksi-surucu.apk" aligned.apk
 
-"$BT/apksigner" verify --print-certs "$APP_DIR/herotaksi-sofor.apk" | head -4
-echo "HAZIR: $APP_DIR/herotaksi-sofor.apk ($(du -h "$APP_DIR/herotaksi-sofor.apk" | cut -f1))"
+"$BT/apksigner" verify --print-certs "$APP_DIR/herotaksi-surucu.apk" | head -4
+echo "HAZIR: $APP_DIR/herotaksi-surucu.apk ($(du -h "$APP_DIR/herotaksi-surucu.apk" | cut -f1))"

@@ -25,7 +25,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Yakınındaki taksileri göstermek ve yolculuk sırasında konumunu şoförle paylaşmak için konumuna ihtiyacımız var.</string>
+	<string>Yakınındaki taksileri göstermek ve yolculuk sırasında konumunu sürücüyle paylaşmak için konumuna ihtiyacımız var.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchScreen</key>

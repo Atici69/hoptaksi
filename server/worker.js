@@ -1,4 +1,4 @@
-// HeroTaksi — statik uygulama + yolcu/şoför eşleştirme API'si (D1)
+// HeroTaksi — statik uygulama + yolcu/sürücü eşleştirme API'si (D1)
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
   'cache-control': 'no-store'
@@ -217,7 +217,7 @@ async function checkToken(env, token) {
   return b64url(sig) === parts[1];
 }
 
-// ---- şoför girişi: tek ortak erişim kodu, cihazda 60 gün geçerli imzalı anahtar ----
+// ---- sürücü girişi: tek ortak erişim kodu, cihazda 60 gün geçerli imzalı anahtar ----
 const DRIVER_SALT = 'hoptaksi-driver-v1';
 // Fabrika giriş kodu: HOPT-4821 (panelden değiştirilebilir, kod düz metin tutulmaz)
 const DEFAULT_DRIVER_HASH = '7b6947c5538120f9b5ac888255b518590a3b2fb24f01ddc1b1d499a1b01033fe';
@@ -299,7 +299,7 @@ function istWeekStart() {
   return midnight - dow * 86400000 - 3 * 3600 * 1000;
 }
 
-// Şoför kampanya parametreleri (kampanyalar sayfasındaki oranlarla aynı)
+// Sürücü kampanya parametreleri (kampanyalar sayfasındaki oranlarla aynı)
 const COMMISSION_TIERS = [
   { min: 320, rate: 5, tier: 'Elmas' },
   { min: 200, rate: 6, tier: 'Altın' },
@@ -339,7 +339,7 @@ function fareEstimate(dist, dur, vehicle) {
   return { t, waitMin, raw, est: Math.max(t.min, Math.round(raw)) };
 }
 
-/* Şoförün girebileceği tutar aralığı: minimumun ve tahminin altına düşemez, aşırı yüksek olamaz */
+/* Sürücünün girebileceği tutar aralığı: minimumun ve tahminin altına düşemez, aşırı yüksek olamaz */
 function fareBounds(row) {
   const e = fareEstimate(row.dist, row.dur, row.vehicle);
   return {
@@ -431,7 +431,7 @@ async function api(request, env, url) {
   const body = method === 'POST' ? await request.json().catch(() => ({})) : {};
   const origin = request.headers.get('Origin');
 
-  // --- ziyaret sayacı (yolcu/şoför uygulaması açılışta bildirir) ---
+  // --- ziyaret sayacı (yolcu/sürücü uygulaması açılışta bildirir) ---
   if (path === '/api/visit' && method === 'POST') {
     const kind = body.kind === 'd' ? 'd' : 'p';
     const did = str(body.id, 64);
@@ -551,7 +551,7 @@ async function api(request, env, url) {
     }, 200, origin);
   }
 
-  // --- şoför girişi ---
+  // --- sürücü girişi ---
   if (path === '/api/driver/login' && method === 'POST') {
     const ip = request.headers.get('cf-connecting-ip') || 'x';
     if (tooManyFails(ip)) {
@@ -589,7 +589,7 @@ async function api(request, env, url) {
     return jsonC({ ok: true, acceptSec: saved.acceptSec, rounds: saved.rounds }, 200, origin);
   }
 
-  // --- yönetim paneli: şoför giriş kodu ---
+  // --- yönetim paneli: sürücü giriş kodu ---
   if (path === '/api/admin/driver-code' && method === 'POST') {
     const token = request.headers.get('x-admin-token') || body.token;
     if (!(await checkToken(env, token))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
@@ -672,10 +672,10 @@ async function api(request, env, url) {
     return json({ ok: true, ride: out });
   }
 
-  // --- şoför: açık çağrılar ---
+  // --- sürücü: açık çağrılar ---
   if (path === '/api/driver/feed' && method === 'GET') {
     if (!(await checkDriver(env, driverTokenOf(request, {})))) {
-      return jsonC({ ok: false, error: 'Şoför girişi gerekli' }, 401, origin);
+      return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
     }
     const rows = await env.DB.prepare(
       `SELECT * FROM rides WHERE status = 'searching' AND updated > ? ORDER BY created DESC LIMIT 10`
@@ -683,10 +683,10 @@ async function api(request, env, url) {
     return json({ ok: true, rides: (rows.results || []).map(r => publicRide(r, true, windowMs)) });
   }
 
-  // --- şoför: kabul et ---
+  // --- sürücü: kabul et ---
   if (path === '/api/ride/accept' && method === 'POST') {
     if (!(await checkDriver(env, driverTokenOf(request, body)))) {
-      return jsonC({ ok: false, error: 'Şoför girişi gerekli' }, 401, origin);
+      return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
     }
     const id = str(body.id, 60);
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
@@ -717,10 +717,10 @@ async function api(request, env, url) {
     return jsonC({ ok: true, updated: TARIFF_UPDATED, source: TARIFF_SOURCE, url: TARIFF_URL, switchKmh: TARIFF_SWITCH_KMH, classes: TARIFFS }, 200, origin);
   }
 
-  // --- şoför: durum ilerlet ---
+  // --- sürücü: durum ilerlet ---
   if (path === '/api/ride/status' && method === 'POST') {
     if (!(await checkDriver(env, driverTokenOf(request, body)))) {
-      return jsonC({ ok: false, error: 'Şoför girişi gerekli' }, 401, origin);
+      return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
     }
     const id = str(body.id, 60);
     const next = str(body.status, 20);
@@ -730,7 +730,7 @@ async function api(request, env, url) {
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
 
-    // Yolculuğu bitirirken tutar şoförün yazdığı taksimetre tutarıdır; tahmini ücret kullanılmaz.
+    // Yolculuğu bitirirken tutar sürücünün yazdığı taksimetre tutarıdır; tahmini ücret kullanılmaz.
     if (next === 'done') {
       const meter = Math.round(num(body.fare));
       if (!(meter > 0) || meter > 100000) {
@@ -763,7 +763,7 @@ async function api(request, env, url) {
     return json({ ok: true, status: next });
   }
 
-  // --- yolcu: yolculuğu başlat (şoför geldiğinde, kendi çağrısı) ---
+  // --- yolcu: yolculuğu başlat (sürücü geldiğinde, kendi çağrısı) ---
   if (path === '/api/ride/start' && method === 'POST') {
     const id = str(body.id, 60);
     const row = await env.DB.prepare('SELECT status FROM rides WHERE id = ?').bind(id).first();
@@ -803,9 +803,9 @@ async function api(request, env, url) {
     return json({ ok: true });
   }
 
-  // --- şoför kazanç özeti ---
+  // --- sürücü kazanç özeti ---
   if (path === '/api/driver/stats' && method === 'GET') {
-    // sayaç şoför bazlı: plaka zorunlu, yoksa boş toplam döner
+    // sayaç sürücü bazlı: plaka zorunlu, yoksa boş toplam döner
     const plate = str(url.searchParams.get('plate'), 16);
     if (!plate) return json({ ok: true, trips: 0, earnings: 0, rating: 0, todayTrips: 0, todayEarnings: 0 });
     const row = await env.DB.prepare(
@@ -856,7 +856,7 @@ async function api(request, env, url) {
 
     const count30 = num(last30 && last30.trips);
     const tier = COMMISSION_TIERS.find((t) => count30 >= t.min) || COMMISSION_TIERS[COMMISSION_TIERS.length - 1];
-    // komisyon yalnızca taksimetre tutarı üzerinden; bahşişin tamamı şoförde kalır
+    // komisyon yalnızca taksimetre tutarı üzerinden; bahşişin tamamı sürücüde kalır
     const commission = Math.round((fares * tier.rate) / 100);
     const quest = list.length >= 160 ? 500 : list.length >= 120 ? 300 : list.length >= 80 ? 150 : 0;
     const night = Object.keys(nights).length >= 3 && nightRides >= 15 ? NIGHT_BONUS : 0;
@@ -892,7 +892,7 @@ async function api(request, env, url) {
     });
   }
 
-  // --- şoför: son yolculuklar ---
+  // --- sürücü: son yolculuklar ---
   if (path === '/api/driver/trips' && method === 'GET') {
     const plate = str(url.searchParams.get('plate'), 16);
     const limit = clampInt(url.searchParams.get('limit'), 1, 50, 20);
