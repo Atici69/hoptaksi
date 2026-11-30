@@ -1,0 +1,10 @@
+# herotaksi.com.tr · tanıtım sitesi ve yönetim paneli (yalnızca statik dosyalar)
+name = "herotaksi-site"
+compatibility_date = "2026-11-29"
+account_id = "51ac27e7aae8f840f7f8869e429f0b8f"
+workers_dev = true
+
+[assets]
+directory = "../_cf/site"
+html_handling = "auto-trailing-slash"
+not_found_handling = "404-page"

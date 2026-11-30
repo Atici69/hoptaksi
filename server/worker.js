@@ -189,7 +189,10 @@ function b64url(bytes) {
 
 async function adminHash(env) {
   const row = await env.DB.prepare('SELECT hash FROM admin WHERE id = 1').first();
-  return (row && row.hash) || DEFAULT_ADMIN_HASH;
+  if (row && row.hash) return row.hash;
+  // İlk kurulum: şifre ortam değişkeniyle (ADMIN_PASSWORD) verildiyse o geçerli; panelden değiştirilince veritabanındaki kullanılır
+  if (env.ADMIN_PASSWORD) return sha256hex(ADMIN_SALT + ':' + String(env.ADMIN_PASSWORD));
+  return DEFAULT_ADMIN_HASH;
 }
 
 async function hmacKey(env) {
