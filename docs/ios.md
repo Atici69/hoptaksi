@@ -1,11 +1,11 @@
-# HopTaksi — kurulum notları
+# HeroTaksi — kurulum notları
 
 ## Android: iki ayrı uygulama
 
 | Uygulama | Dosya | Ne yapar |
 |---|---|---|
-| HopTaksi (yolcu) | `hoptaksi.apk` | Yolcu tarafı; sürücü modu Hesap içinde |
-| HopTaksi Şoför | `hoptaksi-sofor.apk` | Açılınca doğrudan sürücü panelinde başlar |
+| HeroTaksi (yolcu) | `hoptaksi.apk` | Yolcu tarafı; sürücü modu Hesap içinde |
+| HeroTaksi Şoför | `hoptaksi-sofor.apk` | Açılınca doğrudan sürücü panelinde başlar |
 
 İndirme:
 
@@ -26,7 +26,7 @@ Kurulum (30 saniye):
 2. Alttaki **Paylaş** düğmesine bas.
 3. **Ana Ekrana Ekle** → **Ekle**.
 
-Simgeye dokununca adres çubuğu olmadan, tam ekran açılır; açılışta HopTaksi logosu görünür.
+Simgeye dokununca adres çubuğu olmadan, tam ekran açılır; açılışta HeroTaksi logosu görünür.
 
 ## Notlar
 

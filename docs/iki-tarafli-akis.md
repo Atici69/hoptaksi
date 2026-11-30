@@ -1,11 +1,11 @@
 # İki taraflı akış: yolcu ↔ şoför
 
-HopTaksi artık tek cihazda simülasyon değil: yolcunun çağrısı sunucuya düşüyor, şoför panelinde görünüyor,
+HeroTaksi artık tek cihazda simülasyon değil: yolcunun çağrısı sunucuya düşüyor, şoför panelinde görünüyor,
 şoför kabul edince yolcunun ekranı anında değişiyor.
 
 ## Nasıl denenir (iki telefon ya da iki sekme)
 
-1. **Yolcu:** uygulamayı aç, adres seç, araç sınıfını seç, **HopTaksi Çağır**'a bas.
+1. **Yolcu:** uygulamayı aç, adres seç, araç sınıfını seç, **HeroTaksi Çağır**'a bas.
    Ekranda 4 haneli **çalışma kodu** görünür ve "Sürücü aranıyor…" yazar.
 2. **Şoför:** Hesap → **Sürücü modu**nu aç (ya da "Sürücü panelini aç"). Panelde çağrı kartı görünür
    (yolcu adı, güzergâh, mesafe, kazanç). **Kabul et**'e bas.

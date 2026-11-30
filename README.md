@@ -1,4 +1,4 @@
-# HopTaksi
+# HeroTaksi
 
 Türkçe taksi uygulaması: yolcu tarafı, şoför tarafı ve ikisini birbirine bağlayan bir sunucu.
 

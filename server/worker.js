@@ -1,4 +1,4 @@
-// HopTaksi — statik uygulama + yolcu/şoför eşleştirme API'si (D1)
+// HeroTaksi — statik uygulama + yolcu/şoför eşleştirme API'si (D1)
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
   'cache-control': 'no-store'

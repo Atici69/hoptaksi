@@ -1,11 +1,11 @@
-# HopTaksi iPhone uygulamaları
+# HeroTaksi iPhone uygulamaları
 
 Bu klasör, iPhone için iki uygulamayı **tek Xcode projesi içinde iki ayrı hedef (target)** olarak içerir:
 
 | Şema (Scheme) | Uygulama | Açtığı adres | Bundle ID |
 |---|---|---|---|
-| `HopTaksi` | HopTaksi (yolcu) | `https://hop-yozlcr.freebuff.site/` | `com.hoptaksi.yolcu` |
-| `HopTaksiSofor` | HopTaksi Şoför | `https://hop-yozlcr.freebuff.site/sofor` | `com.hoptaksi.sofor` |
+| `HopTaksi` | HeroTaksi (yolcu) | `https://hop-yozlcr.freebuff.site/` | `com.hoptaksi.yolcu` |
+| `HopTaksiSofor` | HeroTaksi Şoför | `https://hop-yozlcr.freebuff.site/sofor` | `com.hoptaksi.sofor` |
 
 İki hedef aynı ekran kodunu (`Shared/`), kendi başlangıç adresini ve kendi simgesini kullanır. Ortak kod `Shared/` altında olduğu için birinde yapılan düzeltme diğerine de yansır.
 

@@ -36,7 +36,7 @@ struct WebShellView: View {
                         .progressViewStyle(.circular)
                         .tint(lime)
                         .scaleEffect(1.4)
-                    Text("HopTaksi yükleniyor…")
+                    Text("HeroTaksi yükleniyor…")
                         .font(.system(size: 15, weight: .medium, design: .rounded))
                         .foregroundColor(.white.opacity(0.7))
                 }
