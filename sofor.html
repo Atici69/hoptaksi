@@ -638,16 +638,37 @@ function initMap(){
 }
 
 /* ---------- canlı konum ---------- */
-var GEO = null, lastSent = 0;
+var GEO = null, lastSent = 0, lastFix = 0;
+function onFix(p){
+  LAST = { lat: p.coords.latitude, lon: p.coords.longitude };
+  lastFix = Date.now();
+  if(LME) LME.setLatLng([LAST.lat, LAST.lon]);
+  else if(LMAP) LME = L.marker([LAST.lat, LAST.lon], { icon: pinIcon('#FFFFFF','') }).addTo(LMAP);
+  followMe();
+  sendLoc(false);
+}
+/* Harita konumu takip etsin: boşta iken ortalar, yolculukta ekrandan çıkarsa kaydırır. */
+function followMe(){
+  if(!LMAP || !LAST) return;
+  try{
+    var ll = L.latLng(LAST.lat, LAST.lon);
+    if(!S.ride){ LMAP.panTo(ll, { animate:true }); return; }
+    if(!LMAP.getBounds().pad(-0.15).contains(ll)) LMAP.panTo(ll, { animate:true });
+  }catch(e){}
+}
 function startGeo(){
   if(GEO != null || !navigator.geolocation) return;
-  GEO = navigator.geolocation.watchPosition(function(p){
-    LAST = { lat: p.coords.latitude, lon: p.coords.longitude };
-    if(LME) LME.setLatLng([LAST.lat, LAST.lon]);
-    else if(LMAP) LME = L.marker([LAST.lat, LAST.lon], { icon: pinIcon('#FFFFFF','') }).addTo(LMAP);
-    sendLoc(false);
-  }, function(){}, { enableHighAccuracy:true, maximumAge:5000, timeout:20000 });
+  var opt = { enableHighAccuracy:true, maximumAge:5000, timeout:20000 };
+  GEO = navigator.geolocation.watchPosition(onFix, function(){}, opt);
+  try{ navigator.geolocation.getCurrentPosition(onFix, function(){}, opt); }catch(e){}
 }
+function restartGeo(){ stopGeo(); if(S.online && DTOKEN) startGeo(); }
+/* Telefon başka uygulamaya (Google Haritalar vb.) geçip dönünce konum takibi
+   sessizce durabiliyor: dönüşte ve 25 sn güncelleme gelmezse takibi yeniden başlat. */
+setInterval(function(){
+  if(document.hidden || !S.online || !DTOKEN) return;
+  if(Date.now() - lastFix > 25000) restartGeo();
+}, 10000);
 function locBtn(){
   var n = window.HeroLoc; if(!n) return '';
   var st = ''; try{ st = n.status(); }catch(e){}
@@ -657,7 +678,8 @@ function locBtn(){
   return '';
 }
 window.addEventListener('herolocperm', function(){ stopGeo(); if(S.online && DTOKEN) startGeo(); render(); });
-document.addEventListener('visibilitychange', function(){ if(!document.hidden && S.online && DTOKEN && !LAST){ stopGeo(); startGeo(); } });
+document.addEventListener('visibilitychange', function(){ if(!document.hidden) restartGeo(); });
+window.addEventListener('focus', function(){ if(Date.now() - lastFix > 8000) restartGeo(); });
 function stopGeo(){ if(GEO != null && navigator.geolocation){ navigator.geolocation.clearWatch(GEO); } GEO = null; }
 function sendLoc(force){
   if(!LAST || !DTOKEN) return;
