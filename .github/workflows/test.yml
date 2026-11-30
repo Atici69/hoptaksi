@@ -18,7 +18,7 @@ jobs:
         run: |
           bash natro/build.sh "$RUNNER_TEMP/ht"
           cd "$RUNNER_TEMP/ht/app"
-          ADMIN_PASSWORD=testpass123 DB_PATH="$RUNNER_TEMP/t.db" PORT=3911 nohup node app.cjs > "$RUNNER_TEMP/server.log" 2>&1 &
+          RIDE_IP_LIMIT=1000 ADMIN_PASSWORD=testpass123 DB_PATH="$RUNNER_TEMP/t.db" PORT=3911 nohup node app.cjs > "$RUNNER_TEMP/server.log" 2>&1 &
           sleep 3
       - name: İşlev ve güvenlik
         run: node tests/func.mjs

@@ -4,7 +4,7 @@ import { post, admin } from './lib.mjs';
 const B = process.env.B || 'http://127.0.0.1:3911';
 const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=9333', '--user-data-dir=/tmp/cdp-prof', '--window-size=390,844', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-await sleep(1500);
+for (let i = 0; i < 40; i++) { try { await fetch('http://127.0.0.1:9333/json/version'); break; } catch (e) { await sleep(500); } }
 let id = 0;
 async function tab(url) {
   const t = await (await fetch('http://127.0.0.1:9333/json/new?' + encodeURIComponent('about:blank'), { method: 'PUT' })).json();
