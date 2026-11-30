@@ -27,7 +27,7 @@ jobs:
       - name: Üyelik ve şifre sıfırlama
         run: OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/auth.mjs
       - name: Uçtan uca (Chrome)
-        run: node tests/e2e.mjs
+        run: OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/e2e.mjs
       - name: Ekran görüntüleri
         if: always()
         uses: actions/upload-artifact@v4
