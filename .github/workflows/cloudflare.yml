@@ -112,8 +112,10 @@ jobs:
       - name: Alan adlarını ekle
         if: steps.zone.outputs.status == 'active'
         run: |
-          printf '\nroutes = [ { pattern = "app.%s", custom_domain = true } ]\n' "$ZONE" >> cloudflare/app.toml
-          printf '\nroutes = [ { pattern = "%s", custom_domain = true }, { pattern = "www.%s", custom_domain = true } ]\n' "$ZONE" "$ZONE" >> cloudflare/site.toml
+          # routes tablolardan ([assets] vb.) önce, en üst düzeyde olmalı
+          sed -i "/^workers_dev/a routes = [ { pattern = \"app.$ZONE\", custom_domain = true } ]" cloudflare/app.toml
+          sed -i "/^workers_dev/a routes = [ { pattern = \"$ZONE\", custom_domain = true }, { pattern = \"www.$ZONE\", custom_domain = true } ]" cloudflare/site.toml
+          head -8 cloudflare/app.toml cloudflare/site.toml
 
       - name: Uygulama + API
         env:
