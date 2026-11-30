@@ -1,0 +1,117 @@
+name: Cloudflare'e yayınla
+
+# app.herotaksi.com.tr  → yolcu + şoför uygulaması ve API (Worker + D1)
+# herotaksi.com.tr      → tanıtım sitesi ve yönetim paneli
+# Gerekli gizli değişken: CLOUDFLARE_API_TOKEN (isteğe bağlı: ADMIN_PASSWORD)
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ['APK derle (yolcu + şoför)']
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: cloudflare
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 51ac27e7aae8f840f7f8869e429f0b8f
+      ZONE: herotaksi.com.tr
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Anahtar var mı
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN gizli değişkeni eklenmemiş (Settings › Secrets and variables › Actions)."
+            exit 1
+          fi
+          npm i -g wrangler@4 >/dev/null 2>&1
+          wrangler --version
+
+      - name: Dosyaları hazırla
+        run: |
+          set -e
+          mkdir -p _cf/app _cf/site
+          cp index.html sofor.html kampanyalar.html gizlilik.html sw.js manifest.webmanifest sofor.webmanifest _cf/app/
+          cp *.apk _cf/app/ 2>/dev/null || true
+          cp -r brand _cf/app/brand
+          cp -r marketing/public/. _cf/site/
+          cp gizlilik.html _cf/site/gizlilik.html
+          cp -r brand _cf/site/brand
+          sed -i 's#https://app.herotaksi.com.tr/gizlilik"#gizlilik.html"#g' _cf/site/index.html
+
+      - name: Veritabanı (D1)
+        run: |
+          set -e
+          ID=$(wrangler d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const l=JSON.parse(s);const d=l.find(x=>x.name==='herotaksi-db');console.log(d?d.uuid:'')})")
+          if [ -z "$ID" ]; then
+            wrangler d1 create herotaksi-db --location=eeur
+            ID=$(wrangler d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{console.log(JSON.parse(s).find(x=>x.name==='herotaksi-db').uuid)})")
+          fi
+          echo "D1: $ID"
+          sed -i "s/D1_ID_PLACEHOLDER/$ID/" cloudflare/app.toml
+
+      - name: Alan adı durumu
+        id: zone
+        run: |
+          R=$(curl -fsS "https://api.cloudflare.com/client/v4/zones?name=$ZONE" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
+          ZID=$(echo "$R" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const z=JSON.parse(s).result[0]||{};console.log((z.id||'')+' '+(z.status||'yok'))})")
+          echo "Bölge: $ZID"
+          echo "id=${ZID% *}" >> "$GITHUB_OUTPUT"
+          echo "status=${ZID#* }" >> "$GITHUB_OUTPUT"
+
+      - name: Eski yönlendirmeleri kaldır (yalnızca A/AAAA/CNAME; e-posta kayıtlarına dokunmaz)
+        if: steps.zone.outputs.status == 'active'
+        env:
+          ZID: ${{ steps.zone.outputs.id }}
+        run: |
+          H="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          # Workers'a zaten bağlı adlara dokunma
+          ATTACHED=$(curl -sS "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains" -H "$H" \
+            | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log((JSON.parse(s).result||[]).map(d=>d.hostname).join(' '))}catch(e){console.log('')}})")
+          echo "Workers'a bağlı: $ATTACHED"
+          for NAME in "$ZONE" "www.$ZONE" "app.$ZONE"; do
+            case " $ATTACHED " in *" $NAME "*) continue;; esac
+            curl -sS "https://api.cloudflare.com/client/v4/zones/$ZID/dns_records?name=$NAME&per_page=50" -H "$H" \
+            | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{for(const r of (JSON.parse(s).result||[])){if(['A','AAAA','CNAME'].includes(r.type)&&!(r.meta&&r.meta.read_only)){console.log(r.id+' '+r.type+' '+r.name+' '+r.content)}}})" \
+            | while read RID T N C; do
+                echo "Siliniyor: $T $N → $C"
+                curl -sS -X DELETE "https://api.cloudflare.com/client/v4/zones/$ZID/dns_records/$RID" -H "$H" >/dev/null || true
+              done
+          done
+
+      - name: Alan adlarını ekle
+        if: steps.zone.outputs.status == 'active'
+        run: |
+          printf '\nroutes = [ { pattern = "app.%s", custom_domain = true } ]\n' "$ZONE" >> cloudflare/app.toml
+          printf '\nroutes = [ { pattern = "%s", custom_domain = true }, { pattern = "www.%s", custom_domain = true } ]\n' "$ZONE" "$ZONE" >> cloudflare/site.toml
+
+      - name: Uygulama + API
+        env:
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          cd cloudflare
+          wrangler deploy -c app.toml
+          if [ -n "$ADMIN_PASSWORD" ]; then
+            printf '%s' "$ADMIN_PASSWORD" | wrangler secret put ADMIN_PASSWORD -c app.toml
+          fi
+
+      - name: Tanıtım sitesi + yönetim paneli
+        run: cd cloudflare && wrangler deploy -c site.toml
+
+      - name: Özet
+        run: |
+          echo "Alan adı durumu: ${{ steps.zone.outputs.status }}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.zone.outputs.status }}" != "active" ]; then
+            echo "Alan adı henüz Cloudflare'de etkin değil; şimdilik *.workers.dev adreslerinde yayında. Etkin olunca bu iş yeniden çalıştırılmalı." >> "$GITHUB_STEP_SUMMARY"
+          fi

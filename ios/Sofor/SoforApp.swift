@@ -3,7 +3,7 @@ import SwiftUI
 /// Şoför uygulaması: sitedeki şoför ekranını gösterir.
 @main
 struct SoforApp: App {
-    private let startURL = URL(string: "https://hop-yozlcr.freebuff.site/sofor")!
+    private let startURL = URL(string: "https://app.herotaksi.com.tr/sofor")!
 
     var body: some Scene {
         WindowGroup {

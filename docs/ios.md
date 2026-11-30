@@ -9,8 +9,8 @@
 
 İndirme:
 
-- https://hop-yozlcr.freebuff.site/hoptaksi.apk
-- https://hop-yozlcr.freebuff.site/hoptaksi-sofor.apk
+- https://app.herotaksi.com.tr/hoptaksi.apk
+- https://app.herotaksi.com.tr/hoptaksi-sofor.apk
 
 İkisi birlikte kurulabilir (paket adları farklı: `com.hoptaksi.app` ve `com.hoptaksi.sofor`).
 
@@ -22,7 +22,7 @@ Ayrı bir `.ipa` yok: Apple, iPhone uygulamalarının macOS + Xcode ile derlenip
 
 Kurulum (30 saniye):
 
-1. iPhone'da **Safari**'de https://hop-yozlcr.freebuff.site aç.
+1. iPhone'da **Safari**'de https://app.herotaksi.com.tr aç.
 2. Alttaki **Paylaş** düğmesine bas.
 3. **Ana Ekrana Ekle** → **Ekle**.
 

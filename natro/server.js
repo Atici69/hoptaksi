@@ -1,0 +1,130 @@
+// HeroTaksi · Node.js sunucusu (Natro cPanel)
+// Cloudflare Worker kodunu (worker.js) değiştirmeden çalıştırır:
+//   env.DB     → yerleşik SQLite (node:sqlite) üzerinde D1 uyumlu küçük katman
+//   env.ASSETS → public/ klasöründen statik dosya sunumu
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+import worker from './worker.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC = path.join(HERE, 'public');
+const DB_PATH = process.env.DB_PATH || path.join(HERE, '..', 'herotaksi-data', 'herotaksi.db');
+
+// ---------- D1 uyumlu veritabanı ----------
+function openDb(file) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const db = new DatabaseSync(file);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
+  return db;
+}
+const clean = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v);
+
+class Statement {
+  constructor(db, sql, args = []) { this.db = db; this.sql = sql; this.args = args; }
+  bind(...args) { return new Statement(this.db, this.sql, args.map(clean)); }
+  async first(col) {
+    const row = this.db.prepare(this.sql).get(...this.args);
+    if (!row) return null;
+    const obj = { ...row };
+    return col ? (obj[col] ?? null) : obj;
+  }
+  async all() {
+    const rows = this.db.prepare(this.sql).all(...this.args).map((r) => ({ ...r }));
+    return { results: rows, success: true, meta: {} };
+  }
+  async run() {
+    const r = this.db.prepare(this.sql).run(...this.args);
+    return { success: true, meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } };
+  }
+}
+export function d1(db) {
+  return {
+    prepare: (sql) => new Statement(db, sql),
+    batch: async (list) => { const out = []; for (const s of list) out.push(await s.run()); return out; },
+    exec: async (sql) => { db.exec(sql); return { count: 1 }; }
+  };
+}
+
+// ---------- statik dosyalar ----------
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.ico': 'image/x-icon', '.webp': 'image/webp',
+  '.txt': 'text/plain; charset=utf-8', '.apk': 'application/vnd.android.package-archive', '.woff2': 'font/woff2'
+};
+function findFile(pathname) {
+  let p;
+  try { p = decodeURIComponent(pathname); } catch { return null; }
+  const base = path.normalize(path.join(PUBLIC, p));
+  if (!base.startsWith(PUBLIC)) return null;
+  const tries = p.endsWith('/') ? [path.join(base, 'index.html')] : [base, base + '.html', path.join(base, 'index.html')];
+  for (const f of tries) {
+    try { if (fs.statSync(f).isFile()) return f; } catch { /* yok */ }
+  }
+  return null;
+}
+export const assets = {
+  async fetch(request) {
+    const url = new URL(request.url);
+    const file = findFile(url.pathname);
+    if (!file) {
+      const nf = path.join(PUBLIC, '404.html');
+      return new Response(fs.existsSync(nf) ? fs.readFileSync(nf) : 'Sayfa bulunamadı', {
+        status: 404, headers: { 'content-type': 'text/html; charset=utf-8' }
+      });
+    }
+    const ext = path.extname(file).toLowerCase();
+    const headers = {
+      'content-type': TYPES[ext] || 'application/octet-stream',
+      'cache-control': ext === '.html' || file.endsWith('sw.js') ? 'no-cache' : 'public, max-age=3600'
+    };
+    if (ext === '.apk') headers['content-disposition'] = 'attachment; filename="' + path.basename(file) + '"';
+    return new Response(request.method === 'HEAD' ? null : fs.readFileSync(file), { status: 200, headers });
+  }
+};
+
+// ---------- Node http ↔ Fetch API köprüsü ----------
+export function makeHandler(env) {
+  return async (req, res) => {
+    try {
+      const proto = req.headers['x-forwarded-proto'] || 'https';
+      const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost';
+      const url = new URL(req.url, proto + '://' + host);
+      const headers = new Headers();
+      for (const [k, v] of Object.entries(req.headers)) {
+        if (v != null) headers.set(k, Array.isArray(v) ? v.join(', ') : v);
+      }
+      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+      if (ip) headers.set('cf-connecting-ip', ip);
+      let body;
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        const chunks = [];
+        let size = 0;
+        for await (const c of req) { size += c.length; if (size > 1e6) throw new Error('İstek çok büyük'); chunks.push(c); }
+        body = Buffer.concat(chunks);
+      }
+      const request = new Request(url, { method: req.method, headers, body });
+      const response = await worker.fetch(request, env, { waitUntil() {}, passThroughOnException() {} });
+      const out = {};
+      response.headers.forEach((v, k) => { out[k] = v; });
+      out['x-content-type-options'] = out['x-content-type-options'] || 'nosniff';
+      res.writeHead(response.status, out);
+      if (response.body && req.method !== 'HEAD') res.end(Buffer.from(await response.arrayBuffer()));
+      else res.end();
+    } catch (e) {
+      console.error(e);
+      if (!res.headersSent) res.writeHead(500, { 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, error: 'Sunucu hatası' }));
+    }
+  };
+}
+
+export function start(port) {
+  const env = { DB: d1(openDb(DB_PATH)), ASSETS: assets };
+  const server = http.createServer(makeHandler(env));
+  server.listen(port, () => console.log('HeroTaksi çalışıyor · port ' + port + ' · veritabanı ' + DB_PATH));
+  return server;
+}

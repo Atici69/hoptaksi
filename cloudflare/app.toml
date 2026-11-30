@@ -1,0 +1,15 @@
+# app.herotaksi.com.tr · yolcu + şoför uygulaması ve API (Cloudflare Workers + D1)
+name = "herotaksi-app"
+main = "../server/worker.js"
+compatibility_date = "2026-11-29"
+account_id = "51ac27e7aae8f840f7f8869e429f0b8f"
+workers_dev = true
+
+[assets]
+directory = "../_cf/app"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "herotaksi-db"
+database_id = "D1_ID_PLACEHOLDER"

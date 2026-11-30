@@ -148,6 +148,9 @@ const ADMIN_SALT = 'hoptaksi-admin-v1';
 // İlk giriş şifresinin SHA-256 özeti. Düz şifre kodda tutulmaz; panelden değiştirilebilir.
 const DEFAULT_ADMIN_HASH = '3f476a663e228b4fa5c13cf923c81faec23dc30448fbfae69eba3c1f926d3ea6';
 const ADMIN_ORIGINS = [
+  'https://herotaksi.com.tr',
+  'https://www.herotaksi.com.tr',
+  'https://app.herotaksi.com.tr',
   'https://hoptaksi-tanitim-4ykvzd.freebuff.site',
   'https://hoptaksi-tanitim-4ykvzd-preview.freebuff.site',
   'https://atici69.github.io',
@@ -186,7 +189,10 @@ function b64url(bytes) {
 
 async function adminHash(env) {
   const row = await env.DB.prepare('SELECT hash FROM admin WHERE id = 1').first();
-  return (row && row.hash) || DEFAULT_ADMIN_HASH;
+  if (row && row.hash) return row.hash;
+  // İlk kurulum: şifre ortam değişkeniyle (ADMIN_PASSWORD) verildiyse o geçerli; panelden değiştirilince veritabanındaki kullanılır
+  if (env.ADMIN_PASSWORD) return sha256hex(ADMIN_SALT + ':' + String(env.ADMIN_PASSWORD));
+  return DEFAULT_ADMIN_HASH;
 }
 
 async function hmacKey(env) {

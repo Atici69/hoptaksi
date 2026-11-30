@@ -30,7 +30,7 @@ public class CallWatcherService extends Service {
     public static final String PREFS = "hoptaksi";
     public static final String CH_FOREGROUND = "sofor_fg";
     public static final String CH_CALLS = "sofor_calls";
-    private static final String FEED_URL = "https://hop-yozlcr.freebuff.site/api/driver/feed";
+    private static final String FEED_URL = "https://app.herotaksi.com.tr/api/driver/feed";
 
     private ScheduledExecutorService exec;
     private final Set<String> seen = new HashSet<>();

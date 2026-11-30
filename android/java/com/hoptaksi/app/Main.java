@@ -28,7 +28,7 @@ import android.widget.TextView;
 
 public class Main extends Activity {
 
-    private static final String HOME = "https://hop-yozlcr.freebuff.site/";
+    private static final String HOME = "https://app.herotaksi.com.tr/";
     private static final int BG = Color.rgb(11, 15, 20);
     private static final int MUTED = Color.rgb(139, 153, 168);
     private static final int LIME = Color.rgb(200, 255, 61);
@@ -105,7 +105,7 @@ public class Main extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String u = request.getUrl().toString();
-                return !(u.startsWith("https://hop-yozlcr.freebuff.site")
+                return !(u.startsWith("https://app.herotaksi.com.tr")
                         || u.startsWith("https://tile.openstreetmap.org")
                         || u.startsWith("https://unpkg.com"));
             }

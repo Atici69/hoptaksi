@@ -4,8 +4,8 @@ Bu klasör, iPhone için iki uygulamayı **tek Xcode projesi içinde iki ayrı h
 
 | Şema (Scheme) | Uygulama | Açtığı adres | Bundle ID |
 |---|---|---|---|
-| `HopTaksi` | HeroTaksi (yolcu) | `https://hop-yozlcr.freebuff.site/` | `com.hoptaksi.yolcu` |
-| `HopTaksiSofor` | HeroTaksi Şoför | `https://hop-yozlcr.freebuff.site/sofor` | `com.hoptaksi.sofor` |
+| `HopTaksi` | HeroTaksi (yolcu) | `https://app.herotaksi.com.tr/` | `com.hoptaksi.yolcu` |
+| `HopTaksiSofor` | HeroTaksi Şoför | `https://app.herotaksi.com.tr/sofor` | `com.hoptaksi.sofor` |
 
 İki hedef aynı ekran kodunu (`Shared/`), kendi başlangıç adresini ve kendi simgesini kullanır. Ortak kod `Shared/` altında olduğu için birinde yapılan düzeltme diğerine de yansır.
 
