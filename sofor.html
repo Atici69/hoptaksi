@@ -281,24 +281,50 @@ function toast(msg){
   t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
   setTimeout(function(){ t.remove(); }, 2600);
 }
-function beep(){
+/* Çağrı sesi: yüksek, dolgun ve çağrı bekledikçe tekrarlanan zil.
+   Uygulamada alarm ses kanalı kullanılır (HopNative.ring); tarayıcıda Web Audio. */
+var RING = { timer: 0, ctx: null };
+function ringOnce(){
   try{
-    navigator.vibrate && navigator.vibrate([120,80,120]);
-    if(!S.sound) return;   // sessiz mod: sadece titreşim
+    navigator.vibrate && navigator.vibrate([300,150,300,150,300]);
+    if(!S.sound) return;
+    if(window.HopNative && HopNative.ring){ HopNative.ring(); return; }
     var C = window.AudioContext || window.webkitAudioContext;
     if(!C) return;
-    var ctx = new C();
-    [0,0.22].forEach(function(t){
-      var o = ctx.createOscillator(), g = ctx.createGain();
-      o.type='sine'; o.frequency.value=880;
-      g.gain.setValueAtTime(0.0001, ctx.currentTime+t);
-      g.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime+t+0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+t+0.18);
-      o.connect(g); g.connect(ctx.destination);
-      o.start(ctx.currentTime+t); o.stop(ctx.currentTime+t+0.2);
+    var ctx = RING.ctx || (RING.ctx = new C());
+    if(ctx.state === 'suspended' && ctx.resume) ctx.resume();
+    var comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -10; comp.ratio.value = 4;
+    var master = ctx.createGain(); master.gain.value = 1.0;
+    comp.connect(master); master.connect(ctx.destination);
+    var now = ctx.currentTime;
+    [[0,988],[0.16,1319],[0.32,988],[0.48,1319],[0.9,988],[1.06,1319],[1.22,988],[1.38,1319]].forEach(function(n){
+      [n[1], n[1]/2].forEach(function(f, i){
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = i ? 'triangle' : 'square'; o.frequency.value = f;
+        var t = now + n[0], v = i ? 0.55 : 0.35;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(v, t + 0.01);
+        g.gain.setValueAtTime(v, t + 0.11);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+        o.connect(g); g.connect(comp);
+        o.start(t); o.stop(t + 0.16);
+      });
     });
-    setTimeout(function(){ try{ ctx.close(); }catch(e){} }, 800);
   }catch(e){}
+}
+function beep(){
+  stopRing();
+  ringOnce();
+  RING.timer = setInterval(function(){
+    if(!S.ride || S.ride.status && S.ride.status !== 'searching' || Date.now() > S.cdUntil){ stopRing(); return; }
+    ringOnce();
+  }, 2600);
+}
+function stopRing(){
+  if(RING.timer){ clearInterval(RING.timer); RING.timer = 0; }
+  try{ if(window.HopNative && HopNative.stopRing) HopNative.stopRing(); }catch(e){}
+  try{ navigator.vibrate && navigator.vibrate(0); }catch(e){}
 }
 
 /* ================= sürücü ================= */
@@ -430,6 +456,7 @@ function refreshSummary(){
 
 /* ================= eylemler ================= */
 function acceptRide(){
+  stopRing();
   if(!S.ride || S.busy) return;
   S.busy = true;
   api('/ride/accept', { method:'POST', body:{ id: S.ride.id }}).then(function(r){
@@ -449,6 +476,7 @@ function acceptRide(){
   }).catch(function(){ S.busy = false; toast('Sunucuya ulaşılamadı'); });
 }
 function rejectRide(){
+  stopRing();
   var id = S.ride && S.ride.id;
   S.ride = null; S.verify = null; render();
   if(id) toast('Çağrı reddedildi');
