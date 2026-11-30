@@ -6,7 +6,7 @@ const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 for (let i = 0; i < 40; i++) { try { await fetch('http://127.0.0.1:9333/json/version'); break; } catch (e) { await sleep(500); } }
 let id = 0;
-async function tab(url) {
+async function tab(url, geo = true) {
   const t = await (await fetch('http://127.0.0.1:9333/json/new?' + encodeURIComponent('about:blank'), { method: 'PUT' })).json();
   const ws = new WebSocket(t.webSocketDebuggerUrl); const pend = {}; const logs = [];
   await new Promise(r => ws.onopen = r);
@@ -14,8 +14,13 @@ async function tab(url) {
     if (m.method === 'Runtime.exceptionThrown') logs.push('HATA: ' + m.params.exceptionDetails.exception?.description?.split('\n')[0]); };
   const send = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
   await send('Runtime.enable'); await send('Page.enable');
-  await send('Browser.grantPermissions', { origin: B, permissions: ['geolocation'] });
-  await send('Emulation.setGeolocationOverride', { latitude: 41.0369, longitude: 28.9855, accuracy: 10 });
+  if (geo) {
+    await send('Browser.grantPermissions', { origin: B, permissions: ['geolocation'] });
+    await send('Emulation.setGeolocationOverride', { latitude: 41.0369, longitude: 28.9855, accuracy: 10 });
+  } else {
+    await send('Browser.resetPermissions');
+    await send('Emulation.setGeolocationOverride', {});   // konum yok
+  }
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await send('Page.navigate', { url }); await sleep(2500);
   const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); return r.result?.result?.value; };
@@ -41,6 +46,15 @@ try {
   ok('sürücü adı ve plakası yöneticiden gelir', (await D.ev(`ME.name + '|' + ME.plate`)) === 'Deneme Sürücü|34 EE 299', await D.ev(`ME.name + '|' + ME.plate`));
   await D.shot('/tmp/e2e-1-surucu.png');
 
+  console.log('— Konum izni yokken');
+  const N = await tab(B + '/', false);
+  await sleep(3500);
+  const nt = await N.text();
+  ok('konum yokken sahte konum gösterilmez', !nt.includes('Konumun') && !nt.includes('Gümüşsuyu'), nt.slice(0, 200));
+  ok('konum yokken yardım ve "Haritadan seç" gösterilir', /Haritadan seç/.test(nt) && /konum/i.test(nt), nt.slice(0, 300));
+  await N.shot('/tmp/e2e-0-konum-yok.png');
+  await N.click('[data-act="quick"][data-id="ist"]'); await sleep(500);
+  await N.ev(`document.getElementById('meName')||0`);
   console.log('— Yolcu uygulaması');
   const P = await tab(B + '/');
   await sleep(1500);

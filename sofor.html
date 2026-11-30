@@ -516,6 +516,9 @@ document.addEventListener('click', function(e){
   else if(act === 'call'){ toast('Yolcu telefon numarası paylaşmamış'); }
   else if(act === 'msg'){ toast('Uygulama içi mesaj yakında'); }
   else if(act === 'navgo'){ openNav(); }
+  else if(act === 'locrequest'){ try{ HeroLoc.request(); }catch(e){} }
+  else if(act === 'appsettings'){ try{ HeroLoc.openAppSettings(); }catch(e){} }
+  else if(act === 'locsettings'){ try{ HeroLoc.openLocationSettings(); }catch(e){} }
   else if(act === 'logout'){ if(confirm('Çıkış yapılsın mı?')){ stopGeo(); needLogin(); } }
   else if(act === 'battery'){
     if(window.HopNative){ try{ HopNative.openBatterySettings(); toast('Ayarlar açıldı'); }catch(e){ toast('Açılamadı'); } }
@@ -617,6 +620,16 @@ function startGeo(){
     sendLoc(false);
   }, function(){}, { enableHighAccuracy:true, maximumAge:5000, timeout:20000 });
 }
+function locBtn(){
+  var n = window.HeroLoc; if(!n) return '';
+  var st = ''; try{ st = n.status(); }catch(e){}
+  if(st === 'gps-off') return '<button class="btn ghost" data-act="locsettings" style="margin-top:8px">Konumu (GPS) aç</button>';
+  if(st === 'blocked') return '<button class="btn ghost" data-act="appsettings" style="margin-top:8px">Ayarlardan konum iznini aç</button>';
+  if(st === 'denied') return '<button class="btn ghost" data-act="locrequest" style="margin-top:8px">Konum izni ver</button>';
+  return '';
+}
+window.addEventListener('herolocperm', function(){ stopGeo(); if(S.online && DTOKEN) startGeo(); render(); });
+document.addEventListener('visibilitychange', function(){ if(!document.hidden && S.online && DTOKEN && !LAST){ stopGeo(); startGeo(); } });
 function stopGeo(){ if(GEO != null && navigator.geolocation){ navigator.geolocation.clearWatch(GEO); } GEO = null; }
 function sendLoc(force){
   if(!LAST || !DTOKEN) return;
@@ -650,7 +663,7 @@ function viewReq(){
     + '<div class="h1" style="margin-bottom:4px">Yeni çağrı bekleniyor</div>'
     + '<div class="muted sm">' + (S.sound ? 'Çevrimiçisin · çağrı gelince telefon çalar' : 'Çevrimiçisin · ses kapalı, çağrı titreşimle gelir') + '</div>'
     + (S.noVehicle ? '<div class="muted sm" style="color:var(--danger);margin-top:8px">Hesabına araç tanımlı değil; çağrı gelmez. Yöneticinden aracını eklemesini iste.</div>'
-       : S.located === false ? '<div class="muted sm" style="color:var(--warn,#FFC24B);margin-top:8px">Konumun alınamıyor. Konum iznini aç; yakınındaki çağrılar önce sana gelsin.</div>' : '')
+       : S.located === false ? '<div class="muted sm" style="color:var(--warn,#FFC24B);margin-top:8px">Konumun alınamıyor. Konum iznini aç; yakınındaki çağrılar önce sana gelsin.</div>' + locBtn() : '')
     + '</div>'
     + '<div class="card"><div class="krow"><span>Bugün</span><span class="v">' + S.stats.todayTrips + ' yolculuk · ' + tl(S.stats.todayEarnings) + '</span></div>'
     + '<div class="krow"><span>Bu hafta net</span><span class="v">' + tl(S.stats.week ? S.stats.week.net : 0) + '</span></div>'

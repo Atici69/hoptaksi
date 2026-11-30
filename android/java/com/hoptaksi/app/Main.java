@@ -21,6 +21,8 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.content.Context;
+import android.provider.Settings;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.content.Intent;
@@ -77,15 +79,64 @@ public class Main extends Activity {
         }
     }
 
+    /** Hassas ya da yaklaşık konum izinlerinden biri verilmiş mi */
+    boolean hasLocation() {
+        if (Build.VERSION.SDK_INT < 23) return true;
+        return checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+    void askLocation() {
+        if (Build.VERSION.SDK_INT >= 23 && !hasLocation()) {
+            requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION}, 2001);
+        }
+    }
+    boolean gpsOn() {
+        try {
+            android.location.LocationManager lm = (android.location.LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            return lm != null && (lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)
+                || lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER));
+        } catch (Exception e) { return true; }
+    }
+
+    /** Web sayfasının konum izni ve ayarlar için kullandığı köprü (window.HeroLoc) */
+    private class LocBridge {
+        @JavascriptInterface public String status() {
+            if (hasLocation()) return gpsOn() ? "granted" : "gps-off";
+            if (Build.VERSION.SDK_INT >= 23 && askedBefore() && !shouldShowRequestPermissionRationale(android.Manifest.permission.ACCESS_FINE_LOCATION)) return "blocked";
+            return "denied";
+        }
+        @JavascriptInterface public void request() { runOnUiThread(new Runnable() { public void run() { markAsked(); askLocation(); } }); }
+        @JavascriptInterface public void openAppSettings() {
+            runOnUiThread(new Runnable() { public void run() {
+                try {
+                    Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception e) { }
+            } });
+        }
+        @JavascriptInterface public void openLocationSettings() {
+            runOnUiThread(new Runnable() { public void run() {
+                try { startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)); } catch (Exception e) { }
+            } });
+        }
+    }
+    boolean askedBefore() { return getSharedPreferences("hero_loc", MODE_PRIVATE).getBoolean("asked", false); }
+    void markAsked() { getSharedPreferences("hero_loc", MODE_PRIVATE).edit().putBoolean("asked", true).apply(); }
+
     private String geoOrigin;
     private GeolocationPermissions.Callback geoCallback;
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 2001 && web != null) {
+            // sayfaya haber ver: izin durumu değişti (konum yeniden istenebilir)
+            web.evaluateJavascript("try{window.dispatchEvent(new Event('herolocperm'))}catch(e){}", null);
+        }
         if (requestCode == 2001 && geoCallback != null) {
-            boolean ok = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-            geoCallback.invoke(geoOrigin, ok, false);
+            geoCallback.invoke(geoOrigin, hasLocation(), false);
             geoCallback = null;
         }
     }
@@ -93,6 +144,8 @@ public class Main extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        if (!askedBefore()) { markAsked(); askLocation(); }
 
         Window w = getWindow();
         w.setStatusBarColor(BG);
@@ -119,16 +172,17 @@ public class Main extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " HopTaksiApp/1.1");
 
         web.addJavascriptInterface(new Bridge(), "HopTaksi");
+        web.addJavascriptInterface(new LocBridge(), "HeroLoc");
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
-                if (Build.VERSION.SDK_INT >= 23
-                        && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                if (!hasLocation()) {
+                    if (geoCallback != null) geoCallback.invoke(geoOrigin, false, false); // bekleyen eski istek
                     geoOrigin = origin;
                     geoCallback = callback;
-                    requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
-                            android.Manifest.permission.ACCESS_COARSE_LOCATION}, 2001);
+                    markAsked();
+                    askLocation();
                 } else {
                     callback.invoke(origin, true, false);
                 }
