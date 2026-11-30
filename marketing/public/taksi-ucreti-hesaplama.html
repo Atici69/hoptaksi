@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Taksi Ücreti Hesaplama — İstanbul taksi ücreti ne kadar? · HeroTaksi</title>
+<meta name="description" content="Nereden nereye gideceğini yaz, İstanbul güncel taksi tarifesine göre tahmini taksi ücretini, mesafeyi ve süreyi hemen gör. Sarı, turkuaz ve 8+1 taksi karşılaştırması.">
+<link rel="canonical" href="https://herotaksi.com.tr/taksi-ucreti-hesaplama">
+<link rel="icon" href="brand/favicon-32.png" sizes="32x32">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+<style>
+.calc-hero{padding:56px 0 24px}
+.calc-hero h1{font-size:46px;line-height:1.08;margin:14px 0 12px;font-weight:900;letter-spacing:-.02em}
+.calc-hero p{color:var(--muted);font-size:17px;max-width:640px;margin:0}
+.calc-wrap{display:grid;grid-template-columns:420px 1fr;gap:22px;align-items:stretch}
+.box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.field{position:relative;margin-bottom:12px}
+.field label{display:block;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+.field .inp{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.field .inp:focus-within{border-color:var(--lime)}
+.field .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.field input{flex:1;background:none;border:0;color:var(--text);font:inherit;font-size:15px;padding:13px 0;outline:none;min-width:0}
+.field .mini{background:none;border:0;color:var(--lime);font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;padding:4px 0}
+.sugg{position:absolute;left:0;right:0;top:100%;z-index:1000;background:var(--card2);border:1px solid var(--line);border-radius:12px;margin-top:4px;overflow:hidden;box-shadow:var(--shadow)}
+.sugg button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);font:inherit;font-size:14px;padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--line)}
+.sugg button:last-child{border-bottom:0}
+.sugg button:hover,.sugg button.on{background:rgba(200,255,61,.08)}
+.sugg small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.swap{display:flex;justify-content:flex-end;margin:-6px 0 6px}
+.swap button{background:var(--bg);border:1px solid var(--line);color:var(--muted);border-radius:999px;font:inherit;font-size:12px;font-weight:700;padding:5px 12px;cursor:pointer}
+.swap button:hover{color:var(--lime);border-color:var(--lime)}
+.classes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 16px}
+.classes button{background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--text);font:inherit;padding:10px 6px;cursor:pointer;text-align:center}
+.classes button b{display:block;font-size:13px}
+.classes button span{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.classes button.on{border-color:var(--lime);background:rgba(200,255,61,.08)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.chips button{background:none;border:1px dashed var(--line);color:var(--muted);border-radius:999px;font:inherit;font-size:12px;padding:5px 10px;cursor:pointer}
+.chips button:hover{color:var(--lime);border-color:var(--lime)}
+.result{margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
+.result .big{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.result .big b{font-size:38px;font-weight:900;color:var(--lime);letter-spacing:-.02em}
+.result .big span{color:var(--muted);font-size:13px;text-align:right}
+.stats3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.stats3 div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px}
+.stats3 small{display:block;color:var(--muted);font-size:11px}
+.stats3 b{font-size:16px}
+.result .line{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);padding:6px 0}
+.result .line b{color:var(--text);font-weight:600}
+.note{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5}
+.empty{color:var(--muted);font-size:14px;margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
+.err{color:var(--danger);font-size:13px;margin-top:10px}
+#map{height:100%;min-height:520px;border-radius:var(--r);border:1px solid var(--line);background:var(--bg2)}
+.leaflet-container{font-family:inherit}
+.compare{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.compare .box h3{margin:0 0 4px;font-size:18px}
+.compare .box p{margin:0 0 14px;color:var(--muted);font-size:13px}
+.ttable{width:100%;border-collapse:collapse;font-size:14px}
+.ttable th,.ttable td{padding:12px 10px;border-bottom:1px solid var(--line);text-align:right}
+.ttable th:first-child,.ttable td:first-child{text-align:left}
+.ttable th{color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.ttable td b{color:var(--lime)}
+.how{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.how .box b{display:block;font-size:15px;margin-bottom:6px}
+.how .box span{color:var(--muted);font-size:13px;line-height:1.55}
+.faq details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:10px}
+.faq summary{cursor:pointer;font-weight:700;font-size:15px;list-style:none}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary:after{content:"+";float:right;color:var(--lime);font-weight:900}
+.faq details[open] summary:after{content:"−"}
+.faq p{color:var(--muted);font-size:14px;line-height:1.65;margin:10px 0 0}
+.cta-band{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;background:linear-gradient(135deg,rgba(200,255,61,.12),rgba(123,224,255,.08));border:1px solid var(--line);border-radius:var(--r);padding:28px 30px}
+.cta-band h3{margin:0 0 4px;font-size:22px}
+.cta-band p{margin:0;color:var(--muted)}
+.src{font-size:12px;color:var(--muted);margin-top:12px}
+@media (max-width:980px){
+  .calc-wrap{grid-template-columns:1fr}
+  #map{min-height:340px}
+  .compare,.how{grid-template-columns:1fr 1fr}
+}
+@media (max-width:600px){
+  .calc-hero{padding:34px 0 10px}
+  .calc-hero h1{font-size:32px}
+  .compare,.how{grid-template-columns:1fr}
+  .result .big b{font-size:32px}
+  .ttable th,.ttable td{padding:10px 6px}
+}
+</style>
+</head>
+<body>
+
+<nav class="top">
+  <div class="container row">
+    <a class="brand" href="/"><span class="mark">H</span>HeroTaksi</a>
+    <div class="links">
+      <a href="/#ozellikler">Özellikler</a>
+      <a href="/#nasil">Nasıl çalışır</a>
+      <a href="/taksi-ucreti-hesaplama" style="color:var(--text)">Ücret hesapla</a>
+      <a href="/#kampanyalar">Kampanyalar</a>
+      <a href="/#indir">İndir</a>
+    </div>
+    <div class="cta">
+      <a class="btn primary" href="https://app.herotaksi.com.tr/">Taksi çağır</a>
+    </div>
+  </div>
+</nav>
+
+<header class="calc-hero">
+  <div class="container">
+    <span class="badge">İstanbul · güncel taksimetre tarifesi</span>
+    <h1>Taksi ücreti <span class="grad">hesaplama</span></h1>
+    <p>Nereden nereye gideceğini yaz; rotayı, mesafeyi, süreyi ve tahmini taksi ücretini hemen gör. Sarı, turkuaz ve 8+1 taksiyi karşılaştır.</p>
+  </div>
+</header>
+
+<section style="padding-top:20px">
+  <div class="container">
+    <div class="calc-wrap">
+      <div class="box">
+        <div class="field">
+          <label for="from">Nereden</label>
+          <div class="inp">
+            <span class="dot" style="background:var(--lime)"></span>
+            <input id="from" autocomplete="off" placeholder="Adres, semt ya da mekân" aria-autocomplete="list">
+            <button class="mini" id="locate" type="button">📍 Konumum</button>
+          </div>
+          <div class="sugg" id="from-s" hidden></div>
+        </div>
+        <div class="swap"><button type="button" id="swap">⇅ Yer değiştir</button></div>
+        <div class="field">
+          <label for="to">Nereye</label>
+          <div class="inp">
+            <span class="dot" style="background:#7BE0FF"></span>
+            <input id="to" autocomplete="off" placeholder="Gideceğin yer" aria-autocomplete="list">
+          </div>
+          <div class="sugg" id="to-s" hidden></div>
+        </div>
+
+        <label style="display:block;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin:14px 0 6px">Taksi tipi</label>
+        <div class="classes" id="classes"></div>
+
+        <div class="chips" aria-label="Örnek rotalar">
+          <button type="button" data-ex="0">Taksim → İstanbul Havalimanı</button>
+          <button type="button" data-ex="1">Kadıköy → Sabiha Gökçen</button>
+          <button type="button" data-ex="2">Beşiktaş → Sultanahmet</button>
+        </div>
+
+        <div id="out" class="empty">Kalkış ve varış noktasını seç; tahmini ücret burada görünecek.</div>
+      </div>
+      <div id="map" aria-label="Rota haritası"></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="container">
+    <h2>Güncel İstanbul <span class="grad">taksi tarifesi</span></h2>
+    <p class="section-lead" id="tariff-lead">Taksimetre ücretleri İstanbul Büyükşehir Belediyesi'nin belirlediği tarifeye göre işler. HeroTaksi bu tarifenin üstüne ek ücret koymaz.</p>
+    <div class="compare" id="compare"></div>
+    <p class="src" id="tariff-src"></p>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>Mesafeye göre <span class="grad">tahmini ücret</span></h2>
+    <p class="section-lead">Trafiksiz yolculuk için kabaca ne ödeyeceğini görmek istersen. Trafikte bekleme, köprü ve otoyol ücretleri dahil değildir.</p>
+    <div class="box" style="overflow-x:auto">
+      <table class="ttable" id="dtable"></table>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="container">
+    <h2>Ücret nasıl <span class="grad">hesaplanır?</span></h2>
+    <p class="section-lead">Taksimetre dört şeye bakar. Hesaplayıcı da aynı mantıkla çalışır.</p>
+    <div class="how">
+      <div class="box"><b>1 · Açılış</b><span>Taksiye bindiğin anda taksimetrenin başladığı sabit tutar.</span></div>
+      <div class="box"><b>2 · Kilometre</b><span>Gidilen her kilometre için tarifedeki km ücreti eklenir. En büyük kalem budur.</span></div>
+      <div class="box"><b>3 · Bekleme</b><span>Trafikte durunca ya da çok yavaş gidince taksimetre süreye göre işler. Hesaplayıcı yolculuğun yaklaşık beşte birini yavaş trafik sayar.</span></div>
+      <div class="box"><b>4 · Minimum ücret</b><span>Kısa yolculuklarda toplam, tarifedeki minimum ücretin altına düşmez.</span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="container narrow faq">
+    <h2>Sık sorulan <span class="grad">sorular</span></h2>
+    <p class="section-lead">Taksi ücretiyle ilgili en çok merak edilenler.</p>
+    <details open><summary>Hesaplanan ücret kesin mi?</summary><p>Hayır, bir tahmindir. Kesin tutar yolculuk sonunda taksimetrede yazan tutardır. Trafik yoğunluğu, yol çalışması ya da şoförün seçtiği güzergâh sonucu değiştirebilir. HeroTaksi uygulamasında çağırmadan önce aynı tahmini görürsün; şoför ödeme ekranına taksimetredeki tutarı girer.</p></details>
+    <details><summary>Köprü ve otoyol ücretleri dahil mi?</summary><p>Dahil değil. Köprü, tünel ve otoyol geçiş ücretleri taksimetreye eklenmez; yolculuk sonunda ayrıca ödenir. Rotanda Avrasya Tüneli, Yavuz Sultan Selim Köprüsü ya da Kuzey Marmara Otoyolu varsa bunu hesaba kat.</p></details>
+    <details><summary>Gece tarifesi var mı?</summary><p>İstanbul'da taksimetre gece ve gündüz aynı tarifeyle çalışır, gece için ek yüzde uygulanmaz.</p></details>
+    <details><summary>Sarı, turkuaz ve 8+1 taksi arasındaki fark ne?</summary><p>Sarı taksi standart taksidir. Turkuaz taksi daha geniş ve konforlu araçlardır, km ücreti biraz daha yüksektir. 8+1 taksi kalabalık gruplar ve çok bagajlı yolculuklar içindir. Hesaplayıcıda üçünü de seçip karşılaştırabilirsin.</p></details>
+    <details><summary>Havalimanına taksi ne kadar tutar?</summary><p>Mesafe ve trafiğe göre değişir. Yukarıdaki örnek rotalardan "Taksim → İstanbul Havalimanı" ya da "Kadıköy → Sabiha Gökçen"e dokunarak güncel tahmini hemen görebilirsin.</p></details>
+    <details><summary>Nasıl ödeme yapabilirim?</summary><p>HeroTaksi'de yolculuk sonunda nakit ya da kartla ödeyebilir, istersen bahşiş ekleyebilirsin. Ödeme yöntemini uygulamada yolculuk bitince seçersin.</p></details>
+    <details><summary>Hangi şehirleri kapsıyor?</summary><p>Hesaplayıcı şu an İstanbul taksi tarifesini kullanır. Başka şehirlerdeki yolculuklarda sonuç o şehrin tarifesinden farklı olabilir.</p></details>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="container">
+    <div class="cta-band">
+      <div><h3>Fiyatı gördün, şimdi taksini çağır</h3><p>HeroTaksi'de çağırmadan önce tahmini ücreti görürsün, şoförünü canlı izlersin.</p></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <a class="btn primary" href="https://app.herotaksi.com.tr/">Taksi çağır</a>
+        <a class="btn ghost" href="https://app.herotaksi.com.tr/herotaksi.apk">Android uygulamasını indir</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container row">
+    <div>© 2026 HeroTaksi. Tüm hakları saklıdır.</div>
+    <div class="links">
+      <a href="/">Ana sayfa</a>
+      <a href="/taksi-ucreti-hesaplama">Ücret hesapla</a>
+      <a href="gizlilik.html">Gizlilik</a>
+      <a href="mailto:yakupatici34@gmail.com">İletişim</a>
+    </div>
+  </div>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+'use strict';
+/* İBB tarifesi: uygulamadaki ile aynı; sunucudan güncel hali okunur */
+var TARIFF = {
+  updated: '20.07.2026',
+  source: 'İBB TUHİM · Toplu Ulaşım Ücret Tarifeleri',
+  classes: {
+    standart: { name:'Sarı taksi',    open:71.94, km:47.92, min:230, perMin:9.98 },
+    konfor:   { name:'Turkuaz taksi', open:82.73, km:55.10, min:265, perMin:11.47 },
+    xl:       { name:'8+1 taksi',     open:93.52, km:62.29, min:300, perMin:12.97 }
+  }
+};
+var DESC = { standart:'Standart · 4 kişi', konfor:'Geniş araç · 4 kişi', xl:'Kalabalık · 8 kişi' };
+var API = 'https://app.herotaksi.com.tr';
+var EX = [
+  [{name:'Taksim Meydanı', sub:'Beyoğlu, İstanbul', lat:41.0370, lon:28.9850}, {name:'İstanbul Havalimanı', sub:'Arnavutköy, İstanbul', lat:41.2608, lon:28.7418}],
+  [{name:'Kadıköy İskele', sub:'Kadıköy, İstanbul', lat:40.9910, lon:29.0230}, {name:'Sabiha Gökçen Havalimanı', sub:'Pendik, İstanbul', lat:40.9050, lon:29.3170}],
+  [{name:'Beşiktaş İskele', sub:'Beşiktaş, İstanbul', lat:41.0420, lon:29.0070}, {name:'Sultanahmet Meydanı', sub:'Fatih, İstanbul', lat:41.0058, lon:28.9768}]
+];
+var S = { from:null, to:null, vehicle:'standart', route:null };
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function tl(n){ return Math.round(n).toLocaleString('tr-TR') + ' ₺'; }
+function tl2(n){ return n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' ₺'; }
+function km1(n){ return n.toLocaleString('tr-TR',{maximumFractionDigits:1}) + ' km'; }
+function est(km, min, id){
+  var t = TARIFF.classes[id] || TARIFF.classes.standart;
+  var wait = Math.round(Math.max(0,min||0) * 0.2);
+  var kmC = Math.max(0,km||0) * t.km, waitC = wait * t.perMin;
+  var raw = t.open + kmC + waitC;
+  return { t:t, wait:wait, kmC:kmC, waitC:waitC, raw:raw, val:Math.max(t.min, Math.round(raw)), minHit: raw < t.min };
+}
+
+/* ---------- tarife tabloları ---------- */
+function renderClasses(){
+  $('classes').innerHTML = Object.keys(TARIFF.classes).map(function(id){
+    var t = TARIFF.classes[id];
+    return '<button type="button" data-v="'+id+'" class="'+(S.vehicle===id?'on':'')+'"><b>'+esc(t.name)+'</b><span>'+esc(DESC[id]||'')+'</span></button>';
+  }).join('');
+}
+function renderCompare(){
+  $('compare').innerHTML = Object.keys(TARIFF.classes).map(function(id){
+    var t = TARIFF.classes[id];
+    return '<div class="box"><h3>'+esc(t.name)+'</h3><p>'+esc(DESC[id]||'')+'</p><table class="price-table">'
+      + '<tr><td>Açılış</td><td>'+tl2(t.open)+'</td></tr>'
+      + '<tr><td>Kilometre başına</td><td>'+tl2(t.km)+'</td></tr>'
+      + '<tr><td>Bekleme (dakika)</td><td>'+tl2(t.perMin)+'</td></tr>'
+      + '<tr><td>Minimum ücret</td><td>'+tl2(t.min)+'</td></tr></table></div>';
+  }).join('');
+  $('tariff-src').textContent = 'Kaynak: ' + TARIFF.source + ' · ' + TARIFF.updated + ' tarihinden geçerli. Tarife belediye kararıyla değişebilir.';
+  var ids = Object.keys(TARIFF.classes), kms = [3,5,10,15,20,30,40];
+  $('dtable').innerHTML = '<tr><th>Mesafe</th>' + ids.map(function(id){ return '<th>'+esc(TARIFF.classes[id].name)+'</th>'; }).join('') + '</tr>'
+    + kms.map(function(k){
+        return '<tr><td>'+k+' km</td>' + ids.map(function(id){
+          var t = TARIFF.classes[id];
+          return '<td><b>'+tl(Math.max(t.min, t.open + k*t.km))+'</b></td>';
+        }).join('') + '</tr>';
+      }).join('');
+}
+
+/* ---------- harita ---------- */
+var map = L.map('map', { zoomControl:true, scrollWheelZoom:false }).setView([41.03, 28.98], 11);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+}).addTo(map);
+map.attributionControl.addAttribution('Adres: <a href="https://photon.komoot.io">Photon</a> · Rota: <a href="https://project-osrm.org">OSRM</a>');
+function pin(color){
+  return L.divIcon({ className:'', iconSize:[22,22], iconAnchor:[11,11],
+    html:'<div style="width:22px;height:22px;border-radius:50%;background:'+color+';border:4px solid #0B0F14;box-shadow:0 0 0 2px '+color+'"></div>' });
+}
+var mFrom = null, mTo = null, line = null;
+function drawPoints(){
+  if (mFrom) { map.removeLayer(mFrom); mFrom = null; }
+  if (mTo) { map.removeLayer(mTo); mTo = null; }
+  if (S.from) mFrom = L.marker([S.from.lat,S.from.lon], {icon:pin('#C8FF3D')}).addTo(map);
+  if (S.to) mTo = L.marker([S.to.lat,S.to.lon], {icon:pin('#7BE0FF')}).addTo(map);
+  if (S.from && !S.to) map.setView([S.from.lat,S.from.lon], 14);
+  if (S.to && !S.from) map.setView([S.to.lat,S.to.lon], 14);
+}
+
+/* ---------- adres önerileri (Photon / OpenStreetMap) ---------- */
+function label(p){
+  var a = p.properties || {};
+  var name = a.name || [a.street, a.housenumber].filter(Boolean).join(' ') || a.city || '';
+  var sub = [a.street && a.name ? a.street : '', a.district || a.locality, a.city || a.county, a.state].filter(Boolean);
+  sub = sub.filter(function(x,i){ return sub.indexOf(x) === i && x !== name; }).join(', ');
+  return { name:name, sub:sub, lat:p.geometry.coordinates[1], lon:p.geometry.coordinates[0] };
+}
+function setupField(key){
+  var inp = $(key), box = $(key+'-s'), timer = null, items = [], idx = -1, seq = 0;
+  function close(){ box.hidden = true; idx = -1; }
+  function show(){
+    if (!items.length) { close(); return; }
+    box.innerHTML = items.map(function(it,i){
+      return '<button type="button" data-i="'+i+'" class="'+(i===idx?'on':'')+'">'+esc(it.name)+(it.sub?'<small>'+esc(it.sub)+'</small>':'')+'</button>';
+    }).join('');
+    box.hidden = false;
+  }
+  function choose(i){
+    var it = items[i]; if (!it) return;
+    S[key] = it; inp.value = it.name + (it.sub ? ', ' + it.sub : '');
+    close(); drawPoints(); update();
+  }
+  inp.addEventListener('input', function(){
+    S[key] = null; S.route = null; drawPoints(); renderOut();
+    clearTimeout(timer);
+    var q = inp.value.trim();
+    if (q.length < 3) { items = []; close(); return; }
+    timer = setTimeout(function(){
+      var my = ++seq;
+      var c = map.getCenter();
+      fetch('https://photon.komoot.io/api/?limit=6&lat='+c.lat.toFixed(4)+'&lon='+c.lng.toFixed(4)+'&bbox=25.6,35.8,44.9,42.2&q='+encodeURIComponent(q))
+        .then(function(r){ return r.json(); })
+        .then(function(d){ if (my !== seq) return; items = (d.features||[]).map(label).filter(function(x){ return x.name; }); idx = -1; show(); })
+        .catch(function(){ items = []; close(); });
+    }, 280);
+  });
+  inp.addEventListener('keydown', function(e){
+    if (box.hidden) return;
+    if (e.key === 'ArrowDown') { idx = Math.min(items.length-1, idx+1); show(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { idx = Math.max(0, idx-1); show(); e.preventDefault(); }
+    else if (e.key === 'Enter') { choose(idx < 0 ? 0 : idx); e.preventDefault(); }
+    else if (e.key === 'Escape') close();
+  });
+  box.addEventListener('mousedown', function(e){
+    var b = e.target.closest('button[data-i]'); if (b) { e.preventDefault(); choose(+b.dataset.i); }
+  });
+  inp.addEventListener('blur', function(){ setTimeout(close, 150); });
+}
+setupField('from'); setupField('to');
+
+$('locate').addEventListener('click', function(){
+  if (!navigator.geolocation) return;
+  var btn = this; btn.textContent = '…';
+  navigator.geolocation.getCurrentPosition(function(pos){
+    var lat = pos.coords.latitude, lon = pos.coords.longitude;
+    S.from = { name:'Konumum', sub:'', lat:lat, lon:lon };
+    $('from').value = 'Konumum';
+    btn.textContent = '📍 Konumum';
+    drawPoints(); update();
+    fetch('https://photon.komoot.io/reverse?lat='+lat+'&lon='+lon)
+      .then(function(r){ return r.json(); })
+      .then(function(d){ var f = (d.features||[])[0]; if (!f || !S.from || S.from.name !== 'Konumum') return; var it = label(f); it.lat = lat; it.lon = lon; S.from = it; $('from').value = it.name + (it.sub ? ', ' + it.sub : ''); renderOut(); })
+      .catch(function(){});
+  }, function(){ btn.textContent = '📍 Konumum'; }, { enableHighAccuracy:true, timeout:10000 });
+});
+$('swap').addEventListener('click', function(){
+  var a = S.from, av = $('from').value;
+  S.from = S.to; $('from').value = $('to').value;
+  S.to = a; $('to').value = av;
+  drawPoints(); update();
+});
+$('classes').addEventListener('click', function(e){
+  var b = e.target.closest('button[data-v]'); if (!b) return;
+  S.vehicle = b.dataset.v; renderClasses(); renderOut();
+});
+document.querySelector('.chips').addEventListener('click', function(e){
+  var b = e.target.closest('button[data-ex]'); if (!b) return;
+  var ex = EX[+b.dataset.ex];
+  S.from = ex[0]; S.to = ex[1];
+  $('from').value = ex[0].name + ', ' + ex[0].sub;
+  $('to').value = ex[1].name + ', ' + ex[1].sub;
+  drawPoints(); update();
+});
+
+/* ---------- rota (OSRM) ---------- */
+function hav(a,b){
+  var R = 6371, dLa = (b.lat-a.lat)*Math.PI/180, dLo = (b.lon-a.lon)*Math.PI/180;
+  var x = Math.sin(dLa/2)*Math.sin(dLa/2) + Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLo/2)*Math.sin(dLo/2);
+  return 2*R*Math.asin(Math.sqrt(x));
+}
+var rseq = 0;
+function update(){
+  if (line) { map.removeLayer(line); line = null; }
+  S.route = null;
+  if (!S.from || !S.to) { renderOut(); return; }
+  var my = ++rseq;
+  $('out').className = 'empty'; $('out').textContent = 'Rota hesaplanıyor…';
+  fetch('https://router.project-osrm.org/route/v1/driving/'+S.from.lon+','+S.from.lat+';'+S.to.lon+','+S.to.lat+'?overview=full&geometries=geojson')
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (my !== rseq) return;
+      var r = d.routes && d.routes[0];
+      if (!r) throw new Error('rota yok');
+      S.route = { km: r.distance/1000, min: r.duration/60 * 1.25, exact: true };
+      line = L.geoJSON(r.geometry, { style:{ color:'#C8FF3D', weight:5, opacity:.9 } }).addTo(map);
+      map.fitBounds(line.getBounds(), { padding:[40,40] });
+      renderOut();
+    })
+    .catch(function(){
+      if (my !== rseq) return;
+      var k = hav(S.from, S.to) * 1.35;
+      S.route = { km:k, min:k/25*60, exact:false };
+      line = L.polyline([[S.from.lat,S.from.lon],[S.to.lat,S.to.lon]], { color:'#C8FF3D', weight:4, dashArray:'8 8' }).addTo(map);
+      map.fitBounds(line.getBounds(), { padding:[40,40] });
+      renderOut();
+    });
+}
+
+function renderOut(){
+  var out = $('out');
+  if (!S.from || !S.to || !S.route) {
+    if (!S.route && S.from && S.to) return;
+    out.className = 'empty';
+    out.textContent = 'Kalkış ve varış noktasını seç; tahmini ücret burada görünecek.';
+    return;
+  }
+  var r = S.route, e = est(r.km, r.min, S.vehicle);
+  var hi = Math.max(e.val, Math.round(e.val * 1.15 / 5) * 5);
+  out.className = 'result';
+  out.innerHTML =
+      '<div class="big"><b>'+tl(e.val)+(hi>e.val?' – '+tl(hi):'')+'</b><span>'+esc(e.t.name)+'<br>tahmini taksimetre</span></div>'
+    + '<div class="stats3"><div><small>Mesafe</small><b>'+km1(r.km)+'</b></div><div><small>Süre</small><b>~'+Math.round(r.min)+' dk</b></div><div><small>Yavaş trafik</small><b>~'+e.wait+' dk</b></div></div>'
+    + '<div class="line"><span>Açılış</span><b>'+tl2(e.t.open)+'</b></div>'
+    + '<div class="line"><span>'+km1(r.km)+' × '+tl2(e.t.km)+'</span><b>'+tl2(e.kmC)+'</b></div>'
+    + '<div class="line"><span>'+e.wait+' dk bekleme × '+tl2(e.t.perMin)+'</span><b>'+tl2(e.waitC)+'</b></div>'
+    + (e.minHit ? '<div class="line"><span>Minimum ücret uygulanır</span><b>'+tl2(e.t.min)+'</b></div>' : '')
+    + '<a class="btn primary" style="width:100%;margin-top:14px;text-align:center" href="https://app.herotaksi.com.tr/">HeroTaksi çağır</a>'
+    + '<div class="note">'+(r.exact ? '' : 'Rota servisine ulaşılamadı; mesafe kuş uçuşu mesafeden tahmin edildi. ')
+    + 'Köprü, tünel ve otoyol ücretleri dahil değildir. Kesin tutar taksimetrede yazandır.</div>';
+}
+
+/* ---------- güncel tarife ---------- */
+renderClasses(); renderCompare();
+fetch(API + '/api/tariff').then(function(r){ return r.json(); }).then(function(d){
+  if (d && d.ok && d.classes) {
+    TARIFF.classes = d.classes; TARIFF.updated = d.updated || TARIFF.updated; TARIFF.source = d.source || TARIFF.source;
+    renderClasses(); renderCompare(); renderOut();
+  }
+}).catch(function(){});
+})();
+</script>
+</body>
+</html>
