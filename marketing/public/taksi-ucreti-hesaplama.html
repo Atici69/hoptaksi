@@ -43,7 +43,7 @@
 .chips button:hover{color:var(--lime);border-color:var(--lime)}
 .result{margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
 .result .big{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
-.result .big b{font-size:38px;font-weight:900;color:var(--lime);letter-spacing:-.02em}
+.result .big b{white-space:nowrap;font-size:38px;font-weight:900;color:var(--lime);letter-spacing:-.02em}
 .result .big span{color:var(--muted);font-size:13px;text-align:right}
 .stats3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
 .stats3 div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px}
@@ -86,7 +86,7 @@
   .calc-hero{padding:34px 0 10px}
   .calc-hero h1{font-size:32px}
   .compare,.how{grid-template-columns:1fr}
-  .result .big b{font-size:32px}
+  .result .big b{font-size:26px}
   .ttable th,.ttable td{padding:10px 6px}
 }
 </style>
@@ -333,7 +333,7 @@ function setupField(key){
     close(); drawPoints(); update();
   }
   inp.addEventListener('input', function(){
-    S[key] = null; S.route = null; drawPoints(); renderOut();
+    S[key] = null; S.route = null; if (line) { map.removeLayer(line); line = null; } drawPoints(); renderOut();
     clearTimeout(timer);
     var q = inp.value.trim();
     if (q.length < 3) { items = []; close(); return; }
