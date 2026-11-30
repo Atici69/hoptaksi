@@ -164,6 +164,20 @@ nav svg{width:21px;height:21px;fill:currentColor}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#eef3f7;color:#0b0f14;
   padding:11px 16px;border-radius:13px;font-size:13px;font-weight:800;z-index:60;max-width:88%;
   text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+
+/* ---- giriş kapısı ---- */
+.gate{position:fixed;inset:0;background:rgba(11,15,20,.97);z-index:80;display:none;
+  align-items:center;justify-content:center;padding:24px;backdrop-filter:blur(6px)}
+.gate.on{display:flex}
+.gate .box{width:100%;max-width:360px;background:var(--surf);border:1px solid var(--line);
+  border-radius:20px;padding:22px}
+.gate h2{font-size:18px;margin:0 0 8px}
+.gate p{color:var(--muted);font-size:13px;margin:0 0 14px;line-height:1.55}
+.gate input{width:100%;padding:13px;border-radius:12px;background:var(--bg);border:1px solid var(--line);
+  color:var(--text);font-size:16px;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:8px}
+.gate input:focus{outline:none;border-color:var(--lime)}
+.gate .err{color:var(--red);font-size:12.5px;min-height:17px;margin-bottom:6px}
+.gate .btn{margin-top:4px}
 </style>
 </head>
 <body>
@@ -177,6 +191,16 @@ nav svg{width:21px;height:21px;fill:currentColor}
   </header>
   <main id="view"></main>
   <nav id="nav"></nav>
+</div>
+
+<div class="gate" id="gate">
+  <div class="box">
+    <h2>Şoför girişi</h2>
+    <p>Çağrıları görebilmek ve kabul edebilmek için sana verilen giriş kodunu gir. Bu cihazda bir kez girmen yeterli.</p>
+    <input id="gateCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="GİRİŞ KODU">
+    <div class="err" id="gateErr"></div>
+    <button class="btn lime" id="gateBtn">Giriş yap</button>
+  </div>
 </div>
 
 <script>
@@ -197,12 +221,56 @@ var store = {
   get: function(k, d){ try{ var v = localStorage.getItem('hop_'+k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
   set: function(k, v){ try{ localStorage.setItem('hop_'+k, JSON.stringify(v)); }catch(e){} }
 };
+/* ---- şoför giriş kapısı ---- */
+var DTOKEN = store.get('dtok', '');
+function gate(show, msg){
+  var g = el('gate');
+  if(!g) return;
+  g.classList.toggle('on', !!show);
+  var e = el('gateErr'); if(e) e.textContent = msg || '';
+  if(show) setTimeout(function(){ var i = el('gateCode'); if(i) i.focus(); }, 80);
+}
+function needLogin(){
+  DTOKEN = ''; store.set('dtok', '');
+  if(window.HopNative){ try{ HopNative.clearToken(); }catch(e){} }
+  stopPoll();
+  S.ride = null; S.verify = null; render();
+  gate(true, 'Giriş kodun geçersiz veya süresi doldu. Yeniden gir.');
+}
+function doLogin(){
+  var code = (el('gateCode').value || '').trim();
+  if(!code){ el('gateErr').textContent = 'Giriş kodunu yaz.'; return; }
+  el('gateBtn').disabled = true;
+  api('/driver/login', { method:'POST', body:{ code:code } }).then(function(r){
+    el('gateBtn').disabled = false;
+    if(r && r.ok && r.token){
+      DTOKEN = r.token; store.set('dtok', r.token);
+      if(window.HopNative){ try{ HopNative.setToken(r.token); }catch(e){} }
+      el('gateCode').value = '';
+      gate(false);
+      toast('Giriş yapıldı · ' + ME.name);
+      if(S.online) startPoll();
+      render();
+    } else {
+      el('gateErr').textContent = (r && r.error) || 'Giriş yapılamadı';
+    }
+  }).catch(function(){
+    el('gateBtn').disabled = false;
+    el('gateErr').textContent = 'Sunucuya ulaşılamadı';
+  });
+}
+
 function api(path, opts){
   opts = opts || {};
-  var o = { headers: {'Content-Type':'application/json'} };
+  var h = {'Content-Type':'application/json'};
+  if(DTOKEN) h['x-driver-token'] = DTOKEN;
+  var o = { headers: h };
   if(opts.method) o.method = opts.method;
   if(opts.body) o.body = JSON.stringify(opts.body);
-  return fetch(API + path, o).then(function(r){ return r.json(); });
+  return fetch(API + path, o).then(function(r){
+    return r.json().then(function(j){ j.__status = r.status; return j; },
+                          function(){ return { ok:false, __status:r.status }; });
+  });
 }
 function toast(msg){
   var t = document.createElement('div');
@@ -252,6 +320,7 @@ var S = {
   cdUntil: 0,
   cdRide: null,
   lastTrip: null,
+  meter: '',
   profileOpen: false
 };
 var STEP = {
@@ -283,7 +352,8 @@ function stopPoll(){ if(pollTimer){ clearInterval(pollTimer); pollTimer = null; 
 
 function tick(){
   if(!S.online) return;
-  if(S.summary) return;
+  if(!DTOKEN) return;
+  if(S.summary){ refreshSummary(); return; }
   if(S.ride && S.ride.id) return syncRide();
   api('/driver/feed').then(function(r){
     if(!r || !r.ok) return;
@@ -314,12 +384,31 @@ function syncRide(){
 }
 
 function finishLocal(rd){
-  var fare = (rd.fare||0) + (rd.tip||0);
+  var base = rd.fare||0, tip = rd.tip||0;
   S.lastTrip = rd;
-  S.summary = { fare: fare, code: rd.code, pickup: rd.pickup, dest: rd.dest_label, stars: rd.stars };
-  S.ride = null; S.verify = null;
+  S.summary = { id: rd.id, base: base, tip: tip, fare: base + tip, paid: rd.paid||0,
+                payment: rd.payment||'', code: rd.code, pickup: rd.pickup,
+                dest: rd.dest_label, stars: rd.stars };
+  S.ride = null; S.verify = null; S.meter = '';
   render();
   setTimeout(function(){ loadStats(); loadTrips(); }, 1200);
+}
+
+/* yolcu ödemeyi onayladı mı diye özet ekranında bekler */
+function refreshSummary(){
+  if(!S.summary || !S.summary.id || S.summary.paid) return;
+  api('/ride?id=' + encodeURIComponent(S.summary.id)).then(function(r){
+    if(!r || !r.ok || !r.ride) return;
+    var rd = r.ride;
+    if(!rd.paid) return;
+    S.summary.paid = 1;
+    S.summary.payment = rd.payment || '';
+    S.summary.tip = rd.tip || 0;
+    S.summary.fare = (S.summary.base||0) + S.summary.tip;
+    if(rd.stars) S.summary.stars = rd.stars;
+    render();
+    loadStats();
+  }).catch(function(){});
 }
 
 /* ================= eylemler ================= */
@@ -335,6 +424,8 @@ function acceptRide(){
       S.ride.status = 'accepted'; S.verify = r.verify || null;
       toast('Çağrı kabul edildi · kod ' + (r.verify||'----'));
       render();
+    } else if(r && r.__status === 401){
+      S.busy = false; needLogin();
     } else {
       toast((r && r.error) || 'Çağrı alınamadı');
       S.ride = null; render();
@@ -352,15 +443,36 @@ function advance(){
   if(!step || S.busy) return;
   if(step.next === 'done'){
     var id = S.ride.id;
+    var amt = Math.round(parseFloat(String(S.meter).replace(',', '.')));
+    if(!(amt > 0) || amt > 100000){
+      toast('Taksimetre tutarını yaz');
+      var mi = el('meterIn'); if(mi) mi.focus();
+      return;
+    }
+    var lo = S.ride.meterMin || 0, hi = S.ride.meterMax || 0;
+    if(lo && (amt < lo || amt > hi)){
+      toast('Tutar ' + tl(lo) + '–' + tl(hi) + ' aralığında olmalı');
+      return;
+    }
     S.busy = true;
-    api('/ride/status', { method:'POST', body:{ id:id, status:'done' }}).then(function(){
-      S.busy = false; finishLocal(S.ride);
+    api('/ride/status', { method:'POST', body:{ id:id, status:'done', fare: amt }}).then(function(r){
+      S.busy = false;
+      if(r && r.__status === 401){ needLogin(); return; }
+      if(r && r.ok){
+        var rd = {};
+        for(var k in S.ride) rd[k] = S.ride[k];
+        rd.status = 'done'; rd.fare = amt; rd.tip = 0; rd.paid = 0;
+        finishLocal(rd);
+      } else {
+        toast((r && r.error) || 'Tutar gönderilemedi');
+      }
     }).catch(function(){ S.busy = false; toast('Bağlantı hatası'); });
     return;
   }
   S.busy = true;
   api('/ride/status', { method:'POST', body:{ id:S.ride.id, status:step.next }}).then(function(r){
     S.busy = false;
+    if(r && r.__status === 401){ needLogin(); return; }
     if(r && r.ok){ S.ride.status = step.next; render(); }
     else toast('Durum güncellenemedi');
   }).catch(function(){ S.busy = false; toast('Bağlantı hatası'); });
@@ -485,6 +597,11 @@ function viewRide(){
   var step = STEP[r.status] || STEP.accepted;
   var fare = r.fare || 0;
   var net = Math.round(fare * 0.85);
+  var ridingNow = r.status === 'riding';
+  var meterNum = Math.round(parseFloat(String(S.meter).replace(',', '.')));
+  var meterLo = r.meterMin || 0, meterHi = r.meterMax || 0;
+  var meterOk = meterNum > 0 && meterNum <= 100000
+    && (!meterLo || meterNum >= meterLo) && (!meterHi || meterNum <= meterHi);
   return '<div class="statusbar"><span class="pill lime">' + esc(step.label.toUpperCase()) + '</span>'
     + '<span class="muted sm">' + (r.code ? '#' + esc(r.code) : '') + '</span></div>'
     + mapHtml(r.pickup, r.dest_label, 'Yolculuk · ' + km(r.dist))
@@ -494,15 +611,23 @@ function viewRide(){
     + '<div class="route"><div class="dots"><i></i><u></u><i class="end"></i></div>'
     + '<div class="txt"><div><span>Alış</span>' + esc(r.pickup || '—') + '</div>'
     + '<div><span>Varış</span>' + esc(r.dest_label || '—') + '</div></div></div>'
-    + '<div class="krow"><span>Tahmini ücret</span><span class="v">' + tl(fare) + '</span></div>'
-    + '<div class="krow"><span>Elinde kalacak (%85)</span><span class="v" style="color:var(--lime)">' + tl(net) + '</span></div>'
+    + (ridingNow
+        ? '<div class="krow" style="border:0;padding-bottom:2px"><span>Taksimetre tutarı (₺)</span><span class="v">şoför girer</span></div>'
+          + '<input id="meterIn" type="number" inputmode="decimal" min="0" step="1" placeholder="0" value="' + esc(S.meter) + '"'
+          + ' style="width:100%;padding:16px;margin:4px 0 6px;border-radius:14px;background:var(--bg);border:1px solid var(--line);'
+          + 'color:var(--fg);font-size:30px;font-weight:800;text-align:center;letter-spacing:1px">'
+          + '<div class="muted sm" style="margin-bottom:10px">Taksimetrede yazan tutarı yaz. Yolcu bu tutarı görüp ödemeyi onaylar.</div>'
+          + (meterLo ? '<div class="muted sm" style="margin-bottom:10px">Tahmini <b>' + tl(r.est || 0) + '</b> ₺ · girebileceğin aralık <b>' + tl(meterLo) + ' – ' + tl(meterHi) + '</b></div>' : '')
+        : '<div class="krow"><span>Yolculuk tutarı</span><span class="v">' + tl(fare) + '</span></div>'
+          + '<div class="krow"><span>Elinde kalacak (%85)</span><span class="v" style="color:var(--lime)">' + tl(net) + '</span></div>')
     + '<div class="krow"><span>Yolcu</span><span class="v">' + esc(r.client || 'Yolcu') + '</span></div>'
     + '</div>'
     + (S.verify ? '<div class="code"><div><div class="muted sm">Doğrulama kodu</div>'
         + '<div class="muted sm" style="font-size:11px">Yolcuya sor, eşleşince başlat</div></div><b>' + esc(S.verify) + '</b></div>' : '')
     + '<div class="row"><button class="btn ghost" data-act="call">Yolcuyu ara</button>'
     + '<button class="btn ghost" data-act="msg">Mesaj</button></div>'
-    + '<button class="btn lime" data-act="next"' + (S.busy ? ' disabled' : '') + '>' + esc(step.label) + '</button>'
+    + '<button class="btn lime" data-act="next"' + (S.busy || (ridingNow && !meterOk) ? ' disabled' : '') + '>'
+      + esc(ridingNow ? 'Yolculuğu bitir · tutarı gönder' : step.label) + '</button>'
     + '<div class="center muted sm" style="margin-top:10px">Yolcu bu ekranı canlı takip ediyor</div>';
 }
 
@@ -531,13 +656,20 @@ function viewIncoming(r){
     + mapHtml(r.pickup, r.dest_label, 'Çağrı · ' + km(r.dist));
 }
 
+function payLabel(v){
+  return v === 'nakit' ? 'Nakit' : v === 'kart' ? 'Kredi kartı' : v === 'cuzdan' ? 'HopCüzdan' : '';
+}
 function viewSummary(){
   var s = S.summary;
   return '<div class="card center" style="padding:26px 16px">'
     + '<div class="pill lime" style="margin-bottom:12px">Yolculuk tamamlandı</div>'
-    + '<div class="big">' + tl(s.fare) + '</div>'
-    + '<div class="muted sm" style="margin-top:6px">Bu yolculuktan kazancın</div>'
-    + '<div class="krow" style="margin-top:14px;text-align:left"><span>Güzergâh</span><span class="v" style="max-width:60%;text-align:right">'
+    + '<div class="big">' + tl(s.base || 0) + '</div>'
+    + '<div class="muted sm" style="margin-top:6px">Taksimetre tutarı</div>'
+    + (s.tip ? '<div class="krow" style="text-align:left"><span>Bahşiş</span><span class="v">' + tl(s.tip) + '</span></div>' : '')
+    + '<div class="krow" style="text-align:left"><span>Elinde kalacak (%85)</span><span class="v" style="color:var(--lime)">' + tl(Math.round((s.base||0)*0.85)) + '</span></div>'
+    + '<div class="krow" style="text-align:left"><span>Ödeme</span><span class="v">'
+    + (s.paid ? esc(payLabel(s.payment)) + ' · onaylandı' : 'Yolcunun onayı bekleniyor…') + '</span></div>'
+    + '<div class="krow" style="text-align:left"><span>Güzergâh</span><span class="v" style="max-width:60%;text-align:right">'
     + esc(s.pickup || '—') + ' → ' + esc(s.dest || '—') + '</span></div>'
     + '<div class="krow" style="text-align:left"><span>Yolcu puanı</span><span class="v">' + (s.stars ? '★ ' + s.stars : '—') + '</span></div>'
     + '<div class="krow" style="text-align:left"><span>Bugünkü toplam</span><span class="v">' + S.stats.todayTrips + ' yolculuk · ' + tl(S.stats.todayEarnings) + '</span></div>'
@@ -624,6 +756,7 @@ function viewAcc(){
     + '<div class="card"><div class="krow"><span>Belgeler</span><span class="v" style="color:var(--lime)">Onaylı</span></div>'
     + '<div class="krow"><span>Ehliyet · Ruhsat · Sigorta</span><span class="v muted" style="font-weight:700">Yüklü</span></div>'
     + '<div class="krow"><span>Ödeme</span><span class="v">Haftalık · IBAN</span></div></div>'
+    + '<div class="card"><a class="btn ghost" style="text-decoration:none;text-align:center" href="gizlilik.html">Gizlilik politikası · KVKK</a></div>'
     + '<div class="card"><div class="krow"><span>Destek</span><span class="v muted">7/24</span></div>'
     + '<div class="krow"><span>Sürüm</span><span class="v">1.1 · Şoför</span></div></div>'
     + '<div class="center muted sm" style="padding:6px 0 10px">HopTaksi Şoför · Yozgat</div>';
@@ -677,8 +810,20 @@ function tickCountdown(){
 render();
 loadStats();
 loadTrips();
-if(S.online) startPoll();
-if(window.HopNative){ try{ HopNative.setOnline(S.online); HopNative.setMuted(!S.sound); HopNative.setBgListen(S.bgListen); HopNative.setPlate(ME.plate); }catch(e){} }
+el('gateBtn').addEventListener('click', doLogin);
+el('gateCode').addEventListener('keydown', function(e){ if(e.key === 'Enter') doLogin(); });
+
+document.addEventListener('input', function(e){
+  if(!e.target || e.target.id !== 'meterIn') return;
+  S.meter = e.target.value;
+  var b = document.querySelector('[data-act="next"]');
+  var n = Math.round(parseFloat(String(S.meter).replace(',', '.')));
+  var lo = (S.ride && S.ride.meterMin) || 0, hi = (S.ride && S.ride.meterMax) || 0;
+  if(b) b.disabled = !(n > 0 && n <= 100000 && (!lo || n >= lo) && (!hi || n <= hi));
+});
+if(!DTOKEN) gate(true);
+if(S.online && DTOKEN) startPoll();
+if(window.HopNative){ try{ HopNative.setOnline(S.online); HopNative.setMuted(!S.sound); HopNative.setBgListen(S.bgListen); HopNative.setPlate(ME.plate); HopNative.setToken(DTOKEN || ''); }catch(e){} }
 </script>
 <script>
 (function(){ try{
@@ -686,6 +831,11 @@ if(window.HopNative){ try{ HopNative.setOnline(S.online); HopNative.setMuted(!S.
   if(!id){ id='d-'+Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem(k,id); }
   fetch('/api/visit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind:'d',id:id}),keepalive:true}).catch(function(){});
 }catch(e){} })();
+</script>
+<script>
+if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost' || location.hostname==='127.0.0.1')){
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+}
 </script>
 </body>
 </html>
