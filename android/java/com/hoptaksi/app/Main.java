@@ -21,6 +21,11 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.content.Intent;
+import android.webkit.GeolocationPermissions;
+import android.webkit.WebChromeClient;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -72,6 +77,19 @@ public class Main extends Activity {
         }
     }
 
+    private String geoOrigin;
+    private GeolocationPermissions.Callback geoCallback;
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 2001 && geoCallback != null) {
+            boolean ok = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            geoCallback.invoke(geoOrigin, ok, false);
+            geoCallback = null;
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -94,6 +112,7 @@ public class Main extends Activity {
         s.setBuiltInZoomControls(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setGeolocationEnabled(true);
         if (Build.VERSION.SDK_INT >= 26) {
             s.setSafeBrowsingEnabled(true);
         }
@@ -101,13 +120,37 @@ public class Main extends Activity {
 
         web.addJavascriptInterface(new Bridge(), "HopTaksi");
 
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                if (Build.VERSION.SDK_INT >= 23
+                        && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                    geoOrigin = origin;
+                    geoCallback = callback;
+                    requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
+                            android.Manifest.permission.ACCESS_COARSE_LOCATION}, 2001);
+                } else {
+                    callback.invoke(origin, true, false);
+                }
+            }
+        });
+
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                String u = request.getUrl().toString();
-                return !(u.startsWith("https://app.herotaksi.com.tr")
-                        || u.startsWith("https://tile.openstreetmap.org")
-                        || u.startsWith("https://unpkg.com"));
+                Uri uri = request.getUrl();
+                String u = uri.toString();
+                String host = uri.getHost() == null ? "" : uri.getHost();
+                boolean external = !"https".equals(uri.getScheme())
+                        || host.contains("maps.google") || u.startsWith("https://www.google.com/maps")
+                        || host.endsWith("waze.com") || host.contains("yandex.") || host.equals("maps.apple.com");
+                if (!external) return false; // uygulama, harita ve ödeme sayfaları uygulama içinde açılır
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                } catch (Exception e) {
+                    // uygun uygulama yoksa yok say
+                }
+                return true;
             }
 
             @Override

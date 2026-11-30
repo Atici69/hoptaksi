@@ -58,6 +58,11 @@ function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: JSON_HEADERS });
 }
 
+function coord(v, lim) {
+  const n = Number(v);
+  return Number.isFinite(n) && Math.abs(n) <= lim ? n : null;
+}
+
 function str(v, max = 60) {
   return String(v == null ? '' : v).trim().slice(0, max);
 }
@@ -140,6 +145,74 @@ async function ensure(env) {
       updated INTEGER
     )`
   ).run();
+  // ---- sürücü hesapları, araçlar, belgeler, kayıp eşya ----
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS drivers (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      phone TEXT DEFAULT '',
+      pw TEXT NOT NULL,
+      status TEXT DEFAULT 'active',
+      nav TEXT DEFAULT 'google',
+      payout_method TEXT DEFAULT 'iban',
+      payout_name TEXT DEFAULT '',
+      iban TEXT DEFAULT '',
+      papara TEXT DEFAULT '',
+      payout_note TEXT DEFAULT '',
+      note TEXT DEFAULT '',
+      free_rides INTEGER DEFAULT 50,
+      last_lat REAL, last_lon REAL, last_at INTEGER,
+      created INTEGER, updated INTEGER
+    )`
+  ).run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS vehicles (
+      id TEXT PRIMARY KEY,
+      driver_id TEXT NOT NULL,
+      plate TEXT NOT NULL,
+      brand TEXT DEFAULT '', model TEXT DEFAULT '', color TEXT DEFAULT '',
+      year INTEGER DEFAULT 0,
+      class TEXT DEFAULT 'standart',
+      active INTEGER DEFAULT 1,
+      created INTEGER, updated INTEGER
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_vehicles_driver ON vehicles(driver_id)').run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS documents (
+      id TEXT PRIMARY KEY,
+      driver_id TEXT NOT NULL,
+      vehicle_id TEXT DEFAULT '',
+      kind TEXT DEFAULT '',
+      name TEXT DEFAULT '',
+      mime TEXT DEFAULT '',
+      size INTEGER DEFAULT 0,
+      expires TEXT DEFAULT '',
+      data TEXT,
+      created INTEGER
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_documents_driver ON documents(driver_id)').run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS lost_items (
+      id TEXT PRIMARY KEY,
+      ride_id TEXT,
+      driver_id TEXT,
+      contact TEXT DEFAULT '',
+      description TEXT DEFAULT '',
+      status TEXT DEFAULT 'yeni',
+      admin_note TEXT DEFAULT '',
+      created INTEGER, updated INTEGER
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_lost_driver ON lost_items(driver_id)').run();
+  for (const col of ['driver_id TEXT', 'pickup_lat REAL', 'pickup_lon REAL', 'dest_lat REAL', 'dest_lon REAL',
+    'drv_lat REAL', 'drv_lon REAL', 'drv_at INTEGER', 'client_phone TEXT', 'pay_ref TEXT', 'pay_status TEXT']) {
+    try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_driver ON rides(driver_id)').run();
+  try { await env.DB.prepare('ALTER TABLE settings ADD COLUMN token_secret TEXT').run(); } catch (e) { /* var */ }
   schemaReady = true;
 }
 
@@ -251,24 +324,98 @@ function normCode(v) {
   return String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g, '').slice(0, 40);
 }
 
-async function driverKey(env) {
-  return crypto.subtle.importKey('raw', new TextEncoder().encode('dtok:' + (await driverHash(env))),
+// ---- sürücü hesapları: şifre, oturum ----
+const PBKDF2_ITER = 10000;
+function hex(buf) { return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join(''); }
+function randHex(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return hex(a); }
+async function pbkdf2(pw, saltHex, iter) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(pw)), 'PBKDF2', false, ['deriveBits']);
+  const salt = new Uint8Array(saltHex.match(/../g).map(h => parseInt(h, 16)));
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, key, 256));
+}
+async function hashPassword(pw) {
+  const salt = randHex(16);
+  return 'pbkdf2$' + PBKDF2_ITER + '$' + salt + '$' + (await pbkdf2(pw, salt, PBKDF2_ITER));
+}
+async function verifyPassword(pw, stored) {
+  const p = String(stored || '').split('$');
+  if (p.length !== 4 || p[0] !== 'pbkdf2') return false;
+  return (await pbkdf2(pw, p[2], Number(p[1]))) === p[3];
+}
+function normEmail(v) { return String(v == null ? '' : v).trim().toLowerCase().slice(0, 120); }
+function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+
+let secretCache = null;
+async function tokenSecret(env) {
+  if (secretCache) return secretCache;
+  let row = null;
+  try { row = await env.DB.prepare('SELECT token_secret FROM settings WHERE id = 1').first(); } catch (e) { row = null; }
+  if (row && row.token_secret) return (secretCache = row.token_secret);
+  const s = randHex(32);
+  await env.DB.prepare(
+    `INSERT INTO settings (id, token_secret, updated) VALUES (1, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET token_secret = COALESCE(settings.token_secret, excluded.token_secret)`
+  ).bind(s, Date.now()).run();
+  row = await env.DB.prepare('SELECT token_secret FROM settings WHERE id = 1').first();
+  return (secretCache = row.token_secret);
+}
+async function signDrv(env, msg) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('drv:' + (await tokenSecret(env))),
     { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64url(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg)));
 }
-
-async function makeDriverToken(env) {
+async function makeDriverToken(env, driverId) {
   const exp = Date.now() + 60 * 24 * 3600 * 1000;
-  const sig = await crypto.subtle.sign('HMAC', await driverKey(env), new TextEncoder().encode('driver|' + exp));
-  return exp + '.' + b64url(sig);
+  return 'd.' + driverId + '.' + exp + '.' + (await signDrv(env, 'driver|' + driverId + '|' + exp));
 }
-
+// Geçerli anahtar → etkin sürücü kaydı; değilse null
 async function checkDriver(env, token) {
-  const parts = String(token || '').split('.');
-  if (parts.length !== 2) return false;
-  const exp = Number(parts[0]);
-  if (!Number.isFinite(exp) || exp < Date.now()) return false;
-  const sig = await crypto.subtle.sign('HMAC', await driverKey(env), new TextEncoder().encode('driver|' + exp));
-  return b64url(sig) === parts[1];
+  const p = String(token || '').split('.');
+  if (p.length !== 4 || p[0] !== 'd') return null;
+  const exp = Number(p[2]);
+  if (!Number.isFinite(exp) || exp < Date.now()) return null;
+  if ((await signDrv(env, 'driver|' + p[1] + '|' + exp)) !== p[3]) return null;
+  const d = await env.DB.prepare('SELECT * FROM drivers WHERE id = ?').bind(p[1]).first();
+  return d && d.status === 'active' ? d : null;
+}
+async function activeVehicle(env, driverId) {
+  return env.DB.prepare('SELECT * FROM vehicles WHERE driver_id = ? AND active = 1 ORDER BY updated DESC LIMIT 1').bind(driverId).first();
+}
+function vehicleLabel(v) {
+  if (!v) return '';
+  return [[v.brand, v.model].filter(Boolean).join(' '), v.color].filter(Boolean).join(' · ');
+}
+const NAV_APPS = ['google', 'yandex', 'waze', 'apple'];
+const PAYOUT_METHODS = ['iban', 'papara', 'nakit'];
+const VEHICLE_CLASSES = ['standart', 'konfor', 'xl', 'luks'];
+const DOC_KINDS = ['ehliyet', 'ruhsat', 'sigorta', 'muayene', 'src', 'adli_sicil', 'fotograf', 'diger'];
+const DOC_MAX = 1500000; // base64 uzunluğu (~1,1 MB dosya)
+
+// Komisyon: her sürücünün ilk free_rides (50) yolculuğu komisyonsuz, sonrası sabit %10
+const COMMISSION_RATE = 10;
+async function driverSummary(env, d) {
+  const all = await env.DB.prepare(
+    `SELECT COUNT(*) AS trips, COALESCE(SUM(fare), 0) AS fares, COALESCE(SUM(tip), 0) AS tips,
+            COALESCE(AVG(CASE WHEN stars > 0 THEN stars END), 0) AS rating
+     FROM rides WHERE status = 'done' AND driver_id = ?`
+  ).bind(d.id).first();
+  const free = num(d.free_rides, 50);
+  const paidRides = await env.DB.prepare(
+    `SELECT COALESCE(SUM(fare), 0) AS f FROM (
+       SELECT fare FROM rides WHERE status = 'done' AND driver_id = ? ORDER BY updated ASC LIMIT -1 OFFSET ?)`
+  ).bind(d.id, free).first();
+  const commission = Math.round(num(paidRides && paidRides.f) * COMMISSION_RATE / 100);
+  return {
+    trips: all.trips || 0, fares: all.fares || 0, tips: all.tips || 0,
+    rating: Math.round((all.rating || 0) * 100) / 100,
+    freeLeft: Math.max(0, free - (all.trips || 0)), rate: COMMISSION_RATE, commission,
+    net: (all.fares || 0) + (all.tips || 0) - commission
+  };
+}
+function publicDriver(d) {
+  if (!d) return null;
+  const { pw, ...rest } = d;
+  return rest;
 }
 
 function driverTokenOf(request, body) {
@@ -298,19 +445,6 @@ function istWeekStart() {
   const midnight = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
   return midnight - dow * 86400000 - 3 * 3600 * 1000;
 }
-
-// Sürücü kampanya parametreleri (kampanyalar sayfasındaki oranlarla aynı)
-const COMMISSION_TIERS = [
-  { min: 320, rate: 5, tier: 'Elmas' },
-  { min: 200, rate: 6, tier: 'Altın' },
-  { min: 100, rate: 7, tier: 'Gümüş' },
-  { min: 0, rate: 8, tier: 'Başlangıç' }
-];
-const PEAK_PRIME = 10;      // yoğun saatte kabul edilen çağrı başına
-const PEAK_CAP_DAY = 5;     // günde en çok kaç çağrıya prim
-const PEAK_CAP_WEEK = 250;  // haftada en çok prim
-const NIGHT_BONUS = 100;    // haftada 3 gece + 15 gece yolculuğu
-const WEEK_BONUS_CAP = 0.3; // prim+bonus, komisyonun en çok %30'u
 
 /* İBB TUHİM · 20.07.2026 tarihinden geçerli taksi tarifesi
    (17.07.2026 tarihli 813 sayılı İBB Meclis kararı) */
@@ -372,6 +506,10 @@ function publicRide(r, forDriver, windowMs) {
     meterMax: fb.max,
     verify: r.verify || null,
     rounds: r.rounds || 0,
+    pickup_lat: r.pickup_lat == null ? null : r.pickup_lat,
+    pickup_lon: r.pickup_lon == null ? null : r.pickup_lon,
+    dest_lat: r.dest_lat == null ? null : r.dest_lat,
+    dest_lon: r.dest_lon == null ? null : r.dest_lon,
     created: r.created,
     updated: r.updated,
     expiresIn: r.status === 'searching'
@@ -380,13 +518,17 @@ function publicRide(r, forDriver, windowMs) {
   };
   if (forDriver) {
     base.client = r.client;
+    if (r.status !== 'searching') base.client_phone = r.client_phone || '';
   } else {
     base.driver = r.driver_name
       ? {
           name: r.driver_name,
           plate: r.driver_plate,
           car: r.driver_car,
-          rating: r.driver_rating
+          rating: r.driver_rating,
+          lat: r.drv_lat == null ? null : r.drv_lat,
+          lon: r.drv_lon == null ? null : r.drv_lon,
+          at: r.drv_at || null
         }
       : null;
   }
@@ -551,21 +693,254 @@ async function api(request, env, url) {
     }, 200, origin);
   }
 
-  // --- sürücü girişi ---
+  // --- sürücü girişi (e-posta + şifre) ---
   if (path === '/api/driver/login' && method === 'POST') {
     const ip = request.headers.get('cf-connecting-ip') || 'x';
     if (tooManyFails(ip)) {
       return jsonC({ ok: false, error: 'Çok fazla hatalı deneme. 10 dakika sonra tekrar dene.' }, 429, origin);
     }
-    const code = normCode(body.code);
-    if (!code) return jsonC({ ok: false, error: 'Giriş kodu gerekli' }, 400, origin);
-    const h = await sha256hex(DRIVER_SALT + ':' + code);
-    if (h !== (await driverHash(env))) {
+    const email = normEmail(body.email);
+    const pw = String(body.password == null ? '' : body.password).slice(0, 200);
+    if (!email || !pw) return jsonC({ ok: false, error: 'E-posta ve şifre gerekli' }, 400, origin);
+    const d = await env.DB.prepare('SELECT * FROM drivers WHERE email = ?').bind(email).first();
+    if (!d || !(await verifyPassword(pw, d.pw))) {
       noteFail(ip);
-      return jsonC({ ok: false, error: 'Giriş kodu hatalı' }, 401, origin);
+      return jsonC({ ok: false, error: 'E-posta ya da şifre hatalı' }, 401, origin);
     }
+    if (d.status !== 'active') return jsonC({ ok: false, error: 'Hesabın pasif. Yöneticinle görüş.' }, 403, origin);
     loginFails.delete(ip);
-    return jsonC({ ok: true, token: await makeDriverToken(env) }, 200, origin);
+    return jsonC({ ok: true, token: await makeDriverToken(env, d.id) }, 200, origin);
+  }
+
+  // --- sürücü: profil ---
+  if (path === '/api/driver/me' && method === 'GET') {
+    const d = await checkDriver(env, driverTokenOf(request, {}));
+    if (!d) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const v = await activeVehicle(env, d.id);
+    const sum = await driverSummary(env, d);
+    return json({
+      ok: true,
+      driver: { id: d.id, name: d.name, email: d.email, phone: d.phone, nav: d.nav, payout_method: d.payout_method },
+      vehicle: v ? { plate: v.plate, car: vehicleLabel(v), class: v.class } : null,
+      summary: sum
+    });
+  }
+
+  // --- sürücü: şifre değiştir ---
+  if (path === '/api/driver/password' && method === 'POST') {
+    const d = await checkDriver(env, driverTokenOf(request, body));
+    if (!d) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    if (!(await verifyPassword(String(body.old || ''), d.pw))) return json({ ok: false, error: 'Mevcut şifre hatalı' }, 400);
+    const npw = String(body.password || '');
+    if (npw.length < 8) return json({ ok: false, error: 'Yeni şifre en az 8 karakter olmalı' }, 400);
+    await env.DB.prepare('UPDATE drivers SET pw = ?, updated = ? WHERE id = ?').bind(await hashPassword(npw), Date.now(), d.id).run();
+    return json({ ok: true });
+  }
+
+  // --- sürücü: konum (canlı harita) ---
+  if (path === '/api/driver/location' && method === 'POST') {
+    const d = await checkDriver(env, driverTokenOf(request, body));
+    if (!d) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const lat = num(body.lat, NaN), lon = num(body.lon, NaN);
+    if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return json({ ok: false, error: 'konum geçersiz' }, 400);
+    const now = Date.now();
+    await env.DB.prepare('UPDATE drivers SET last_lat = ?, last_lon = ?, last_at = ? WHERE id = ?').bind(lat, lon, now, d.id).run();
+    await env.DB.prepare(
+      `UPDATE rides SET drv_lat = ?, drv_lon = ?, drv_at = ?
+       WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding')`
+    ).bind(lat, lon, now, d.id).run();
+    return json({ ok: true });
+  }
+
+  // --- yolcu: kayıp eşya bildirimi ---
+  if (path === '/api/lost' && method === 'POST') {
+    const rideId = str(body.ride_id, 60);
+    const desc = str(body.description, 1000);
+    const contact = str(body.contact, 120);
+    if (!rideId || desc.length < 3) return json({ ok: false, error: 'Eşyayı kısaca tarif et' }, 400);
+    if (!contact) return json({ ok: false, error: 'Sana ulaşabileceğimiz telefon ya da e-posta gerekli' }, 400);
+    const ride = await env.DB.prepare('SELECT id, driver_id FROM rides WHERE id = ?').bind(rideId).first();
+    if (!ride) return json({ ok: false, error: 'Yolculuk bulunamadı' }, 404);
+    const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM lost_items WHERE ride_id = ?').bind(rideId).first();
+    if ((recent && recent.n) >= 3) return json({ ok: false, error: 'Bu yolculuk için zaten bildirim var' }, 429);
+    const now = Date.now();
+    await env.DB.prepare(
+      `INSERT INTO lost_items (id, ride_id, driver_id, contact, description, status, created, updated)
+       VALUES (?, ?, ?, ?, ?, 'yeni', ?, ?)`
+    ).bind(crypto.randomUUID(), rideId, ride.driver_id || '', contact, desc, now, now).run();
+    return json({ ok: true });
+  }
+
+  // ===================== yönetim paneli: sürücüler =====================
+  if (path.startsWith('/api/admin/')) {
+    const atoken = request.headers.get('x-admin-token') || body.token || url.searchParams.get('token');
+    const needAdmin = ['/api/admin/drivers', '/api/admin/driver', '/api/admin/driver/update', '/api/admin/vehicle',
+      '/api/admin/vehicle/delete', '/api/admin/document', '/api/admin/document/delete', '/api/admin/lost/update'];
+    if (needAdmin.includes(path) && !(await checkToken(env, atoken))) {
+      return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+    }
+
+    if (path === '/api/admin/drivers' && method === 'GET') {
+      const rows = await env.DB.prepare(
+        `SELECT d.id, d.name, d.email, d.phone, d.status, d.created, d.last_at,
+           (SELECT plate FROM vehicles v WHERE v.driver_id = d.id AND v.active = 1 ORDER BY v.updated DESC LIMIT 1) AS plate,
+           (SELECT COUNT(*) FROM rides r WHERE r.driver_id = d.id AND r.status = 'done') AS trips,
+           (SELECT COALESCE(SUM(fare + tip), 0) FROM rides r WHERE r.driver_id = d.id AND r.status = 'done') AS earnings,
+           (SELECT COALESCE(AVG(CASE WHEN stars > 0 THEN stars END), 0) FROM rides r WHERE r.driver_id = d.id AND r.status = 'done') AS rating,
+           (SELECT COUNT(*) FROM lost_items l WHERE l.driver_id = d.id AND l.status IN ('yeni', 'iletildi')) AS lost_open,
+           (SELECT COUNT(*) FROM documents x WHERE x.driver_id = d.id) AS docs
+         FROM drivers d ORDER BY d.created DESC`
+      ).all();
+      return jsonC({ ok: true, drivers: rows.results || [] }, 200, origin);
+    }
+
+    if (path === '/api/admin/drivers' && method === 'POST') {
+      const name = str(body.name, 60), email = normEmail(body.email), phone = str(body.phone, 20);
+      const pw = String(body.password || '');
+      if (name.length < 2) return jsonC({ ok: false, error: 'Ad soyad gerekli' }, 400, origin);
+      if (!validEmail(email)) return jsonC({ ok: false, error: 'Geçerli bir e-posta yaz' }, 400, origin);
+      if (pw.length < 8) return jsonC({ ok: false, error: 'Şifre en az 8 karakter olmalı' }, 400, origin);
+      const exists = await env.DB.prepare('SELECT id FROM drivers WHERE email = ?').bind(email).first();
+      if (exists) return jsonC({ ok: false, error: 'Bu e-postayla kayıtlı bir sürücü var' }, 409, origin);
+      const id = crypto.randomUUID(), now = Date.now();
+      await env.DB.prepare(
+        `INSERT INTO drivers (id, name, email, phone, pw, status, created, updated) VALUES (?, ?, ?, ?, ?, 'active', ?, ?)`
+      ).bind(id, name, email, phone, await hashPassword(pw), now, now).run();
+      return jsonC({ ok: true, id }, 200, origin);
+    }
+
+    if (path === '/api/admin/driver' && method === 'GET') {
+      const id = str(url.searchParams.get('id'), 60);
+      const d = await env.DB.prepare('SELECT * FROM drivers WHERE id = ?').bind(id).first();
+      if (!d) return jsonC({ ok: false, error: 'Sürücü bulunamadı' }, 404, origin);
+      const vehicles = await env.DB.prepare('SELECT * FROM vehicles WHERE driver_id = ? ORDER BY created ASC').bind(id).all();
+      const docs = await env.DB.prepare(
+        'SELECT id, vehicle_id, kind, name, mime, size, expires, created FROM documents WHERE driver_id = ? ORDER BY created DESC'
+      ).bind(id).all();
+      const trips = await env.DB.prepare(
+        `SELECT id, code, status, pickup, dest_label, vehicle, fare, tip, stars, dist, dur, payment, paid,
+                driver_plate, client, created, updated
+         FROM rides WHERE driver_id = ? ORDER BY created DESC LIMIT 200`
+      ).bind(id).all();
+      const lost = await env.DB.prepare(
+        `SELECT l.*, r.code AS ride_code, r.dest_label, r.created AS ride_created
+         FROM lost_items l LEFT JOIN rides r ON r.id = l.ride_id WHERE l.driver_id = ? ORDER BY l.created DESC`
+      ).bind(id).all();
+      return jsonC({
+        ok: true, driver: publicDriver(d), vehicles: vehicles.results || [], documents: docs.results || [],
+        trips: trips.results || [], lost: lost.results || [], summary: await driverSummary(env, d)
+      }, 200, origin);
+    }
+
+    if (path === '/api/admin/driver/update' && method === 'POST') {
+      const id = str(body.id, 60);
+      const d = await env.DB.prepare('SELECT * FROM drivers WHERE id = ?').bind(id).first();
+      if (!d) return jsonC({ ok: false, error: 'Sürücü bulunamadı' }, 404, origin);
+      const f = body.fields || {};
+      const next = {
+        name: f.name != null ? str(f.name, 60) : d.name,
+        email: f.email != null ? normEmail(f.email) : d.email,
+        phone: f.phone != null ? str(f.phone, 20) : d.phone,
+        status: f.status != null ? (f.status === 'passive' ? 'passive' : 'active') : d.status,
+        nav: f.nav != null ? (NAV_APPS.includes(f.nav) ? f.nav : 'google') : d.nav,
+        payout_method: f.payout_method != null ? (PAYOUT_METHODS.includes(f.payout_method) ? f.payout_method : 'iban') : d.payout_method,
+        payout_name: f.payout_name != null ? str(f.payout_name, 80) : d.payout_name,
+        iban: f.iban != null ? String(f.iban).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 34) : d.iban,
+        papara: f.papara != null ? str(f.papara, 40) : d.papara,
+        payout_note: f.payout_note != null ? str(f.payout_note, 200) : d.payout_note,
+        note: f.note != null ? str(f.note, 1000) : d.note,
+        free_rides: f.free_rides != null ? clampInt(f.free_rides, 0, 10000, 50) : d.free_rides
+      };
+      if (next.name.length < 2) return jsonC({ ok: false, error: 'Ad soyad gerekli' }, 400, origin);
+      if (!validEmail(next.email)) return jsonC({ ok: false, error: 'Geçerli bir e-posta yaz' }, 400, origin);
+      if (next.iban && !/^TR\d{24}$/.test(next.iban)) return jsonC({ ok: false, error: 'IBAN TR ile başlayan 26 karakter olmalı' }, 400, origin);
+      if (next.email !== d.email) {
+        const ex = await env.DB.prepare('SELECT id FROM drivers WHERE email = ? AND id != ?').bind(next.email, id).first();
+        if (ex) return jsonC({ ok: false, error: 'Bu e-posta başka bir sürücüde kayıtlı' }, 409, origin);
+      }
+      let pwSql = '', pwArgs = [];
+      if (f.password) {
+        if (String(f.password).length < 8) return jsonC({ ok: false, error: 'Şifre en az 8 karakter olmalı' }, 400, origin);
+        pwSql = ', pw = ?'; pwArgs = [await hashPassword(String(f.password))];
+      }
+      await env.DB.prepare(
+        `UPDATE drivers SET name = ?, email = ?, phone = ?, status = ?, nav = ?, payout_method = ?, payout_name = ?,
+           iban = ?, papara = ?, payout_note = ?, note = ?, free_rides = ?, updated = ?${pwSql} WHERE id = ?`
+      ).bind(next.name, next.email, next.phone, next.status, next.nav, next.payout_method, next.payout_name,
+        next.iban, next.papara, next.payout_note, next.note, next.free_rides, Date.now(), ...pwArgs, id).run();
+      return jsonC({ ok: true }, 200, origin);
+    }
+
+    if (path === '/api/admin/vehicle' && method === 'POST') {
+      const driverId = str(body.driver_id, 60);
+      const d = await env.DB.prepare('SELECT id FROM drivers WHERE id = ?').bind(driverId).first();
+      if (!d) return jsonC({ ok: false, error: 'Sürücü bulunamadı' }, 404, origin);
+      const plate = str(body.plate, 16).toUpperCase().replace(/\s+/g, ' ');
+      if (!/^\d{2} ?[A-Z]{1,3} ?\d{2,4}$/.test(plate)) return jsonC({ ok: false, error: 'Plaka 34 ABC 123 biçiminde olmalı' }, 400, origin);
+      const cls = VEHICLE_CLASSES.includes(body.class) ? body.class : 'standart';
+      const year = clampInt(body.year, 0, 2100, 0);
+      const now = Date.now();
+      const active = body.active === false ? 0 : 1;
+      let id = str(body.id, 60);
+      if (active) await env.DB.prepare('UPDATE vehicles SET active = 0 WHERE driver_id = ?').bind(driverId).run();
+      if (id) {
+        await env.DB.prepare(
+          `UPDATE vehicles SET plate = ?, brand = ?, model = ?, color = ?, year = ?, class = ?, active = ?, updated = ?
+           WHERE id = ? AND driver_id = ?`
+        ).bind(plate, str(body.brand, 30), str(body.model, 30), str(body.color, 20), year, cls, active, now, id, driverId).run();
+      } else {
+        id = crypto.randomUUID();
+        await env.DB.prepare(
+          `INSERT INTO vehicles (id, driver_id, plate, brand, model, color, year, class, active, created, updated)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(id, driverId, plate, str(body.brand, 30), str(body.model, 30), str(body.color, 20), year, cls, active, now, now).run();
+      }
+      return jsonC({ ok: true, id }, 200, origin);
+    }
+
+    if (path === '/api/admin/vehicle/delete' && method === 'POST') {
+      const id = str(body.id, 60);
+      await env.DB.prepare('DELETE FROM documents WHERE vehicle_id = ?').bind(id).run();
+      await env.DB.prepare('DELETE FROM vehicles WHERE id = ?').bind(id).run();
+      return jsonC({ ok: true }, 200, origin);
+    }
+
+    if (path === '/api/admin/document' && method === 'POST') {
+      const driverId = str(body.driver_id, 60);
+      const d = await env.DB.prepare('SELECT id FROM drivers WHERE id = ?').bind(driverId).first();
+      if (!d) return jsonC({ ok: false, error: 'Sürücü bulunamadı' }, 404, origin);
+      const data = String(body.data || '');
+      const mime = str(body.mime, 60);
+      if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(mime)) return jsonC({ ok: false, error: 'Yalnızca JPG, PNG, WEBP ya da PDF' }, 400, origin);
+      if (!data || data.length > DOC_MAX || !/^[A-Za-z0-9+/=]+$/.test(data)) {
+        return jsonC({ ok: false, error: 'Dosya en fazla 1 MB olabilir' }, 400, origin);
+      }
+      const id = crypto.randomUUID();
+      await env.DB.prepare(
+        `INSERT INTO documents (id, driver_id, vehicle_id, kind, name, mime, size, expires, data, created)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(id, driverId, str(body.vehicle_id, 60), DOC_KINDS.includes(body.kind) ? body.kind : 'diger',
+        str(body.name, 120), mime, Math.round(data.length * 3 / 4), str(body.expires, 10), data, Date.now()).run();
+      return jsonC({ ok: true, id }, 200, origin);
+    }
+
+    if (path === '/api/admin/document' && method === 'GET') {
+      const doc = await env.DB.prepare('SELECT * FROM documents WHERE id = ?').bind(str(url.searchParams.get('id'), 60)).first();
+      if (!doc) return jsonC({ ok: false, error: 'Belge bulunamadı' }, 404, origin);
+      return jsonC({ ok: true, document: doc }, 200, origin);
+    }
+
+    if (path === '/api/admin/document/delete' && method === 'POST') {
+      await env.DB.prepare('DELETE FROM documents WHERE id = ?').bind(str(body.id, 60)).run();
+      return jsonC({ ok: true }, 200, origin);
+    }
+
+    if (path === '/api/admin/lost/update' && method === 'POST') {
+      const status = ['yeni', 'iletildi', 'bulundu', 'kapandi'].includes(body.status) ? body.status : 'yeni';
+      await env.DB.prepare('UPDATE lost_items SET status = ?, admin_note = ?, updated = ? WHERE id = ?')
+        .bind(status, str(body.note, 500), Date.now(), str(body.id, 60)).run();
+      return jsonC({ ok: true }, 200, origin);
+    }
   }
 
   // --- yönetim paneli: çağrı ayarları ---
@@ -590,14 +965,7 @@ async function api(request, env, url) {
   }
 
   // --- yönetim paneli: sürücü giriş kodu ---
-  if (path === '/api/admin/driver-code' && method === 'POST') {
-    const token = request.headers.get('x-admin-token') || body.token;
-    if (!(await checkToken(env, token))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
-    const code = normCode(body.code);
-    if (code.length < 6) return jsonC({ ok: false, error: 'Kod en az 6 karakter olmalı' }, 400, origin);
-    await saveDriverCode(env, code);
-    return jsonC({ ok: true }, 200, origin);
-  }
+
 
   // --- çağrı ayarları (herkese açık okuma, değiştirme yalnız yönetici) ---
   if (path === '/api/settings' && method === 'GET') {
@@ -622,8 +990,9 @@ async function api(request, env, url) {
     const code = await freshCode(env);
     const now = Date.now();
     await env.DB.prepare(
-      `INSERT INTO rides (id, code, status, pickup, dest_label, vehicle, fare, dist, dur, client, created, updated)
-       VALUES (?, ?, 'searching', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO rides (id, code, status, pickup, dest_label, vehicle, fare, dist, dur, client, client_phone,
+         pickup_lat, pickup_lon, dest_lat, dest_lon, created, updated)
+       VALUES (?, ?, 'searching', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
       id,
       code,
@@ -634,6 +1003,8 @@ async function api(request, env, url) {
       num(body.dist),
       num(body.dur),
       str(body.client || 'Yolcu', 40),
+      str(body.client_phone, 20),
+      coord(body.pickup_lat, 90), coord(body.pickup_lon, 180), coord(body.dest_lat, 90), coord(body.dest_lon, 180),
       now,
       now
     ).run();
@@ -685,9 +1056,10 @@ async function api(request, env, url) {
 
   // --- sürücü: kabul et ---
   if (path === '/api/ride/accept' && method === 'POST') {
-    if (!(await checkDriver(env, driverTokenOf(request, body)))) {
-      return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
-    }
+    const drv = await checkDriver(env, driverTokenOf(request, body));
+    if (!drv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const veh = await activeVehicle(env, drv.id);
+    if (!veh) return json({ ok: false, error: 'Hesabına tanımlı araç yok. Yöneticinden aracını eklemesini iste.' }, 409);
     const id = str(body.id, 60);
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
@@ -695,21 +1067,22 @@ async function api(request, env, url) {
     if (Date.now() - row.updated > windowMs) {
       return json({ ok: false, error: 'Çağrının süresi doldu, başka sürücüye yönlendirildi' }, 409);
     }
-
+    const busy = await env.DB.prepare(
+      `SELECT id FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding') LIMIT 1`
+    ).bind(drv.id).first();
+    if (busy) return json({ ok: false, error: 'Devam eden bir yolculuğun var' }, 409);
+    const sum = await driverSummary(env, drv);
     const verify = String(Math.floor(1000 + Math.random() * 9000));
-    await env.DB.prepare(
-      `UPDATE rides SET status = 'accepted', driver_name = ?, driver_plate = ?, driver_car = ?,
-        driver_rating = ?, verify = ?, updated = ? WHERE id = ?`
+    const res = await env.DB.prepare(
+      `UPDATE rides SET status = 'accepted', driver_id = ?, driver_name = ?, driver_plate = ?, driver_car = ?,
+        driver_rating = ?, verify = ?, drv_lat = ?, drv_lon = ?, drv_at = ?, updated = ? WHERE id = ? AND status = 'searching'`
     ).bind(
-      str(body.driver_name || 'Sürücü', 40),
-      str(body.driver_plate, 16),
-      str(body.driver_car, 60),
-      num(body.driver_rating, 4.9),
-      verify,
-      Date.now(),
-      id
+      drv.id, drv.name, veh.plate, vehicleLabel(veh), sum.rating || 5, verify,
+      drv.last_lat == null ? null : drv.last_lat, drv.last_lon == null ? null : drv.last_lon, drv.last_at || null,
+      Date.now(), id
     ).run();
-    return json({ ok: true, verify });
+    if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu çağrı artık müsait değil' }, 409);
+    return json({ ok: true, verify, nav: drv.nav });
   }
 
   // --- tarife (İBB) ---
@@ -805,103 +1178,52 @@ async function api(request, env, url) {
 
   // --- sürücü kazanç özeti ---
   if (path === '/api/driver/stats' && method === 'GET') {
-    // sayaç sürücü bazlı: plaka zorunlu, yoksa boş toplam döner
-    const plate = str(url.searchParams.get('plate'), 16);
-    if (!plate) return json({ ok: true, trips: 0, earnings: 0, rating: 0, todayTrips: 0, todayEarnings: 0 });
-    const row = await env.DB.prepare(
-      `SELECT COUNT(*) AS trips, COALESCE(SUM(fare + tip), 0) AS earnings,
-              COALESCE(AVG(CASE WHEN stars > 0 THEN stars END), 0) AS rating
-       FROM rides WHERE status = 'done' AND UPPER(TRIM(driver_plate)) = UPPER(?)`
-    ).bind(plate).first();
+    const drv = await checkDriver(env, driverTokenOf(request, {}));
+    if (!drv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const sum = await driverSummary(env, drv);
     const dayStart = istanbulDayStart();
     const today = await env.DB.prepare(
       `SELECT COUNT(*) AS trips, COALESCE(SUM(fare + tip), 0) AS earnings
-       FROM rides WHERE status = 'done' AND UPPER(TRIM(driver_plate)) = UPPER(?) AND updated >= ?`
-    ).bind(plate, dayStart).first();
-
+       FROM rides WHERE status = 'done' AND driver_id = ? AND updated >= ?`
+    ).bind(drv.id, dayStart).first();
     const weekStart = istWeekStart();
+    const before = await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM rides WHERE status = 'done' AND driver_id = ? AND updated < ?`
+    ).bind(drv.id, weekStart).first();
     const weekRows = await env.DB.prepare(
-      `SELECT fare, tip, updated FROM rides
-       WHERE status = 'done' AND UPPER(TRIM(driver_plate)) = UPPER(?) AND updated >= ?
-       ORDER BY updated ASC`
-    ).bind(plate, weekStart).all();
-    const last30 = await env.DB.prepare(
-      `SELECT COUNT(*) AS trips FROM rides
-       WHERE status = 'done' AND UPPER(TRIM(driver_plate)) = UPPER(?) AND updated >= ?`
-    ).bind(plate, Date.now() - 30 * 86400000).first();
-
+      `SELECT fare, tip FROM rides WHERE status = 'done' AND driver_id = ? AND updated >= ? ORDER BY updated ASC`
+    ).bind(drv.id, weekStart).all();
     const list = weekRows.results || [];
-    const IST = 3 * 3600 * 1000;
-    let gross = 0, fares = 0, tips = 0, prime = 0, peakRides = 0, nightRides = 0;
-    const peakPerDay = {}, nights = {};
+    const free = num(drv.free_rides, 50);
+    let idx = num(before && before.n), fares = 0, tips = 0, commission = 0, freeRides = 0;
     for (const r of list) {
-      const f = num(r.fare), t = num(r.tip);
-      fares += f;
-      tips += t;
-      gross += f + t;
-      const local = num(r.updated) + IST;
-      const d = new Date(local);
-      const mins = d.getUTCHours() * 60 + d.getUTCMinutes();
-      const dayKey = Math.floor(local / 86400000);
-      if ((mins >= 450 && mins < 540) || (mins >= 1020 && mins < 1140)) {
-        peakRides++;
-        const used = peakPerDay[dayKey] || 0;
-        if (used < PEAK_CAP_DAY) {
-          peakPerDay[dayKey] = used + 1;
-          prime += PEAK_PRIME;
-        }
-      }
-      if (mins >= 1320 || mins < 120) { nightRides++; nights[dayKey] = 1; }
+      idx++;
+      fares += num(r.fare); tips += num(r.tip);
+      if (idx <= free) freeRides++;
+      else commission += num(r.fare) * COMMISSION_RATE / 100;
     }
-
-    const count30 = num(last30 && last30.trips);
-    const tier = COMMISSION_TIERS.find((t) => count30 >= t.min) || COMMISSION_TIERS[COMMISSION_TIERS.length - 1];
-    // komisyon yalnızca taksimetre tutarı üzerinden; bahşişin tamamı sürücüde kalır
-    const commission = Math.round((fares * tier.rate) / 100);
-    const quest = list.length >= 160 ? 500 : list.length >= 120 ? 300 : list.length >= 80 ? 150 : 0;
-    const night = Object.keys(nights).length >= 3 && nightRides >= 15 ? NIGHT_BONUS : 0;
-    const bonusCap = Math.round(commission * WEEK_BONUS_CAP);
-    const primeCapped = Math.min(prime, PEAK_CAP_WEEK, Math.max(0, bonusCap - quest - night));
-    const net = gross - commission + primeCapped + quest + night;
-    const nextTier = COMMISSION_TIERS.filter((t) => t.min > count30).sort((a, b) => a.min - b.min)[0];
-
+    commission = Math.round(commission);
     return json({
       ok: true,
-      trips: row.trips || 0,
-      earnings: row.earnings || 0,
-      rating: row.rating || 0,
-      todayTrips: today.trips || 0,
-      todayEarnings: today.earnings || 0,
+      trips: sum.trips, earnings: sum.fares + sum.tips, rating: sum.rating,
+      todayTrips: today.trips || 0, todayEarnings: today.earnings || 0,
       week: {
-        start: weekStart,
-        rides: list.length,
-        gross,
-        fares,
-        tips,
-        tier: tier.tier,
-        rate: tier.rate,
-        count30,
-        commission,
-        prime: primeCapped,
-        peakRides,
-        quest,
-        night,
-        net,
-        nextTier: nextTier ? { tier: nextTier.tier, rate: nextTier.rate, need: nextTier.min - count30 } : null
+        start: weekStart, rides: list.length, gross: fares + tips, fares, tips,
+        rate: COMMISSION_RATE, commission, freeRides, freeLeft: sum.freeLeft,
+        net: fares + tips - commission
       }
     });
   }
 
   // --- sürücü: son yolculuklar ---
   if (path === '/api/driver/trips' && method === 'GET') {
-    const plate = str(url.searchParams.get('plate'), 16);
+    const drv = await checkDriver(env, driverTokenOf(request, {}));
+    if (!drv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
     const limit = clampInt(url.searchParams.get('limit'), 1, 50, 20);
-    if (!plate) return json({ ok: true, trips: [] });
     const rows = await env.DB.prepare(
-      `SELECT id, code, pickup, dest_label, vehicle, fare, tip, stars, dist, dur, updated
-       FROM rides WHERE status = 'done' AND UPPER(TRIM(driver_plate)) = UPPER(?)
-       ORDER BY updated DESC LIMIT ?`
-    ).bind(plate, limit).all();
+      `SELECT id, code, pickup, dest_label, vehicle, fare, tip, stars, dist, dur, payment, updated
+       FROM rides WHERE status = 'done' AND driver_id = ? ORDER BY updated DESC LIMIT ?`
+    ).bind(drv.id, limit).all();
     return json({ ok: true, trips: rows.results || [] });
   }
 

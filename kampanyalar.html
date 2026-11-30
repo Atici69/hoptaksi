@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kampanyalar · HeroTaksi</title>
-<meta name="description" content="HeroTaksi yolcu fırsatları ve sürücü programı: ilk yolculuk indirimi, davet ödülü, cüzdan bonusu, komisyon kademeleri, yoğun saat primi ve haftalık hedef bonusu.">
+<meta name="description" content="HeroTaksi kampanyaları: yolculara ilk yolculukta %50 indirim (en fazla 100 ₺), sürücülere ilk 50 yolculuk komisyonsuz.">
 <meta name="theme-color" content="#0B0F14">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="brand/icon-192.png">
@@ -112,314 +112,77 @@ td b{color:var(--lime)}
     <a class="back" href="index.html">← Uygulamaya dön</a>
   </div>
 
-  <h1>Her yolculukta <span class="grad">biraz daha az öde</span>,<br>her çağrıda <span class="grad">biraz daha çok kazan.</span></h1>
-  <p class="lead">Yolcular için kuponlar, cüzdan bonusları ve sadakat hediyeleri; sürücüler için komisyon kademeleri, yoğun saat primi ve haftalık hedef bonusu. Aşağıdan tarafını seç.</p>
+  <h1>İki kampanya, <span class="grad">sade ve net</span></h1>
+  <p class="lead">Biri yolcular, biri sürücüler için. Gizli şart yok, kademeli tablo yok.</p>
 
   <div class="tabs" role="tablist">
-    <button class="tab on" id="tabYolcu" role="tab" aria-selected="true">🧍 Yolcu fırsatları</button>
-    <button class="tab" id="tabSofor" role="tab" aria-selected="false">🚕 Sürücü programı</button>
+    <button class="tab on" data-t="yolcu" role="tab">🧍 Yolcu</button>
+    <button class="tab" data-t="surucu" role="tab">🚕 Sürücü</button>
   </div>
-  <div class="tabnote" id="tabnote">Yolcu kampanyaları: indirimler taksimetre tutarını değiştirmez, HeroCüzdan kredisi olarak geri yüklenir.</div>
 
-  <!-- ============ YOLCU ============ -->
-  <section id="secYolcu">
-    <div class="stats">
-      <div class="stat"><b>%50</b><span>İlk yolculuğa indirim</span></div>
-      <div class="stat"><b>50 ₺</b><span>Her davet için</span></div>
-      <div class="stat"><b>%10</b><span>Hafta sonu gece indirimi</span></div>
-      <div class="stat"><b>1 ücretsiz</b><span>Her 10 yolculukta</span></div>
-    </div>
-
+  <section id="p-yolcu">
     <div class="coupon">
       <div>
         <div class="lbl">Hoş geldin kuponu</div>
         <h3>İlk yolculuğuna %50 indirim</h3>
-        <p>En çok 100 ₺ · Yeni hesaplarda, ilk tamamlanan yolculukta geçerli.</p>
+        <p>En fazla 100 ₺ · yeni hesaplarda, ilk tamamlanan yolculukta.</p>
       </div>
       <div class="code"><b>HERO50</b><button class="copy" data-code="HERO50">Kodu kopyala</button></div>
     </div>
-
-    <div class="grid">
-      <article class="camp">
-        <div class="amt">50 ₺</div>
-        <div class="tags"><span class="tag">Davet</span></div>
-        <div class="ic">🤝</div>
-        <h3>Arkadaşını davet et, ikiniz de kazan</h3>
-        <p>Davet kodunu paylaş; arkadaşın ilk yolculuğunu tamamladığında ikinize de 50 ₺ cüzdan kredisi tanımlanır.</p>
-        <div class="fine">Davet edilen kişi yeni kullanıcı olmalı. Kişi başı ayda en çok 10 davet.</div>
-      </article>
-
-      <article class="camp">
-        <div class="amt">%10</div>
-        <div class="tags"><span class="tag warn">Süreli</span></div>
-        <div class="ic">🌙</div>
-        <h3>Hafta sonu gece indirimi</h3>
-        <p>Cuma ve cumartesi 23:00–05:00 arası çağrılan yolculuklarda %10 indirim, en çok 75 ₺.</p>
-        <div class="fine">Haftada 4 yolculukla sınırlı. Diğer kuponlarla birleşmez.</div>
-      </article>
-
-      <article class="camp">
-        <div class="amt">25 ₺</div>
-        <div class="tags"><span class="tag alt">Cüzdan</span></div>
-        <div class="ic">👛</div>
-        <h3>HeroCüzdan yükleme bonusu</h3>
-        <p>İlk 250 ₺ ve üzeri yüklemede 25 ₺ hediye. Sonraki her yüklemede %2 bonus bakiye.</p>
-        <div class="fine">Bonus bakiye yolculuklarda kullanılır, nakde çevrilmez.</div>
-      </article>
-
-      <article class="camp">
-        <div class="amt">1 bedava</div>
-        <div class="tags"><span class="tag">Sadakat</span></div>
-        <div class="ic">🎁</div>
-        <h3>10 yolculuk = 1 ücretsiz yolculuk</h3>
-        <p>Her tamamlanan yolculuk bir damga. 10 damgada, 200 ₺'ye kadar ücretsiz yolculuk hakkı.</p>
-        <div class="fine">Damgalar 90 gün geçerli. İptal edilen çağrılar sayılmaz.</div>
-      </article>
-
-      <article class="camp">
-        <div class="amt">%10</div>
-        <div class="tags"><span class="tag">Öğrenci</span></div>
-        <div class="ic">🎓</div>
-        <h3>Öğrenci indirimi</h3>
-        <p>Öğrenci belgesini bir kez doğrula; her hafta 2 yolculukta %10 indirim (en çok 40 ₺).</p>
-        <div class="fine">Haftalık hak pazartesi yenilenir, birikir.</div>
-      </article>
-
-      <article class="camp">
-        <div class="amt">100 ₺</div>
-        <div class="tags"><span class="tag">Havalimanı</span></div>
-        <div class="ic">✈️</div>
-        <h3>Gidiş–dönüş hediyesi</h3>
-        <p>Havalimanına yaptığın yolculuktan sonraki 7 gün içindeki dönüş yolculuğunda 100 ₺ indirim.</p>
-        <div class="fine">Aynı hesapla tek sefer. Havalimanı ek ücreti indirime dahil değildir.</div>
-      </article>
-
-      <article class="camp">
-        <div class="amt">%10</div>
-        <div class="tags"><span class="tag alt">Planlı</span></div>
-        <div class="ic">🗓️</div>
-        <h3>Erken planla, az öde</h3>
-        <p>Yolculuğunu en az 2 saat önceden planla, %10 indirim kazan (en çok 60 ₺).</p>
-        <div class="fine">Yoğun saatlerde ve çok uzun mesafelerde uygulanmayabilir.</div>
-      </article>
-
-      <article class="camp">
-        <div class="amt">150 ₺</div>
-        <div class="tags"><span class="tag">Doğum günü</span></div>
-        <div class="ic">🎂</div>
-        <h3>Doğum günün bizden</h3>
-        <p>Doğum günü haftanda bir yolculuk, 150 ₺'ye kadar hediye.</p>
-        <div class="fine">Hesabındaki doğum tarihi bilgisi esas alınır, yılda bir kez.</div>
-      </article>
-
-      <article class="camp">
-        <div class="amt">%8</div>
-        <div class="tags"><span class="tag alt">Kurumsal</span></div>
-        <div class="ic">🏢</div>
-        <h3>Şirket hesabı</h3>
-        <p>Çalışanların iş yolculuklarında %8 indirim, tek aylık fatura ve masraf raporu.</p>
-        <div class="fine">En az 5 çalışan. Fatura, yolculuk bitiminde e-postayla gönderilir.</div>
-      </article>
-    </div>
-
     <div class="rules">
-      <h4>Nasıl kullanılır?</h4>
+      <h4>Koşullar</h4>
       <ul>
-        <li>Kupon kodunu uygulamada <b>Ödeme → Kupon</b> alanına gir; kod bir sonraki uygun yolculukta otomatik uygulanır.</li>
-        <li>İndirim, taksimetre tutarını değiştirmez. Mevzuat gereği taksimetre ne yazıyorsa o ödenir; indirim tutarı HeroCüzdan'a kredi olarak yüklenir.</li>
-        <li>Aynı yolculukta tek kampanya geçerlidir; en yüksek indirimi veren kampanya uygulanır.</li>
+        <li>İndirim taksimetre tutarının %50'si kadardır, en fazla 100 ₺.</li>
+        <li>Yalnızca uygulamadan kartla ödenen yolculuklarda geçerlidir; uygulama içi kartla ödeme açıldığında kullanılabilir.</li>
+        <li>Her yolcu bir kez kullanabilir. Köprü, otoyol ve bahşiş indirime dahil değildir.</li>
+        <li>İndirim farkını HeroTaksi karşılar; sürücünün kazancı azalmaz.</li>
       </ul>
-    </div>
-
-    <div class="cta">
-      <a class="btn primary" href="index.html">Taksi çağır</a>
-      <a class="btn" href="sofor.html">Sürücü girişi</a>
     </div>
   </section>
 
-  <!-- ============ SÜRÜCÜ ============ -->
-  <section id="secSofor" class="hide">
-    <div class="stats">
-      <div class="stat"><b>%0</b><span>İlk 50 yolculuk</span></div>
-      <div class="stat"><b>%5</b><span>En düşük komisyon</span></div>
-      <div class="stat"><b>500 ₺</b><span>Haftalık hedef bonusu</span></div>
-      <div class="stat"><b>+10 ₺</b><span>Yoğun saat primi</span></div>
-    </div>
-
-    <h2 class="h2">Komisyon kademeleri</h2>
-    <p class="sub">Son 30 gündeki tamamlanan yolculuk sayına göre komisyonun düşer. Kademe her ayın 1'inde yeniden hesaplanır; düşen kademe 30 gün korunur. Taban %8: platformun yolculuk başına maliyeti (kart işlem, harita, destek) yaklaşık 12–15 ₺ olduğu için bunun altına inmiyor.</p>
-    <div class="tblwrap">
-      <table>
-        <thead><tr><th>Kademe</th><th>Son 30 gün</th><th>Komisyon</th><th>Ek hak</th></tr></thead>
-        <tbody>
-          <tr><td><span class="tier"><span class="dot"></span>Başlangıç</span></td><td>0 – 99 yolculuk</td><td>%8</td><td>Haftalık hedef bonusu</td></tr>
-          <tr><td><span class="tier"><span class="dot b"></span>Gümüş</span></td><td>100 – 199</td><td><b>%7</b></td><td>Öncelikli çağrı havuzu</td></tr>
-          <tr><td><span class="tier"><span class="dot o"></span>Altın</span></td><td>200 – 319</td><td><b>%6</b></td><td>Terminal ve yoğun bölge önceliği</td></tr>
-          <tr><td><span class="tier"><span class="dot g"></span>Elmas</span></td><td>320 ve üzeri</td><td><b>%5</b></td><td>Destek hattında öncelik + bakım desteği</td></tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="grid" style="margin-top:16px">
-      <article class="camp">
-        <div class="amt">%0</div>
-        <div class="tags"><span class="tag">Yeni sürücü</span></div>
-        <div class="ic">🚀</div>
+  <section id="p-surucu" class="hide">
+    <div class="coupon">
+      <div>
+        <div class="lbl">Yeni sürücü kampanyası</div>
         <h3>İlk 50 yolculuk komisyonsuz</h3>
-        <p>HeroTaksi'ye yeni katılan sürücüler ilk 50 tamamlanan yolculukta komisyon ödemez; kazancın tamamı sende kalır.</p>
-        <div class="fine">Ortalama bir sürücüde bu yaklaşık 3–4 haftaya denk gelir; 50 yolculuktan sonra %8 taban başlar.</div>
-      </article>
-
-      <article class="camp">
-        <div class="amt">+10 ₺</div>
-        <div class="tags"><span class="tag warn">Yoğun saat</span></div>
-        <div class="ic">⏱️</div>
-        <h3>Yoğun saat primi</h3>
-        <p>07:30–09:00 ve 17:00–19:00 arasında, o an bekleyen yolcu sayısı sürücü sayısından fazlaysa kabul ettiğin her çağrıya 10 ₺ prim.</p>
-        <div class="fine">Prim sadece gerçek talep fazlasında ödenir (çağrı kuyruğu ≥ 2). Günde en çok 5 çağrı, haftada en çok 250 ₺.</div>
-      </article>
-
-      <article class="camp">
-        <div class="amt">500 ₺</div>
-        <div class="tags"><span class="tag">Hedef</span></div>
-        <div class="ic">🎯</div>
-        <h3>Haftalık hedef bonusu</h3>
-        <p>Haftada 80 yolculukta 150 ₺, 120 yolculukta 300 ₺, 160 yolculukta 500 ₺. En yüksek basamak ödenir.</p>
-        <div class="fine">Pazartesi 04:00 – pazar 23:59 arası. İptal edilen çağrılar sayılmaz. Bonus, o hafta ödediğin komisyonun en çok %20'si kadar.</div>
-      </article>
-
-      <article class="camp">
-        <div class="amt">100 ₺</div>
-        <div class="tags"><span class="tag alt">Gece</span></div>
-        <div class="ic">🌃</div>
-        <h3>Gece çalışma teşviki</h3>
-        <p>Haftada en az 3 gece, 22:00–02:00 arasında toplam 15 yolculuk yaparsan 100 ₺ ek ödeme.</p>
-        <div class="fine">Gece tarifesi zaten taksimetrede yüksek olduğu için yüzde primi yerine sabit tutar tercih edildi.</div>
-      </article>
-
-      <article class="camp">
-        <div class="amt">+%5</div>
-        <div class="tags"><span class="tag">Uzun yol</span></div>
-        <div class="ic">🛣️</div>
-        <h3>Uzun yol bonusu</h3>
-        <p>25 km üzeri yolculuklarda kazancına ek %5.</p>
-        <div class="fine">Şehirler arası ve havalimanı yolculukları dahil.</div>
-      </article>
-
-      <article class="camp">
-        <div class="amt">2,50 ₺/dk</div>
-        <div class="tags"><span class="tag alt">Ek ücret</span></div>
-        <div class="ic">⏳</div>
-        <h3>Bekleme ücreti</h3>
-        <p>Buluşma noktasında ilk 10 dakika ücretsiz; sonrası dakika başına 2,50 ₺, en çok 75 ₺.</p>
-        <div class="fine">Yolcu uygulamada onaylar, makbuzda ayrı satır olarak görünür. Yolculuk başladıktan sonraki bekleme zaten taksimetrede sayılır; ikinci kez alınmaz.</div>
-      </article>
-
-      <article class="camp">
-        <div class="amt">250 ₺</div>
-        <div class="tags"><span class="tag">Davet</span></div>
-        <div class="ic">🤝</div>
-        <h3>Sürücü davet ödülü</h3>
-        <p>Davet ettiğin sürücü 30 yolculuk tamamladığında 250 ₺ bonus ve 1 ay boyunca 2 puan komisyon indirimi.</p>
-        <div class="fine">Davet edilen sürücü kayıtta kodunu girmeli. Ayda en çok 3 davet, yılda en çok 10.</div>
-      </article>
-
-      <article class="camp">
-        <div class="amt">150 ₺</div>
-        <div class="tags"><span class="tag">Puan</span></div>
-        <div class="ic">⭐</div>
-        <h3>Yüksek puan bonusu</h3>
-        <p>Aylık ortalama puanı 4,90 ve üzeri olan sürücülere 150 ₺ bonus.</p>
-        <div class="fine">En az 40 değerlendirme gerekir.</div>
-      </article>
-
-      <article class="camp">
-        <div class="amt">600 ₺</div>
-        <div class="tags"><span class="tag alt">Bakım</span></div>
-        <div class="ic">🔧</div>
-        <h3>Bakım desteği</h3>
-        <p>Ayda 200 yolculuk tamamlayan Altın ve Elmas sürücülere anlaşmalı servislerde 600 ₺ bakım kuponu.</p>
-        <div class="fine">Lastik, yağ ve fren bakımında geçerli; ayda bir kez, devredilemez.</div>
-      </article>
+        <p>Kazancının tamamı sende. Sonrasında sabit %10 komisyon.</p>
+      </div>
+      <div class="code"><b>%0</b></div>
     </div>
-
-    <h2 class="h2">Sürücünün ek kazanç kalemleri</h2>
-    <p class="sub">Bu kalemler taksimetreye eklenir ve yolcuya yolculuk öncesi açıkça gösterilir — sürpriz ücret yok.</p>
-    <div class="tblwrap">
-      <table>
-        <thead><tr><th>Kalem</th><th>Tutar</th><th>Koşul</th></tr></thead>
-        <tbody>
-          <tr><td>Otogar / terminal</td><td><b>25 ₺</b></td><td>Otogar ve terminal giriş–çıkış yolculuklarında</td></tr>
-          <tr><td>Köprü ve otoyol</td><td><b>Geçiş bedeli</b></td><td>Fiş/bilet bedeli kadar, makbuzda gösterilir</td></tr>
-          <tr><td>Bagaj</td><td><b>25 ₺</b></td><td>2 parçadan fazla bagajda</td></tr>
-          <tr><td>Evcil hayvan</td><td><b>30 ₺</b></td><td>Taşıma kafesiyle seyahatte</td></tr>
-          <tr><td>Bekleme (binmeden önce)</td><td><b>2,50 ₺/dk</b></td><td>İlk 10 dakika ücretsiz, en çok 75 ₺</td></tr>
-          <tr><td>Araç temizliği</td><td><b>150 ₺</b></td><td>Olağan dışı kirlenmede, destek onayıyla</td></tr>
-        </tbody>
-      </table>
-    </div>
-
     <div class="rules">
-      <h4>Programın kuralları</h4>
+      <h4>Koşullar</h4>
       <ul>
-        <li>Prim ve bonuslar haftalık ödeme ile birlikte IBAN'ına yatırılır; komisyon indirimi bir sonraki haftanın hesabına yansır.</li>
-        <li>Taksimetre tutarı mevzuat gereği her zaman taksimetrede yazan tutardır; kampanyalar kazancına platform tarafından eklenir.</li>
-        <li>Komisyon yalnızca taksimetre tutarı üzerinden alınır; bahşişin tamamı sürücüye kalır.</li>
-        <li>Bir sürücüye bir haftada ödenen prim ve bonus toplamı, o sürücüden alınan komisyonun %20'sini geçemez; böylece program kendi kendini finanse eder.</li>
-        <li>Sahte yolculuk, kendi kendine çağrı veya konum hilesi tespit edilirse bonus iptal edilir; tekrarında hesap kapatılır.</li>
-        <li>Kademe ve kampanya koşulları önceden haber verilerek güncellenebilir.</li>
+        <li>HeroTaksi'ye kaydolan her sürücünün tamamlanan ilk 50 yolculuğundan komisyon alınmaz.</li>
+        <li>51. yolculuktan itibaren komisyon taksimetre tutarı üzerinden sabit %10'dur.</li>
+        <li>Bahşişten hiçbir zaman komisyon alınmaz.</li>
+        <li>Kalan komisyonsuz yolculuk sayını sürücü uygulamasındaki Kazanç ekranında görürsün.</li>
       </ul>
-    </div>
-
-    <div class="cta">
-      <a class="btn primary" href="sofor.html">Sürücü panelini aç</a>
-      <a class="btn" href="index.html">Yolcu uygulaması</a>
     </div>
   </section>
 
-  <div class="foot">
-    Kampanyalar 30 Kasım 2026 itibarıyla geçerlidir; süre ve koşullar değişebilir. İndirimler taksimetre tutarını değiştirmez, HeroCüzdan kredisi olarak tanımlanır.
-    Sorular için <a href="mailto:yakupatici34@gmail.com">yakupatici34@gmail.com</a> · <a href="gizlilik.html">Gizlilik ve KVKK</a>
+  <div class="cta">
+    <a class="btn primary" href="index.html">Taksi çağır</a>
+    <a class="btn" href="sofor.html">Sürücü girişi</a>
   </div>
-</div>
 
+  <div class="foot">Kampanyalar 30 Kasım 2026 itibarıyla geçerlidir; koşullar değişirse bu sayfada duyurulur. Sorular için <a href="mailto:yakupatici34@gmail.com">yakupatici34@gmail.com</a> · <a href="gizlilik.html">Gizlilik ve KVKK</a></div>
+</div>
 <script>
 (function(){
-  var y = document.getElementById('secYolcu'), s = document.getElementById('secSofor');
-  var ty = document.getElementById('tabYolcu'), ts = document.getElementById('tabSofor');
-  var note = document.getElementById('tabnote');
-  var NOTES = {
-    yolcu:'Yolcu kampanyaları: indirimler taksimetre tutarını değiştirmez, HeroCüzdan kredisi olarak geri yüklenir.',
-    sofor:'Sürücü programı: prim ve bonuslar haftalık ödemeye eklenir, komisyon kademesi aylık yenilenir.'
-  };
-  function show(which){
-    var isY = which === 'yolcu';
-    y.classList.toggle('hide', !isY);
-    s.classList.toggle('hide', isY);
-    ty.classList.toggle('on', isY);
-    ts.classList.toggle('on', !isY);
-    ty.setAttribute('aria-selected', isY ? 'true' : 'false');
-    ts.setAttribute('aria-selected', isY ? 'false' : 'true');
-    note.textContent = NOTES[which];
-    if(history.replaceState) history.replaceState(null, '', isY ? 'kampanyalar.html' : 'kampanyalar.html#sofor');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  function show(t){
+    document.querySelectorAll('.tab').forEach(function(b){ b.classList.toggle('on', b.dataset.t === t); });
+    document.getElementById('p-yolcu').classList.toggle('hide', t !== 'yolcu');
+    document.getElementById('p-surucu').classList.toggle('hide', t !== 'surucu');
   }
-  ty.addEventListener('click', function(){ show('yolcu'); });
-  ts.addEventListener('click', function(){ show('sofor'); });
-  if(location.hash === '#sofor') show('sofor');
-
+  document.querySelectorAll('.tab').forEach(function(b){
+    b.addEventListener('click', function(){ show(b.dataset.t); if(history.replaceState) history.replaceState(null, '', '#' + b.dataset.t); });
+  });
+  if(location.hash === '#surucu' || location.hash === '#sofor') show('surucu');
   document.querySelectorAll('.copy').forEach(function(b){
     b.addEventListener('click', function(){
-      var code = b.getAttribute('data-code');
-      var done = function(){ b.textContent = 'Kopyalandı ✓'; setTimeout(function(){ b.textContent = 'Kodu kopyala'; }, 1600); };
-      if(navigator.clipboard && navigator.clipboard.writeText){
-        navigator.clipboard.writeText(code).then(done).catch(done);
-      } else {
-        var t = document.createElement('textarea');
-        t.value = code; document.body.appendChild(t); t.select();
-        try { document.execCommand('copy'); } catch(e){}
-        document.body.removeChild(t); done();
-      }
+      var c = b.dataset.code;
+      (navigator.clipboard ? navigator.clipboard.writeText(c) : Promise.reject()).then(function(){ b.textContent = 'Kopyalandı'; }, function(){ b.textContent = c; });
+      setTimeout(function(){ b.textContent = 'Kodu kopyala'; }, 1600);
     });
   });
 })();

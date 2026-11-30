@@ -21,6 +21,26 @@
 .hidden{display:none!important}
 .linkbtn{background:none;border:0;color:var(--muted);font-size:13px;cursor:pointer;padding:0}
 .linkbtn:hover{color:var(--lime)}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+.fgrid label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted);font-weight:600}
+.fgrid input,.fgrid select,.fgrid textarea{background:var(--bg);border:1px solid var(--line);color:var(--text);padding:10px 12px;border-radius:10px;font:inherit;font-size:14px}
+.fgrid input:focus,.fgrid select:focus,.fgrid textarea:focus{outline:none;border-color:var(--lime)}
+.fgrid .full,.fgrid .factions{grid-column:1/-1}
+.factions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.fmsg{font-size:13px;color:var(--muted)}
+.dtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
+.dtabs button{background:var(--card);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.dtabs button.on{color:var(--lime);border-color:var(--lime);background:rgba(200,255,61,.08)}
+.navopts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.navopts label{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px;cursor:pointer}
+.item{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+.item:last-child{border-bottom:0}
+.item small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.item .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;flex:none}
+.item select,.item input{background:var(--bg);border:1px solid var(--line);color:var(--text);padding:7px 10px;border-radius:8px;font:inherit;font-size:13px}
+#tblDrv tbody tr{cursor:pointer}
+.tripx td{background:rgba(255,255,255,.02);font-size:13px;color:var(--muted)}
+@media (max-width:700px){.fgrid,.navopts{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -86,13 +106,127 @@
     </section>
 
     <section id="sec-soforler" class="hidden">
-      <div class="panel">
-        <h3>Sürücüler — tamamlanan yolculuğa göre</h3>
-        <div class="filters"><input type="text" id="q" placeholder="İsim, plaka veya araç ara…"></div>
-        <table class="table" id="tblDrv">
-          <thead><tr><th>Sürücü</th><th>Plaka</th><th>Araç</th><th>Yolculuk</th><th>Kazanç</th><th>Puan</th><th>Son yolculuk</th></tr></thead>
-          <tbody></tbody>
-        </table>
+      <div id="drvList">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+            <h3 style="margin:0">Sürücüler</h3>
+            <button class="btn primary" id="newDrvBtn" type="button">+ Yeni sürücü</button>
+          </div>
+          <form id="newDrvForm" class="hidden fgrid" style="margin-bottom:16px" autocomplete="off">
+            <label>Ad soyad<input name="name" required maxlength="60"></label>
+            <label>E-posta (giriş için)<input name="email" type="email" required maxlength="120"></label>
+            <label>Telefon<input name="phone" maxlength="20" placeholder="05xx xxx xx xx"></label>
+            <label>İlk şifre (en az 8 karakter)<input name="password" required minlength="8" maxlength="100"></label>
+            <div class="factions"><button class="btn primary" type="submit">Sürücüyü ekle</button><span class="fmsg" id="newDrvMsg"></span></div>
+          </form>
+          <div class="filters"><input type="text" id="q" placeholder="İsim, e-posta veya plaka ara…"></div>
+          <table class="table" id="tblDrv">
+            <thead><tr><th>Sürücü</th><th>Plaka</th><th>Yolculuk</th><th>Kazanç</th><th>Puan</th><th>Kayıp eşya</th><th>Durum</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="drvDetail" class="hidden">
+        <button class="linkbtn" id="drvBack" type="button" style="margin-bottom:12px">← Sürücü listesine dön</button>
+        <div class="panel" style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center">
+          <div><h3 style="margin:0 0 4px" id="dName">—</h3><div style="color:var(--muted);font-size:13px" id="dSub"></div></div>
+          <div class="kpis" style="margin:0;flex:1;max-width:640px" id="dKpis"></div>
+        </div>
+        <div class="dtabs" id="dTabs">
+          <button data-t="genel" class="on" type="button">Genel</button>
+          <button data-t="yolculuk" type="button">Yolculuklar</button>
+          <button data-t="kayip" type="button">Kayıp eşya</button>
+          <button data-t="nav" type="button">Navigasyon</button>
+          <button data-t="arac" type="button">Araçlar ve belgeler</button>
+          <button data-t="odeme" type="button">Ödeme yöntemi</button>
+        </div>
+
+        <div class="dpane" data-p="genel">
+          <form class="panel fgrid" id="fGenel" autocomplete="off">
+            <label>Ad soyad<input name="name" maxlength="60"></label>
+            <label>E-posta (giriş için)<input name="email" type="email" maxlength="120"></label>
+            <label>Telefon<input name="phone" maxlength="20"></label>
+            <label>Durum<select name="status"><option value="active">Aktif · çağrı alabilir</option><option value="passive">Pasif · giriş yapamaz</option></select></label>
+            <label>Komisyonsuz yolculuk hakkı<input name="free_rides" type="number" min="0" max="10000"></label>
+            <label>Yeni şifre (boş bırakırsan değişmez)<input name="password" minlength="8" maxlength="100" autocomplete="new-password"></label>
+            <label class="full">Not (yalnızca yöneticiler görür)<textarea name="note" rows="3" maxlength="1000"></textarea></label>
+            <div class="factions"><button class="btn primary" type="submit">Kaydet</button><span class="fmsg"></span></div>
+          </form>
+        </div>
+
+        <div class="dpane hidden" data-p="yolculuk">
+          <div class="panel">
+            <h3>Yolculuklar</h3>
+            <table class="table" id="tblDTrips">
+              <thead><tr><th>Kod</th><th>Tarih</th><th>Güzergâh</th><th>Mesafe / süre</th><th>Ücret</th><th>Ödeme</th><th>Puan</th><th>Durum</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="dpane hidden" data-p="kayip">
+          <div class="panel"><h3>Yolcu kayıp eşya bildirimleri</h3><div id="lostList"></div></div>
+        </div>
+
+        <div class="dpane hidden" data-p="nav">
+          <form class="panel" id="fNav">
+            <h3>Navigasyon uygulaması</h3>
+            <p style="color:var(--muted);font-size:13px;margin:0 0 14px">Sürücü uygulamasındaki "Yol tarifi" düğmesi bu uygulamayı açar.</p>
+            <div class="navopts">
+              <label><input type="radio" name="nav" value="google"> Google Haritalar</label>
+              <label><input type="radio" name="nav" value="yandex"> Yandex Navigasyon</label>
+              <label><input type="radio" name="nav" value="waze"> Waze</label>
+              <label><input type="radio" name="nav" value="apple"> Apple Haritalar (iPhone)</label>
+            </div>
+            <div class="factions"><button class="btn primary" type="submit">Kaydet</button><span class="fmsg"></span></div>
+          </form>
+        </div>
+
+        <div class="dpane hidden" data-p="arac">
+          <div class="panel">
+            <h3>Araçlar</h3>
+            <div id="vehList"></div>
+            <form class="fgrid" id="fVeh" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px" autocomplete="off">
+              <input type="hidden" name="id">
+              <label>Plaka<input name="plate" required maxlength="16" placeholder="34 ABC 123" style="text-transform:uppercase"></label>
+              <label>Taksi türü<select name="class"><option value="standart">Sarı taksi</option><option value="konfor">Turkuaz taksi</option><option value="xl">8+1 taksi</option><option value="luks">Lüks (siyah) taksi</option></select></label>
+              <label>Marka<input name="brand" maxlength="30" placeholder="Fiat"></label>
+              <label>Model<input name="model" maxlength="30" placeholder="Egea"></label>
+              <label>Renk<input name="color" maxlength="20" placeholder="Sarı"></label>
+              <label>Model yılı<input name="year" type="number" min="1990" max="2100"></label>
+              <div class="factions"><button class="btn primary" type="submit" id="vehSubmit">Aracı ekle</button><button class="linkbtn hidden" type="button" id="vehCancel">Vazgeç</button><span class="fmsg"></span></div>
+            </form>
+          </div>
+          <div class="panel">
+            <h3>Belgeler</h3>
+            <div id="docList"></div>
+            <form class="fgrid" id="fDoc" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
+              <label>Belge türü<select name="kind">
+                <option value="ehliyet">Ehliyet</option><option value="ruhsat">Araç ruhsatı</option><option value="sigorta">Trafik sigortası</option>
+                <option value="muayene">Muayene</option><option value="src">SRC belgesi</option><option value="adli_sicil">Adli sicil kaydı</option>
+                <option value="fotograf">Sürücü fotoğrafı</option><option value="diger">Diğer</option></select></label>
+              <label>Araç<select name="vehicle_id"><option value="">Sürücüye ait (araçtan bağımsız)</option></select></label>
+              <label>Geçerlilik bitişi (varsa)<input name="expires" type="date"></label>
+              <label>Dosya (JPG, PNG, PDF · en fazla 1 MB)<input name="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required></label>
+              <div class="factions"><button class="btn primary" type="submit">Belgeyi yükle</button><span class="fmsg"></span></div>
+            </form>
+          </div>
+        </div>
+
+        <div class="dpane hidden" data-p="odeme">
+          <form class="panel fgrid" id="fPay" autocomplete="off">
+            <h3 class="full" style="margin:0">Sürücüye ödeme yöntemi</h3>
+            <p class="full" style="color:var(--muted);font-size:13px;margin:0">Sürücünün hakedişini hangi yolla alacağı.</p>
+            <label>Yöntem<select name="payout_method"><option value="iban">Banka havalesi (IBAN)</option><option value="papara">Papara</option><option value="nakit">Elden nakit</option></select></label>
+            <label>Hesap sahibi<input name="payout_name" maxlength="80"></label>
+            <label class="pm-iban">IBAN<input name="iban" maxlength="40" placeholder="TR00 0000 0000 0000 0000 0000 00"></label>
+            <label class="pm-papara">Papara numarası<input name="papara" maxlength="40" placeholder="Papara no ya da telefon"></label>
+            <label class="full">Ödeme notu<input name="payout_note" maxlength="200" placeholder="Örn. haftalık, pazartesi günleri"></label>
+            <div class="factions"><button class="btn primary" type="submit">Kaydet</button><span class="fmsg"></span></div>
+            <div class="full" id="payoutSummary" style="border-top:1px solid var(--line);padding-top:14px;font-size:14px"></div>
+          </form>
+        </div>
       </div>
     </section>
 
@@ -107,16 +241,6 @@
     </section>
 
     <section id="sec-ayarlar" class="hidden">
-      <div class="panel" style="max-width:520px;margin-bottom:16px">
-        <h3>Sürücü giriş kodu</h3>
-        <p style="color:var(--muted);font-size:13px;margin:0 0 14px">Sürücü uygulaması ilk açılışta bu kodu ister. Kodu değiştirirsen tüm cihazlar yeniden giriş yapar. <span id="drvDefault"></span></p>
-        <div class="filters" style="flex-direction:column">
-          <input type="text" id="drvCode" placeholder="Yeni kod (en az 6 karakter)" style="width:100%" autocomplete="off" autocapitalize="characters">
-        </div>
-        <button class="btn primary" id="saveDrv" style="margin-top:12px">Kodu kaydet</button>
-        <div id="drvMsg" style="font-size:13px;margin-top:10px;color:var(--muted)"></div>
-      </div>
-
       <div class="panel" style="max-width:520px">
         <h3>Şifre değiştir</h3>
         <p style="color:var(--muted);font-size:13px;margin:0 0 14px">Yeni şifre en az 8 karakter olmalı. Değişiklikten sonra tekrar giriş yapman gerekir.</p>
@@ -229,27 +353,7 @@ function render(d){
       '<div style="height:8px;background:var(--bg);border-radius:4px;overflow:hidden"><div style="width:' + pct + '%;height:100%;background:' + s.c + '"></div></div></div>';
   }).join('');
 
-  renderDrivers();
   renderRides();
-}
-
-function renderDrivers(){
-  var q = ($('q').value || '').toLowerCase();
-  var tb = document.querySelector('#tblDrv tbody');
-  tb.innerHTML = '';
-  var rows = (STATE.topDrivers || []).filter(function(d){
-    return !q || ((d.name || '') + ' ' + (d.plate || '') + ' ' + (d.car || '')).toLowerCase().indexOf(q) !== -1;
-  });
-  if(!rows.length){
-    tb.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">Kayıt yok.</td></tr>';
-    return;
-  }
-  rows.forEach(function(d){
-    var tr = document.createElement('tr');
-    tr.innerHTML = '<td>' + esc(d.name || '—') + '</td><td>' + esc(d.plate) + '</td><td>' + esc(d.car || '—') + '</td>' +
-      '<td>' + num(d.trips) + '</td><td>' + money(d.earnings) + '</td><td>★ ' + (Number(d.rating) || 0).toFixed(2) + '</td><td>' + when(d.last) + '</td>';
-    tb.appendChild(tr);
-  });
 }
 
 function renderRides(){
@@ -266,6 +370,263 @@ function renderRides(){
   });
   if(!(STATE.recent || []).length) tb.innerHTML = '<tr><td colspan="6" style="color:var(--muted)">Kayıt yok.</td></tr>';
 }
+
+/* ===================== Sürücüler ===================== */
+var DRV = { list: [], cur: null, data: null };
+var CLS = { standart:'Sarı taksi', konfor:'Turkuaz taksi', xl:'8+1 taksi', luks:'Lüks (siyah) taksi' };
+var DOCK = { ehliyet:'Ehliyet', ruhsat:'Araç ruhsatı', sigorta:'Trafik sigortası', muayene:'Muayene', src:'SRC belgesi', adli_sicil:'Adli sicil kaydı', fotograf:'Sürücü fotoğrafı', diger:'Diğer' };
+var LOSTS = { yeni:'Yeni', iletildi:'Sürücüye iletildi', bulundu:'Bulundu', kapandi:'Kapandı' };
+var PAYL = { nakit:'Nakit', kart:'Kart', cuzdan:'Cüzdan', online:'Online' };
+function tok(){ return sessionStorage.getItem(TOKEN_KEY) || ''; }
+async function aget(path){
+  var r = await fetch(API + path, { headers: { 'x-admin-token': tok() } });
+  var d = await r.json().catch(function(){ return {}; });
+  if(r.status === 401){ sessionStorage.removeItem(TOKEN_KEY); showLogin('Oturum süresi doldu, tekrar giriş yap.'); throw new Error('Oturum'); }
+  if(!r.ok || !d.ok) throw new Error(d.error || 'İstek başarısız');
+  return d;
+}
+async function apost(path, body){
+  var r = await fetch(API + path, { method:'POST', headers: { 'content-type':'application/json', 'x-admin-token': tok() }, body: JSON.stringify(body) });
+  var d = await r.json().catch(function(){ return {}; });
+  if(r.status === 401){ sessionStorage.removeItem(TOKEN_KEY); showLogin('Oturum süresi doldu, tekrar giriş yap.'); throw new Error('Oturum'); }
+  if(!r.ok || !d.ok) throw new Error(d.error || 'Kaydedilemedi');
+  return d;
+}
+function fmsg(form, text, ok){ var m = form.querySelector('.fmsg'); if(m){ m.textContent = text; m.style.color = ok ? 'var(--ok)' : 'var(--danger)'; } }
+function fdate(ms){ return ms ? new Date(ms).toLocaleString('tr-TR', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '—'; }
+function fmtIban(v){ return String(v || '').replace(/(.{4})/g, '$1 ').trim(); }
+
+async function loadDrivers(){
+  try{ var d = await aget('/api/admin/drivers'); DRV.list = d.drivers || []; renderDrvList(); }catch(e){}
+}
+function renderDrvList(){
+  var q = ($('q').value || '').toLowerCase();
+  var tb = document.querySelector('#tblDrv tbody');
+  var rows = DRV.list.filter(function(d){ return !q || [d.name, d.email, d.plate].join(' ').toLowerCase().indexOf(q) !== -1; });
+  if(!rows.length){ tb.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">' + (DRV.list.length ? 'Aramaya uyan sürücü yok.' : 'Henüz sürücü yok. "Yeni sürücü" ile ekle.') + '</td></tr>'; return; }
+  tb.innerHTML = rows.map(function(d){
+    return '<tr data-id="' + esc(d.id) + '"><td><b>' + esc(d.name) + '</b><br><small style="color:var(--muted)">' + esc(d.email) + '</small></td>'
+      + '<td>' + esc(d.plate || '—') + '</td><td>' + num(d.trips) + '</td><td>' + money(d.earnings) + '</td>'
+      + '<td>' + (d.rating ? '★ ' + Number(d.rating).toFixed(2) : '—') + '</td>'
+      + '<td>' + (d.lost_open ? '<span class="pill warn">' + d.lost_open + ' açık</span>' : '—') + '</td>'
+      + '<td><span class="pill ' + (d.status === 'active' ? 'ok' : 'off') + '">' + (d.status === 'active' ? 'Aktif' : 'Pasif') + '</span></td></tr>';
+  }).join('');
+}
+$('q').addEventListener('input', renderDrvList);
+document.querySelector('#tblDrv tbody').addEventListener('click', function(e){
+  var tr = e.target.closest('tr[data-id]'); if(tr) openDriver(tr.dataset.id);
+});
+$('newDrvBtn').addEventListener('click', function(){ $('newDrvForm').classList.toggle('hidden'); });
+$('newDrvForm').addEventListener('submit', async function(e){
+  e.preventDefault();
+  var f = e.target;
+  try{
+    var r = await apost('/api/admin/drivers', { name: f.name.value, email: f.email.value, phone: f.phone.value, password: f.password.value });
+    f.reset(); f.classList.add('hidden'); fmsg(f, '', true);
+    await loadDrivers(); openDriver(r.id, 'arac');
+  }catch(err){ fmsg(f, err.message); }
+});
+$('drvBack').addEventListener('click', function(){ $('drvDetail').classList.add('hidden'); $('drvList').classList.remove('hidden'); loadDrivers(); });
+$('dTabs').addEventListener('click', function(e){ var b = e.target.closest('button[data-t]'); if(b) showTab(b.dataset.t); });
+function showTab(t){
+  document.querySelectorAll('#dTabs button').forEach(function(b){ b.classList.toggle('on', b.dataset.t === t); });
+  document.querySelectorAll('.dpane').forEach(function(p){ p.classList.toggle('hidden', p.dataset.p !== t); });
+}
+
+async function openDriver(id, tab){
+  DRV.cur = id;
+  $('drvList').classList.add('hidden'); $('drvDetail').classList.remove('hidden');
+  showTab(tab || 'genel');
+  await refreshDriver();
+}
+async function refreshDriver(){
+  try{ DRV.data = await aget('/api/admin/driver?id=' + encodeURIComponent(DRV.cur)); }catch(e){ return; }
+  var d = DRV.data.driver, s = DRV.data.summary, v = DRV.data.vehicles.filter(function(x){ return x.active; })[0];
+  $('dName').textContent = d.name;
+  $('dSub').textContent = d.email + (d.phone ? ' · ' + d.phone : '') + (v ? ' · ' + v.plate : ' · araç yok') + (d.status === 'active' ? '' : ' · PASİF');
+  $('dKpis').innerHTML =
+      '<div class="kpi"><div class="lbl">Yolculuk</div><div class="val" style="font-size:22px">' + num(s.trips) + '</div></div>'
+    + '<div class="kpi"><div class="lbl">Ciro (ücret + bahşiş)</div><div class="val" style="font-size:22px">' + money(s.fares + s.tips) + '</div></div>'
+    + '<div class="kpi"><div class="lbl">Komisyon</div><div class="val" style="font-size:22px">' + money(s.commission) + '</div><div class="delta">' + (s.freeLeft ? s.freeLeft + ' komisyonsuz yolculuk kaldı' : '%' + s.rate) + '</div></div>'
+    + '<div class="kpi"><div class="lbl">Puan</div><div class="val" style="font-size:22px">' + (s.rating ? '★ ' + Number(s.rating).toFixed(2) : '—') + '</div></div>';
+  var g = $('fGenel');
+  g.name.value = d.name; g.email.value = d.email; g.phone.value = d.phone || ''; g.status.value = d.status;
+  g.free_rides.value = d.free_rides; g.password.value = ''; g.note.value = d.note || '';
+  document.querySelectorAll('#fNav input[name=nav]').forEach(function(r){ r.checked = r.value === (d.nav || 'google'); });
+  var p = $('fPay');
+  p.payout_method.value = d.payout_method || 'iban'; p.payout_name.value = d.payout_name || '';
+  p.iban.value = fmtIban(d.iban); p.papara.value = d.papara || ''; p.payout_note.value = d.payout_note || '';
+  togglePay();
+  $('payoutSummary').innerHTML = 'Toplam ciro <b>' + money(s.fares + s.tips) + '</b> · komisyon <b>' + money(s.commission) + '</b> · sürücünün payı <b style="color:var(--lime)">' + money(s.net) + '</b>'
+    + '<br><small style="color:var(--muted)">İlk ' + d.free_rides + ' yolculuk komisyonsuz, sonrası ücret üzerinden %' + s.rate + '. Bahşişten komisyon alınmaz. Ücreti yolcudan sürücü tahsil ediyor; bu tutar komisyon alacağını gösterir.</small>';
+  renderTrips(); renderLost(); renderVehicles(); renderDocs();
+}
+
+function renderTrips(){
+  var labels = {searching:'Aranıyor', accepted:'Kabul', arriving:'Geliyor', arrived:'Geldi', riding:'Yolda', done:'Tamamlandı', cancelled:'İptal', expired:'Süresi doldu'};
+  var tb = document.querySelector('#tblDTrips tbody');
+  var list = DRV.data.trips || [];
+  if(!list.length){ tb.innerHTML = '<tr><td colspan="8" style="color:var(--muted)">Henüz yolculuk yok.</td></tr>'; return; }
+  tb.innerHTML = list.map(function(r, i){
+    var cls = r.status === 'done' ? 'ok' : r.status === 'cancelled' ? 'off' : 'warn';
+    return '<tr data-i="' + i + '" style="cursor:pointer"><td>#' + esc(r.code) + '</td><td>' + fdate(r.created) + '</td>'
+      + '<td>' + esc(r.pickup || '—') + ' → ' + esc(r.dest_label || '—') + '</td>'
+      + '<td>' + (Number(r.dist) || 0).toFixed(1) + ' km · ' + Math.round(r.dur || 0) + ' dk</td>'
+      + '<td>' + money((r.fare || 0) + (r.tip || 0)) + '</td><td>' + (PAYL[r.payment] || '—') + '</td>'
+      + '<td>' + (r.stars ? '★ ' + r.stars : '—') + '</td><td><span class="pill ' + cls + '">' + (labels[r.status] || r.status) + '</span></td></tr>';
+  }).join('');
+}
+document.querySelector('#tblDTrips tbody').addEventListener('click', function(e){
+  var tr = e.target.closest('tr[data-i]'); if(!tr) return;
+  var nx = tr.nextElementSibling;
+  if(nx && nx.classList.contains('tripx')){ nx.remove(); return; }
+  var r = DRV.data.trips[+tr.dataset.i];
+  var x = document.createElement('tr'); x.className = 'tripx';
+  x.innerHTML = '<td colspan="8">Yolcu: <b>' + esc(r.client || '—') + '</b> · Taksi türü: ' + esc(CLS[r.vehicle] || r.vehicle || '—')
+    + ' · Plaka: ' + esc(r.driver_plate || '—') + '<br>Taksimetre: ' + money(r.fare || 0) + ' · Bahşiş: ' + money(r.tip || 0)
+    + ' · Ödeme: ' + (PAYL[r.payment] || '—') + (r.paid ? ' (ödendi)' : '') + '<br>Çağrı: ' + fdate(r.created) + ' · Son güncelleme: ' + fdate(r.updated)
+    + ' · Yolculuk no: ' + esc(r.id) + '</td>';
+  tr.after(x);
+});
+
+function renderLost(){
+  var list = DRV.data.lost || [];
+  $('lostList').innerHTML = list.length ? list.map(function(l){
+    return '<div class="item" data-id="' + esc(l.id) + '"><div><b>' + esc(l.description) + '</b>'
+      + '<small>Yolculuk #' + esc(l.ride_code || '—') + (l.dest_label ? ' · ' + esc(l.dest_label) : '') + ' · Bildirim: ' + fdate(l.created) + '</small>'
+      + '<small>Yolcuya ulaşmak için: <b style="color:var(--text)">' + esc(l.contact) + '</b></small></div>'
+      + '<div class="acts"><select>' + Object.keys(LOSTS).map(function(k){ return '<option value="' + k + '"' + (k === l.status ? ' selected' : '') + '>' + LOSTS[k] + '</option>'; }).join('') + '</select>'
+      + '<input placeholder="Not" value="' + esc(l.admin_note || '') + '" maxlength="500">'
+      + '<button class="btn ghost" type="button" style="padding:7px 12px;font-size:13px">Kaydet</button></div></div>';
+  }).join('') : '<div style="color:var(--muted);font-size:14px">Bu sürücünün yolculuklarına ait kayıp eşya bildirimi yok.</div>';
+}
+$('lostList').addEventListener('click', async function(e){
+  var b = e.target.closest('button'); if(!b) return;
+  var it = b.closest('.item');
+  try{ await apost('/api/admin/lost/update', { id: it.dataset.id, status: it.querySelector('select').value, note: it.querySelector('input').value }); b.textContent = 'Kaydedildi'; setTimeout(function(){ b.textContent = 'Kaydet'; }, 1500); }
+  catch(err){ alert(err.message); }
+});
+
+function renderVehicles(){
+  var list = DRV.data.vehicles || [];
+  $('vehList').innerHTML = list.length ? list.map(function(v){
+    return '<div class="item" data-id="' + esc(v.id) + '"><div><b>' + esc(v.plate) + '</b> ' + (v.active ? '<span class="pill ok">Kullanımda</span>' : '')
+      + '<small>' + esc([v.brand, v.model, v.color, v.year || ''].filter(Boolean).join(' · ') || '—') + ' · ' + esc(CLS[v.class] || v.class) + '</small></div>'
+      + '<div class="acts">' + (v.active ? '' : '<button class="linkbtn" data-a="use" type="button">Kullanımda yap</button>')
+      + '<button class="linkbtn" data-a="edit" type="button">Düzenle</button><button class="linkbtn" data-a="del" type="button" style="color:var(--danger)">Sil</button></div></div>';
+  }).join('') : '<div style="color:var(--muted);font-size:14px">Araç yok. Sürücü çağrı kabul edebilmek için en az bir araca ihtiyaç duyar.</div>';
+  var sel = $('fDoc').vehicle_id, keep = sel.value;
+  sel.innerHTML = '<option value="">Sürücüye ait (araçtan bağımsız)</option>' + list.map(function(v){ return '<option value="' + esc(v.id) + '">' + esc(v.plate) + '</option>'; }).join('');
+  sel.value = keep;
+}
+function vehForm(v){
+  var f = $('fVeh');
+  f.id.value = v ? v.id : ''; f.plate.value = v ? v.plate : ''; f.class.value = v ? v.class : 'standart';
+  f.brand.value = v ? v.brand : ''; f.model.value = v ? v.model : ''; f.color.value = v ? v.color : ''; f.year.value = v && v.year ? v.year : '';
+  $('vehSubmit').textContent = v ? 'Aracı güncelle' : 'Aracı ekle';
+  $('vehCancel').classList.toggle('hidden', !v);
+}
+$('vehCancel').addEventListener('click', function(){ vehForm(null); });
+$('vehList').addEventListener('click', async function(e){
+  var b = e.target.closest('button[data-a]'); if(!b) return;
+  var id = b.closest('.item').dataset.id, v = DRV.data.vehicles.filter(function(x){ return x.id === id; })[0];
+  try{
+    if(b.dataset.a === 'edit'){ vehForm(v); $('fVeh').plate.focus(); return; }
+    if(b.dataset.a === 'del'){ if(!confirm(v.plate + ' aracı ve araca bağlı belgeler silinsin mi?')) return; await apost('/api/admin/vehicle/delete', { id: id }); }
+    if(b.dataset.a === 'use'){ await apost('/api/admin/vehicle', Object.assign({}, v, { driver_id: DRV.cur, active: true })); }
+    await refreshDriver();
+  }catch(err){ alert(err.message); }
+});
+$('fVeh').addEventListener('submit', async function(e){
+  e.preventDefault(); var f = e.target;
+  var cur = f.id.value ? DRV.data.vehicles.filter(function(x){ return x.id === f.id.value; })[0] : null;
+  try{
+    await apost('/api/admin/vehicle', { id: f.id.value, driver_id: DRV.cur, plate: f.plate.value, class: f.class.value, brand: f.brand.value,
+      model: f.model.value, color: f.color.value, year: f.year.value, active: cur ? !!cur.active : true });
+    vehForm(null); fmsg(f, 'Kaydedildi', true); await refreshDriver();
+  }catch(err){ fmsg(f, err.message); }
+});
+
+function renderDocs(){
+  var list = DRV.data.documents || [], veh = {};
+  (DRV.data.vehicles || []).forEach(function(v){ veh[v.id] = v.plate; });
+  var today = new Date().toISOString().slice(0, 10);
+  $('docList').innerHTML = list.length ? list.map(function(x){
+    var exp = x.expires ? (x.expires < today ? ' · <b style="color:var(--danger)">süresi dolmuş (' + esc(x.expires) + ')</b>' : ' · geçerlilik ' + esc(x.expires)) : '';
+    return '<div class="item" data-id="' + esc(x.id) + '"><div><b>' + esc(DOCK[x.kind] || x.kind) + '</b>'
+      + '<small>' + esc(x.name || '') + ' · ' + Math.round((x.size || 0) / 1024) + ' KB · ' + (x.vehicle_id ? 'Araç ' + esc(veh[x.vehicle_id] || '') : 'Sürücü') + exp + ' · ' + fdate(x.created) + '</small></div>'
+      + '<div class="acts"><button class="linkbtn" data-a="open" type="button">Aç</button><button class="linkbtn" data-a="del" type="button" style="color:var(--danger)">Sil</button></div></div>';
+  }).join('') : '<div style="color:var(--muted);font-size:14px">Belge yok. Ehliyet, ruhsat, sigorta ve SRC belgesini yükle.</div>';
+}
+$('docList').addEventListener('click', async function(e){
+  var b = e.target.closest('button[data-a]'); if(!b) return;
+  var id = b.closest('.item').dataset.id;
+  try{
+    if(b.dataset.a === 'del'){ if(!confirm('Belge silinsin mi?')) return; await apost('/api/admin/document/delete', { id: id }); await refreshDriver(); return; }
+    var w = window.open('', '_blank');
+    var d = await aget('/api/admin/document?id=' + encodeURIComponent(id));
+    var bin = atob(d.document.data), arr = new Uint8Array(bin.length);
+    for(var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([arr], { type: d.document.mime }));
+    if(w) w.location = url; else location.href = url;
+  }catch(err){ alert(err.message); }
+});
+function readFile(file){
+  return new Promise(function(res, rej){
+    if(file.type === 'application/pdf'){
+      if(file.size > 1100000) return rej(new Error('PDF en fazla 1 MB olabilir'));
+      var r = new FileReader(); r.onload = function(){ res({ mime: file.type, data: String(r.result).split(',')[1] }); }; r.onerror = rej; r.readAsDataURL(file); return;
+    }
+    var img = new Image(), u = URL.createObjectURL(file);
+    img.onload = function(){
+      var max = 1600, sc = Math.min(1, max / Math.max(img.width, img.height));
+      var c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u);
+      var q = 0.82, out = c.toDataURL('image/jpeg', q);
+      while(out.length > 1450000 && q > 0.4){ q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+      if(out.length > 1450000) return rej(new Error('Görsel çok büyük'));
+      res({ mime: 'image/jpeg', data: out.split(',')[1] });
+    };
+    img.onerror = function(){ rej(new Error('Görsel okunamadı')); };
+    img.src = u;
+  });
+}
+$('fDoc').addEventListener('submit', async function(e){
+  e.preventDefault(); var f = e.target, file = f.file.files[0];
+  if(!file) return fmsg(f, 'Dosya seç');
+  fmsg(f, 'Yükleniyor…', true);
+  try{
+    var x = await readFile(file);
+    await apost('/api/admin/document', { driver_id: DRV.cur, vehicle_id: f.vehicle_id.value, kind: f.kind.value, expires: f.expires.value, name: file.name, mime: x.mime, data: x.data });
+    f.file.value = ''; f.expires.value = ''; fmsg(f, 'Yüklendi', true); await refreshDriver();
+  }catch(err){ fmsg(f, err.message); }
+});
+
+async function saveDrv(form, fields){
+  try{ await apost('/api/admin/driver/update', { id: DRV.cur, fields: fields }); fmsg(form, 'Kaydedildi', true); await refreshDriver(); }
+  catch(err){ fmsg(form, err.message); }
+}
+$('fGenel').addEventListener('submit', function(e){
+  e.preventDefault(); var f = e.target;
+  var fields = { name: f.name.value, email: f.email.value, phone: f.phone.value, status: f.status.value, free_rides: f.free_rides.value, note: f.note.value };
+  if(f.password.value) fields.password = f.password.value;
+  saveDrv(f, fields);
+});
+$('fNav').addEventListener('submit', function(e){
+  e.preventDefault(); var c = e.target.querySelector('input[name=nav]:checked');
+  saveDrv(e.target, { nav: c ? c.value : 'google' });
+});
+function togglePay(){
+  var m = $('fPay').payout_method.value;
+  document.querySelector('#fPay .pm-iban').style.display = m === 'iban' ? '' : 'none';
+  document.querySelector('#fPay .pm-papara').style.display = m === 'papara' ? '' : 'none';
+}
+$('fPay').payout_method.addEventListener('change', togglePay);
+$('fPay').addEventListener('submit', function(e){
+  e.preventDefault(); var f = e.target;
+  saveDrv(f, { payout_method: f.payout_method.value, payout_name: f.payout_name.value, iban: f.iban.value, papara: f.papara.value, payout_note: f.payout_note.value });
+});
 
 $('loginForm').addEventListener('submit', async function(e){
   e.preventDefault();
@@ -290,6 +651,7 @@ document.querySelectorAll('.sidebar nav a').forEach(function(a){
       $('sec-' + s).classList.toggle('hidden', s !== a.dataset.sec);
     });
     if(a.dataset.sec === 'ayarlar') loadCfg();
+    if(a.dataset.sec === 'soforler') loadDrivers();
   });
 });
 
@@ -300,34 +662,10 @@ async function loadCfg(){
     var r = await fetch(API + '/api/admin/settings', {headers: {'x-admin-token': token}});
     if(!r.ok) return;
     var d = await r.json();
-    $('drvDefault').textContent = d.driverCodeDefault
-      ? 'Şu an fabrika kodu kullanılıyor: HOPT-4821'
-      : 'Şu an özel bir kod tanımlı.';
   }catch(err){}
 }
 
-$('saveDrv').addEventListener('click', async function(){
-  var code = ($('drvCode').value || '').trim();
-  if(code.length < 6) return ($('drvMsg').textContent = 'Kod en az 6 karakter olmalı.', $('drvMsg').style.color = 'var(--danger)');
-  try{
-    var r = await fetch(API + '/api/admin/driver-code', {
-      method:'POST',
-      headers: {'content-type':'application/json','x-admin-token': sessionStorage.getItem(TOKEN_KEY)},
-      body: JSON.stringify({code: code})
-    });
-    var d = await r.json().catch(function(){ return {}; });
-    if(!r.ok) throw new Error(d.error || 'Kaydedilemedi');
-    $('drvCode').value = '';
-    $('drvMsg').textContent = 'Sürücü giriş kodu güncellendi. Yeni kodu sürücülerle paylaş.';
-    $('drvMsg').style.color = 'var(--ok)';
-    $('drvDefault').textContent = 'Şu an özel bir kod tanımlı.';
-  }catch(err){
-    $('drvMsg').textContent = err.message || 'Kaydedilemedi';
-    $('drvMsg').style.color = 'var(--danger)';
-  }
-});
 
-$('q').addEventListener('input', renderDrivers);
 
 $('savepw').addEventListener('click', async function(){
   var a = $('npw').value, b = $('npw2').value;
