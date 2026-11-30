@@ -65,6 +65,21 @@ jobs:
           echo "D1: $ID"
           sed -i "s/D1_ID_PLACEHOLDER/$ID/" cloudflare/app.toml
 
+      - name: workers.dev alt alanı
+        run: |
+          H="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          U="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
+          CUR=$(curl -sS "$U" -H "$H" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log((JSON.parse(s).result||{}).subdomain||'')}catch(e){console.log('')}})")
+          if [ -z "$CUR" ]; then
+            for SUB in herotaksi herotaksi-app herotaksi-$(date +%s | tail -c 5); do
+              R=$(curl -sS -X PUT "$U" -H "$H" -H 'content-type: application/json' --data "{\"subdomain\":\"$SUB\"}")
+              echo "$R" | grep -q '"success":true' && { CUR=$SUB; break; }
+              echo "$SUB alınamadı: $(echo "$R" | head -c 200)"
+            done
+          fi
+          echo "workers.dev: $CUR"
+          echo "WORKERS_SUB=$CUR" >> "$GITHUB_ENV"
+
       - name: Alan adı durumu
         id: zone
         run: |
@@ -116,6 +131,7 @@ jobs:
       - name: Özet
         run: |
           echo "Alan adı durumu: ${{ steps.zone.outputs.status }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Uygulama: https://herotaksi-app.$WORKERS_SUB.workers.dev · Site: https://herotaksi-site.$WORKERS_SUB.workers.dev" >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ steps.zone.outputs.status }}" != "active" ]; then
             echo "Alan adı henüz Cloudflare'de etkin değil; şimdilik *.workers.dev adreslerinde yayında. Etkin olunca bu iş yeniden çalıştırılmalı." >> "$GITHUB_STEP_SUMMARY"
           fi
