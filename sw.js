@@ -1,6 +1,13 @@
-/* HopTaksi · uygulama kabuğu önbelleği */
-var CACHE = 'hop-v1';
-var SHELL = ['./', './index.html', './brand/icon-192.png', './brand/icon-512.png'];
+/* HopTaksi · uygulama kabuğu önbelleği (yolcu + şoför) */
+var CACHE = 'hop-v2';
+var SHELL = [
+  './',
+  './index.html',
+  './sofor',
+  './brand/icon-192.png',
+  './brand/icon-512.png',
+  './brand/sofor-192.png'
+];
 
 self.addEventListener('install', function (e) {
   self.skipWaiting();
@@ -24,10 +31,19 @@ self.addEventListener('activate', function (e) {
 
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
+  var url;
+  try { url = new URL(e.request.url); } catch (err) { return; }
+  // harita karoları, yazı tipleri gibi dış istekleri doğrudan bırak
+  if (url.origin !== location.origin) return;
+  // API her zaman ağdan gider, önbellekten yanıt verilmez
+  if (url.pathname.indexOf('/api/') === 0) return;
+
   e.respondWith(
     fetch(e.request).catch(function () {
       return caches.match(e.request).then(function (r) {
-        return r || caches.match('./index.html');
+        if (r) return r;
+        var fallback = url.pathname.indexOf('/sofor') === 0 ? './sofor' : './index.html';
+        return caches.match(fallback);
       });
     })
   );
