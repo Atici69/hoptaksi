@@ -18,7 +18,7 @@ Deploy manifesti (`site/deploy.json`):
 Yayındaki adresler:
 
 - Uygulama: https://app.herotaksi.com.tr
-- APK: https://app.herotaksi.com.tr/hoptaksi.apk
+- APK: https://app.herotaksi.com.tr/herotaksi.apk
 
 Not: depoda kökteki `index.html` yayındaki uygulamayla birebir aynıdır (52.290 bayt).
 Yayın paketindeki `public/index.html` bu dosyanın kopyasıdır.

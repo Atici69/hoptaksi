@@ -44,7 +44,7 @@ fi
 echo "7/7 imzalanıyor (apksigner)"
 "$BT/apksigner" sign --ks "$KS" --ks-key-alias "$KEY_ALIAS" \
   --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
-  --out "$APP_DIR/hoptaksi-sofor.apk" aligned.apk
+  --out "$APP_DIR/herotaksi-sofor.apk" aligned.apk
 
-"$BT/apksigner" verify --print-certs "$APP_DIR/hoptaksi-sofor.apk" | head -4
-echo "HAZIR: $APP_DIR/hoptaksi-sofor.apk ($(du -h "$APP_DIR/hoptaksi-sofor.apk" | cut -f1))"
+"$BT/apksigner" verify --print-certs "$APP_DIR/herotaksi-sofor.apk" | head -4
+echo "HAZIR: $APP_DIR/herotaksi-sofor.apk ($(du -h "$APP_DIR/herotaksi-sofor.apk" | cut -f1))"

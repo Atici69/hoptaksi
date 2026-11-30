@@ -48,6 +48,9 @@ jobs:
           mkdir -p _cf/app _cf/site
           cp index.html sofor.html kampanyalar.html gizlilik.html sw.js manifest.webmanifest sofor.webmanifest _cf/app/
           cp *.apk _cf/app/ 2>/dev/null || true
+          # eski bağlantılar çalışsın diye eski adlarla da
+          [ -f herotaksi.apk ] && cp herotaksi.apk _cf/app/hoptaksi.apk
+          [ -f herotaksi-sofor.apk ] && cp herotaksi-sofor.apk _cf/app/hoptaksi-sofor.apk
           cp -r brand _cf/app/brand
           cp -r marketing/public/. _cf/site/
           cp gizlilik.html _cf/site/gizlilik.html

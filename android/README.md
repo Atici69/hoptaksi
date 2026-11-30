@@ -22,7 +22,7 @@ export JAVA_HOME=/yol/jdk-17
 bash build.sh
 ```
 
-Çıktı: `hoptaksi.apk` (imzalı, debug benzeri kendi anahtarıyla).
+Çıktı: `herotaksi.apk` (imzalı, debug benzeri kendi anahtarıyla).
 
 ## Kurulum
 
