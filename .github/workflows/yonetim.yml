@@ -10,7 +10,7 @@ on:
         description: 'İşlem'
         required: true
         type: choice
-        options: [surucu-listesi, sifre-sifirla, surucu-ekle]
+        options: [surucu-listesi, sifre-sifirla, surucu-ekle, durum]
       email:
         description: 'Sürücü e-postası (sifre-sifirla için)'
         required: false
@@ -71,3 +71,13 @@ jobs:
           E=$(echo "$EMAIL" | tr 'A-Z' 'a-z'); NOW=$(date +%s000); ID=$(cat /proc/sys/kernel/random/uuid)
           wrangler d1 execute herotaksi-db --remote --json --command "INSERT INTO drivers (id, name, email, phone, pw, status, created, updated) VALUES ('$ID', '$AD', '$E', '', '$HASH', 'active', $NOW, $NOW)" > out.json || { cat out.json; echo "::error::Eklenemedi (e-posta zaten kayıtlı olabilir)"; exit 1; }
           echo "Sürücü eklendi: $AD <$E>" >> "$GITHUB_STEP_SUMMARY"
+      - name: Sistem durumu
+        if: inputs.islem == 'durum'
+        run: |
+          q() { wrangler d1 execute herotaksi-db --remote --json --command "$1" 2>/dev/null | node -e "let t='';process.stdin.on('data',d=>t+=d).on('end',()=>{try{const r=JSON.parse(t.slice(t.indexOf('[')))[0].results;console.log(JSON.stringify(r,null,1))}catch(e){console.log(t)}})"; }
+          echo "== Sürücüler ve araçları"
+          q "SELECT d.name, d.email, d.status, d.last_lat, d.last_lon, datetime(d.last_at/1000,'unixepoch','+3 hours') AS son_konum, v.plate, v.class, v.active FROM drivers d LEFT JOIN vehicles v ON v.driver_id = d.id"
+          echo "== Son çağrılar"
+          q "SELECT code, status, vehicle, rounds, pickup, pickup_lat, pickup_lon, dest_label, client, driver_name, datetime(created/1000,'unixepoch','+3 hours') AS olusturma, datetime(updated/1000,'unixepoch','+3 hours') AS guncelleme FROM rides ORDER BY created DESC LIMIT 12"
+          echo "== Ayarlar"
+          q "SELECT id, accept_sec, rounds FROM settings"
