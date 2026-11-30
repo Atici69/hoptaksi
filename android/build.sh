@@ -9,7 +9,7 @@ BT="$SDK/build-tools/34.0.0"
 PLATFORM="$SDK/platforms/android-34/android.jar"
 OUT="${1:-$APP_DIR/build}"
 KS="$APP_DIR/hoptaksi-keystore.jks"
-KS_PASS="hoptaksi2026"
+KS_PASS="${APK_KEYSTORE_PASSWORD:?APK_KEYSTORE_PASSWORD ortam değişkeni gerekli (GitHub gizli değişkeni)}"
 KEY_ALIAS="hoptaksi"
 
 rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
