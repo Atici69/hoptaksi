@@ -1,0 +1,57 @@
+name: Yönetim işlemleri
+
+# Canlı veritabanında (Cloudflare D1) elle tetiklenen bakım işlemleri.
+# surucu-listesi: sürücüleri listeler (şifreler okunamaz, yalnızca durum)
+# sifre-sifirla:  verilen e-postanın şifresini, yerelde üretilmiş PBKDF2 özetiyle değiştirir
+on:
+  workflow_dispatch:
+    inputs:
+      islem:
+        description: 'İşlem'
+        required: true
+        type: choice
+        options: [surucu-listesi, sifre-sifirla]
+      email:
+        description: 'Sürücü e-postası (sifre-sifirla için)'
+        required: false
+      sifre_ozeti:
+        description: 'Yeni şifrenin PBKDF2 özeti (düz şifre değil)'
+        required: false
+
+jobs:
+  calistir:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 51ac27e7aae8f840f7f8869e429f0b8f
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm i -g wrangler@4 >/dev/null 2>&1
+      - name: Sürücü listesi
+        if: inputs.islem == 'surucu-listesi'
+        run: |
+          wrangler d1 execute herotaksi-db --remote --json --command "
+            SELECT d.name, d.email, d.status, datetime(d.created/1000,'unixepoch','+3 hours') AS eklendi,
+              (SELECT plate FROM vehicles v WHERE v.driver_id = d.id AND v.active = 1 LIMIT 1) AS plaka,
+              (SELECT COUNT(*) FROM rides r WHERE r.driver_id = d.id AND r.status = 'done') AS yolculuk
+            FROM drivers d ORDER BY d.created" > out.json || true
+          node -e "
+            const t=require('fs').readFileSync('out.json','utf8'); let rows=[];
+            try{ const j=JSON.parse(t.slice(t.indexOf('['))); rows=j[0].results||[]; }catch(e){ console.log(t); }
+            let md='### Sürücüler ('+rows.length+')\n\n| Ad | E-posta | Durum | Eklendi | Plaka | Yolculuk |\n|---|---|---|---|---|---|\n';
+            for(const r of rows) md+='| '+[r.name,r.email,r.status,r.eklendi,r.plaka||'—',r.yolculuk].join(' | ')+' |\n';
+            if(!rows.length) md+='\n_Canlı veritabanında kayıtlı sürücü yok._\n';
+            require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, md); console.log(md);"
+      - name: Şifre sıfırla
+        if: inputs.islem == 'sifre-sifirla'
+        env:
+          EMAIL: ${{ inputs.email }}
+          HASH: ${{ inputs.sifre_ozeti }}
+        run: |
+          echo "$EMAIL" | grep -Eq '^[^@ ]+@[^@ ]+\.[^@ ]+$' || { echo "::error::E-posta geçersiz"; exit 1; }
+          echo "$HASH" | grep -Eq '^pbkdf2\$[0-9]+\$[0-9a-f]{32}\$[0-9a-f]{64}$' || { echo "::error::Özet biçimi geçersiz"; exit 1; }
+          E=$(echo "$EMAIL" | tr 'A-Z' 'a-z')
+          wrangler d1 execute herotaksi-db --remote --json --command "UPDATE drivers SET pw = '$HASH', status = 'active', updated = $(date +%s000) WHERE email = '$E'" > out.json
+          grep -q '"changes": *1' out.json && echo "Şifre güncellendi: $E" >> "$GITHUB_STEP_SUMMARY" || { cat out.json; echo "::error::Bu e-postayla sürücü bulunamadı"; exit 1; }

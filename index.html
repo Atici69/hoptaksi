@@ -417,13 +417,13 @@ var map=null, carMarker=null, pickupMarker=null, destMarker=null, routeLine=null
 
 function initMap(){
   if(!window.L){ document.getElementById('map').classList.add('nomap'); return; }
-  map = L.map('map',{zoomControl:false,attributionControl:true,zoomAnimation:true}).setView([PICKUP.lat,PICKUP.lon],12);
+  /* konum gelene kadar İstanbul geneli gösterilir; varsayılan nokta gerçek konum gibi işaretlenmez */
+  map = L.map('map',{zoomControl:false,attributionControl:true,zoomAnimation:true}).setView([41.03,28.98],10);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
     maxZoom:19,
     attribution:'&copy; OpenStreetMap katkıcıları'
   }).addTo(map);
   map.attributionControl.setPrefix('');
-  pickupMarker = L.marker([PICKUP.lat,PICKUP.lon],{icon:dotIcon(false)}).addTo(map).bindTooltip('Konumun',{direction:'top'});
   setTimeout(function(){ map.invalidateSize(); },300);
 }
 
@@ -502,7 +502,7 @@ function clearRoute(){
   if(destMarker && map){ map.removeLayer(destMarker); destMarker=null; }
   if(routeLine && map){ map.removeLayer(routeLine); routeLine=null; }
   if(carMarker && map){ map.removeLayer(carMarker); carMarker=null; }
-  if(map) map.setView([PICKUP.lat,PICKUP.lon],14,{animate:true});
+  if(map && PICKUP.real) map.setView([PICKUP.lat,PICKUP.lon],14,{animate:true});
 }
 function setCar(pos){
   if(!map) return;
@@ -555,6 +555,23 @@ function placeRow(p){
     + '<span class="rchev">›</span></button>';
 }
 
+function locHelpHtml(){
+  var t = S.locHelp; if(!t || PICKUP.real) return '';
+  var n = nativeLoc();
+  var msg = t==='gps-off' ? 'Telefonunun konum servisi (GPS) kapalı.'
+    : t==='blocked' ? 'HeroTaksi\'nin konum izni kapalı. Ayarlar › İzinler › Konum › "Uygulamayı kullanırken izin ver" seç.'
+    : t==='denied' ? 'Konumunu bulabilmemiz için konum iznine ihtiyacımız var.'
+    : t==='web-denied' ? 'Tarayıcı konum iznini engelledi. Adres çubuğundaki kilit simgesinden konuma izin ver.'
+    : 'Konumun alınamadı.';
+  var btn = t==='gps-off' && n ? '<button class="btn" data-act="locsettings">Konumu aç</button>'
+    : t==='blocked' && n ? '<button class="btn" data-act="appsettings">Ayarları aç</button>'
+    : t==='denied' && n ? '<button class="btn" data-act="locrequest">İzin ver</button>'
+    : '<button class="btn" data-act="locate">Tekrar dene</button>';
+  return '<div class="card" style="text-align:left;margin:8px 0;border-color:rgba(255,194,75,.45)">'
+    + '<div style="font-weight:700;margin-bottom:6px">📍 '+esc(msg)+'</div>'
+    + '<div class="btnrow">'+btn+'<button class="btn ghost" data-act="mappick0">Haritadan seç</button></div></div>';
+}
+
 function viewIdle(){
   var recent = S.trips.slice(0,3);
   var h = '<div class="grab"></div>'
@@ -562,6 +579,7 @@ function viewIdle(){
     + '<div class="loc" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="pulse"></span>'+esc(PICKUP.label)+'</div></button>'
     + '<button class="iconbtn" data-act="locate" title="Konumumu bul" style="margin-right:8px">◎</button>'
     + '<div class="avatar">'+esc(initials(S.me.name))+'</div></div>'
+    + locHelpHtml()
     + '<button class="searchbox" data-act="search">'+ic('search')+'<span>Nereye gitmek istersin?</span></button>'
     + '<div class="row2">'
     + '<button class="pill" data-act="quick" data-id="ist">'+ic('plane')+'İstanbul Havalimanı</button>'
@@ -1151,12 +1169,23 @@ function pickPlace(id){
 /* ---------- konum ---------- */
 function setPickup(p){
   PICKUP = p;
+  S.locHelp = null;
   if(map){
     if(pickupMarker) pickupMarker.setLatLng([p.lat,p.lon]);
+    else pickupMarker = L.marker([p.lat,p.lon],{icon:dotIcon(false)}).addTo(map).bindTooltip('Alınış noktası',{direction:'top'});
     if(!S.dest) map.setView([p.lat,p.lon],15,{animate:true});
   }
 }
+/* Android uygulamasında window.HeroLoc: izin durumu, izin isteme, ayarları açma */
+function nativeLoc(){ try{ return window.HeroLoc || null; }catch(e){ return null; } }
+window.addEventListener('herolocperm', function(){ var n=nativeLoc(); if(n && n.status()==='granted') locate(false); else if(n){ S.locHelp=n.status(); render(); } });
 function locate(silent, lowAcc){
+  var n = nativeLoc();
+  if(n && !lowAcc){
+    var st = n.status();
+    if(st==='denied'){ if(!silent){ n.request(); } else { S.locHelp='denied'; render(); } return; }
+    if(st==='blocked' || st==='gps-off'){ S.locHelp=st; if(!PICKUP.real){ PICKUP.label='Alınış noktasını seç'; } render(); return; }
+  }
   if(!navigator.geolocation){ if(!silent) toast('Bu cihaz konum vermiyor · haritadan seçebilirsin'); if(!silent) startMapPick('pickup'); return; }
   if(!silent && !lowAcc) toast('Konumun alınıyor…');
   navigator.geolocation.getCurrentPosition(function(pos){
@@ -1168,14 +1197,15 @@ function locate(silent, lowAcc){
     reverseLabel(lat, lon, function(label){ if(PICKUP.lat===lat){ PICKUP.label = label; if(S.tab==='home' && (S.phase==='idle' || S.phase==='confirm')) render(); } });
   }, function(err){
     if(err && err.code===3 && !lowAcc){ locate(silent, true); return; }   /* yüksek doğruluk zaman aşımına uğradıysa yaklaşık konumla dene */
-    if(!PICKUP.real){ PICKUP.label='Alınış noktasını seç'; render(); }
+    if(!PICKUP.real){ PICKUP.label='Alınış noktasını seç'; }
+    S.locHelp = err && err.code===1 ? (nativeLoc() ? nativeLoc().status() : 'web-denied') : err && err.code===2 ? 'gps-off' : 'fail';
+    render();
     if(silent) return;
     var msg = err && err.code===1
       ? 'Konum izni kapalı. Telefon ayarlarından HeroTaksi\'ye konum izni ver ya da haritadan seç.'
       : err && err.code===2 ? 'Konum bulunamadı. GPS\'i (konum servisini) açıp tekrar dene ya da haritadan seç.'
       : 'Konum alınamadı. Haritadan seçebilirsin.';
     toast(msg);
-    startMapPick('pickup');
   }, lowAcc ? {enableHighAccuracy:false, timeout:15000, maximumAge:120000} : {enableHighAccuracy:true, timeout:10000, maximumAge:30000});
 }
 function reverseLabel(lat, lon, cb){
@@ -1205,13 +1235,14 @@ function startMapPick(forWhat){
   S.phase = 'pickmap'; S.pickLabel = 'Haritayı kaydır…'; S.pickAt = null;
   document.body.classList.add('pickmap');
   if(pickupMarker && S.mapFor==='pickup') pickupMarker.setOpacity(0);
+  var startAt = (S.mapFor==='pickup' ? (PICKUP.real ? PICKUP : null) : (S.dest || (PICKUP.real ? PICKUP : null)));
   render();
   setTimeout(function(){
     placePin();
-    var c = S.mapFor==='pickup' ? PICKUP : (S.dest || PICKUP);
     var p = pinPoint(), size = map.getSize();
-    /* iğnenin altına gelecek şekilde haritayı ortala */
-    map.setView([c.lat, c.lon], 16, {animate:false});
+    /* iğnenin altına gelecek şekilde haritayı ortala; konum bilinmiyorsa haritanın şu anki görünümünden başla */
+    if(startAt){ map.setView([startAt.lat, startAt.lon], 16, {animate:false}); }
+    else if(map.getZoom() < 13){ map.setZoom(13, {animate:false}); }
     map.panBy([0, size.y/2 - p.y], {animate:false});
     onPickMove();
   }, 60);
@@ -1393,6 +1424,10 @@ document.addEventListener('click', function(e){
   else if(act==='search'){ S.searchFor='dest'; S.phase='search'; render(); }
   else if(act==='setpickup'){ S.searchFor='pickup'; S.phase='search'; render(); }
   else if(act==='locate'){ locate(false); }
+  else if(act==='locrequest'){ var n1=nativeLoc(); if(n1) n1.request(); }
+  else if(act==='appsettings'){ var n2=nativeLoc(); if(n2) n2.openAppSettings(); }
+  else if(act==='locsettings'){ var n3=nativeLoc(); if(n3) n3.openLocationSettings(); }
+  else if(act==='mappick0'){ S.searchFor='pickup'; startMapPick('pickup'); }
   else if(act==='mappick'){ startMapPick(S.searchFor==='pickup' ? 'pickup' : 'dest'); }
   else if(act==='pickok'){ confirmMapPick(); }
   else if(act==='pickgps'){ S.mapFor='pickup'; locate(false); }
@@ -1472,6 +1507,7 @@ initMap();
 renderTabs();
 render();
 locate(true);
+document.addEventListener('visibilitychange', function(){ if(!document.hidden && !PICKUP.real && S.locHelp){ locate(true); } });
 loadSettings().then(render);
 
 /* logo ekranı yerine ilk kare: haritayı rahatlat */
