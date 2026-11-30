@@ -27,25 +27,26 @@ jobs:
         with:
           packages: 'build-tools;34.0.0 platforms;android-34'
 
-      # İsteğe bağlı: imza anahtarı gizli değişken olarak verilirse her derleme
-      # aynı imzayla çıkar ve telefondaki uygulama silinmeden güncellenir.
-      - name: İmza anahtarları
+      - name: İmza şifresi var mı
         env:
-          YOLCU_KS: ${{ secrets.YOLCU_KEYSTORE_B64 }}
-          SOFOR_KS: ${{ secrets.SOFOR_KEYSTORE_B64 }}
+          APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
         run: |
-          [ -n "$YOLCU_KS" ] && echo "$YOLCU_KS" | base64 -d > android/hoptaksi-keystore.jks || true
-          [ -n "$SOFOR_KS" ] && echo "$SOFOR_KS" | base64 -d > android-sofor/hoptaksi-keystore.jks || true
+          if [ -z "$APK_KEYSTORE_PASSWORD" ]; then
+            echo "::error::APK_KEYSTORE_PASSWORD gizli değişkeni eklenmemiş (Settings › Secrets and variables › Actions)."
+            exit 1
+          fi
 
       - name: Yolcu APK
         run: bash android/build.sh "$RUNNER_TEMP/yolcu"
         env:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
+          APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
 
       - name: Şoför APK
         run: bash android-sofor/build.sh "$RUNNER_TEMP/sofor"
         env:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
+          APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
 
       - name: APK'ları depoya koy
         run: |
@@ -53,9 +54,11 @@ jobs:
           cp android-sofor/hoptaksi-sofor.apk hoptaksi-sofor.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add hoptaksi.apk hoptaksi-sofor.apk
+          # İlk derlemede oluşan imza anahtarları depoda (gizli) saklanır; sonraki
+          # sürümler aynı imzayla çıkar ve telefondaki uygulama silinmeden güncellenir.
+          git add hoptaksi.apk hoptaksi-sofor.apk android/hoptaksi-keystore.jks android-sofor/hoptaksi-keystore.jks
           git diff --cached --quiet || git commit -m "APK'lar yeniden derlendi [skip ci]"
-          git push
+          git pull --rebase -q origin main && git push
 
       - uses: actions/upload-artifact@v4
         with:
