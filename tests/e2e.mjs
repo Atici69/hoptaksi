@@ -46,6 +46,15 @@ try {
   await sleep(1500);
   const it = await P.text();
   ok('telefon konumu alınır', !it.includes('Konum alınıyor') && !it.includes('Alınış noktasını seç'), it.slice(0, 160));
+  if (await P.ev('!!window.L')) {
+    await P.click('[data-act="setpickup"]');
+    ok('alınış noktası için "Haritadan seç" seçeneği var', !!(await P.ev(`!!document.querySelector('[data-act="mappick"]')`)));
+    await P.click('[data-act="mappick"]'); await sleep(1500);
+    ok('haritadan seçim ekranı açılır', (await P.text()).includes('Alınış noktası burası'));
+    await P.shot('/tmp/e2e-0-haritadan-sec.png');
+    await P.click('[data-act="pickok"]'); await sleep(800);
+    ok('haritadan seçilen nokta alınış noktası olur', !(await P.text()).includes('Alınış noktasını seç') && !!(await P.ev(`!!document.querySelector('[data-act="search"]')`)));
+  } else console.log('  (harita kütüphanesi yüklenemedi; haritadan seçim adımı atlandı)');
   await P.click('[data-act="quick"][data-id="ist"]').catch(async e => { console.log((await P.text()).slice(0, 300)); throw e; }); await sleep(800);
   ok('ad/telefon yokken çağrı engellenir', (await (async () => { await P.click('[data-act="order"]'); return !!(await P.ev(`!!document.getElementById('meName')`)); })()));
   await P.ev(`document.getElementById('meName').value='Ayşe Yılmaz'; document.getElementById('mePhone').value='0555 123 45 67';`);

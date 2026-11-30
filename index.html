@@ -27,6 +27,9 @@ button{font-family:inherit;border:0;background:none;color:inherit;cursor:pointer
 svg{width:20px;height:20px;fill:currentColor;flex:none}
 
 #map{position:absolute;inset:0;background:#0d1218;z-index:0}
+#mappin{position:absolute;left:50%;z-index:550;transform:translate(-50%,-100%);pointer-events:none;display:none;font-size:40px;line-height:1;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6))}
+body.pickmap #mappin{display:block}
+body.pickmap #sheet{max-height:34vh}
 #map.nomap{background:radial-gradient(circle at 40% 30%,#1b2836,#0b0f14 70%)}
 .leaflet-container{background:#0d1218;font-family:inherit}
 .leaflet-control-attribution{background:rgba(11,15,20,.75)!important;color:#7b8896!important;font-size:9px!important}
@@ -216,6 +219,7 @@ body.riding #tabbar{display:none}
 </head>
 <body>
 <div id="map"></div>
+<div id="mappin">📍</div>
 <div id="brand"><span class="mark">hero</span><span class="word">taksi</span></div>
 <main id="sheet"></main>
 <nav id="tabbar"></nav>
@@ -598,7 +602,12 @@ function resultsHtml(q){
   var rest  = list.filter(function(p){return p.tag!=='Kayıtlı';});
   var h='';
   var ph = Object.keys(PH).filter(function(k){ return k.indexOf('ph-')===0; }).map(function(k){ return PH[k]; });
-  if(S.searchFor==='pickup' && !q){ h += '<div class="list"><button class="row" data-act="locate"><span class="ricon">'+ic('pin')+'</span><span class="rmain"><b>Şu anki konumum</b><small>Telefonun konumunu kullan</small></span><span class="rchev">›</span></button></div>'; }
+  if(!q){
+    h += '<div class="list">'
+      + (S.searchFor==='pickup' ? '<button class="row" data-act="locate"><span class="ricon">'+ic('pin')+'</span><span class="rmain"><b>Şu anki konumum</b><small>Telefonun konumunu kullan</small></span><span class="rchev">›</span></button>' : '')
+      + '<button class="row" data-act="mappick"><span class="ricon">🗺</span><span class="rmain"><b>Haritadan seç</b><small>Haritayı kaydırıp iğneyi yerleştir</small></span><span class="rchev">›</span></button>'
+      + '</div>';
+  }
   if(q && ph.length){ h += '<div class="section-title">Adresler</div><div class="list">'; ph.forEach(function(p){h+=placeRow(p);}); h+='</div>'; }
   if(saved.length){ h += '<div class="section-title">Kayıtlı yerler</div><div class="list">'; saved.forEach(function(p){h+=placeRow(p);}); h+='</div>'; }
   if(rest.length){ h += '<div class="section-title">'+(q?'Sonuçlar':'Popüler noktalar')+'</div><div class="list">'; rest.forEach(function(p){h+=placeRow(p);}); h+='</div>'; }
@@ -1082,6 +1091,8 @@ function render(){
     else html = viewDone();
   } else if(S.tab!=='home'){
     html = S.tab==='trips'?viewTrips():S.tab==='pay'?viewPay():viewAcc();
+  } else if(S.phase==='pickmap'){
+    html = viewPickMap();
   } else if(S.phase==='search'){
     html = viewSearch();
   } else if(S.phase==='confirm'){
@@ -1145,26 +1156,110 @@ function setPickup(p){
     if(!S.dest) map.setView([p.lat,p.lon],15,{animate:true});
   }
 }
-function locate(silent){
-  if(!navigator.geolocation){ if(!silent) toast('Bu cihazda konum alınamıyor'); return; }
+function locate(silent, lowAcc){
+  if(!navigator.geolocation){ if(!silent) toast('Bu cihaz konum vermiyor · haritadan seçebilirsin'); if(!silent) startMapPick('pickup'); return; }
+  if(!silent && !lowAcc) toast('Konumun alınıyor…');
   navigator.geolocation.getCurrentPosition(function(pos){
     var lat=pos.coords.latitude, lon=pos.coords.longitude;
     setPickup({lat:lat, lon:lon, label:'Konumun', real:true});
     if(S.phase==='search' && S.searchFor==='pickup'){ S.searchFor='dest'; S.phase='idle'; }
+    if(S.phase==='pickmap'){ endMapPick(); }
     render();
-    fetch('https://photon.komoot.io/reverse?lat='+lat+'&lon='+lon)
-      .then(function(r){ return r.json(); })
-      .then(function(d){
-        var f=(d.features||[])[0]; if(!f || PICKUP.lat!==lat) return;
-        var a=f.properties||{};
-        PICKUP.label = [a.name || [a.street,a.housenumber].filter(Boolean).join(' '), a.district || a.locality || a.city].filter(Boolean).join(', ') || 'Konumun';
-        if(S.phase==='idle' && S.tab==='home') render();
-      }).catch(function(){});
-  }, function(){
+    reverseLabel(lat, lon, function(label){ if(PICKUP.lat===lat){ PICKUP.label = label; if(S.tab==='home' && (S.phase==='idle' || S.phase==='confirm')) render(); } });
+  }, function(err){
+    if(err && err.code===3 && !lowAcc){ locate(silent, true); return; }   /* yüksek doğruluk zaman aşımına uğradıysa yaklaşık konumla dene */
     if(!PICKUP.real){ PICKUP.label='Alınış noktasını seç'; render(); }
-    if(!silent) toast('Konum izni verilmedi · alınış noktasını aramayla seçebilirsin');
-  }, {enableHighAccuracy:true, timeout:12000, maximumAge:30000});
+    if(silent) return;
+    var msg = err && err.code===1
+      ? 'Konum izni kapalı. Telefon ayarlarından HeroTaksi\'ye konum izni ver ya da haritadan seç.'
+      : err && err.code===2 ? 'Konum bulunamadı. GPS\'i (konum servisini) açıp tekrar dene ya da haritadan seç.'
+      : 'Konum alınamadı. Haritadan seçebilirsin.';
+    toast(msg);
+    startMapPick('pickup');
+  }, lowAcc ? {enableHighAccuracy:false, timeout:15000, maximumAge:120000} : {enableHighAccuracy:true, timeout:10000, maximumAge:30000});
 }
+function reverseLabel(lat, lon, cb){
+  fetch('https://photon.komoot.io/reverse?lat='+lat+'&lon='+lon)
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      var f=(d.features||[])[0]; if(!f) return cb('İşaretlenen nokta');
+      var a=f.properties||{};
+      cb([a.name || [a.street,a.housenumber].filter(Boolean).join(' '), a.district || a.locality || a.city].filter(Boolean).join(', ') || 'İşaretlenen nokta');
+    }).catch(function(){ cb('İşaretlenen nokta'); });
+}
+
+/* ---------- haritadan seç ---------- */
+var pickTimer=null;
+function pinPoint(){
+  var sh=document.getElementById('sheet'), m=document.getElementById('map');
+  var top = sh ? sh.getBoundingClientRect().top : window.innerHeight*0.6;
+  return { x: m.clientWidth/2, y: Math.max(80, top/2 + 20) };
+}
+function placePin(){
+  var pin=document.getElementById('mappin'), p=pinPoint();
+  if(pin){ pin.style.top = p.y+'px'; }
+}
+function startMapPick(forWhat){
+  if(!map){ toast('Harita yüklenemedi · adresi arayarak seç'); return; }
+  S.mapFor = forWhat || 'pickup';
+  S.phase = 'pickmap'; S.pickLabel = 'Haritayı kaydır…'; S.pickAt = null;
+  document.body.classList.add('pickmap');
+  if(pickupMarker && S.mapFor==='pickup') pickupMarker.setOpacity(0);
+  render();
+  setTimeout(function(){
+    placePin();
+    var c = S.mapFor==='pickup' ? PICKUP : (S.dest || PICKUP);
+    var p = pinPoint(), size = map.getSize();
+    /* iğnenin altına gelecek şekilde haritayı ortala */
+    map.setView([c.lat, c.lon], 16, {animate:false});
+    map.panBy([0, size.y/2 - p.y], {animate:false});
+    onPickMove();
+  }, 60);
+  map.on('moveend', onPickMove);
+}
+function onPickMove(){
+  if(S.phase!=='pickmap') return;
+  var p = pinPoint(), ll = map.containerPointToLatLng([p.x, p.y]);
+  S.pickAt = {lat: ll.lat, lon: ll.lng};
+  S.pickLabel = 'Adres bulunuyor…';
+  var el=document.getElementById('pickLabel'); if(el) el.textContent=S.pickLabel;
+  clearTimeout(pickTimer);
+  pickTimer = setTimeout(function(){
+    var at = S.pickAt;
+    reverseLabel(at.lat, at.lon, function(label){
+      if(S.pickAt!==at) return;
+      S.pickLabel = label;
+      var el=document.getElementById('pickLabel'); if(el) el.textContent=label;
+    });
+  }, 450);
+}
+function endMapPick(){
+  if(map) map.off('moveend', onPickMove);
+  document.body.classList.remove('pickmap');
+  if(pickupMarker) pickupMarker.setOpacity(1);
+}
+function confirmMapPick(){
+  var at = S.pickAt; if(!at) return;
+  var label = (S.pickLabel && S.pickLabel.indexOf('…')<0) ? S.pickLabel : 'İşaretlenen nokta';
+  endMapPick();
+  S.searchFor = 'dest';
+  if(S.mapFor==='pickup'){
+    setPickup({lat:at.lat, lon:at.lon, label:label, real:true});
+    if(S.dest){ PH['cur-dest'] = S.dest; pickPlace('cur-dest'); return; }
+    S.phase = 'idle'; render();
+  } else {
+    PH['m-pick'] = {id:'m-pick', name:label, addr:'Haritadan seçildi', lat:at.lat, lon:at.lon};
+    pickPlace('m-pick');
+  }
+}
+function viewPickMap(){
+  return '<div class="grab"></div>'
+    + '<div class="muted sm" style="margin-bottom:6px">'+(S.mapFor==='pickup'?'Alınış noktası':'Gideceğin yer')+' · haritayı kaydırarak iğneyi yerleştir</div>'
+    + '<div class="loc" style="font-weight:800;font-size:16px;margin-bottom:12px"><span class="pulse"></span><span id="pickLabel">'+esc(S.pickLabel||'')+'</span></div>'
+    + '<button class="btn" data-act="pickok">'+(S.mapFor==='pickup'?'Alınış noktası burası':'Buraya gideceğim')+'</button>'
+    + '<div class="btnrow" style="margin-top:8px"><button class="btn ghost" data-act="pickgps">📍 Konumumu kullan</button><button class="btn ghost" data-act="pickcancel">Vazgeç</button></div>';
+}
+
 var phTimer=null, phSeq=0;
 function searchAddr(q){
   clearTimeout(phTimer);
@@ -1294,10 +1389,14 @@ document.addEventListener('click', function(e){
   var id = el.getAttribute('data-id');
   var v = el.getAttribute('data-v');
 
-  if(act==='tab'){ S.tab = el.getAttribute('data-tab'); if(S.tab!=='home') S.phase='idle'; render(); }
+  if(act==='tab'){ S.tab = el.getAttribute('data-tab'); if(S.phase==='pickmap') endMapPick(); if(S.tab!=='home') S.phase='idle'; render(); }
   else if(act==='search'){ S.searchFor='dest'; S.phase='search'; render(); }
   else if(act==='setpickup'){ S.searchFor='pickup'; S.phase='search'; render(); }
   else if(act==='locate'){ locate(false); }
+  else if(act==='mappick'){ startMapPick(S.searchFor==='pickup' ? 'pickup' : 'dest'); }
+  else if(act==='pickok'){ confirmMapPick(); }
+  else if(act==='pickgps'){ S.mapFor='pickup'; locate(false); }
+  else if(act==='pickcancel'){ endMapPick(); S.phase = S.dest ? 'confirm' : 'idle'; render(); }
   else if(act==='saveme'){
     var nm=(document.getElementById('meName')||{}).value||'', ph=(document.getElementById('mePhone')||{}).value||'';
     nm=nm.trim(); ph=ph.replace(/[^0-9+]/g,'');
