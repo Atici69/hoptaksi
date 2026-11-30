@@ -1,4 +1,4 @@
-import { get, post, admin, ride } from './lib.mjs';
+import { get, post, admin, ride, postRide } from './lib.mjs';
 const DRIVERS = +process.env.D || 40, PASSENGERS = +process.env.P || 300, SPREAD = +process.env.S || 90000;
 const lat = {}; let reqs = 0, errs = 0; const errSamples = {};
 async function T(name, fn) {
@@ -49,7 +49,7 @@ async function driverLoop(d) {
 }
 async function passenger(i) {
   await sleep(Math.random() * SPREAD);
-  const r = await T('çağrı', () => post('/api/ride', { ...ride(i), client_phone: '0555' + String(2000000 + i) }));
+  const r = await T('çağrı', () => postRide({ ...ride(i), client_phone: '0555' + String(2000000 + i) }));
   if (!r.ok) { stats.rejected++; return; }
   stats.created++;
   const end = Date.now() + 120000;

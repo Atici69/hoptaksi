@@ -1,5 +1,5 @@
 /* HeroTaksi · uygulama kabuğu önbelleği (yolcu + sürücü) */
-var CACHE = 'hop-v9';
+var CACHE = 'hop-v10';
 var SHELL = [
   './',
   './index.html',

@@ -12,7 +12,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/app/public" "$OUT/site"
 cp "$ROOT/natro/app.cjs" "$ROOT/natro/server.js" "$OUT/app/"
 cp "$ROOT/server/worker.js" "$OUT/app/worker.js"
 printf '{\n  "name": "herotaksi",\n  "private": true,\n  "type": "module",\n  "engines": { "node": ">=22.13" },\n  "scripts": { "start": "node app.cjs" }\n}\n' > "$OUT/app/package.json"
-cp "$ROOT"/{index.html,sofor.html,kampanyalar.html,gizlilik.html,sw.js,manifest.webmanifest,sofor.webmanifest} "$OUT/app/public/"
+cp "$ROOT"/{index.html,sofor.html,kampanyalar.html,gizlilik.html,sifre-yenile.html,sw.js,manifest.webmanifest,sofor.webmanifest} "$OUT/app/public/"
 cp "$ROOT"/*.apk "$OUT/app/public/" 2>/dev/null || true
 cp -r "$ROOT/brand" "$OUT/app/public/brand"
 

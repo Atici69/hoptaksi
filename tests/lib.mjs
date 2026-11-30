@@ -27,3 +27,20 @@ export function ride(i = 0) {
   return { pickup: 'Taksim ' + i, dest_label: 'Kadıköy', vehicle: 'standart', fare: 409, dist: 6.4, dur: 17, client: 'Test Yolcu ' + i,
     client_phone: '0555' + String(1000000 + i).slice(-7), pickup_lat: 41.037, pickup_lon: 28.985, dest_lat: 40.99, dest_lon: 29.02 };
 }
+
+// Yolcu hesabı: telefon numarası başına bir üyelik açılır ve anahtarı saklanır
+const paxCache = new Map();
+export async function passenger(phone = '05551112233') {
+  if (paxCache.has(phone)) return paxCache.get(phone);
+  const email = 'yolcu' + phone.replace(/\D/g, '') + '@test.com';
+  let r = await post('/api/p/register', { name: 'Test Yolcu', email, phone, password: 'yolcu1234', kvkk: true });
+  if (!r.ok) r = await post('/api/p/login', { email, password: 'yolcu1234' });
+  const H = { 'x-passenger-token': r.token };
+  paxCache.set(phone, H);
+  return H;
+}
+// Çağrıyı gövdedeki client_phone numarasının üyeliğiyle açar
+export async function postRide(body) {
+  const ph = String(body.client_phone || '05551112233').replace(/\D/g, '').replace(/^5/, '05').slice(0, 11);
+  return post('/api/ride', body, await passenger(ph));
+}

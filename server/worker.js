@@ -221,6 +221,47 @@ async function ensure(env) {
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_phone ON rides(client_phone)').run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_created ON rides(created)').run();
   try { await env.DB.prepare('ALTER TABLE settings ADD COLUMN token_secret TEXT').run(); } catch (e) { /* var */ }
+  // ---- yolcu üyeliği, şifre sıfırlama, SMS (kapalı) ----
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS passengers (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      phone TEXT DEFAULT '',
+      phone_verified INTEGER DEFAULT 0,
+      pw TEXT NOT NULL,
+      status TEXT DEFAULT 'active',
+      tok_ver INTEGER DEFAULT 0,
+      created INTEGER, updated INTEGER
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_passengers_phone ON passengers(phone)').run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS resets (
+      id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL,
+      uid TEXT NOT NULL,
+      exp INTEGER NOT NULL,
+      used INTEGER DEFAULT 0,
+      ip TEXT DEFAULT '',
+      created INTEGER
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_resets_uid ON resets(kind, uid)').run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS sms_codes (
+      phone TEXT PRIMARY KEY,
+      code_hash TEXT NOT NULL,
+      exp INTEGER NOT NULL,
+      tries INTEGER DEFAULT 0,
+      created INTEGER
+    )`
+  ).run();
+  for (const [t, col] of [['drivers', 'tok_ver INTEGER DEFAULT 0'], ['admin', "email TEXT DEFAULT ''"],
+    ['rides', 'passenger_id TEXT'], ['settings', 'sms_enabled INTEGER DEFAULT 0']]) {
+    try { await env.DB.prepare('ALTER TABLE ' + t + ' ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_passenger ON rides(passenger_id)').run();
   schemaReady = true;
 }
 
@@ -243,7 +284,7 @@ function corsHeaders(origin) {
   return {
     'access-control-allow-origin': allow,
     'access-control-allow-methods': 'GET,POST,OPTIONS',
-    'access-control-allow-headers': 'content-type,x-admin-token,x-driver-token',
+    'access-control-allow-headers': 'content-type,x-admin-token,x-driver-token,x-passenger-token',
     'access-control-max-age': '600',
     'vary': 'Origin'
   };
@@ -372,9 +413,12 @@ async function signDrv(env, msg) {
     { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return b64url(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg)));
 }
-async function makeDriverToken(env, driverId) {
+// Anahtar, hesabın tok_ver değerine bağlıdır: şifre sıfırlanınca tok_ver artar ve eski oturumlar düşer.
+// tok_ver = 0 iken eski biçim (sürüm eki olmadan) imzalanır; böylece mevcut oturumlar bozulmaz.
+function verMsg(base, ver) { return num(ver) > 0 ? base + '|v' + num(ver) : base; }
+async function makeDriverToken(env, driverId, ver) {
   const exp = Date.now() + 60 * 24 * 3600 * 1000;
-  return 'd.' + driverId + '.' + exp + '.' + (await signDrv(env, 'driver|' + driverId + '|' + exp));
+  return 'd.' + driverId + '.' + exp + '.' + (await signDrv(env, verMsg('driver|' + driverId + '|' + exp, ver)));
 }
 // Geçerli anahtar → etkin sürücü kaydı; değilse null
 async function checkDriver(env, token) {
@@ -382,9 +426,99 @@ async function checkDriver(env, token) {
   if (p.length !== 4 || p[0] !== 'd') return null;
   const exp = Number(p[2]);
   if (!Number.isFinite(exp) || exp < Date.now()) return null;
-  if ((await signDrv(env, 'driver|' + p[1] + '|' + exp)) !== p[3]) return null;
   const d = await env.DB.prepare('SELECT * FROM drivers WHERE id = ?').bind(p[1]).first();
-  return d && d.status === 'active' ? d : null;
+  if (!d || (await signDrv(env, verMsg('driver|' + p[1] + '|' + exp, d.tok_ver))) !== p[3]) return null;
+  return d.status === 'active' ? d : null;
+}
+// ---- yolcu oturumu (90 gün) ----
+async function makePassengerToken(env, id, ver) {
+  const exp = Date.now() + 90 * 24 * 3600 * 1000;
+  return 'p.' + id + '.' + exp + '.' + (await signDrv(env, verMsg('passenger|' + id + '|' + exp, ver)));
+}
+async function checkPassenger(env, token) {
+  const p = String(token || '').split('.');
+  if (p.length !== 4 || p[0] !== 'p') return null;
+  const exp = Number(p[2]);
+  if (!Number.isFinite(exp) || exp < Date.now()) return null;
+  const u = await env.DB.prepare('SELECT * FROM passengers WHERE id = ?').bind(p[1]).first();
+  if (!u || (await signDrv(env, verMsg('passenger|' + p[1] + '|' + exp, u.tok_ver))) !== p[3]) return null;
+  return u.status === 'active' ? u : null;
+}
+function passengerTokenOf(request, body) {
+  return request.headers.get('x-passenger-token') || (body && body.passenger_token) || '';
+}
+function publicPassenger(u) {
+  return { id: u.id, name: u.name, email: u.email, phone: u.phone, phone_verified: !!u.phone_verified, created: u.created };
+}
+// Türkiye cep numarası → 05XXXXXXXXX; geçersizse ''
+function normPhone(v) {
+  let d = String(v == null ? '' : v).replace(/\D/g, '');
+  if (d.startsWith('90') && d.length === 12) d = '0' + d.slice(2);
+  if (d.length === 10 && d[0] === '5') d = '0' + d;
+  return /^05\d{9}$/.test(d) ? d : '';
+}
+
+// ---- e-posta gönderimi (Resend) ----
+// Gerekli gizli değişken: RESEND_API_KEY. Gönderen: MAIL_FROM (varsayılan noreply@herotaksi.com.tr).
+// Anahtar yoksa e-posta gönderilmez; uç yine aynı yanıtı verir (hesabın var olup olmadığı belli olmasın diye).
+function mailReady(env) { return !!(env.RESEND_API_KEY || typeof env.MAIL_HOOK === 'function'); }
+async function sendMail(env, to, subject, text, html) {
+  const msg = { from: env.MAIL_FROM || 'HeroTaksi <noreply@herotaksi.com.tr>', to: [to], subject, text, html };
+  if (typeof env.MAIL_HOOK === 'function') { await env.MAIL_HOOK(msg); return true; }
+  if (!env.RESEND_API_KEY) { console.log('E-posta gönderilmedi (RESEND_API_KEY yok): ' + subject); return false; }
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { 'authorization': 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify(msg)
+  });
+  if (!r.ok) console.log('E-posta gönderilemedi: ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  return r.ok;
+}
+function appUrl(env) { return String(env.APP_URL || 'https://app.herotaksi.com.tr').replace(/\/+$/, ''); }
+const RESET_MIN = 30;
+const KIND_LABEL = { p: 'HeroTaksi', d: 'HeroTaksi Sürücü', a: 'HeroTaksi Yönetim Paneli' };
+function resetMail(kind, name, link) {
+  const hi = name ? 'Merhaba ' + name + ',' : 'Merhaba,';
+  const text = hi + '\n\n' + KIND_LABEL[kind] + ' hesabın için şifre yenileme isteği aldık. Yeni şifreni belirlemek için ' +
+    RESET_MIN + ' dakika içinde şu bağlantıyı aç:\n\n' + link + '\n\nBu isteği sen yapmadıysan bu e-postayı yok say; şifren değişmez.\n\nHeroTaksi';
+  const e = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const html = '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14">' +
+    '<p style="font-size:22px;font-weight:800;margin:0 0 16px">hero<span style="color:#9bd400">taksi</span></p>' +
+    '<p>' + e(hi) + '</p><p>' + e(KIND_LABEL[kind]) + ' hesabın için şifre yenileme isteği aldık. Bağlantı ' + RESET_MIN + ' dakika geçerli ve tek kullanımlık.</p>' +
+    '<p style="margin:24px 0"><a href="' + e(link) + '" style="background:#b6f400;color:#0b0f14;padding:13px 22px;border-radius:12px;text-decoration:none;font-weight:800">Yeni şifre belirle</a></p>' +
+    '<p style="color:#667;font-size:13px">Bu isteği sen yapmadıysan bu e-postayı yok say; şifren değişmez.</p></div>';
+  return { subject: 'Şifre yenileme · ' + KIND_LABEL[kind], text, html };
+}
+// Basit hız sınırı (bellekte; Worker örneği başına)
+const hits = new Map();
+function limited(key, max, windowMs) {
+  const now = Date.now();
+  const rec = hits.get(key);
+  if (!rec || now - rec.at > windowMs) { hits.set(key, { n: 1, at: now }); return false; }
+  rec.n += 1;
+  return rec.n > max;
+}
+
+// ---- SMS (Netgsm) · şimdilik KAPALI ----
+// Açmak için: NETGSM_USER, NETGSM_PASS, NETGSM_HEADER gizli değişkenleri eklenir, sonra yönetim panelinden "SMS ile giriş" açılır.
+// Sağlayıcı tanımlı değilse panelden açılamaz; uçlar "şu an kapalı" yanıtı verir ve hiçbir SMS gönderilmez (ücret çıkmaz).
+function smsConfigured(env) {
+  return !!(typeof env.SMS_HOOK === 'function' || (env.NETGSM_USER && env.NETGSM_PASS && env.NETGSM_HEADER));
+}
+async function smsEnabled(env) {
+  if (!smsConfigured(env)) return false;
+  let row = null;
+  try { row = await env.DB.prepare('SELECT sms_enabled FROM settings WHERE id = 1').first(); } catch (e) { row = null; }
+  return !!(row && row.sms_enabled);
+}
+async function sendSms(env, phone, text) {
+  if (typeof env.SMS_HOOK === 'function') { await env.SMS_HOOK({ phone, text }); return true; }
+  // Netgsm XML/GET API — etkinleştirmeden önce Netgsm hesabındaki güncel API belgesiyle doğrulanmalı
+  const q = new URLSearchParams({ usercode: env.NETGSM_USER, password: env.NETGSM_PASS, gsmno: phone.replace(/^0/, ''),
+    message: text, msgheader: env.NETGSM_HEADER, dil: 'TR' });
+  const r = await fetch('https://api.netgsm.com.tr/sms/send/get?' + q.toString());
+  const t = (await r.text()).trim();
+  return r.ok && /^(00|01|02)\b/.test(t);
 }
 async function activeVehicle(env, driverId) {
   return env.DB.prepare('SELECT * FROM vehicles WHERE driver_id = ? AND active = 1 ORDER BY updated DESC LIMIT 1').bind(driverId).first();
@@ -673,6 +807,9 @@ async function api(request, env, url) {
       bucket.revenue += (r.fare || 0) + (r.tip || 0);
     });
 
+    const members = await env.DB.prepare(
+      'SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN created >= ? THEN 1 ELSE 0 END), 0) AS today FROM passengers'
+    ).bind(dayStart).first();
     const v = { p: { total: 0, today: 0 }, d: { total: 0, today: 0 } };
     (visits.results || []).forEach(function (r) {
       const k = r.kind === 'd' ? 'd' : 'p';
@@ -683,6 +820,7 @@ async function api(request, env, url) {
     return jsonC({
       ok: true,
       passengers: v.p,
+      members: { total: (members && members.n) || 0, today: (members && members.today) || 0 },
       drivers: v.d,
       rides: {
         total: totals.total || 0,
@@ -717,7 +855,221 @@ async function api(request, env, url) {
     }
     if (d.status !== 'active') return jsonC({ ok: false, error: 'Hesabın pasif. Yöneticinle görüş.' }, 403, origin);
     loginFails.delete(ip);
-    return jsonC({ ok: true, token: await makeDriverToken(env, d.id) }, 200, origin);
+    return jsonC({ ok: true, token: await makeDriverToken(env, d.id, d.tok_ver) }, 200, origin);
+  }
+
+  // ===================== yolcu üyeliği =====================
+  const ipAddr = request.headers.get('cf-connecting-ip') || 'x';
+
+  // Hangi giriş yolları açık (uygulama SMS düğmesini buna göre gösterir)
+  if (path === '/api/auth/options' && method === 'GET') {
+    return jsonC({ ok: true, email: true, sms: await smsEnabled(env), mail: mailReady(env) }, 200, origin);
+  }
+
+  if (path === '/api/p/register' && method === 'POST') {
+    if (limited('reg:' + ipAddr, Number(env.REG_IP_LIMIT) || 10, 3600000)) return json({ ok: false, error: 'Çok fazla kayıt denemesi. Biraz sonra tekrar dene.' }, 429);
+    const name = str(body.name, 40), email = normEmail(body.email), phone = normPhone(body.phone);
+    const pw = String(body.password == null ? '' : body.password);
+    if (name.length < 2) return json({ ok: false, error: 'Adını ve soyadını yaz' }, 400);
+    if (!validEmail(email)) return json({ ok: false, error: 'Geçerli bir e-posta yaz' }, 400);
+    if (!phone) return json({ ok: false, error: 'Geçerli bir cep telefonu yaz (05xx xxx xx xx)' }, 400);
+    if (pw.length < 8 || pw.length > 200) return json({ ok: false, error: 'Şifre en az 8 karakter olmalı' }, 400);
+    if (!body.kvkk) return json({ ok: false, error: 'Gizlilik politikasını onaylaman gerekiyor' }, 400);
+    if (await env.DB.prepare('SELECT id FROM passengers WHERE email = ?').bind(email).first()) {
+      return json({ ok: false, error: 'Bu e-postayla zaten üyelik var. Giriş yap ya da şifreni yenile.' }, 409);
+    }
+    if (await env.DB.prepare('SELECT id FROM passengers WHERE phone = ?').bind(phone).first()) {
+      return json({ ok: false, error: 'Bu telefon numarasıyla zaten üyelik var' }, 409);
+    }
+    const id = crypto.randomUUID(), now = Date.now();
+    await env.DB.prepare(
+      `INSERT INTO passengers (id, name, email, phone, pw, status, tok_ver, created, updated) VALUES (?, ?, ?, ?, ?, 'active', 0, ?, ?)`
+    ).bind(id, name, email, phone, await hashPassword(pw), now, now).run();
+    const u = await env.DB.prepare('SELECT * FROM passengers WHERE id = ?').bind(id).first();
+    return json({ ok: true, token: await makePassengerToken(env, id, 0), passenger: publicPassenger(u) });
+  }
+
+  if (path === '/api/p/login' && method === 'POST') {
+    const key = 'p:' + ipAddr;
+    if (tooManyFails(key)) return json({ ok: false, error: 'Çok fazla hatalı deneme. 10 dakika sonra tekrar dene.' }, 429);
+    const email = normEmail(body.email), pw = String(body.password == null ? '' : body.password).slice(0, 200);
+    if (!email || !pw) return json({ ok: false, error: 'E-posta ve şifre gerekli' }, 400);
+    const u = await env.DB.prepare('SELECT * FROM passengers WHERE email = ?').bind(email).first();
+    if (!u || !(await verifyPassword(pw, u.pw))) { noteFail(key); return json({ ok: false, error: 'E-posta ya da şifre hatalı' }, 401); }
+    if (u.status !== 'active') return json({ ok: false, error: 'Hesabın kapalı. Destekle iletişime geç.' }, 403);
+    loginFails.delete(key);
+    return json({ ok: true, token: await makePassengerToken(env, u.id, u.tok_ver), passenger: publicPassenger(u) });
+  }
+
+  if (path.startsWith('/api/p/') && !['/api/p/sms/send', '/api/p/sms/verify'].includes(path)) {
+    const u = await checkPassenger(env, passengerTokenOf(request, body));
+    if (!u) return json({ ok: false, error: 'Giriş yapman gerekiyor' }, 401);
+
+    if (path === '/api/p/me' && method === 'GET') return json({ ok: true, passenger: publicPassenger(u) });
+
+    if (path === '/api/p/profile' && method === 'POST') {
+      const name = body.name != null ? str(body.name, 40) : u.name;
+      const phone = body.phone != null ? normPhone(body.phone) : u.phone;
+      if (name.length < 2) return json({ ok: false, error: 'Adını ve soyadını yaz' }, 400);
+      if (!phone) return json({ ok: false, error: 'Geçerli bir cep telefonu yaz (05xx xxx xx xx)' }, 400);
+      if (phone !== u.phone && (await env.DB.prepare('SELECT id FROM passengers WHERE phone = ? AND id != ?').bind(phone, u.id).first())) {
+        return json({ ok: false, error: 'Bu telefon numarası başka bir hesapta kayıtlı' }, 409);
+      }
+      const verified = phone === u.phone ? u.phone_verified : 0;
+      await env.DB.prepare('UPDATE passengers SET name = ?, phone = ?, phone_verified = ?, updated = ? WHERE id = ?')
+        .bind(name, phone, verified, Date.now(), u.id).run();
+      return json({ ok: true, passenger: publicPassenger(Object.assign({}, u, { name, phone, phone_verified: verified })) });
+    }
+
+    if (path === '/api/p/password' && method === 'POST') {
+      if (!(await verifyPassword(String(body.old || ''), u.pw))) return json({ ok: false, error: 'Mevcut şifre hatalı' }, 400);
+      const npw = String(body.password || '');
+      if (npw.length < 8 || npw.length > 200) return json({ ok: false, error: 'Yeni şifre en az 8 karakter olmalı' }, 400);
+      const ver = num(u.tok_ver) + 1;
+      await env.DB.prepare('UPDATE passengers SET pw = ?, tok_ver = ?, updated = ? WHERE id = ?')
+        .bind(await hashPassword(npw), ver, Date.now(), u.id).run();
+      // diğer cihazlardaki oturumlar kapanır, bu cihaz yeni anahtarla devam eder
+      return json({ ok: true, token: await makePassengerToken(env, u.id, ver) });
+    }
+
+    if (path === '/api/p/trips' && method === 'GET') {
+      const rows = await env.DB.prepare(
+        `SELECT id, code, status, pickup, dest_label, vehicle, fare, tip, stars, dist, dur, payment, driver_name, driver_plate, created, updated
+         FROM rides WHERE passenger_id = ? ORDER BY created DESC LIMIT 50`
+      ).bind(u.id).all();
+      return json({ ok: true, trips: rows.results || [] });
+    }
+
+    return json({ ok: false, error: 'bilinmeyen uç' }, 404);
+  }
+
+  // --- SMS ile giriş / numara doğrulama (sağlayıcı tanımlanıp panelden açılana kadar kapalı) ---
+  if ((path === '/api/p/sms/send' || path === '/api/p/sms/verify') && method === 'POST') {
+    if (!(await smsEnabled(env))) {
+      return json({ ok: false, sms: false, error: 'SMS ile giriş şu an kapalı. E-posta ve şifrenle giriş yap.' }, 503);
+    }
+    const phone = normPhone(body.phone);
+    if (!phone) return json({ ok: false, error: 'Geçerli bir cep telefonu yaz' }, 400);
+    if (path === '/api/p/sms/send') {
+      if (limited('sms:' + phone, 3, 3600000) || limited('smsip:' + ipAddr, 10, 3600000)) {
+        return json({ ok: false, error: 'Çok fazla kod istendi. Biraz sonra tekrar dene.' }, 429);
+      }
+      const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+      const now = Date.now();
+      await env.DB.prepare(
+        `INSERT INTO sms_codes (phone, code_hash, exp, tries, created) VALUES (?, ?, ?, 0, ?)
+         ON CONFLICT(phone) DO UPDATE SET code_hash = excluded.code_hash, exp = excluded.exp, tries = 0, created = excluded.created`
+      ).bind(phone, await sha256hex('sms:' + phone + ':' + code), now + 5 * 60000, now).run();
+      const sent = await sendSms(env, phone, 'HeroTaksi giriş kodun: ' + code + ' (5 dakika geçerli). Kodu kimseyle paylaşma.');
+      return sent ? json({ ok: true }) : json({ ok: false, error: 'SMS gönderilemedi' }, 502);
+    }
+    const row = await env.DB.prepare('SELECT * FROM sms_codes WHERE phone = ?').bind(phone).first();
+    if (!row || row.exp < Date.now() || row.tries >= 5) return json({ ok: false, error: 'Kodun süresi doldu, yeni kod iste' }, 400);
+    if ((await sha256hex('sms:' + phone + ':' + String(body.code || '').trim())) !== row.code_hash) {
+      await env.DB.prepare('UPDATE sms_codes SET tries = tries + 1 WHERE phone = ?').bind(phone).run();
+      return json({ ok: false, error: 'Kod hatalı' }, 400);
+    }
+    await env.DB.prepare('DELETE FROM sms_codes WHERE phone = ?').bind(phone).run();
+    const me = await checkPassenger(env, passengerTokenOf(request, body));
+    if (me) { // giriş yapmış yolcunun numarasını doğrula
+      if (me.phone !== phone) return json({ ok: false, error: 'Bu numara hesabındaki numara değil' }, 400);
+      await env.DB.prepare('UPDATE passengers SET phone_verified = 1, updated = ? WHERE id = ?').bind(Date.now(), me.id).run();
+      return json({ ok: true, verified: true });
+    }
+    const u = await env.DB.prepare("SELECT * FROM passengers WHERE phone = ? AND status = 'active'").bind(phone).first();
+    if (!u) return json({ ok: false, error: 'Bu numarayla üyelik yok. Önce e-postanla üye ol.' }, 404);
+    await env.DB.prepare('UPDATE passengers SET phone_verified = 1, updated = ? WHERE id = ?').bind(Date.now(), u.id).run();
+    return json({ ok: true, token: await makePassengerToken(env, u.id, u.tok_ver), passenger: publicPassenger(Object.assign({}, u, { phone_verified: 1 })) });
+  }
+
+  // ===================== şifremi unuttum (yolcu · sürücü · yönetici) =====================
+  if (path === '/api/auth/forgot' && method === 'POST') {
+    const kind = ['p', 'd', 'a'].includes(body.kind) ? body.kind : '';
+    const email = normEmail(body.email);
+    const generic = { ok: true, message: 'Bu e-posta kayıtlıysa şifre yenileme bağlantısı gönderildi. Gelen kutunu ve gereksiz klasörünü kontrol et.' };
+    if (!kind) return jsonC({ ok: false, error: 'Geçersiz istek' }, 400, origin);
+    if (!validEmail(email)) return jsonC({ ok: false, error: 'Geçerli bir e-posta yaz' }, 400, origin);
+    if (limited('fip:' + ipAddr, 8, 900000)) return jsonC({ ok: false, error: 'Çok fazla istek. 15 dakika sonra tekrar dene.' }, 429, origin);
+    let uid = '', name = '';
+    if (kind === 'p') {
+      const u = await env.DB.prepare("SELECT id, name FROM passengers WHERE email = ? AND status = 'active'").bind(email).first();
+      if (u) { uid = u.id; name = u.name; }
+    } else if (kind === 'd') {
+      const d = await env.DB.prepare("SELECT id, name FROM drivers WHERE email = ? AND status = 'active'").bind(email).first();
+      if (d) { uid = d.id; name = d.name; }
+    } else {
+      const a = await env.DB.prepare('SELECT email FROM admin WHERE id = 1').first();
+      const rec = normEmail((a && a.email) || env.ADMIN_EMAIL || '');
+      if (rec && rec === email) { uid = 'admin'; name = 'Yönetici'; }
+    }
+    if (!uid) return jsonC(generic, 200, origin);
+    // aynı hesaba saatte en fazla 3 bağlantı
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM resets WHERE kind = ? AND uid = ? AND created > ?')
+      .bind(kind, uid, Date.now() - 3600000).first();
+    if (n && n.n >= 3) return jsonC(generic, 200, origin);
+    const token = randHex(32), now = Date.now();
+    await env.DB.prepare('INSERT INTO resets (id, kind, uid, exp, used, ip, created) VALUES (?, ?, ?, ?, 0, ?, ?)')
+      .bind(await sha256hex('reset:' + token), kind, uid, now + RESET_MIN * 60000, ipAddr, now).run();
+    const m = resetMail(kind, name, appUrl(env) + '/sifre-yenile?t=' + token);
+    await sendMail(env, email, m.subject, m.text, m.html);
+    return jsonC(generic, 200, origin);
+  }
+
+  if (path === '/api/auth/reset') {
+    const token = String((method === 'GET' ? url.searchParams.get('t') : body.token) || '').trim();
+    if (!/^[0-9a-f]{64}$/.test(token)) return jsonC({ ok: false, error: 'Bağlantı geçersiz' }, 400, origin);
+    const r = await env.DB.prepare('SELECT * FROM resets WHERE id = ?').bind(await sha256hex('reset:' + token)).first();
+    if (!r || r.used || r.exp < Date.now()) {
+      return jsonC({ ok: false, error: 'Bağlantının süresi dolmuş ya da daha önce kullanılmış. Yeniden şifre yenileme iste.' }, 410, origin);
+    }
+    if (method === 'GET') return jsonC({ ok: true, kind: r.kind }, 200, origin);
+    if (method !== 'POST') return jsonC({ ok: false, error: 'bilinmeyen uç' }, 404, origin);
+    const pw = String(body.password == null ? '' : body.password);
+    if (pw.length < 8 || pw.length > 200) return jsonC({ ok: false, error: 'Şifre en az 8 karakter olmalı' }, 400, origin);
+    const done = await env.DB.prepare('UPDATE resets SET used = 1 WHERE id = ? AND used = 0').bind(r.id).run();
+    if (!done.meta || !done.meta.changes) return jsonC({ ok: false, error: 'Bu bağlantı zaten kullanıldı' }, 410, origin);
+    const now = Date.now();
+    if (r.kind === 'p') {
+      await env.DB.prepare('UPDATE passengers SET pw = ?, tok_ver = COALESCE(tok_ver, 0) + 1, updated = ? WHERE id = ?')
+        .bind(await hashPassword(pw), now, r.uid).run();
+    } else if (r.kind === 'd') {
+      await env.DB.prepare('UPDATE drivers SET pw = ?, tok_ver = COALESCE(tok_ver, 0) + 1, updated = ? WHERE id = ?')
+        .bind(await hashPassword(pw), now, r.uid).run();
+    } else {
+      // yönetici oturum anahtarı şifre özetinden türetildiği için eski oturumlar kendiliğinden düşer
+      await env.DB.prepare(
+        `INSERT INTO admin (id, hash, updated) VALUES (1, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET hash = excluded.hash, updated = excluded.updated`
+      ).bind(await sha256hex(ADMIN_SALT + ':' + pw), now).run();
+    }
+    // aynı hesabın açıktaki diğer bağlantıları da geçersiz olur
+    await env.DB.prepare('UPDATE resets SET used = 1 WHERE kind = ? AND uid = ?').bind(r.kind, r.uid).run();
+    return jsonC({ ok: true, kind: r.kind }, 200, origin);
+  }
+
+  // --- yönetim paneli: kurtarma e-postası ve SMS anahtarı ---
+  if ((path === '/api/admin/recovery' || path === '/api/admin/sms') && method === 'POST') {
+    if (!(await checkToken(env, request.headers.get('x-admin-token') || body.token))) {
+      return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+    }
+    if (path === '/api/admin/recovery') {
+      const email = normEmail(body.email);
+      if (email && !validEmail(email)) return jsonC({ ok: false, error: 'Geçerli bir e-posta yaz' }, 400, origin);
+      await env.DB.prepare(
+        `INSERT INTO admin (id, hash, email, updated) VALUES (1, NULL, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET email = excluded.email, updated = excluded.updated`
+      ).bind(email, Date.now()).run();
+      return jsonC({ ok: true, email }, 200, origin);
+    }
+    const on = body.enabled ? 1 : 0;
+    if (on && !smsConfigured(env)) {
+      return jsonC({ ok: false, error: 'SMS sağlayıcısı (Netgsm) tanımlı değil. Önce hesap bilgileri gizli değişken olarak eklenmeli.' }, 400, origin);
+    }
+    await env.DB.prepare(
+      `INSERT INTO settings (id, sms_enabled, updated) VALUES (1, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET sms_enabled = excluded.sms_enabled, updated = excluded.updated`
+    ).bind(on, Date.now()).run();
+    return jsonC({ ok: true, enabled: !!on }, 200, origin);
   }
 
   // --- sürücü: profil ---
@@ -869,7 +1221,7 @@ async function api(request, env, url) {
       let pwSql = '', pwArgs = [];
       if (f.password) {
         if (String(f.password).length < 8) return jsonC({ ok: false, error: 'Şifre en az 8 karakter olmalı' }, 400, origin);
-        pwSql = ', pw = ?'; pwArgs = [await hashPassword(String(f.password))];
+        pwSql = ', pw = ?, tok_ver = COALESCE(tok_ver, 0) + 1'; pwArgs = [await hashPassword(String(f.password))];
       }
       await env.DB.prepare(
         `UPDATE drivers SET name = ?, email = ?, phone = ?, status = ?, nav = ?, payout_method = ?, payout_name = ?,
@@ -961,9 +1313,11 @@ async function api(request, env, url) {
       const row = await env.DB.prepare('SELECT driver_hash FROM settings WHERE id = 1').first();
       driverCodeDefault = !(row && row.driver_hash);
     } catch (e) { /* yoksay */ }
+    const arow = await env.DB.prepare('SELECT email FROM admin WHERE id = 1').first();
     return jsonC({ ok: true, acceptSec: cfg.acceptSec, rounds: cfg.rounds,
       minSec: MIN_ACCEPT_SEC, maxSec: MAX_ACCEPT_SEC, minRounds: MIN_ROUNDS, maxRounds: MAX_ROUNDS_LIMIT,
-      driverCodeDefault }, 200, origin);
+      driverCodeDefault, recoveryEmail: (arow && arow.email) || '', recoveryFromEnv: !(arow && arow.email) && !!env.ADMIN_EMAIL,
+      mailReady: mailReady(env), smsConfigured: smsConfigured(env), smsEnabled: await smsEnabled(env) }, 200, origin);
   }
   if (path === '/api/admin/settings' && method === 'POST') {
     const token = request.headers.get('x-admin-token') || body.token;
@@ -994,9 +1348,12 @@ async function api(request, env, url) {
 
   // --- çağrı oluştur (yolcu) ---
   if (path === '/api/ride' && method === 'POST') {
+    const pax = await checkPassenger(env, passengerTokenOf(request, body));
+    if (!pax) return json({ ok: false, error: 'Taksi çağırmak için üye girişi yap', login: true }, 401);
     const pla = coord(body.pickup_lat, 90), plo = coord(body.pickup_lon, 180);
     const dla = coord(body.dest_lat, 90), dlo = coord(body.dest_lon, 180);
-    const client = str(body.client, 40), phone = String(body.client_phone || '').replace(/[^0-9+]/g, '').slice(0, 16);
+    // ad ve telefon üyelikten gelir; yolcunun gönderdiği değerler kullanılmaz
+    const client = str(pax.name, 40), phone = String(pax.phone || '').replace(/[^0-9+]/g, '').slice(0, 16);
     if (pla == null || plo == null || dla == null || dlo == null) return json({ ok: false, error: 'Alınış ve varış noktası gerekli' }, 400);
     if (str(body.pickup, 120).length < 2 || str(body.dest_label, 120).length < 2) return json({ ok: false, error: 'Adres eksik' }, 400);
     if (client.length < 2 || phone.replace(/\D/g, '').length < 10) return json({ ok: false, error: 'Ad ve telefon gerekli' }, 400);
@@ -1026,8 +1383,8 @@ async function api(request, env, url) {
     const now = Date.now();
     await env.DB.prepare(
       `INSERT INTO rides (id, code, status, pickup, dest_label, vehicle, fare, dist, dur, client, client_phone,
-         pickup_lat, pickup_lon, dest_lat, dest_lon, client_ip, created, updated)
-       VALUES (?, ?, 'searching', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         pickup_lat, pickup_lon, dest_lat, dest_lon, client_ip, passenger_id, created, updated)
+       VALUES (?, ?, 'searching', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
       id,
       code,
@@ -1041,6 +1398,7 @@ async function api(request, env, url) {
       phone,
       pla, plo, dla, dlo,
       ip,
+      pax.id,
       now,
       now
     ).run();

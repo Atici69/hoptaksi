@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="theme-color" content="#0B0F14"/>
+<meta name="robots" content="noindex"/>
+<meta name="referrer" content="no-referrer"/>
+<title>Yeni şifre · HeroTaksi</title>
+<link rel="icon" href="brand/favicon-32.png" sizes="32x32"/>
+<style>
+:root{--bg:#0B0F14;--surf:#151C24;--line:#26313D;--lime:#C8FF3D;--text:#EEF3F7;--muted:#8B99A8;--red:#FF6B6B}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+main{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.box{width:100%;max-width:380px;background:var(--surf);border:1px solid var(--line);border-radius:20px;padding:24px}
+.logo{font-size:24px;font-weight:900;letter-spacing:-.5px;margin-bottom:18px}
+.logo span{color:var(--lime)}
+h1{font-size:19px;margin:0 0 8px}
+p{color:var(--muted);font-size:14px;line-height:1.55;margin:0 0 16px}
+input{width:100%;padding:13px;border-radius:12px;background:var(--bg);border:1px solid var(--line);
+  color:var(--text);font-size:16px;margin-bottom:10px}
+input:focus{outline:none;border-color:var(--lime)}
+button,.btn{display:block;width:100%;padding:14px;border-radius:14px;border:0;background:var(--lime);color:#0B0F14;
+  font-weight:900;font-size:15px;cursor:pointer;text-align:center;text-decoration:none;font-family:inherit}
+button:disabled{opacity:.55}
+.err{color:var(--red);font-size:13px;min-height:18px;margin-bottom:8px}
+.ok{color:var(--lime)}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+  <div class="box">
+    <div class="logo">hero<span>taksi</span></div>
+    <div id="loading"><p>Bağlantı kontrol ediliyor…</p></div>
+    <form id="form" class="hidden" autocomplete="off">
+      <h1 id="title">Yeni şifre belirle</h1>
+      <p id="sub">En az 8 karakter. Şifreni değiştirince diğer cihazlardaki oturumların kapanır.</p>
+      <input id="pw1" type="password" autocomplete="new-password" placeholder="Yeni şifre" minlength="8" maxlength="200" required>
+      <input id="pw2" type="password" autocomplete="new-password" placeholder="Yeni şifre (tekrar)" minlength="8" maxlength="200" required>
+      <div class="err" id="err"></div>
+      <button id="btn" type="submit">Şifreyi kaydet</button>
+    </form>
+    <div id="done" class="hidden">
+      <h1 class="ok">Şifren değişti</h1>
+      <p id="doneTxt">Yeni şifrenle giriş yapabilirsin.</p>
+      <a class="btn" id="goLogin" href="/">Giriş yap</a>
+    </div>
+    <div id="bad" class="hidden">
+      <h1>Bağlantı geçersiz</h1>
+      <p id="badTxt">Bağlantının süresi dolmuş ya da daha önce kullanılmış. Giriş ekranındaki "Şifremi unuttum" ile yeni bağlantı iste.</p>
+      <a class="btn" href="/">Uygulamaya dön</a>
+    </div>
+  </div>
+</main>
+<script>
+(function(){
+  var token = (location.search.match(/[?&]t=([0-9a-f]{64})/) || [])[1] || '';
+  // bağlantıdaki anahtar tarayıcı geçmişinde ve ekran paylaşımında görünmesin
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  var KIND = {
+    p: { title: 'Yeni şifre belirle', login: '/', label: 'HeroTaksi uygulamasına' },
+    d: { title: 'Sürücü · yeni şifre', login: '/surucu', label: 'sürücü uygulamasına' },
+    a: { title: 'Yönetim paneli · yeni şifre', login: 'https://herotaksi.com.tr/admin', label: 'yönetim paneline' }
+  };
+  function $(id){ return document.getElementById(id); }
+  function show(id){ ['loading','form','done','bad'].forEach(function(x){ $(x).classList.toggle('hidden', x !== id); }); }
+  function bad(msg){ if(msg) $('badTxt').textContent = msg; show('bad'); }
+  if(!token) return bad();
+  var kind = 'p';
+  fetch('/api/auth/reset?t=' + token, { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
+    if(!j.ok) return bad(j.error);
+    kind = KIND[j.kind] ? j.kind : 'p';
+    $('title').textContent = KIND[kind].title;
+    show('form'); $('pw1').focus();
+  }).catch(function(){ bad('Sunucuya ulaşılamadı. Bağlantıyı birazdan tekrar aç.'); });
+
+  $('form').addEventListener('submit', function(e){
+    e.preventDefault();
+    var a = $('pw1').value, b = $('pw2').value;
+    if(a.length < 8){ $('err').textContent = 'Şifre en az 8 karakter olmalı.'; return; }
+    if(a !== b){ $('err').textContent = 'Şifreler aynı değil.'; return; }
+    $('btn').disabled = true; $('err').textContent = '';
+    fetch('/api/auth/reset', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: token, password: a }) })
+      .then(function(r){ return r.json(); }).then(function(j){
+        $('btn').disabled = false;
+        if(!j.ok){ if(/süresi|kullanıl/.test(j.error || '')) return bad(j.error); $('err').textContent = j.error || 'Kaydedilemedi'; return; }
+        $('doneTxt').textContent = 'Yeni şifrenle ' + KIND[kind].label + ' giriş yapabilirsin.';
+        $('goLogin').href = KIND[kind].login;
+        show('done');
+      }).catch(function(){ $('btn').disabled = false; $('err').textContent = 'Sunucuya ulaşılamadı'; });
+  });
+})();
+</script>
+</body>
+</html>
