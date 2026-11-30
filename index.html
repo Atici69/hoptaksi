@@ -269,9 +269,8 @@ var VEHICLES = [
 ];
 
 var PAYS = [
-  {id:'kart',   name:'Hero Kart',    sub:'Visa •••• 4242', ico:'card'},
-  {id:'nakit',  name:'Nakit',       sub:'Sürücüye elden', ico:'cash'},
-  {id:'cuzdan', name:'HeroCüzdan',   sub:'Bakiye', ico:'card'}
+  {id:'kart',   name:'Kart',        sub:'Şoförün POS cihazıyla', ico:'card'},
+  {id:'nakit',  name:'Nakit',       sub:'Şoföre elden', ico:'cash'}
 ];
 
 /* ---------- çağrı ayarları ----------
@@ -560,7 +559,7 @@ function viewIdle(){
     if(p) h += placeRow(p);
   });
   h += '</div>'
-   + '<div class="sheetnote">HeroTaksi tanıtım prototipi · ödeme alınmaz, çağrı gönderilmez</div>';
+   + '<div class="sheetnote">Çağrın yakındaki HeroTaksi şoförlerine iletilir · ücret yolculuk sonunda taksimetreye göre ödenir</div>';
   return h;
 }
 
@@ -582,7 +581,7 @@ function resultsHtml(q){
   var h='';
   if(saved.length){ h += '<div class="section-title">Kayıtlı yerler</div><div class="list">'; saved.forEach(function(p){h+=placeRow(p);}); h+='</div>'; }
   if(rest.length){ h += '<div class="section-title">'+(q?'Sonuçlar':'Popüler noktalar')+'</div><div class="list">'; rest.forEach(function(p){h+=placeRow(p);}); h+='</div>'; }
-  if(!list.length) h = '<div class="center muted" style="padding:26px 0">Bu aramaya uygun yer bulunamadı.<br><small>Prototipte sabit adresler var.</small></div>';
+  if(!list.length) h = '<div class="center muted" style="padding:26px 0">Bu aramaya uygun yer bulunamadı.<br><small>Listedeki noktalardan birini seç.</small></div>';
   return h;
 }
 
@@ -692,7 +691,7 @@ function viewTrip(){
     + '<span class="tag">'+ic('road')+S.dist.toFixed(1)+' km</span></div>'
     + '<div class="btnrow"><button class="btn ghost" data-act="share">Yolculuğu paylaş</button>'
     + '<button class="btn red" data-act="sos">Acil durum</button></div>'
-    + '<div class="sheetnote">Konumun yakınlarınla paylaşılabilir. Bu prototipte çağrı yapılmaz.</div>';
+    + '<div class="sheetnote">Yolculuk bilgilerini yakınlarınla paylaşabilir, acil durumda 112\'yi tek dokunuşla arayabilirsin.</div>';
 }
 
 function viewDone(){
@@ -715,7 +714,6 @@ function viewDone(){
     + '<div style="display:flex;gap:8px;margin-bottom:10px">'
     + '<span class="chip '+(S.pay==='nakit'?'on':'')+'" style="flex:1;text-align:center" data-act="paym" data-v="nakit">Nakit</span>'
     + '<span class="chip '+(S.pay==='kart'?'on':'')+'" style="flex:1;text-align:center" data-act="paym" data-v="kart">Kredi kartı</span>'
-    + '<span class="chip '+(S.pay==='cuzdan'?'on':'')+'" style="flex:1;text-align:center" data-act="paym" data-v="cuzdan">HeroCüzdan</span>'
     + '</div>'
     + '<div style="margin-bottom:10px">'
     + '<span class="chip '+(S.tip===0?'on':'')+'" data-act="tip" data-v="0">Bahşiş yok</span>'
@@ -731,7 +729,7 @@ function viewDone(){
     + payName() + '” bilgisi düşer' + (S.pay==='cuzdan'?' · kalan '+tl(Math.max(0,S.wallet-total)):'') + '.</div>';
 }
 function payWord(){ return S.pay==='nakit' ? 'nakit öde' : S.pay==='cuzdan' ? 'cüzdandan öde' : 'kartla öde'; }
-function payName(){ var p=PAYS.filter(function(x){return x.id===S.pay;})[0]; return p?p.name:'Hero Kart'; }
+function payName(){ var p=PAYS.filter(function(x){return x.id===S.pay;})[0]; return p?p.name:'Kart'; }
 
 function viewNoDriver(){
   return '<div class="grab"></div><div class="center">'
@@ -813,6 +811,15 @@ function startCountdown(ms){
 }
 function stopCountdown(){ if(cdTimer){ clearInterval(cdTimer); cdTimer=null; } }
 
+function shareTrip(){
+  var plate = (S.driver && S.driver.plate) ? S.driver.plate : '';
+  var txt = 'HeroTaksi yolculuğum: ' + (S.dest ? S.dest.name : '') + (plate ? ' · Araç: ' + plate : '')
+          + (S.driver && S.driver.name ? ' · Şoför: ' + S.driver.name : '');
+  if (navigator.share) { navigator.share({ title:'HeroTaksi yolculuğum', text: txt }).catch(function(){}); }
+  else if (navigator.clipboard) { navigator.clipboard.writeText(txt).then(function(){ toast('Yolculuk bilgisi kopyalandı'); }, function(){ toast(txt); }); }
+  else { toast(txt); }
+}
+
 function viewTrips(){
   var list = S.trips;
   var h = '<div class="grab"></div><div class="big" style="margin-top:0">Yolculuklarım</div>';
@@ -825,25 +832,24 @@ function viewTrips(){
       + '<span class="tt"><b>'+t.destName+'</b><small>'+t.when+' · '+t.dist.toFixed(1)+' km · '+t.star+'★</small></span>'
       + '<span class="tp">'+tl(t.fare)+'</span></div>';
   });
-  h += '</div><div class="sheetnote">Makbuzlar e-posta ile gönderilir (prototipte simüle edilir).</div>';
+  h += '</div><div class="sheetnote">Yolculuk geçmişin bu cihazda saklanır.</div>';
   return h;
 }
 
 function viewPay(){
   var h = '<div class="grab"></div><div class="big" style="margin-top:0">Ödeme</div>'
-    + '<div class="card" style="margin-top:12px"><div class="muted sm">HeroCüzdan bakiyesi</div>'
-    + '<div class="amt">'+tl(S.wallet)+'</div>'
-    + '<div class="btnrow"><button class="btn ghost" data-act="topup" data-v="100">+100 ₺</button>'
-    + '<button class="btn ghost" data-act="topup" data-v="250">+250 ₺</button></div></div>'
-    + '<div class="section-title">Kayıtlı kartlar</div>'
+    + '<div class="section-title">Ödeme yöntemleri</div>'
+    + '<div class="card" style="margin-top:4px"><div class="payrow" style="margin:0;border:0;background:none;padding:0">'
+    + '<span class="pi">'+ic('cash')+'</span><span style="flex:1"><b>Nakit</b><small>Yolculuk sonunda şoföre elden</small></span></div></div>'
     + '<div class="card"><div class="payrow" style="margin:0;border:0;background:none;padding:0">'
-    + '<span class="pi">'+ic('card')+'</span><span style="flex:1"><b>Visa •••• 4242</b><small>Varsayılan kart · 09/29</small></span></div></div>'
-    + '<button class="btn ghost" data-act="addcard">Yeni kart ekle</button>'
+    + '<span class="pi">'+ic('card')+'</span><span style="flex:1"><b>Kredi / banka kartı</b><small>Yolculuk sonunda şoförün POS cihazıyla</small></span></div></div>'
+    + '<div class="card"><div class="payrow" style="margin:0;border:0;background:none;padding:0">'
+    + '<span class="pi">'+ic('card')+'</span><span style="flex:1"><b>HeroCüzdan</b><small>Yakında · uygulama içi ödeme ve kampanya kredileri</small></span></div></div>'
     + '<div class="section-title">Kupon</div>'
     + '<div class="card"><div class="payrow" style="margin:0;border:0;background:none;padding:0">'
     + '<span class="pi" style="color:var(--lime)">'+ic('star')+'</span>'
     + '<span style="flex:1"><b>HERO50</b><small>İlk yolculuğa 50 ₺ indirim</small></span></div></div>'
-    + '<div class="sheetnote">Kart bilgisi uygulamada saklanmaz; ödeme sağlayıcısında token ile tutulur (prototipte simüle).</div>';
+    + '<div class="sheetnote">Ücret taksimetreye göre yolculuk sonunda şoföre ödenir. Kart bilgin uygulamada istenmez ve saklanmaz.</div>';
   return h;
 }
 
@@ -861,7 +867,7 @@ function viewAcc(){
     + '<a class="row" href="kampanyalar.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('star')+'</span><span class="rmain"><b>Kampanyalar</b><small>İndirimler ve HeroCüzdan kredisi</small></span><span class="rchev">›</span></a>'
     + '<a class="row" href="gizlilik.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('shield')+'</span><span class="rmain"><b>Gizlilik politikası</b><small>Verilerin nasıl kullanıldığı · KVKK</small></span><span class="rchev">›</span></a>'
     + '</div>'
-    + '<div class="sheetnote">Bu bir tanıtım prototipidir: gerçek çağrı, gerçek ödeme ve gerçek konum paylaşımı yapmaz. Tüm veriler yalnızca bu cihazda tutulur.</div>';
+    + '<div class="sheetnote">Çağrıların HeroTaksi sunucusu üzerinden şoförlere iletilir. Ücret yolculuk sonunda taksimetreye göre şoföre nakit ya da kartla ödenir. <a href="gizlilik.html" style="color:inherit">Gizlilik</a></div>';
   return h;
 }
 
@@ -1199,14 +1205,11 @@ document.addEventListener('click', function(e){
   else if(act==='start'){ startTrip(); }
   else if(act==='star'){ S.star = parseInt(v,10); render(); }
   else if(act==='tip'){ S.tip = parseInt(v,10); render(); }
-  else if(act==='paym'){ S.pay = v; render(); }
+  else if(act==='paym'){ S.pay = (v==='nakit' ? 'nakit' : 'kart'); render(); }
   else if(act==='finish'){ finishTrip(); }
-  else if(act==='msg'){ toast('Mesaj gönderildi: “Geldim, kapıdayım.”'); }
-  else if(act==='call'){ toast('Sürücü aranıyor · numara gizli'); }
-  else if(act==='share'){ toast('Yolculuk bağlantısı kopyalandı'); }
-  else if(act==='sos'){ toast('Acil durum: 112 aranacak (prototip)'); }
-  else if(act==='topup'){ S.wallet += parseInt(v,10); store.set('wallet',S.wallet); toast('Cüzdana '+v+' ₺ yüklendi'); render(); }
-  else if(act==='addcard'){ toast('Kart ekleme akışı gerçek uygulamada'); }
+  else if(act==='msg' || act==='call'){ toast('Şoförle uygulama içi arama ve mesaj yakında'); }
+  else if(act==='share'){ shareTrip(); }
+  else if(act==='sos'){ if(confirm('112 Acil Çağrı Merkezi aransın mı?')) location.href='tel:112'; }
   else if(act==='dmode'){
     S.driverMode = !S.driverMode;
     store.set('driverMode', S.driverMode);
