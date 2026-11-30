@@ -285,6 +285,27 @@ function istanbulDayStart() {
   return d.getTime() - 3 * 3600 * 1000;
 }
 
+// Pazartesi 00:00 (İstanbul) — haftalık komisyon/prim hesabının başlangıcı
+function istWeekStart() {
+  const d = new Date(Date.now() + 3 * 3600 * 1000);
+  const dow = (d.getUTCDay() + 6) % 7; // pazartesi = 0
+  const midnight = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  return midnight - dow * 86400000 - 3 * 3600 * 1000;
+}
+
+// Şoför kampanya parametreleri (kampanyalar sayfasındaki oranlarla aynı)
+const COMMISSION_TIERS = [
+  { min: 320, rate: 5, tier: 'Elmas' },
+  { min: 200, rate: 6, tier: 'Altın' },
+  { min: 100, rate: 7, tier: 'Gümüş' },
+  { min: 0, rate: 8, tier: 'Başlangıç' }
+];
+const PEAK_PRIME = 10;      // yoğun saatte kabul edilen çağrı başına
+const PEAK_CAP_DAY = 5;     // günde en çok kaç çağrıya prim
+const PEAK_CAP_WEEK = 250;  // haftada en çok prim
+const NIGHT_BONUS = 100;    // haftada 3 gece + 15 gece yolculuğu
+const WEEK_BONUS_CAP = 0.3; // prim+bonus, komisyonun en çok %30'u
+
 /* İBB TUHİM · 20.07.2026 tarihinden geçerli taksi tarifesi
    (17.07.2026 tarihli 813 sayılı İBB Meclis kararı) */
 const TARIFF_UPDATED = '20.07.2026';
@@ -782,17 +803,82 @@ async function api(request, env, url) {
               COALESCE(AVG(CASE WHEN stars > 0 THEN stars END), 0) AS rating
        FROM rides WHERE status = 'done' AND UPPER(TRIM(driver_plate)) = UPPER(?)`
     ).bind(plate).first();
+    const dayStart = istanbulDayStart();
     const today = await env.DB.prepare(
       `SELECT COUNT(*) AS trips, COALESCE(SUM(fare + tip), 0) AS earnings
        FROM rides WHERE status = 'done' AND UPPER(TRIM(driver_plate)) = UPPER(?) AND updated >= ?`
-    ).bind(plate, istanbulDayStart()).first();
+    ).bind(plate, dayStart).first();
+
+    const weekStart = istWeekStart();
+    const weekRows = await env.DB.prepare(
+      `SELECT fare, tip, updated FROM rides
+       WHERE status = 'done' AND UPPER(TRIM(driver_plate)) = UPPER(?) AND updated >= ?
+       ORDER BY updated ASC`
+    ).bind(plate, weekStart).all();
+    const last30 = await env.DB.prepare(
+      `SELECT COUNT(*) AS trips FROM rides
+       WHERE status = 'done' AND UPPER(TRIM(driver_plate)) = UPPER(?) AND updated >= ?`
+    ).bind(plate, Date.now() - 30 * 86400000).first();
+
+    const list = weekRows.results || [];
+    const IST = 3 * 3600 * 1000;
+    let gross = 0, fares = 0, tips = 0, prime = 0, peakRides = 0, nightRides = 0;
+    const peakPerDay = {}, nights = {};
+    for (const r of list) {
+      const f = num(r.fare), t = num(r.tip);
+      fares += f;
+      tips += t;
+      gross += f + t;
+      const local = num(r.updated) + IST;
+      const d = new Date(local);
+      const mins = d.getUTCHours() * 60 + d.getUTCMinutes();
+      const dayKey = Math.floor(local / 86400000);
+      if ((mins >= 450 && mins < 540) || (mins >= 1020 && mins < 1140)) {
+        peakRides++;
+        const used = peakPerDay[dayKey] || 0;
+        if (used < PEAK_CAP_DAY) {
+          peakPerDay[dayKey] = used + 1;
+          prime += PEAK_PRIME;
+        }
+      }
+      if (mins >= 1320 || mins < 120) { nightRides++; nights[dayKey] = 1; }
+    }
+
+    const count30 = num(last30 && last30.trips);
+    const tier = COMMISSION_TIERS.find((t) => count30 >= t.min) || COMMISSION_TIERS[COMMISSION_TIERS.length - 1];
+    // komisyon yalnızca taksimetre tutarı üzerinden; bahşişin tamamı şoförde kalır
+    const commission = Math.round((fares * tier.rate) / 100);
+    const quest = list.length >= 160 ? 500 : list.length >= 120 ? 300 : list.length >= 80 ? 150 : 0;
+    const night = Object.keys(nights).length >= 3 && nightRides >= 15 ? NIGHT_BONUS : 0;
+    const bonusCap = Math.round(commission * WEEK_BONUS_CAP);
+    const primeCapped = Math.min(prime, PEAK_CAP_WEEK, Math.max(0, bonusCap - quest - night));
+    const net = gross - commission + primeCapped + quest + night;
+    const nextTier = COMMISSION_TIERS.filter((t) => t.min > count30).sort((a, b) => a.min - b.min)[0];
+
     return json({
       ok: true,
       trips: row.trips || 0,
       earnings: row.earnings || 0,
       rating: row.rating || 0,
       todayTrips: today.trips || 0,
-      todayEarnings: today.earnings || 0
+      todayEarnings: today.earnings || 0,
+      week: {
+        start: weekStart,
+        rides: list.length,
+        gross,
+        fares,
+        tips,
+        tier: tier.tier,
+        rate: tier.rate,
+        count30,
+        commission,
+        prime: primeCapped,
+        peakRides,
+        quest,
+        night,
+        net,
+        nextTier: nextTier ? { tier: nextTier.tier, rate: nextTier.rate, need: nextTier.min - count30 } : null
+      }
     });
   }
 
