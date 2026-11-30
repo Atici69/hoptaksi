@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B0F14">
-<title>HopTaksi Şoför</title>
+<title>HeroTaksi Şoför</title>
 <link rel="manifest" href="sofor.webmanifest">
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32">
 <link rel="icon" href="brand/sofor-192.png" sizes="192x192">
@@ -13,8 +13,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Şoför">
-<meta name="application-name" content="HopTaksi Şoför">
-<meta name="description" content="HopTaksi şoför uygulaması — çağrı al, yolculuğu yönet, kazancını takip et.">
+<meta name="application-name" content="HeroTaksi Şoför">
+<meta name="description" content="HeroTaksi şoför uygulaması — çağrı al, yolculuğu yönet, kazancını takip et.">
 <style>
 :root{
   --bg:#0B0F14; --surf:#151C24; --surf2:#1D2632; --line:#26313D;
@@ -88,7 +88,7 @@ main{flex:1;overflow-y:auto;padding:12px 14px 96px;-webkit-overflow-scrolling:to
 .map .badge{position:absolute;top:10px;left:10px;background:rgba(11,15,20,.82);border:1px solid var(--line);
   border-radius:99px;padding:6px 11px;font-size:11px;font-weight:800;letter-spacing:.4px;backdrop-filter:blur(6px)}
 .map .car{position:absolute;width:34px;height:34px;border-radius:50%;background:var(--lime);
-  color:#0B0F14;display:grid;place-items:center;font-weight:900;font-size:13px;
+  color:#0B0F14;display:grid;place-items:center;font-weight:900;font-size:10.5px;letter-spacing:-.3px;
   box-shadow:0 6px 18px rgba(200,255,61,.35);transform:translate(-50%,-50%)}
 .map .tag{position:absolute;background:rgba(11,15,20,.86);border:1px solid var(--line);border-radius:10px;
   padding:5px 9px;font-size:11px;font-weight:800;transform:translate(-50%,-140%);max-width:150px;
@@ -183,7 +183,7 @@ nav svg{width:21px;height:21px;fill:currentColor}
 <body>
 <div id="app">
   <header>
-    <div class="brand"><span class="logo">hop</span><span class="sub">ŞOFÖR</span></div>
+    <div class="brand"><span class="logo">hero</span><span class="sub">ŞOFÖR</span></div>
     <button class="online" id="onlineBox" data-act="online">
       <span class="dot"></span><span class="lab" id="onlineLab">ÇEVRİMİÇİ</span>
       <span class="switch"><i></i></span>
@@ -559,7 +559,7 @@ function mapHtml(pickup, dest, label){
     + '<div class="badge">' + esc(label || 'Yozgat · Merkez') + '</div>'
     + (pickup ? '<div class="tag" style="left:22%;top:86%">' + esc(pickup) + '</div>' : '')
     + (dest ? '<div class="tag" style="left:82%;top:22%">' + esc(dest) + '</div>' : '')
-    + '<div class="car" style="left:50%;top:56%">hop</div>'
+    + '<div class="car" style="left:50%;top:56%">hero</div>'
     + '</div>';
 }
 
@@ -583,7 +583,7 @@ function viewReq(){
   }
   if(S.ride) return viewRide();
   return mapHtml(null, null, 'Yozgat · Merkez')
-    + '<div class="wait"><div class="pulse"><b>hop</b></div>'
+    + '<div class="wait"><div class="pulse"><b>hero</b></div>'
     + '<div class="h1" style="margin-bottom:4px">Yeni çağrı bekleniyor</div>'
     + '<div class="muted sm">' + (S.sound ? 'Çevrimiçisin · çağrı gelince telefon çalar' : 'Çevrimiçisin · ses kapalı, çağrı titreşimle gelir') + '</div></div>'
     + '<div class="card"><div class="krow"><span>Bugün</span><span class="v">' + S.stats.todayTrips + ' yolculuk · ' + tl(S.stats.todayEarnings) + '</span></div>'
@@ -658,7 +658,7 @@ function viewIncoming(r){
 }
 
 function payLabel(v){
-  return v === 'nakit' ? 'Nakit' : v === 'kart' ? 'Kredi kartı' : v === 'cuzdan' ? 'HopCüzdan' : '';
+  return v === 'nakit' ? 'Nakit' : v === 'kart' ? 'Kredi kartı' : v === 'cuzdan' ? 'HeroCüzdan' : '';
 }
 function viewSummary(){
   var s = S.summary;
@@ -784,7 +784,7 @@ function viewAcc(){
     + '<a class="btn ghost" style="text-decoration:none;text-align:center" href="gizlilik.html">Gizlilik politikası · KVKK</a></div>'
     + '<div class="card"><div class="krow"><span>Destek</span><span class="v muted">7/24</span></div>'
     + '<div class="krow"><span>Sürüm</span><span class="v">1.1 · Şoför</span></div></div>'
-    + '<div class="center muted sm" style="padding:6px 0 10px">HopTaksi Şoför · Yozgat</div>';
+    + '<div class="center muted sm" style="padding:6px 0 10px">HeroTaksi Şoför · Yozgat</div>';
 }
 
 function render(){

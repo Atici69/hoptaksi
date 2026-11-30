@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 200" width="680" height="200" role="img" aria-label="HeroTaksi">
+  <rect width="680" height="200" rx="44" fill="#0B0F14"/>
+  <rect x="40" y="58" width="242" height="84" rx="42" fill="#C8FF3D"/>
+  <text x="161" y="124" text-anchor="middle" font-family="Poppins, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="60" font-weight="700" letter-spacing="-2" fill="#0B0F14">hero</text>
+  <text x="306" y="124" font-family="Poppins, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="58" font-weight="700" letter-spacing="0.5" fill="#EEF3F7">taksi</text>
+  <rect x="510" y="96" width="130" height="6" rx="3" fill="#FFC93C" opacity="0.9"/>
+  <text x="510" y="84" font-family="Poppins, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="3" fill="#8B99A8">İSTANBUL</text>
+</svg>

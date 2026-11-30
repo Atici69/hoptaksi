@@ -1,6 +1,6 @@
 {
-  "name": "HopTaksi",
-  "short_name": "HopTaksi",
+  "name": "HeroTaksi",
+  "short_name": "HeroTaksi",
   "description": "İstanbul'da tek dokunuşla taksi çağır, sürücünü haritada canlı izle.",
   "lang": "tr",
   "start_url": "./",

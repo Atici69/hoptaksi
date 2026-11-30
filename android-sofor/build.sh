@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# HopTaksi Şoför APK derleme betiği (Gradle kullanmadan, Android build-tools ile)
+# HeroTaksi Şoför APK derleme betiği (Gradle kullanmadan, Android build-tools ile)
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -38,7 +38,7 @@ echo "6/7 imzalama anahtarı"
 if [ ! -f "$KS" ]; then
   keytool -genkeypair -keystore "$KS" -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 \
     -validity 10000 -storepass "$KS_PASS" -keypass "$KS_PASS" \
-    -dname "CN=HopTaksi, O=HopTaksi, C=TR" >/dev/null 2>&1
+    -dname "CN=HeroTaksi, O=HeroTaksi, C=TR" >/dev/null 2>&1
 fi
 
 echo "7/7 imzalanıyor (apksigner)"

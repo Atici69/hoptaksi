@@ -1,7 +1,7 @@
 {
-  "name": "HopTaksi Şoför",
+  "name": "HeroTaksi Şoför",
   "short_name": "Şoför",
-  "description": "HopTaksi şoför uygulaması — çağrı al, yolculuğu yönet, kazancını takip et.",
+  "description": "HeroTaksi şoför uygulaması — çağrı al, yolculuğu yönet, kazancını takip et.",
   "lang": "tr",
   "id": "./sofor",
   "start_url": "./sofor",

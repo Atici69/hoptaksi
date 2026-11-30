@@ -102,7 +102,7 @@ public class CallWatcherService extends Service {
         } else {
             b = new Notification.Builder(this);
         }
-        return b.setContentTitle("HopTaksi Sofor - cevrimeci")
+        return b.setContentTitle("HeroTaksi Sofor - cevrimeci")
             .setContentText("Cagrilar arka planda izleniyor")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setContentIntent(pi)

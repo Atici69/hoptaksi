@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# HopTaksi APK derleme betiği (Gradle kullanmadan, Android build-tools ile)
+# HeroTaksi APK derleme betiği (Gradle kullanmadan, Android build-tools ile)
 # Gereksinimler: JDK 17, Android SDK (build-tools 34.0.0, platforms;android-34)
 set -euo pipefail
 
@@ -32,7 +32,7 @@ cp unsigned.apk unaligned.apk
 if [ ! -f "$KS" ]; then
   keytool -genkeypair -keystore "$KS" -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 \
     -validity 10000 -storepass "$KS_PASS" -keypass "$KS_PASS" \
-    -dname "CN=HopTaksi, O=HopTaksi, C=TR" >/dev/null 2>&1
+    -dname "CN=HeroTaksi, O=HeroTaksi, C=TR" >/dev/null 2>&1
 fi
 
 "$BT/apksigner" sign --ks "$KS" --ks-key-alias "$KEY_ALIAS" \

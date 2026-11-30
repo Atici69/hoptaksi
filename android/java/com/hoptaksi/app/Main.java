@@ -151,7 +151,7 @@ public class Main extends Activity {
         setContentView(root);
     }
 
-    /** Ekranın ortasında HopTaksi logosu + "harita yükleniyor" notu. */
+    /** Ekranın ortasında HeroTaksi logosu + "harita yükleniyor" notu. */
     private View buildSplash() {
         FrameLayout holder = new FrameLayout(this);
         holder.setBackgroundColor(BG);
