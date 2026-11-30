@@ -335,7 +335,8 @@ function loadStats(){
   return api('/driver/stats?plate=' + encodeURIComponent(ME.plate)).then(function(r){
     if(r && r.ok){
       S.stats = { trips:r.trips||0, earnings:r.earnings||0, rating:r.rating||0,
-                  todayTrips:r.todayTrips||0, todayEarnings:r.todayEarnings||0 };
+                  todayTrips:r.todayTrips||0, todayEarnings:r.todayEarnings||0,
+                  week:r.week||null };
       if(S.tab==='earn' || S.tab==='req') render();
     }
   }).catch(function(){});
@@ -539,7 +540,7 @@ function ic(k){
     req:'M12 2a6 6 0 0 0-6 6v4l-2 4v1h16v-1l-2-4V8a6 6 0 0 0-6-6Zm0 20a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3Z',
     earn:'M4 20h3V10H4v10Zm6.5 0h3V4h-3v16Zm6.5 0h3v-7h-3v7Z',
     hist:'M4 6h16v2H4V6Zm0 5h16v2H4v-2Zm0 5h10v2H4v-2Z',
-    acc:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-3.9 0-7 2.2-7 5v1h14v-1c0-2.8-3.1-5-7-5Z'
+    acc:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 12 8Zm0 2c-3.9 0-7 2.2-7 5v1h14v-1c0-2.8-3.1-5-7-5Z'
   }[k];
   return '<svg viewBox="0 0 24 24"><path d="'+p+'"/></svg>';
 }
@@ -678,16 +679,39 @@ function viewSummary(){
 
 function viewEarn(){
   var st = S.stats;
+  var w = st.week;
   var days = last7();
   var max = Math.max.apply(null, days.map(function(d){ return d.amount; }).concat([1]));
-  return '<div class="h1">Kazanç</div>'
-    + '<div class="card"><span class="pill lime">Bugün</span>'
-    + '<div class="big" style="margin-top:8px">' + tl(st.todayEarnings) + '</div>'
-    + '<div class="muted sm">' + st.todayTrips + ' yolculuk · komisyon sonrası net</div></div>'
-    + '<div class="stats"><div class="stat"><span>Toplam</span><b>' + tl(st.earnings) + '</b></div>'
-    + '<div class="stat"><span>Yolculuk</span><b>' + st.trips + '</b></div>'
-    + '<div class="stat"><span>Komisyon</span><b>' + tl(Math.round(st.earnings*0.15)) + '</b></div>'
-    + '<div class="stat"><span>Puan</span><b>★ ' + (st.rating ? st.rating.toFixed(2) : '—') + '</b></div></div>'
+  var head = '<div class="h1">Kazanç</div>';
+  if(w){
+    head += '<div class="card"><span class="pill lime">Bu hafta</span>'
+      + '<div class="big" style="margin-top:8px">' + tl(w.net) + '</div>'
+      + '<div class="muted sm">' + w.rides + ' yolculuk · brüt ' + tl(w.gross) + ' · ' + w.tier + ' kademesi (%' + w.rate + ')</div></div>'
+      + '<div class="stats"><div class="stat"><span>Brüt</span><b>' + tl(w.gross) + '</b></div>'
+      + '<div class="stat"><span>Komisyon</span><b style="color:var(--danger)">−' + tl(w.commission) + '</b></div>'
+      + '<div class="stat"><span>Prim + bonus</span><b style="color:var(--ok)">+' + tl(w.prime + w.quest + w.night) + '</b></div>'
+      + '<div class="stat"><span>Net</span><b>' + tl(w.net) + '</b></div></div>'
+      + '<div class="card"><div class="krow"><span>Taksimetre tutarı</span><span class="v">' + tl(w.fares != null ? w.fares : w.gross) + '</span></div>'
+      + '<div class="krow"><span>Bahşiş (komisyonsuz)</span><span class="v">+' + tl(w.tips || 0) + '</span></div>'
+      + '<div class="krow"><span>Komisyon (%' + w.rate + ' · ücret üzerinden)</span><span class="v" style="color:var(--danger)">−' + tl(w.commission) + '</span></div>'
+      + '<div class="krow"><span>Yoğun saat primi (' + w.peakRides + ' çağrı)</span><span class="v">+' + tl(w.prime) + '</span></div>'
+      + '<div class="krow"><span>Haftalık hedef bonusu</span><span class="v">+' + tl(w.quest) + '</span></div>'
+      + '<div class="krow"><span>Gece çalışma teşviki</span><span class="v">+' + tl(w.night) + '</span></div>'
+      + '<div class="krow" style="border-top:1px solid var(--line);margin-top:8px;padding-top:9px"><span><b>Net kazanç</b></span><span class="v" style="color:var(--lime);font-weight:800">' + tl(w.net) + '</span></div>'
+      + (w.nextTier
+          ? '<div class="muted sm" style="margin-top:8px">' + w.nextTier.need + ' yolculuk daha → ' + w.nextTier.tier + ' kademesi, %' + w.nextTier.rate + ' komisyon.</div>'
+          : '<div class="muted sm" style="margin-top:8px">En üst kademedesin: %' + w.rate + ' komisyon.</div>')
+      + '</div>';
+  } else {
+    head += '<div class="card center muted sm" style="padding:20px">Haftalık hesap yükleniyor…</div>';
+  }
+  return head
+    + '<div class="card"><div class="muted sm" style="margin-bottom:4px">Bugün · brüt</div>'
+    + '<div class="krow"><span>' + st.todayTrips + ' yolculuk</span><span class="v">' + tl(st.todayEarnings) + '</span></div></div>'
+    + '<div class="card"><div class="muted sm" style="margin-bottom:4px">Tüm zamanlar</div>'
+    + '<div class="krow"><span>Toplam</span><span class="v">' + tl(st.earnings) + '</span></div>'
+    + '<div class="krow"><span>Yolculuk</span><span class="v">' + st.trips + '</span></div>'
+    + '<div class="krow"><span>Puan</span><span class="v">★ ' + (st.rating ? st.rating.toFixed(2) : '—') + '</span></div></div>'
     + '<div class="card"><div class="muted sm" style="margin-bottom:4px">Son 7 gün</div>'
     + '<div class="bars">' + days.map(function(d){
         var h = Math.round((d.amount / max) * 76);
@@ -756,7 +780,8 @@ function viewAcc(){
     + '<div class="card"><div class="krow"><span>Belgeler</span><span class="v" style="color:var(--lime)">Onaylı</span></div>'
     + '<div class="krow"><span>Ehliyet · Ruhsat · Sigorta</span><span class="v muted" style="font-weight:700">Yüklü</span></div>'
     + '<div class="krow"><span>Ödeme</span><span class="v">Haftalık · IBAN</span></div></div>'
-    + '<div class="card"><a class="btn ghost" style="text-decoration:none;text-align:center" href="gizlilik.html">Gizlilik politikası · KVKK</a></div>'
+    + '<div class="card"><a class="btn lime" style="text-decoration:none;text-align:center;margin-bottom:8px" href="kampanyalar.html#sofor">Kampanyalar · komisyon indirimleri ve primler</a>'
+    + '<a class="btn ghost" style="text-decoration:none;text-align:center" href="gizlilik.html">Gizlilik politikası · KVKK</a></div>'
     + '<div class="card"><div class="krow"><span>Destek</span><span class="v muted">7/24</span></div>'
     + '<div class="krow"><span>Sürüm</span><span class="v">1.1 · Şoför</span></div></div>'
     + '<div class="center muted sm" style="padding:6px 0 10px">HopTaksi Şoför · Yozgat</div>';
