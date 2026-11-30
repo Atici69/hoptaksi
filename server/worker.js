@@ -58,6 +58,12 @@ function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: JSON_HEADERS });
 }
 
+function haversineKm(la1, lo1, la2, lo2) {
+  const R = 6371, r = Math.PI / 180;
+  const a = Math.sin((la2 - la1) * r / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin((lo2 - lo1) * r / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
 function coord(v, lim) {
   const n = Number(v);
   return Number.isFinite(n) && Math.abs(n) <= lim ? n : null;
@@ -208,10 +214,12 @@ async function ensure(env) {
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_lost_driver ON lost_items(driver_id)').run();
   for (const col of ['driver_id TEXT', 'pickup_lat REAL', 'pickup_lon REAL', 'dest_lat REAL', 'dest_lon REAL',
-    'drv_lat REAL', 'drv_lon REAL', 'drv_at INTEGER', 'client_phone TEXT', 'pay_ref TEXT', 'pay_status TEXT']) {
+    'drv_lat REAL', 'drv_lon REAL', 'drv_at INTEGER', 'client_phone TEXT', 'client_ip TEXT', 'pay_ref TEXT', 'pay_status TEXT']) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_driver ON rides(driver_id)').run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_phone ON rides(client_phone)').run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_created ON rides(created)').run();
   try { await env.DB.prepare('ALTER TABLE settings ADD COLUMN token_secret TEXT').run(); } catch (e) { /* var */ }
   schemaReady = true;
 }
@@ -986,25 +994,53 @@ async function api(request, env, url) {
 
   // --- çağrı oluştur (yolcu) ---
   if (path === '/api/ride' && method === 'POST') {
+    const pla = coord(body.pickup_lat, 90), plo = coord(body.pickup_lon, 180);
+    const dla = coord(body.dest_lat, 90), dlo = coord(body.dest_lon, 180);
+    const client = str(body.client, 40), phone = String(body.client_phone || '').replace(/[^0-9+]/g, '').slice(0, 16);
+    if (pla == null || plo == null || dla == null || dlo == null) return json({ ok: false, error: 'Alınış ve varış noktası gerekli' }, 400);
+    if (str(body.pickup, 120).length < 2 || str(body.dest_label, 120).length < 2) return json({ ok: false, error: 'Adres eksik' }, 400);
+    if (client.length < 2 || phone.replace(/\D/g, '').length < 10) return json({ ok: false, error: 'Ad ve telefon gerekli' }, 400);
+    if (!TARIFFS[body.vehicle]) return json({ ok: false, error: 'Taksi türü geçersiz' }, 400);
+    const crow = haversineKm(pla, plo, dla, dlo);
+    if (crow > 250) return json({ ok: false, error: 'Yolculuk mesafesi çok uzun' }, 400);
+    const dist = Math.min(Math.max(num(body.dist), crow), crow * 3 + 2);
+    const dur = Math.min(Math.max(num(body.dur), 1), 600);
+    // sahte çağrı koruması: aynı numaradan aynı anda tek açık çağrı, 10 dakikada en fazla 3; aynı IP'den 10 dakikada en fazla 30
+    const ip = request.headers.get('cf-connecting-ip') || '';
+    const since = Date.now() - 10 * 60000;
+    const open = await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM rides WHERE client_phone = ? AND status IN ('searching', 'accepted', 'arriving', 'arrived', 'riding')`
+    ).bind(phone).first();
+    if (open && open.n > 0) return json({ ok: false, error: 'Zaten açık bir çağrın var' }, 429);
+    const recent = await env.DB.prepare(
+      `SELECT SUM(CASE WHEN client_phone = ? THEN 1 ELSE 0 END) AS byPhone,
+              SUM(CASE WHEN client_ip = ? AND client_ip != '' THEN 1 ELSE 0 END) AS byIp
+       FROM rides WHERE created > ?`
+    ).bind(phone, ip, since).first();
+    const ipLimit = Number(env.RIDE_IP_LIMIT) || 30; // mobil operatörler çok kullanıcıyı aynı IP arkasında toplar
+    if (recent && (recent.byPhone >= 3 || recent.byIp >= ipLimit)) {
+      return json({ ok: false, error: 'Çok fazla çağrı açtın. Birkaç dakika sonra tekrar dene.' }, 429);
+    }
     const id = crypto.randomUUID();
     const code = await freshCode(env);
     const now = Date.now();
     await env.DB.prepare(
       `INSERT INTO rides (id, code, status, pickup, dest_label, vehicle, fare, dist, dur, client, client_phone,
-         pickup_lat, pickup_lon, dest_lat, dest_lon, created, updated)
-       VALUES (?, ?, 'searching', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         pickup_lat, pickup_lon, dest_lat, dest_lon, client_ip, created, updated)
+       VALUES (?, ?, 'searching', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
       id,
       code,
-      str(body.pickup, 80),
-      str(body.dest_label, 80),
-      str(body.vehicle, 20),
-      Math.round(num(body.fare)),
-      num(body.dist),
-      num(body.dur),
-      str(body.client || 'Yolcu', 40),
-      str(body.client_phone, 20),
-      coord(body.pickup_lat, 90), coord(body.pickup_lon, 180), coord(body.dest_lat, 90), coord(body.dest_lon, 180),
+      str(body.pickup, 120),
+      str(body.dest_label, 120),
+      body.vehicle,
+      fareEstimate(dist, dur, body.vehicle).est,
+      Math.round(dist * 10) / 10,
+      Math.round(dur),
+      client,
+      phone,
+      pla, plo, dla, dlo,
+      ip,
       now,
       now
     ).run();
@@ -1045,13 +1081,29 @@ async function api(request, env, url) {
 
   // --- sürücü: açık çağrılar ---
   if (path === '/api/driver/feed' && method === 'GET') {
-    if (!(await checkDriver(env, driverTokenOf(request, {})))) {
-      return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
-    }
+    const fdrv = await checkDriver(env, driverTokenOf(request, {}));
+    if (!fdrv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const veh = await activeVehicle(env, fdrv.id);
+    if (!veh) return json({ ok: true, rides: [], note: 'arac-yok' });
     const rows = await env.DB.prepare(
-      `SELECT * FROM rides WHERE status = 'searching' AND updated > ? ORDER BY created DESC LIMIT 10`
-    ).bind(Date.now() - windowMs).all();
-    return json({ ok: true, rides: (rows.results || []).map(r => publicRide(r, true, windowMs)) });
+      `SELECT * FROM rides WHERE status = 'searching' AND updated > ? AND vehicle = ? ORDER BY created DESC LIMIT 60`
+    ).bind(Date.now() - windowMs, veh.class).all();
+    // Yakındaki sürücüye öncelik: çağrı her turda daha geniş bir alana açılır (3 → 6 → 10 → 20 km)
+    const RADIUS = [3, 6, 10, 20];
+    const known = fdrv.last_lat != null && fdrv.last_at && Date.now() - fdrv.last_at < 10 * 60000;
+    let list = (rows.results || []).map(r => {
+      const km = known && r.pickup_lat != null ? haversineKm(fdrv.last_lat, fdrv.last_lon, r.pickup_lat, r.pickup_lon) : null;
+      return { r, km };
+    });
+    if (known) {
+      list = list.filter(x => x.km == null || x.km <= RADIUS[Math.min(x.r.rounds || 0, RADIUS.length - 1)]);
+      list.sort((a, b) => (a.km == null ? 99 : a.km) - (b.km == null ? 99 : b.km));
+    }
+    return json({
+      ok: true,
+      located: !!known,
+      rides: list.slice(0, 10).map(x => Object.assign(publicRide(x.r, true, windowMs), { pickupKm: x.km == null ? null : Math.round(x.km * 10) / 10 }))
+    });
   }
 
   // --- sürücü: kabul et ---
@@ -1092,9 +1144,8 @@ async function api(request, env, url) {
 
   // --- sürücü: durum ilerlet ---
   if (path === '/api/ride/status' && method === 'POST') {
-    if (!(await checkDriver(env, driverTokenOf(request, body)))) {
-      return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
-    }
+    const sdrv = await checkDriver(env, driverTokenOf(request, body));
+    if (!sdrv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
     const id = str(body.id, 60);
     const next = str(body.status, 20);
     const allowed = ['arriving', 'arrived', 'riding', 'done'];
@@ -1102,6 +1153,11 @@ async function api(request, env, url) {
 
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
+    if (row.driver_id !== sdrv.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
+    const ORDER = ['accepted', 'arriving', 'arrived', 'riding', 'done'];
+    if (ORDER.indexOf(row.status) < 0 || ORDER.indexOf(next) <= ORDER.indexOf(row.status)) {
+      return json({ ok: false, error: 'Yolculuk bu duruma geçemez' }, 409);
+    }
 
     // Yolculuğu bitirirken tutar sürücünün yazdığı taksimetre tutarıdır; tahmini ücret kullanılmaz.
     if (next === 'done') {
@@ -1131,8 +1187,8 @@ async function api(request, env, url) {
       return json({ ok: true, status: 'done', fare: meter });
     }
 
-    await env.DB.prepare('UPDATE rides SET status = ?, updated = ? WHERE id = ?')
-      .bind(next, Date.now(), id).run();
+    await env.DB.prepare('UPDATE rides SET status = ?, updated = ? WHERE id = ? AND driver_id = ?')
+      .bind(next, Date.now(), id, sdrv.id).run();
     return json({ ok: true, status: next });
   }
 
@@ -1162,17 +1218,23 @@ async function api(request, env, url) {
       return json({ ok: false, error: 'Tutar henüz girilmedi' }, 409);
     }
     if (row.paid) return json({ ok: true, already: true, payment: row.payment });
+    const tip = Math.round(num(body.tip));
+    const stars = Math.round(num(body.stars));
+    if (!(tip >= 0 && tip <= 1000)) return json({ ok: false, error: 'Bahşiş 0–1000 ₺ arasında olmalı' }, 400);
+    if (!(stars >= 1 && stars <= 5)) return json({ ok: false, error: 'Puan 1–5 arasında olmalı' }, 400);
     await env.DB.prepare(
-      `UPDATE rides SET tip = ?, stars = ?, payment = ?, paid = 1, updated = ? WHERE id = ?`
-    ).bind(Math.round(num(body.tip)), Math.round(num(body.stars)), payment, Date.now(), id).run();
+      `UPDATE rides SET tip = ?, stars = ?, payment = ?, paid = 1, updated = ? WHERE id = ? AND paid = 0`
+    ).bind(tip, stars, payment, Date.now(), id).run();
     return json({ ok: true, payment });
   }
 
   // --- iptal ---
   if (path === '/api/ride/cancel' && method === 'POST') {
     const id = str(body.id, 60);
-    await env.DB.prepare(`UPDATE rides SET status = 'cancelled', updated = ? WHERE id = ?`)
-      .bind(Date.now(), id).run();
+    const res = await env.DB.prepare(
+      `UPDATE rides SET status = 'cancelled', updated = ? WHERE id = ? AND status IN ('searching', 'accepted', 'arriving', 'arrived')`
+    ).bind(Date.now(), id).run();
+    if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu yolculuk artık iptal edilemez' }, 409);
     return json({ ok: true });
   }
 
