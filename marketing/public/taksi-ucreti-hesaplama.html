@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Taksi Ücreti Hesaplama — İstanbul taksi ücreti ne kadar? · HeroTaksi</title>
-<meta name="description" content="Nereden nereye gideceğini yaz, İstanbul güncel taksi tarifesine göre tahmini taksi ücretini, mesafeyi ve süreyi hemen gör. Sarı, turkuaz ve 8+1 taksi karşılaştırması.">
+<meta name="description" content="Nereden nereye gideceğini yaz, İstanbul güncel taksi tarifesine göre tahmini taksi ücretini, mesafeyi ve süreyi hemen gör. Sarı, turkuaz, 8+1 ve lüks taksi karşılaştırması.">
 <link rel="canonical" href="https://herotaksi.com.tr/taksi-ucreti-hesaplama">
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -33,7 +33,7 @@
 .swap{display:flex;justify-content:flex-end;margin:-6px 0 6px}
 .swap button{background:var(--bg);border:1px solid var(--line);color:var(--muted);border-radius:999px;font:inherit;font-size:12px;font-weight:700;padding:5px 12px;cursor:pointer}
 .swap button:hover{color:var(--lime);border-color:var(--lime)}
-.classes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 16px}
+.classes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:6px 0 16px}
 .classes button{background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--text);font:inherit;padding:10px 6px;cursor:pointer;text-align:center}
 .classes button b{display:block;font-size:13px}
 .classes button span{display:block;font-size:11px;color:var(--muted);margin-top:2px}
@@ -56,7 +56,7 @@
 .err{color:var(--danger);font-size:13px;margin-top:10px}
 #map{height:100%;min-height:520px;border-radius:var(--r);border:1px solid var(--line);background:var(--bg2)}
 .leaflet-container{font-family:inherit}
-.compare{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.compare{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 .compare .box h3{margin:0 0 4px;font-size:18px}
 .compare .box p{margin:0 0 14px;color:var(--muted);font-size:13px}
 .ttable{width:100%;border-collapse:collapse;font-size:14px}
@@ -113,7 +113,7 @@
   <div class="container">
     <span class="badge">İstanbul · güncel taksimetre tarifesi</span>
     <h1>Taksi ücreti <span class="grad">hesaplama</span></h1>
-    <p>Nereden nereye gideceğini yaz; rotayı, mesafeyi, süreyi ve tahmini taksi ücretini hemen gör. Sarı, turkuaz ve 8+1 taksiyi karşılaştır.</p>
+    <p>Nereden nereye gideceğini yaz; rotayı, mesafeyi, süreyi ve tahmini taksi ücretini hemen gör. Sarı, turkuaz, 8+1 ve lüks taksiyi karşılaştır.</p>
   </div>
 </header>
 
@@ -182,7 +182,7 @@
     <div class="how">
       <div class="box"><b>1 · Açılış</b><span>Taksiye bindiğin anda taksimetrenin başladığı sabit tutar.</span></div>
       <div class="box"><b>2 · Kilometre</b><span>Gidilen her kilometre için tarifedeki km ücreti eklenir. En büyük kalem budur.</span></div>
-      <div class="box"><b>3 · Bekleme</b><span>Trafikte durunca ya da çok yavaş gidince taksimetre süreye göre işler. Hesaplayıcı yolculuğun yaklaşık beşte birini yavaş trafik sayar.</span></div>
+      <div class="box"><b>3 · Zaman tarifesi</b><span>Araç saatte 12,50 km'nin altında giderse (trafikte durma, yavaş akış) taksimetre kilometre yerine saat ücretiyle işler. Hesaplayıcı yolculuğun yaklaşık beşte birini yavaş trafik sayar.</span></div>
       <div class="box"><b>4 · Minimum ücret</b><span>Kısa yolculuklarda toplam, tarifedeki minimum ücretin altına düşmez.</span></div>
     </div>
   </div>
@@ -195,7 +195,7 @@
     <details open><summary>Hesaplanan ücret kesin mi?</summary><p>Hayır, bir tahmindir. Kesin tutar yolculuk sonunda taksimetrede yazan tutardır. Trafik yoğunluğu, yol çalışması ya da şoförün seçtiği güzergâh sonucu değiştirebilir. HeroTaksi uygulamasında çağırmadan önce aynı tahmini görürsün; şoför ödeme ekranına taksimetredeki tutarı girer.</p></details>
     <details><summary>Köprü ve otoyol ücretleri dahil mi?</summary><p>Dahil değil. Köprü, tünel ve otoyol geçiş ücretleri taksimetreye eklenmez; yolculuk sonunda ayrıca ödenir. Rotanda Avrasya Tüneli, Yavuz Sultan Selim Köprüsü ya da Kuzey Marmara Otoyolu varsa bunu hesaba kat.</p></details>
     <details><summary>Gece tarifesi var mı?</summary><p>İstanbul'da taksimetre gece ve gündüz aynı tarifeyle çalışır, gece için ek yüzde uygulanmaz.</p></details>
-    <details><summary>Sarı, turkuaz ve 8+1 taksi arasındaki fark ne?</summary><p>Sarı taksi standart taksidir. Turkuaz taksi daha geniş ve konforlu araçlardır, km ücreti biraz daha yüksektir. 8+1 taksi kalabalık gruplar ve çok bagajlı yolculuklar içindir. Hesaplayıcıda üçünü de seçip karşılaştırabilirsin.</p></details>
+    <details><summary>Sarı, turkuaz, 8+1 ve lüks taksi arasındaki fark ne?</summary><p>İBB tarifesi dört taksi türü tanımlar: sarı taksi (C ve alt segment araçlar), turkuaz taksi (D segment araçlar ve tamamen elektrikli taksiler), 8+1 taksi (UKOME kararıyla dönüşen, kalabalık gruplar için) ve lüks (siyah) taksi. Her birinin açılış, kilometre ve minimum ücreti farklıdır. Hesaplayıcıda hepsini seçip karşılaştırabilirsin.</p></details>
     <details><summary>Havalimanına taksi ne kadar tutar?</summary><p>Mesafe ve trafiğe göre değişir. Yukarıdaki örnek rotalardan "Taksim → İstanbul Havalimanı" ya da "Kadıköy → Sabiha Gökçen"e dokunarak güncel tahmini hemen görebilirsin.</p></details>
     <details><summary>Nasıl ödeme yapabilirim?</summary><p>HeroTaksi'de yolculuk sonunda nakit ya da kartla ödeyebilir, istersen bahşiş ekleyebilirsin. Ödeme yöntemini uygulamada yolculuk bitince seçersin.</p></details>
     <details><summary>Hangi şehirleri kapsıyor?</summary><p>Hesaplayıcı şu an İstanbul taksi tarifesini kullanır. Başka şehirlerdeki yolculuklarda sonuç o şehrin tarifesinden farklı olabilir.</p></details>
@@ -236,11 +236,13 @@ var TARIFF = {
   source: 'İBB TUHİM · Toplu Ulaşım Ücret Tarifeleri',
   classes: {
     standart: { name:'Sarı taksi',    open:71.94, km:47.92, min:230, perMin:9.98 },
-    konfor:   { name:'Turkuaz taksi', open:82.73, km:55.10, min:265, perMin:11.47 },
-    xl:       { name:'8+1 taksi',     open:93.52, km:62.29, min:300, perMin:12.97 }
-  }
+    konfor:   { name:'Turkuaz taksi', open:82.73, km:55.10, min:265, perMin:11.48 },
+    xl:       { name:'8+1 taksi',     open:93.52, km:62.29, min:300, perMin:12.97 },
+    luks:     { name:'Lüks (siyah) taksi', open:122.30, km:81.46, min:400, perMin:16.97 }
+  },
+  url: 'https://tuhim.ibb.gov.tr/media/27490/2027ucretler.pdf'
 };
-var DESC = { standart:'Standart · 4 kişi', konfor:'Geniş araç · 4 kişi', xl:'Kalabalık · 8 kişi' };
+var DESC = { standart:'C ve alt segment', konfor:'D segment ve elektrikli', xl:'8+1 kişilik', luks:'Lüks segment' };
 var API = 'https://app.herotaksi.com.tr';
 var EX = [
   [{name:'Taksim Meydanı', sub:'Beyoğlu, İstanbul', lat:41.0370, lon:28.9850}, {name:'İstanbul Havalimanı', sub:'Arnavutköy, İstanbul', lat:41.2608, lon:28.7418}],
@@ -275,10 +277,10 @@ function renderCompare(){
     return '<div class="box"><h3>'+esc(t.name)+'</h3><p>'+esc(DESC[id]||'')+'</p><table class="price-table">'
       + '<tr><td>Açılış</td><td>'+tl2(t.open)+'</td></tr>'
       + '<tr><td>Kilometre başına</td><td>'+tl2(t.km)+'</td></tr>'
-      + '<tr><td>Bekleme (dakika)</td><td>'+tl2(t.perMin)+'</td></tr>'
+      + '<tr><td>Zaman tarifesi (saat)</td><td>'+tl2(t.perMin*60)+'</td></tr>'
       + '<tr><td>Minimum ücret</td><td>'+tl2(t.min)+'</td></tr></table></div>';
   }).join('');
-  $('tariff-src').textContent = 'Kaynak: ' + TARIFF.source + ' · ' + TARIFF.updated + ' tarihinden geçerli. Tarife belediye kararıyla değişebilir.';
+  $('tariff-src').innerHTML = 'Kaynak: <a href="'+esc(TARIFF.url)+'" target="_blank" rel="noopener" style="color:var(--lime)">'+esc(TARIFF.source)+'</a> · '+esc(TARIFF.updated)+' tarihinden geçerli. Taksimetre, araç hızı 12,50 km/saatin altına düştüğünde zaman tarifesine geçer. Tarife İBB Meclisi kararıyla değişebilir.';
   var ids = Object.keys(TARIFF.classes), kms = [3,5,10,15,20,30,40];
   $('dtable').innerHTML = '<tr><th>Mesafe</th>' + ids.map(function(id){ return '<th>'+esc(TARIFF.classes[id].name)+'</th>'; }).join('') + '</tr>'
     + kms.map(function(k){
@@ -455,7 +457,7 @@ function renderOut(){
 renderClasses(); renderCompare();
 fetch(API + '/api/tariff').then(function(r){ return r.json(); }).then(function(d){
   if (d && d.ok && d.classes) {
-    TARIFF.classes = d.classes; TARIFF.updated = d.updated || TARIFF.updated; TARIFF.source = d.source || TARIFF.source;
+    TARIFF.classes = d.classes; TARIFF.updated = d.updated || TARIFF.updated; TARIFF.source = d.source || TARIFF.source; TARIFF.url = d.url || TARIFF.url;
     renderClasses(); renderCompare(); renderOut();
   }
 }).catch(function(){});

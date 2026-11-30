@@ -453,8 +453,9 @@ var TARIFF = {
   source: 'İBB TUHİM · Toplu Ulaşım Ücret Tarifeleri',
   classes: {
     standart: { name:'Sarı taksi',    open:71.94, km:47.92, min:230, perMin:9.98 },
-    konfor:   { name:'Turkuaz taksi', open:82.73, km:55.10, min:265, perMin:11.47 },
-    xl:       { name:'8+1 taksi',     open:93.52, km:62.29, min:300, perMin:12.97 }
+    konfor:   { name:'Turkuaz taksi', open:82.73, km:55.10, min:265, perMin:11.48 },
+    xl:       { name:'8+1 taksi',     open:93.52, km:62.29, min:300, perMin:12.97 },
+    luks:     { name:'Lüks (siyah) taksi', open:122.30, km:81.46, min:400, perMin:16.97 }
   }
 };
 function tariffOf(id){ return TARIFF.classes[id] || TARIFF.classes.standart; }
