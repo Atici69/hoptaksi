@@ -315,11 +315,15 @@ const WEEK_BONUS_CAP = 0.3; // prim+bonus, komisyonun en çok %30'u
 /* İBB TUHİM · 20.07.2026 tarihinden geçerli taksi tarifesi
    (17.07.2026 tarihli 813 sayılı İBB Meclis kararı) */
 const TARIFF_UPDATED = '20.07.2026';
-const TARIFF_SOURCE = 'İBB TUHİM · Toplu Ulaşım Ücret Tarifeleri';
+const TARIFF_SOURCE = 'İBB TUHİM · Toplu Ulaşım Ücret Tarifeleri (A. Taksi Taşımacılığı)';
+const TARIFF_URL = 'https://tuhim.ibb.gov.tr/media/27490/2027ucretler.pdf';
+// Taksimetre hız 12,50 km/saatin altına düşünce zaman tarifesine geçer (dönüşüm hızı)
+const TARIFF_SWITCH_KMH = 12.5;
 const TARIFFS = {
   standart: { name: 'Sarı taksi', open: 71.94, km: 47.92, min: 230, perMin: 9.98 },
-  konfor: { name: 'Turkuaz taksi', open: 82.73, km: 55.10, min: 265, perMin: 11.47 },
-  xl: { name: '8+1 taksi', open: 93.52, km: 62.29, min: 300, perMin: 12.97 }
+  konfor: { name: 'Turkuaz taksi', open: 82.73, km: 55.10, min: 265, perMin: 11.48 },
+  xl: { name: '8+1 taksi', open: 93.52, km: 62.29, min: 300, perMin: 12.97 },
+  luks: { name: 'Lüks (siyah) taksi', open: 122.30, km: 81.46, min: 400, perMin: 16.97 }
 };
 
 function tariffOf(vehicle) {
@@ -710,7 +714,7 @@ async function api(request, env, url) {
 
   // --- tarife (İBB) ---
   if (path === '/api/tariff' && method === 'GET') {
-    return jsonC({ ok: true, updated: TARIFF_UPDATED, source: TARIFF_SOURCE, classes: TARIFFS }, 200, origin);
+    return jsonC({ ok: true, updated: TARIFF_UPDATED, source: TARIFF_SOURCE, url: TARIFF_URL, switchKmh: TARIFF_SWITCH_KMH, classes: TARIFFS }, 200, origin);
   }
 
   // --- şoför: durum ilerlet ---
