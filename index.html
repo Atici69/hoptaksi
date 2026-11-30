@@ -245,11 +245,11 @@ var I = {
 function ic(n){ return I[n]||I.pin; }
 
 /* ---------- veri ---------- */
-var PICKUP = {lat:41.0369, lon:28.9770, label:'Gümüşsuyu, Beyoğlu'};
+var PICKUP = {lat:41.0369, lon:28.9770, label:'Konum alınıyor…', real:false};
+var PH = {};   /* adres aramasından gelen yerler */
+function getPlace(id){ return PH[id] || PLACES.filter(function(x){return x.id===id;})[0] || null; }
 
 var PLACES = [
-  {id:'ev', name:'Ev', addr:'Moda Cad. 12, Kadıköy', lat:40.9865, lon:29.0260, tag:'Kayıtlı'},
-  {id:'is', name:'İş', addr:'Büyükdere Cad. 185, Levent', lat:41.0810, lon:29.0100, tag:'Kayıtlı'},
   {id:'moda', name:'Moda Sahili', addr:'Moda, Kadıköy', lat:40.9810, lon:29.0250},
   {id:'nisantasi', name:'Nişantaşı', addr:'Teşvikiye, Şişli', lat:41.0486, lon:28.9942},
   {id:'sultanahmet', name:'Sultanahmet Meydanı', addr:'Fatih', lat:41.0058, lon:28.9768},
@@ -259,7 +259,8 @@ var PLACES = [
   {id:'atasehir', name:'Ataşehir Finans Merkezi', addr:'Ataşehir', lat:40.9925, lon:29.1244},
   {id:'uskudar', name:'Üsküdar Meydan', addr:'Üsküdar', lat:41.0255, lon:29.0150},
   {id:'bahcelievler', name:'Bahçelievler', addr:'Bahçelievler, İstanbul', lat:40.9997, lon:28.8583},
-  {id:'ist', name:'İstanbul Havalimanı', addr:'Arnavutköy', lat:41.2753, lon:28.7519}
+  {id:'ist', name:'İstanbul Havalimanı', addr:'Arnavutköy', lat:41.2608, lon:28.7418},
+  {id:'saw', name:'Sabiha Gökçen Havalimanı', addr:'Pendik', lat:40.9050, lon:29.3170}
 ];
 
 var VEHICLES = [
@@ -320,8 +321,11 @@ var S = {
   trips: store.get('trips', []),
   driverMode: store.get('driverMode', false),
   earnings: store.get('earnings', 0),
-  rideId:null, rideCode:null, rideStatus:null, rideExpiresIn:null
+  rideId:null, rideCode:null, rideStatus:null, rideExpiresIn:null,
+  me: store.get('me2', {name:'', phone:''}),
+  searchFor:'dest', routePts:null, drvPos:null, lostFor:null
 };
+function initials(n){ n=String(n||'').trim(); if(!n) return '🙂'; var p=n.split(/\s+/); return ((p[0]||'')[0]+((p[1]||'')[0]||'')).toLocaleUpperCase('tr-TR'); }
 
 /* ---------- sunucu (yolcu ↔ sürücü) ---------- */
 var DTOK = store.get('dtok', '');
@@ -364,6 +368,10 @@ function applyRide(ride){
   if(ride.driver){
     S.driver = {name:ride.driver.name, plate:ride.driver.plate, car:ride.driver.car,
                 rating:ride.driver.rating, trips:'—', code:ride.verify || '----'};
+    if(ride.driver.lat!=null && ride.driver.at && Date.now()-ride.driver.at < 120000){
+      S.drvPos = {lat:ride.driver.lat, lon:ride.driver.lon};
+      stopAnim(); setCar(S.drvPos); liveEta();
+    }
   }
   if(ride.status==='expired'){
     stopRidePoll(); stopCountdown();
@@ -404,7 +412,7 @@ var map=null, carMarker=null, pickupMarker=null, destMarker=null, routeLine=null
 
 function initMap(){
   if(!window.L){ document.getElementById('map').classList.add('nomap'); return; }
-  map = L.map('map',{zoomControl:false,attributionControl:true,zoomAnimation:true}).setView([PICKUP.lat,PICKUP.lon],13);
+  map = L.map('map',{zoomControl:false,attributionControl:true,zoomAnimation:true}).setView([PICKUP.lat,PICKUP.lon],12);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
     maxZoom:19,
     attribution:'&copy; OpenStreetMap katkıcıları'
@@ -479,7 +487,7 @@ function showRoute(){
   if(routeLine){ map.removeLayer(routeLine); routeLine=null; }
   var d=S.dest;
   destMarker = L.marker([d.lat,d.lon],{icon:dotIcon(true)}).addTo(map);
-  var pts = curve(PICKUP,d,44);
+  var pts = S.routePts || curve(PICKUP,d,44);
   routeLine = L.polyline(pts.map(function(p){return [p.lat,p.lon];}),{
     color:'#C8FF3D', weight:5, opacity:.95, lineCap:'round'
   }).addTo(map);
@@ -489,7 +497,7 @@ function clearRoute(){
   if(destMarker && map){ map.removeLayer(destMarker); destMarker=null; }
   if(routeLine && map){ map.removeLayer(routeLine); routeLine=null; }
   if(carMarker && map){ map.removeLayer(carMarker); carMarker=null; }
-  if(map) map.setView([PICKUP.lat,PICKUP.lon],13,{animate:true});
+  if(map) map.setView([PICKUP.lat,PICKUP.lon],14,{animate:true});
 }
 function setCar(pos){
   if(!map) return;
@@ -500,6 +508,19 @@ function setCar(pos){
   } else { carMarker.setLatLng([pos.lat,pos.lon]); }
 }
 function stopAnim(){ if(animId){ clearInterval(animId); animId=null; } }
+/* sürücünün gerçek konumuna göre kalan süre (şehir içi ~25 km/sa) */
+function liveEta(){
+  if(!S.drvPos) return;
+  var target = S.phase==='trip' ? S.dest : PICKUP;
+  if(!target) return;
+  var km = hav(S.drvPos, target) * 1.3;
+  var eta = document.getElementById('etaVal'), prog = document.getElementById('prog');
+  if(eta) eta.textContent = Math.max(1, Math.round(km / 25 * 60)) + ' dk';
+  if(prog){
+    var total = S.phase==='trip' ? Math.max(0.5, S.dist) : 3;
+    prog.style.width = Math.max(4, Math.min(98, 100 - km/total*100)) + '%';
+  }
+}
 
 function animateAlong(pts, ms, onTick, onDone){
   stopAnim();
@@ -525,29 +546,30 @@ function animateAlong(pts, ms, onTick, onDone){
 function placeRow(p){
   return '<button class="row" data-act="pick" data-id="'+p.id+'">'
     + '<span class="ricon">'+ic(p.tag==='Kayıtlı'?'star':'pin')+'</span>'
-    + '<span class="rmain"><b>'+p.name+'</b><small>'+p.addr+'</small></span>'
+    + '<span class="rmain"><b>'+esc(p.name)+'</b><small>'+esc(p.addr)+'</small></span>'
     + '<span class="rchev">›</span></button>';
 }
 
 function viewIdle(){
   var recent = S.trips.slice(0,3);
   var h = '<div class="grab"></div>'
-    + '<div class="hello"><div><div class="muted sm">Konumun</div>'
-    + '<div class="loc"><span class="pulse"></span>'+PICKUP.label+'</div></div>'
-    + '<div class="avatar">EK</div></div>'
+    + '<div class="hello"><button data-act="setpickup" style="all:unset;cursor:pointer;flex:1;min-width:0"><div class="muted sm">Alınış noktası · değiştir</div>'
+    + '<div class="loc" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="pulse"></span>'+esc(PICKUP.label)+'</div></button>'
+    + '<button class="iconbtn" data-act="locate" title="Konumumu bul" style="margin-right:8px">◎</button>'
+    + '<div class="avatar">'+esc(initials(S.me.name))+'</div></div>'
     + '<button class="searchbox" data-act="search">'+ic('search')+'<span>Nereye gitmek istersin?</span></button>'
     + '<div class="row2">'
-    + '<button class="pill" data-act="quick" data-id="ev">'+ic('home')+'Ev</button>'
-    + '<button class="pill" data-act="quick" data-id="is">'+ic('brief')+'İş</button>'
-    + '<button class="pill" data-act="quick" data-id="ist">'+ic('plane')+'Havalimanı</button>'
+    + '<button class="pill" data-act="quick" data-id="ist">'+ic('plane')+'İstanbul Havalimanı</button>'
+    + '<button class="pill" data-act="quick" data-id="saw">'+ic('plane')+'Sabiha Gökçen</button>'
     + '</div>';
 
   if(recent.length){
     h += '<div class="section-title">Son yolculuklar</div><div class="list">';
     recent.forEach(function(t){
-      h += '<button class="row" data-act="again" data-id="'+t.destId+'">'
+      if(t.dest && t.dest.lat!=null){ PH['t-'+t.destId] = t.dest; }
+      h += '<button class="row" data-act="again" data-id="'+esc(t.dest && t.dest.lat!=null ? 't-'+t.destId : t.destId)+'">'
         + '<span class="ricon">'+ic('clock')+'</span>'
-        + '<span class="rmain"><b>'+t.destName+'</b><small>'+t.when+' · '+tl(t.fare)+'</small></span>'
+        + '<span class="rmain"><b>'+esc(t.destName)+'</b><small>'+t.when+' · '+tl(t.fare)+'</small></span>'
         + '<span class="rchev">›</span></button>';
     });
     h += '</div>';
@@ -567,7 +589,7 @@ function viewSearch(){
   return '<div class="grab"></div>'
     + '<div class="searchhead">'
     + '<button class="iconbtn" data-act="back">‹</button>'
-    + '<input id="q" placeholder="Adres veya yer ara" autocomplete="off"/>'
+    + '<input id="q" placeholder="'+(S.searchFor==='pickup'?'Alınış adresini ara':'Gideceğin adresi ara')+'" autocomplete="off"/>'
     + '</div><div id="results">'+resultsHtml('')+'</div>';
 }
 
@@ -579,9 +601,12 @@ function resultsHtml(q){
   var saved = list.filter(function(p){return p.tag==='Kayıtlı';});
   var rest  = list.filter(function(p){return p.tag!=='Kayıtlı';});
   var h='';
+  var ph = Object.keys(PH).filter(function(k){ return k.indexOf('ph-')===0; }).map(function(k){ return PH[k]; });
+  if(S.searchFor==='pickup' && !q){ h += '<div class="list"><button class="row" data-act="locate"><span class="ricon">'+ic('pin')+'</span><span class="rmain"><b>Şu anki konumum</b><small>Telefonun konumunu kullan</small></span><span class="rchev">›</span></button></div>'; }
+  if(q && ph.length){ h += '<div class="section-title">Adresler</div><div class="list">'; ph.forEach(function(p){h+=placeRow(p);}); h+='</div>'; }
   if(saved.length){ h += '<div class="section-title">Kayıtlı yerler</div><div class="list">'; saved.forEach(function(p){h+=placeRow(p);}); h+='</div>'; }
   if(rest.length){ h += '<div class="section-title">'+(q?'Sonuçlar':'Popüler noktalar')+'</div><div class="list">'; rest.forEach(function(p){h+=placeRow(p);}); h+='</div>'; }
-  if(!list.length) h = '<div class="center muted" style="padding:26px 0">Bu aramaya uygun yer bulunamadı.<br><small>Listedeki noktalardan birini seç.</small></div>';
+  if(!list.length && !(q && ph.length)) h += '<div class="center muted" style="padding:26px 0">'+(q.length<3?'Aramak için en az 3 harf yaz.':'Aranıyor…')+'</div>';
   return h;
 }
 
@@ -589,8 +614,8 @@ function viewConfirm(){
   var d=S.dest;
   var h = '<div class="grab"></div>'
     + '<div class="route"><div class="rail"><span class="dot"></span><span class="bar"></span><span class="dot b"></span></div>'
-    + '<div class="txt"><span><b>'+PICKUP.label+'</b><small>Alınış noktası</small></span>'
-    + '<span><b>'+d.name+'</b><small>'+d.addr+'</small></span></div></div>'
+    + '<div class="txt"><span><b>'+esc(PICKUP.label)+'</b><small>Alınış noktası</small></span>'
+    + '<span><b>'+esc(d.name)+'</b><small>'+esc(d.addr)+'</small></span></div></div>'
     + '<div class="meta"><span class="tag">'+ic('road')+S.dist.toFixed(1)+' km</span>'
     + '<span class="tag">'+ic('clock')+'~'+Math.round(S.dur)+' dk</span>'
     + '<span class="tag">'+ic('shield')+'Sigortalı yolculuk</span></div>';
@@ -823,16 +848,25 @@ function shareTrip(){
 function viewTrips(){
   var list = S.trips;
   var h = '<div class="grab"></div><div class="big" style="margin-top:0">Yolculuklarım</div>';
+  if(S.lostFor){
+    var t0 = list.filter(function(t){ return t.rideId===S.lostFor; })[0] || {};
+    h += '<div class="card" style="margin-top:12px;text-align:left"><b>Kayıp eşya bildir</b>'
+      + '<div class="muted sm" style="margin:4px 0 8px">'+esc(t0.destName||'')+' · '+esc(t0.when||'')+'. Bildirimin yöneticiye ve sürücüne iletilir.</div>'
+      + '<textarea id="lostDesc" maxlength="1000" rows="3" placeholder="Ne unuttun? (renk, marka, nerede bıraktığın)" style="width:100%;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:inherit;font:inherit"></textarea>'
+      + '<input id="lostContact" maxlength="120" placeholder="Sana ulaşabileceğimiz telefon ya da e-posta" value="'+esc(S.me.phone||'')+'" style="width:100%;padding:12px;margin:8px 0 10px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:inherit;font:inherit">'
+      + '<div class="btnrow"><button class="btn ghost" data-act="lostcancel">Vazgeç</button><button class="btn" data-act="lostsend">Gönder</button></div></div>';
+  }
   if(!list.length){
     return h + '<div class="center muted" style="padding:34px 0">Henüz yolculuk yok.<br><small>İlk yolculuğunu tamamladığında burada görünecek.</small></div>';
   }
   h += '<div class="card" style="margin-top:12px">';
   list.forEach(function(t){
     h += '<div class="trip"><span class="ricon">'+ic('car')+'</span>'
-      + '<span class="tt"><b>'+t.destName+'</b><small>'+t.when+' · '+t.dist.toFixed(1)+' km · '+t.star+'★</small></span>'
+      + '<span class="tt"><b>'+esc(t.destName)+'</b><small>'+esc(t.when)+' · '+t.dist.toFixed(1)+' km · '+t.star+'★'
+      + (t.rideId ? ' · <a href="#" data-act="lost" data-id="'+esc(t.rideId)+'" style="color:var(--lime)">Eşya unuttum</a>' : '') + '</small></span>'
       + '<span class="tp">'+tl(t.fare)+'</span></div>';
   });
-  h += '</div><div class="sheetnote">Yolculuk geçmişin bu cihazda saklanır.</div>';
+  h += '</div><div class="sheetnote">Yolculuk geçmişin bu cihazda saklanır. Araçta bir şey unuttuysan yolculuğun altındaki “Eşya unuttum”a dokun.</div>';
   return h;
 }
 
@@ -848,25 +882,27 @@ function viewPay(){
     + '<div class="section-title">Kupon</div>'
     + '<div class="card"><div class="payrow" style="margin:0;border:0;background:none;padding:0">'
     + '<span class="pi" style="color:var(--lime)">'+ic('star')+'</span>'
-    + '<span style="flex:1"><b>HERO50</b><small>İlk yolculuğa 50 ₺ indirim</small></span></div></div>'
+    + '<span style="flex:1"><b>HERO50</b><small>İlk yolculuğa %50, en fazla 100 ₺ · uygulama içi kartla ödeme açıldığında</small></span></div></div>'
     + '<div class="sheetnote">Ücret taksimetreye göre yolculuk sonunda sürücüye ödenir. Kart bilgin uygulamada istenmez ve saklanmaz.</div>';
   return h;
 }
 
 function viewAcc(){
   var h = '<div class="grab"></div>'
-    + '<div class="hello" style="margin-top:6px"><div class="avatar" style="width:54px;height:54px;font-size:16px">EK</div>'
-    + '<div style="flex:1"><b style="font-size:16px">Ekin K.</b>'
-    + '<div class="muted sm">★ 4,96 · 12 yolculuk · HeroÜye</div></div></div>'
-    + '<div class="section-title">Hesap</div>'
-    + '<div class="list">'
-    + '<button class="row" data-act="soon"><span class="ricon">'+ic('shield')+'</span><span class="rmain"><b>Güvenlik</b><small>Acil durum kişisi, doğrulama</small></span><span class="rchev">›</span></button>'
-    + '<button class="row" data-act="soon"><span class="ricon">'+ic('user')+'</span><span class="rmain"><b>Kişisel bilgiler</b><small>Ad, e-posta, telefon</small></span><span class="rchev">›</span></button>'
-    + '<button class="row" data-act="soon"><span class="ricon">'+ic('pin')+'</span><span class="rmain"><b>Kayıtlı adresler</b><small>Ev, İş</small></span><span class="rchev">›</span></button>'
-    + '<a class="row" href="kampanyalar.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('star')+'</span><span class="rmain"><b>Kampanyalar</b><small>İndirimler ve HeroCüzdan kredisi</small></span><span class="rchev">›</span></a>'
+    + '<div class="hello" style="margin-top:6px"><div class="avatar" style="width:54px;height:54px;font-size:16px">'+esc(initials(S.me.name))+'</div>'
+    + '<div style="flex:1"><b style="font-size:16px">'+esc(S.me.name || 'Adını yaz')+'</b>'
+    + '<div class="muted sm">'+(S.trips.length ? S.trips.length+' yolculuk' : 'Henüz yolculuk yok')+'</div></div></div>'
+    + '<div class="section-title">Kişisel bilgiler</div>'
+    + '<div class="card" style="text-align:left">'
+    + '<div class="muted sm" style="margin-bottom:6px">Sürücü seni bu adla tanır ve gerekirse bu numaradan arar.</div>'
+    + '<input id="meName" class="inp" maxlength="40" placeholder="Ad soyad" value="'+esc(S.me.name)+'" style="width:100%;padding:12px;margin:4px 0;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:inherit;font:inherit">'
+    + '<input id="mePhone" class="inp" maxlength="20" type="tel" placeholder="Telefon (05xx xxx xx xx)" value="'+esc(S.me.phone)+'" style="width:100%;padding:12px;margin:4px 0 10px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:inherit;font:inherit">'
+    + '<button class="btn" data-act="saveme">Kaydet</button></div>'
+    + '<div class="list" style="margin-top:12px">'
+    + '<a class="row" href="kampanyalar.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('star')+'</span><span class="rmain"><b>Kampanyalar</b><small>İlk yolculuğa %50 indirim</small></span><span class="rchev">›</span></a>'
     + '<a class="row" href="gizlilik.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('shield')+'</span><span class="rmain"><b>Gizlilik politikası</b><small>Verilerin nasıl kullanıldığı · KVKK</small></span><span class="rchev">›</span></a>'
     + '</div>'
-    + '<div class="sheetnote">Çağrıların HeroTaksi sunucusu üzerinden sürücülere iletilir. Ücret yolculuk sonunda taksimetreye göre sürücüye nakit ya da kartla ödenir. <a href="gizlilik.html" style="color:inherit">Gizlilik</a></div>';
+    + '<div class="sheetnote">Çağrıların HeroTaksi sunucusu üzerinden sürücülere iletilir. Ücret yolculuk sonunda taksimetreye göre ödenir.</div>';
   return h;
 }
 
@@ -1078,26 +1114,97 @@ function toast(msg){
 
 /* ---------- akış ---------- */
 function pickPlace(id){
-  var p = PLACES.filter(function(x){return x.id===id;})[0];
+  var p = getPlace(id);
   if(!p) return;
+  if(S.searchFor==='pickup'){
+    setPickup({lat:p.lat, lon:p.lon, label:p.name+(p.addr?', '+p.addr:''), real:true});
+    S.searchFor='dest'; S.phase='idle'; render(); return;
+  }
   S.dest = p;
+  S.routePts = null;
   var km = pathLength(curve(PICKUP,p,44));
   S.dist = km;
   S.dur = Math.max(4, km/0.42); /* ~25 km/sa ortalama */
   S.phase = 'confirm';
   showRoute();
   render();
+  var my = S.dest;
+  fetch('https://router.project-osrm.org/route/v1/driving/'+PICKUP.lon+','+PICKUP.lat+';'+p.lon+','+p.lat+'?overview=full&geometries=geojson')
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      var rt = d.routes && d.routes[0];
+      if(!rt || S.dest!==my || S.phase!=='confirm') return;
+      S.routePts = rt.geometry.coordinates.map(function(c){ return {lat:c[1], lon:c[0]}; });
+      S.dist = rt.distance/1000;
+      S.dur = Math.max(3, rt.duration/60*1.25);
+      showRoute(); render();
+    }).catch(function(){});
+}
+
+/* ---------- konum ---------- */
+function setPickup(p){
+  PICKUP = p;
+  if(map){
+    if(pickupMarker) pickupMarker.setLatLng([p.lat,p.lon]);
+    if(!S.dest) map.setView([p.lat,p.lon],15,{animate:true});
+  }
+}
+function locate(silent){
+  if(!navigator.geolocation){ if(!silent) toast('Bu cihazda konum alınamıyor'); return; }
+  navigator.geolocation.getCurrentPosition(function(pos){
+    var lat=pos.coords.latitude, lon=pos.coords.longitude;
+    setPickup({lat:lat, lon:lon, label:'Konumun', real:true});
+    if(S.phase==='search' && S.searchFor==='pickup'){ S.searchFor='dest'; S.phase='idle'; }
+    render();
+    fetch('https://photon.komoot.io/reverse?lat='+lat+'&lon='+lon)
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        var f=(d.features||[])[0]; if(!f || PICKUP.lat!==lat) return;
+        var a=f.properties||{};
+        PICKUP.label = [a.name || [a.street,a.housenumber].filter(Boolean).join(' '), a.district || a.locality || a.city].filter(Boolean).join(', ') || 'Konumun';
+        if(S.phase==='idle' && S.tab==='home') render();
+      }).catch(function(){});
+  }, function(){
+    if(!PICKUP.real){ PICKUP.label='Alınış noktasını seç'; render(); }
+    if(!silent) toast('Konum izni verilmedi · alınış noktasını aramayla seçebilirsin');
+  }, {enableHighAccuracy:true, timeout:12000, maximumAge:30000});
+}
+var phTimer=null, phSeq=0;
+function searchAddr(q){
+  clearTimeout(phTimer);
+  Object.keys(PH).forEach(function(k){ if(k.indexOf('ph-')===0) delete PH[k]; });
+  if(q.length<3) return;
+  phTimer = setTimeout(function(){
+    var my=++phSeq;
+    fetch('https://photon.komoot.io/api/?limit=7&lat='+PICKUP.lat.toFixed(4)+'&lon='+PICKUP.lon.toFixed(4)+'&bbox=25.6,35.8,44.9,42.2&q='+encodeURIComponent(q))
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if(my!==phSeq) return;
+        (d.features||[]).forEach(function(f,i){
+          var a=f.properties||{};
+          var name=a.name || [a.street,a.housenumber].filter(Boolean).join(' ') || a.city;
+          if(!name) return;
+          var sub=[a.name && a.street ? a.street : '', a.district || a.locality, a.city || a.county].filter(function(x,j,arr){ return x && arr.indexOf(x)===j && x!==name; }).join(', ');
+          PH['ph-'+i] = {id:'ph-'+i, name:name, addr:sub, lat:f.geometry.coordinates[1], lon:f.geometry.coordinates[0]};
+        });
+        var box=document.getElementById('results'), qi=document.getElementById('q');
+        if(box && qi) box.innerHTML = resultsHtml(qi.value);
+      }).catch(function(){});
+  }, 300);
 }
 
 function orderRide(){
   unlockAudio();
+  if(!S.me.name || !S.me.phone){ toast('Önce adını ve telefonunu yaz'); S.tab='acc'; render(); return; }
+  if(!PICKUP.real){ toast('Önce alınış noktasını seç'); S.searchFor='pickup'; S.phase='search'; render(); return; }
   var fare = fareFor(S.dist,S.dur,S.vehicle);
   S.fare = fare;
   S.phase = 'matching';
   render();
   api('/ride',{method:'POST', body:{
     pickup: PICKUP.label, dest_label: S.dest.name, vehicle: S.vehicle,
-    fare: fare, dist: S.dist, dur: S.dur, client: 'Ekin K.'
+    fare: fare, dist: S.dist, dur: S.dur, client: S.me.name, client_phone: S.me.phone,
+    pickup_lat: PICKUP.lat, pickup_lon: PICKUP.lon, dest_lat: S.dest.lat, dest_lon: S.dest.lon
   }}).then(function(r){
     if(!r || !r.ok){ toast('Çağrı oluşturulamadı'); S.phase='confirm'; render(); return; }
     S.rideId = r.id; S.rideCode = r.code; S.rideStatus = 'searching';
@@ -1111,6 +1218,7 @@ function orderRide(){
 
 function startApproachAnim(){
   if(!map) return;
+  if(S.drvPos){ setCar(S.drvPos); liveEta(); return; }
   var ang = Math.random()*Math.PI*2;
   var start = {
     lat: PICKUP.lat + Math.cos(ang)*0.009,
@@ -1127,6 +1235,7 @@ function startApproachAnim(){
 }
 
 function startTripAnim(){
+  if(S.drvPos){ setCar(S.drvPos); liveEta(); return; }
   var pts = curve(PICKUP, S.dest, 48);
   animateAlong(pts, 20000, function(p){
     var prog = document.getElementById('prog');
@@ -1158,7 +1267,8 @@ function finishTrip(){
   }
   var now = new Date();
   S.trips.unshift({
-    destId: S.dest.id, destName: S.dest.name,
+    destId: S.dest.id, destName: S.dest.name, rideId: S.rideId,
+    dest: {id:S.dest.id, name:S.dest.name, addr:S.dest.addr, lat:S.dest.lat, lon:S.dest.lon},
     when: now.toLocaleDateString('tr-TR',{day:'2-digit',month:'short'}) + ' ' +
           now.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),
     fare: total, dist: S.dist, star: S.star || 5
@@ -1174,7 +1284,7 @@ function reset(){
   stopRidePoll();
   stopCountdown();
   S.phase='idle'; S.dest=null; S.driver=null; S.tip=0; S.star=0;
-  S.rideId=null; S.rideCode=null; S.rideStatus=null; S.rideExpiresIn=null;
+  S.rideId=null; S.rideCode=null; S.rideStatus=null; S.rideExpiresIn=null; S.drvPos=null; S.routePts=null;
   clearRoute();
   S.tab='home';
   render();
@@ -1189,12 +1299,30 @@ document.addEventListener('click', function(e){
   var v = el.getAttribute('data-v');
 
   if(act==='tab'){ S.tab = el.getAttribute('data-tab'); if(S.tab!=='home') S.phase='idle'; render(); }
-  else if(act==='search'){ S.phase='search'; render(); }
-  else if(act==='back'){ S.phase='idle'; clearRoute(); render(); }
+  else if(act==='search'){ S.searchFor='dest'; S.phase='search'; render(); }
+  else if(act==='setpickup'){ S.searchFor='pickup'; S.phase='search'; render(); }
+  else if(act==='locate'){ locate(false); }
+  else if(act==='saveme'){
+    var nm=(document.getElementById('meName')||{}).value||'', ph=(document.getElementById('mePhone')||{}).value||'';
+    nm=nm.trim(); ph=ph.replace(/[^0-9+]/g,'');
+    if(nm.length<2){ toast('Adını yaz'); return; }
+    if(ph.length<10){ toast('Geçerli bir telefon numarası yaz'); return; }
+    S.me={name:nm, phone:ph}; store.set('me2', S.me); toast('Bilgilerin kaydedildi'); S.tab='home'; render();
+  }
+  else if(act==='lost'){ e.preventDefault(); S.lostFor=id; render(); }
+  else if(act==='lostcancel'){ S.lostFor=null; render(); }
+  else if(act==='lostsend'){
+    var ds=(document.getElementById('lostDesc')||{}).value||'', ct=(document.getElementById('lostContact')||{}).value||'';
+    api('/lost',{method:'POST', body:{ride_id:S.lostFor, description:ds, contact:ct}}).then(function(r){
+      if(r && r.ok){ toast('Bildirimin alındı · sana ulaşacağız'); S.lostFor=null; render(); }
+      else toast((r && r.error) || 'Gönderilemedi');
+    }).catch(function(){ toast('Sunucuya ulaşılamadı'); });
+  }
+  else if(act==='back'){ S.searchFor='dest'; S.phase='idle'; clearRoute(); render(); }
   else if(act==='pick' || act==='quick'){ pickPlace(id); }
   else if(act==='again'){ pickPlace(id); }
   else if(act==='veh'){ S.vehicle=id; render(); }
-  else if(act==='pay'){ S.pay = S.pay==='kart'?'nakit':S.pay==='nakit'?'cuzdan':'kart'; render(); }
+  else if(act==='pay'){ S.pay = S.pay==='kart'?'nakit':'kart'; render(); }
   else if(act==='order'){ orderRide(); }
   else if(act==='retry'){ orderRide(); }
   else if(act==='cancel'){
@@ -1235,6 +1363,7 @@ document.addEventListener('click', function(e){
 document.addEventListener('input', function(e){
   if(e.target && e.target.id==='q'){
     var box = document.getElementById('results');
+    searchAddr(e.target.value.trim());
     if(box) box.innerHTML = resultsHtml(e.target.value);
   }
 });
@@ -1247,6 +1376,7 @@ if(/[?&]sofor(=1)?(&|$)/.test(location.search) || location.hash === '#sofor'){
 initMap();
 renderTabs();
 render();
+locate(true);
 loadSettings().then(render);
 
 /* logo ekranı yerine ilk kare: haritayı rahatlat */
