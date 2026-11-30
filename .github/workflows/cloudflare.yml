@@ -73,7 +73,7 @@ jobs:
           if [ -z "$CUR" ]; then
             for SUB in herotaksi herotaksi-app herotaksi-$(date +%s | tail -c 5); do
               R=$(curl -sS -X PUT "$U" -H "$H" -H 'content-type: application/json' --data "{\"subdomain\":\"$SUB\"}")
-              echo "$R" | grep -q '"success":true' && { CUR=$SUB; break; }
+              echo "$R" | grep -qE '"success": ?true' && { CUR=$SUB; break; }
               echo "$SUB alınamadı: $(echo "$R" | head -c 200)"
             done
           fi
