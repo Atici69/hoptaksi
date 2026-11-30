@@ -37,6 +37,6 @@ fi
 
 "$BT/apksigner" sign --ks "$KS" --ks-key-alias "$KEY_ALIAS" \
   --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
-  --out "$APP_DIR/hoptaksi.apk" aligned.apk
+  --out "$APP_DIR/herotaksi.apk" aligned.apk
 
-echo "HAZIR: $APP_DIR/hoptaksi.apk"
+echo "HAZIR: $APP_DIR/herotaksi.apk"

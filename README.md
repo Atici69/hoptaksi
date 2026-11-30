@@ -5,7 +5,7 @@ Türkçe taksi uygulaması: yolcu tarafı, şoför tarafı ve ikisini birbirine 
 ## Yayın
 
 - **Uygulama:** https://app.herotaksi.com.tr
-- **Android APK:** https://app.herotaksi.com.tr/hoptaksi.apk
+- **Android APK:** https://app.herotaksi.com.tr/herotaksi.apk
 
 ## Depo yapısı
 
