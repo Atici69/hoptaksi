@@ -31,8 +31,9 @@ b{font-weight:800}
 /* ---- üst bar ---- */
 header{display:flex;align-items:center;gap:10px;padding:12px 14px 10px;border-bottom:1px solid var(--line);background:var(--bg)}
 .brand{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
-.logo{background:var(--lime);color:#0B0F14;font-weight:900;font-size:15px;letter-spacing:-.5px;
-  padding:5px 9px;border-radius:9px}
+.logo{width:34px;height:34px;display:block;flex:none}
+.brand .word{font-weight:900;font-size:17px;letter-spacing:-.5px;color:#F5F7F2}
+.brand .word b{color:#FFD21F}
 .sub{font-size:11px;font-weight:800;letter-spacing:2px;color:var(--muted)}
 .online{display:flex;align-items:center;gap:8px;background:var(--surf);border:1px solid var(--line);
   border-radius:99px;padding:6px 8px 6px 12px}
@@ -191,7 +192,7 @@ nav svg{width:21px;height:21px;fill:currentColor}
 <body>
 <div id="app">
   <header>
-    <div class="brand"><span class="logo">hero</span><span class="sub">SÜRÜCÜ</span></div>
+    <div class="brand"><img class="logo" src="brand/hero-mark.svg" alt="HeroTaksi" width="34" height="34"><span class="word">hero<b>taksi</b></span><span class="sub">SÜRÜCÜ</span></div>
     <button class="online" id="onlineBox" data-act="online">
       <span class="dot"></span><span class="lab" id="onlineLab">ÇEVRİMİÇİ</span>
       <span class="switch"><i></i></span>

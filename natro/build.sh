@@ -18,6 +18,7 @@ cp -r "$ROOT/brand" "$OUT/app/public/brand"
 
 # --- tanıtım sitesi + yönetim paneli ---
 cp -r "$ROOT/marketing/public/." "$OUT/site/"
+cp -r "$ROOT/brand" "$OUT/site/brand"
 cat > "$OUT/site/.htaccess" <<'HT'
 RewriteEngine On
 RewriteCond %{HTTPS} off

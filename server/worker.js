@@ -506,6 +506,7 @@ async function sendMail(env, to, subject, text, html) {
   if (!r.ok) console.log('E-posta gönderilemedi: ' + r.status + ' ' + (await r.text()).slice(0, 200));
   return r.ok;
 }
+const MAIL_LOGO = '<p style="margin:0 0 18px"><img src="https://app.herotaksi.com.tr/brand/herotaksi-logo.png" width="240" height="71" alt="HeroTaksi" style="display:block;border-radius:12px"></p>';
 function appUrl(env) { return String(env.APP_URL || 'https://app.herotaksi.com.tr').replace(/\/+$/, ''); }
 const RESET_MIN = 30;
 const KIND_LABEL = { p: 'HeroTaksi', d: 'HeroTaksi Sürücü', a: 'HeroTaksi Yönetim Paneli' };
@@ -515,7 +516,7 @@ function resetMail(kind, name, link) {
     RESET_MIN + ' dakika içinde şu bağlantıyı aç:\n\n' + link + '\n\nBu isteği sen yapmadıysan bu e-postayı yok say; şifren değişmez.\n\nHeroTaksi';
   const e = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const html = '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14">' +
-    '<p style="font-size:22px;font-weight:800;margin:0 0 16px">hero<span style="color:#9bd400">taksi</span></p>' +
+    '' + MAIL_LOGO + '' +
     '<p>' + e(hi) + '</p><p>' + e(KIND_LABEL[kind]) + ' hesabın için şifre yenileme isteği aldık. Bağlantı ' + RESET_MIN + ' dakika geçerli ve tek kullanımlık.</p>' +
     '<p style="margin:24px 0"><a href="' + e(link) + '" style="background:#b6f400;color:#0b0f14;padding:13px 22px;border-radius:12px;text-decoration:none;font-weight:800">Yeni şifre belirle</a></p>' +
     '<p style="color:#667;font-size:13px">Bu isteği sen yapmadıysan bu e-postayı yok say; şifren değişmez.</p></div>';
@@ -1323,7 +1324,7 @@ async function api(request, env, url) {
     try {
       await sendMail(env, app.email, 'Sürücü başvurun alındı · HeroTaksi',
         'Merhaba ' + first + ',\n\nHeroTaksi sürücü başvurunu aldık. Belgelerini inceleyip en kısa sürede sana e-postayla ya da telefonla dönüş yapacağız.\n\nHeroTaksi',
-        '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14"><p style="font-size:22px;font-weight:800;margin:0 0 16px">hero<span style="color:#9bd400">taksi</span></p>' +
+        '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14">' + MAIL_LOGO + '' +
         '<p>Merhaba ' + first.replace(/[&<>"]/g, '') + ',</p><p>HeroTaksi sürücü başvurunu aldık. Belgelerini inceleyip en kısa sürede sana e-postayla ya da telefonla dönüş yapacağız.</p></div>');
     } catch (e) { /* e-posta gitmese de başvuru alınmış sayılır */ }
     return jsonC({ ok: true }, 200, origin);
@@ -1578,7 +1579,7 @@ async function api(request, env, url) {
       try {
         await sendMail(env, a.email, 'Sürücü başvurun onaylandı · HeroTaksi',
           'Merhaba ' + first + ',\n\nHeroTaksi sürücü başvurun onaylandı. ' + how + ' ' + a.email + ' adresinle sürücü uygulamasına giriş yapabilirsin.\n\nSürücü uygulaması: ' + appUrl(env) + '/herotaksi-surucu.apk\n\nHeroTaksi',
-          '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14"><p style="font-size:22px;font-weight:800;margin:0 0 16px">hero<span style="color:#9bd400">taksi</span></p>' +
+          '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14">' + MAIL_LOGO + '' +
           '<p>Merhaba ' + first.replace(/[&<>"]/g, '') + ',</p><p>HeroTaksi sürücü başvurun onaylandı. ' + how + ' <b>' + a.email.replace(/[&<>"]/g, '') + '</b> adresinle sürücü uygulamasına giriş yapabilirsin.</p>' +
           '<p style="margin:24px 0"><a href="' + appUrl(env) + '/herotaksi-surucu.apk" style="background:#b6f400;color:#0b0f14;padding:13px 22px;border-radius:12px;text-decoration:none;font-weight:800">Sürücü uygulamasını indir</a></p></div>');
       } catch (e) { /* yoksay */ }
