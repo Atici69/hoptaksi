@@ -1152,7 +1152,26 @@ function loadAuth(){
   if(!S.ptok) return;
   api('/p/me').then(function(r){
     if(r && r.__status===401){ setUser('', null); if(S.tab==='acc') render(); return; }
-    if(r && r.ok){ setUser(S.ptok, r.passenger); if(S.tab==='acc') render(); }
+    if(r && r.ok){ setUser(S.ptok, r.passenger); if(S.tab==='acc') render(); restoreRide(); }
+  }).catch(function(){});
+}
+/* Uygulama kapanıp açıldıysa süren yolculuğu sunucudan geri yükle */
+function restoreRide(){
+  if(S.rideId || !S.ptok) return;
+  api('/p/ride').then(function(r){
+    var rd = r && r.ok && r.ride;
+    if(!rd || S.rideId) return;
+    S.rideId = rd.id; S.rideCode = rd.code;
+    if(rd.pickup_lat!=null) setPickup({lat:rd.pickup_lat, lon:rd.pickup_lon, label:rd.pickup || 'Alınış noktası', real:true});
+    S.dest = {id:'r-dest', name:rd.dest_label || 'Varış', addr:'', lat:rd.dest_lat, lon:rd.dest_lon};
+    S.vehicle = rd.vehicle || S.vehicle; S.dist = rd.dist || 0; S.dur = rd.dur || 0; S.fare = rd.fare || 0;
+    S.stopIdx = rd.stop_idx || 0;
+    S.tab = 'home'; S.phase = 'restoring';
+    if(rd.status==='done' && rd.payment) S.pay = rd.payment;
+    if(!(rd.stops && rd.stops.length) && S.dest.lat!=null) updateRoute();
+    applyRide(rd);
+    if(rd.status!=='done') startRidePoll();
+    toast('Süren yolculuğun açıldı');
   }).catch(function(){});
 }
 
@@ -1323,7 +1342,7 @@ function renderTabs(){
 }
 
 function render(){
-  var riding = ['matching','pickup','arrived','trip','done','nodriver'].indexOf(S.phase)>-1;
+  var riding = ['matching','pickup','arrived','trip','done','nodriver'].indexOf(S.phase)>-1 && S.tab==='home';
   document.body.classList.toggle('riding', riding);
   var el = document.getElementById('sheet');
   var html = '';
@@ -1480,6 +1499,7 @@ function locate(silent, lowAcc){
   if(!silent && !lowAcc) toast('Konumun alınıyor…');
   navigator.geolocation.getCurrentPosition(function(pos){
     var lat=pos.coords.latitude, lon=pos.coords.longitude;
+    if(S.rideId) return;  /* yolculuk sürerken alınış noktası değişmez */
     setPickup({lat:lat, lon:lon, label:'Konumun', real:true});
     if(S.phase==='search' && S.searchFor==='pickup'){ S.searchFor='dest'; S.phase='idle'; }
     if(S.phase==='pickmap'){ endMapPick(); }
@@ -1722,7 +1742,7 @@ document.addEventListener('click', function(e){
   var v = el.getAttribute('data-v');
 
   if(act==='tab'){ S.tab = el.getAttribute('data-tab'); if(S.phase==='pickmap') endMapPick();
-    if(S.midStop){ S.phase = S.midStop.ret; S.midStop = null; S.midPick = null; S.searchFor = 'dest'; } if(S.tab!=='home') S.phase='idle'; render(); }
+    if(S.midStop){ S.phase = S.midStop.ret; S.midStop = null; S.midPick = null; S.searchFor = 'dest'; } if(S.tab!=='home' && !S.rideId) S.phase='idle'; render(); }
   else if(act==='search'){ S.searchFor='dest'; S.phase='search'; render(); }
   else if(act==='setpickup'){ S.searchFor='pickup'; S.phase='search'; render(); }
   else if(act==='locate'){ locate(false); }

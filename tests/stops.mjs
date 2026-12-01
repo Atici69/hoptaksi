@@ -38,10 +38,12 @@ check('varıştan önce son durak eklenir', add2.ok && add2.stops[2].label === '
 check('yolculuk başlamadan inme isteği olmaz', !(await post('/api/ride/end-request', { id: m.id }, PX)).ok);
 for (const s of ['arriving', 'arrived', 'riding']) await post('/api/ride/status', { id: m.id, status: s }, H);
 const cur = (await get('/api/ride?id=' + m.id)).ride;
+check('uygulama açılınca süren yolculuk geri gelir', (await get('/api/p/ride', PX)).ride?.id === m.id);
 check('normal bitişte çok düşük tutar reddedilir', !(await post('/api/ride/status', { id: m.id, status: 'done', fare: cur.meterFloor }, H)).ok);
 check('inme isteği', (await post('/api/ride/end-request', { id: m.id }, PX)).ok && (await get('/api/ride?id=' + m.id)).ride.end_req === 1);
 const fin = await post('/api/ride/status', { id: m.id, status: 'done', fare: cur.meterFloor }, H);
 check('yolcu inince minimum tutarla erken bitirilir', fin.ok, JSON.stringify(fin));
+check('ödemesi bekleyen yolculuk da geri gelir', (await get('/api/p/ride', PX)).ride?.status === 'done');
 const q = await postRide({ ...ride(36), client_phone: '05557778007' });
 await post('/api/ride/accept', { id: q.id }, H);
 for (const s of ['arriving', 'arrived', 'riding']) await post('/api/ride/status', { id: q.id, status: s }, H);

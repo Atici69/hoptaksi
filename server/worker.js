@@ -995,6 +995,20 @@ async function api(request, env, url) {
 
     if (path === '/api/p/me' && method === 'GET') return json({ ok: true, passenger: publicPassenger(u) });
 
+    // Uygulama kapanıp açılınca süren (ya da ödemesi bekleyen) yolculuğu geri ver
+    if (path === '/api/p/ride' && method === 'GET') {
+      const row = await env.DB.prepare(
+        `SELECT * FROM rides WHERE passenger_id = ? AND (status IN ('searching', 'accepted', 'arriving', 'arrived', 'riding')
+           OR (status = 'done' AND paid = 0 AND updated > ?)) ORDER BY created DESC LIMIT 1`
+      ).bind(u.id, Date.now() - 2 * 3600000).first();
+      if (!row) return json({ ok: true, ride: null });
+      if (row.driver_id) {
+        const ph = await env.DB.prepare("SELECT photo_at FROM drivers WHERE id = ? AND photo IS NOT NULL AND photo != ''").bind(row.driver_id).first();
+        row._photo_at = ph ? (ph.photo_at || 1) : 0;
+      }
+      return json({ ok: true, ride: publicRide(row, false) });
+    }
+
     if (path === '/api/p/profile' && method === 'POST') {
       const name = body.name != null ? str(body.name, 40) : u.name;
       const phone = body.phone != null ? normPhone(body.phone) : u.phone;
