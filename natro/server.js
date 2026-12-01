@@ -103,7 +103,7 @@ export function makeHandler(env) {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         const chunks = [];
         let size = 0;
-        for await (const c of req) { size += c.length; if (size > 1e6) throw new Error('İstek çok büyük'); chunks.push(c); }
+        for await (const c of req) { size += c.length; if (size > 2.5e6) throw new Error('İstek çok büyük'); chunks.push(c); }
         body = Buffer.concat(chunks);
       }
       const request = new Request(url, { method: req.method, headers, body });
@@ -124,7 +124,7 @@ export function makeHandler(env) {
 
 export function start(port) {
   const E = process.env;
-  const env = { DB: d1(openDb(DB_PATH)), ASSETS: assets, ADMIN_PASSWORD: E.ADMIN_PASSWORD, RIDE_IP_LIMIT: E.RIDE_IP_LIMIT, REG_IP_LIMIT: E.REG_IP_LIMIT,
+  const env = { DB: d1(openDb(DB_PATH)), ASSETS: assets, ADMIN_PASSWORD: E.ADMIN_PASSWORD, RIDE_IP_LIMIT: E.RIDE_IP_LIMIT, REG_IP_LIMIT: E.REG_IP_LIMIT, APPLY_IP_LIMIT: E.APPLY_IP_LIMIT,
     ADMIN_EMAIL: E.ADMIN_EMAIL, APP_URL: E.APP_URL, RESEND_API_KEY: E.RESEND_API_KEY, MAIL_FROM: E.MAIL_FROM,
     NETGSM_USER: E.NETGSM_USER, NETGSM_PASS: E.NETGSM_PASS, NETGSM_HEADER: E.NETGSM_HEADER };
   // Test/deneme: e-postaları ve SMS'leri göndermek yerine dosyaya yaz (MAIL_OUTBOX=/yol/outbox.jsonl)

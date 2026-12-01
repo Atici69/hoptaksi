@@ -361,7 +361,7 @@ function loadMe(){
   return api('/driver/me').then(function(r){
     if(r && r.__status === 401){ needLogin(); return; }
     if(!r || !r.ok) return;
-    ME.name = r.driver.name; ME.email = r.driver.email; ME.nav = r.driver.nav || 'google'; ME.payout = r.driver.payout_method;
+    ME.name = r.driver.name; ME.email = r.driver.email; ME.photo = r.driver.photo || ''; ME.nav = r.driver.nav || 'google'; ME.payout = r.driver.payout_method;
     ME.hasVehicle = !!r.vehicle;
     ME.plate = r.vehicle ? r.vehicle.plate : ''; ME.car = r.vehicle ? r.vehicle.car : '';
     ME.rating = r.summary.rating || 0; ME.freeLeft = r.summary.freeLeft || 0; ME.rate = r.summary.rate || 10;
@@ -907,6 +907,11 @@ function viewAcc(){
   var st = S.stats;
   var PAYN = { iban:'Banka havalesi (IBAN)', papara:'Papara', nakit:'Elden nakit' };
   return '<div class="h1">Hesap</div>'
+    + '<div class="card" style="display:flex;gap:14px;align-items:center">'
+    + '<div style="width:64px;height:64px;border-radius:50%;overflow:hidden;background:#1a2530;display:grid;place-items:center;font-size:26px;flex:none">'
+    + (ME.photo ? '<img src="' + esc(ME.photo) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : '🙂') + '</div>'
+    + '<div style="flex:1;min-width:0"><b>' + esc(ME.name || '—') + '</b>'
+    + '<div class="muted sm" style="margin-top:4px">' + (ME.photo ? 'Yolcular seni bu fotoğraf, adın ve plakanla görür.' : '<span style="color:var(--danger)">Fotoğrafın yok.</span> Yolcular seni fotoğrafınla tanır; yöneticine net bir yüz fotoğrafı gönder.') + '</div></div></div>'
     + '<div class="card"><div class="krow"><span>Sürücü</span><span class="v">' + esc(ME.name || '—') + '</span></div>'
     + '<div class="krow"><span>E-posta</span><span class="v">' + esc(ME.email || '—') + '</span></div>'
     + '<div class="krow"><span>Plaka</span><span class="v">' + esc(ME.plate || '—') + '</span></div>'

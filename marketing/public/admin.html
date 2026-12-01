@@ -73,6 +73,7 @@
     <nav>
       <a class="active" href="#genel" data-sec="genel">📊 Genel bakış</a>
       <a href="#soforler" data-sec="soforler">🚗 Sürücüler</a>
+      <a href="#basvurular" data-sec="basvurular">📝 Başvurular <span id="appBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px"></span></a>
       <a href="#yolculuklar" data-sec="yolculuklar">🚕 Yolculuklar</a>
       <a href="#ayarlar" data-sec="ayarlar">⚙️ Ayarlar</a>
     </nav>
@@ -151,6 +152,16 @@
         </div>
 
         <div class="dpane" data-p="genel">
+          <div class="panel" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+            <div id="dPhoto" style="width:88px;height:88px;border-radius:50%;background:var(--bg);border:1px solid var(--line);overflow:hidden;display:grid;place-items:center;font-size:28px;flex:none">🙂</div>
+            <div style="flex:1;min-width:220px">
+              <b>Sürücü fotoğrafı</b>
+              <div style="color:var(--muted);font-size:13px;margin:4px 0 10px">Yolcular eşleştiği sürücüyü bu fotoğraf, ad soyad ve plakayla görür. Yüz net, önden, güneş gözlüksüz olmalı.</div>
+              <label class="btn ghost" style="padding:8px 14px;font-size:13px;position:relative;overflow:hidden">Fotoğraf yükle<input type="file" id="dPhotoIn" accept="image/*" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
+              <button class="linkbtn" type="button" id="dPhotoDel" style="margin-left:12px;color:var(--danger)">Kaldır</button>
+              <span class="fmsg" id="dPhotoMsg" style="margin-left:10px"></span>
+            </div>
+          </div>
           <form class="panel fgrid" id="fGenel" autocomplete="off">
             <label>Ad soyad<input name="name" maxlength="60"></label>
             <label>E-posta (giriş için)<input name="email" type="email" maxlength="120"></label>
@@ -211,8 +222,8 @@
             <div id="docList"></div>
             <form class="fgrid" id="fDoc" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
               <label>Belge türü<select name="kind">
-                <option value="ehliyet">Ehliyet</option><option value="ruhsat">Araç ruhsatı</option><option value="sigorta">Trafik sigortası</option>
-                <option value="muayene">Muayene</option><option value="src">SRC belgesi</option><option value="adli_sicil">Adli sicil kaydı</option>
+                <option value="ehliyet">Ehliyet</option><option value="sofor_karti">Taksi şoför kartı</option><option value="ruhsat">Araç ruhsatı</option><option value="sigorta">Trafik sigortası</option>
+                <option value="muayene">Muayene</option><option value="src">SRC belgesi</option><option value="psikoteknik">Psikoteknik raporu</option><option value="adli_sicil">Adli sicil kaydı</option>
                 <option value="fotograf">Sürücü fotoğrafı</option><option value="diger">Diğer</option></select></label>
               <label>Araç<select name="vehicle_id"><option value="">Sürücüye ait (araçtan bağımsız)</option></select></label>
               <label>Geçerlilik bitişi (varsa)<input name="expires" type="date"></label>
@@ -235,6 +246,53 @@
             <div class="full" id="payoutSummary" style="border-top:1px solid var(--line);padding-top:14px;font-size:14px"></div>
           </form>
         </div>
+      </div>
+    </section>
+
+    <section id="sec-basvurular" class="hidden">
+      <div id="appList">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+            <h3 style="margin:0">Sürücü başvuruları</h3>
+            <a class="btn ghost" href="/surucu-ol" target="_blank" rel="noopener" style="padding:9px 16px;font-size:13px">Başvuru formunu aç ↗</a>
+          </div>
+          <div class="dtabs" id="appFilter">
+            <button data-f="acik" class="on" type="button">Bekleyen</button>
+            <button data-f="onaylandi" type="button">Onaylanan</button>
+            <button data-f="reddedildi" type="button">Reddedilen</button>
+            <button data-f="hepsi" type="button">Tümü</button>
+          </div>
+          <table class="table" id="tblApp">
+            <thead><tr><th>Aday</th><th>Telefon</th><th>Şehir</th><th>Araç</th><th>Belge</th><th>Tarih</th><th>Durum</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="appDetail" class="hidden">
+        <button class="linkbtn" id="appBack" type="button" style="margin-bottom:12px">← Başvurulara dön</button>
+        <div class="panel" style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
+          <div id="aPhoto" style="width:96px;height:96px;border-radius:50%;background:var(--bg);border:1px solid var(--line);overflow:hidden;display:grid;place-items:center;font-size:30px;flex:none">🙂</div>
+          <div style="flex:1;min-width:220px"><h3 style="margin:0 0 4px" id="aName">—</h3><div style="color:var(--muted);font-size:13px;line-height:1.7" id="aSub"></div></div>
+          <span class="pill" id="aStatus"></span>
+        </div>
+        <div class="grid2">
+          <div class="panel"><h3>Bilgiler</h3><div id="aInfo"></div></div>
+          <div class="panel"><h3>Belgeler</h3><div id="aDocs"></div></div>
+        </div>
+        <div class="panel" id="aActions">
+          <h3>Karar</h3>
+          <form class="fgrid" id="fApprove" autocomplete="off">
+            <label>İlk şifre (boş bırakırsan sürücü "Şifremi unuttum" ile kendisi belirler)<input name="password" minlength="8" maxlength="100" autocomplete="new-password"></label>
+            <div class="factions"><button class="btn primary" type="submit">Onayla · sürücü hesabını aç</button><span class="fmsg"></span></div>
+          </form>
+          <form class="fgrid" id="fAppNote" style="margin-top:16px;border-top:1px solid var(--line);padding-top:16px" autocomplete="off">
+            <label>Durum<select name="status"><option value="yeni">Yeni</option><option value="inceleniyor">İnceleniyor</option><option value="reddedildi">Reddedildi</option></select></label>
+            <label>Not (yalnızca yöneticiler görür)<input name="note" maxlength="1000"></label>
+            <div class="factions"><button class="btn ghost" type="submit">Kaydet</button><span class="fmsg"></span></div>
+          </form>
+          <p style="color:var(--muted);font-size:13px;margin:14px 0 0">Onaylayınca başvurudaki ad, telefon, e-posta, fotoğraf, araç ve belgelerle sürücü hesabı açılır ve adaya e-posta gider.</p>
+        </div>
+        <div class="panel hidden" id="aApproved"></div>
       </div>
     </section>
 
@@ -342,6 +400,8 @@ function render(d){
   $('k-rev-d').textContent = 'bugün ' + money(d.rides.todayRevenue);
   $('k-rev-d').className = 'delta up';
 
+  var openApps = (d.applications && d.applications.open) || 0;
+  $('appBadge').textContent = openApps; $('appBadge').classList.toggle('hidden', !openApps);
   $('k-active').textContent = num(d.rides.active);
   $('k-todayrev').textContent = money(d.rides.todayRevenue);
   $('k-todayrides').textContent = 'bugün ' + num(d.rides.today) + ' çağrı';
@@ -396,7 +456,7 @@ function renderRides(){
 /* ===================== Sürücüler ===================== */
 var DRV = { list: [], cur: null, data: null };
 var CLS = { standart:'Sarı taksi', konfor:'Turkuaz taksi', xl:'8+1 taksi', luks:'Lüks (siyah) taksi' };
-var DOCK = { ehliyet:'Ehliyet', ruhsat:'Araç ruhsatı', sigorta:'Trafik sigortası', muayene:'Muayene', src:'SRC belgesi', adli_sicil:'Adli sicil kaydı', fotograf:'Sürücü fotoğrafı', diger:'Diğer' };
+var DOCK = { ehliyet:'Ehliyet', sofor_karti:'Taksi şoför kartı', ruhsat:'Araç ruhsatı', sigorta:'Trafik sigortası', muayene:'Muayene', src:'SRC belgesi', psikoteknik:'Psikoteknik raporu', adli_sicil:'Adli sicil kaydı', fotograf:'Sürücü fotoğrafı', diger:'Diğer' };
 var LOSTS = { yeni:'Yeni', iletildi:'Sürücüye iletildi', bulundu:'Bulundu', kapandi:'Kapandı' };
 var PAYL = { nakit:'Nakit', kart:'Kart', cuzdan:'Cüzdan', online:'Online' };
 function tok(){ return sessionStorage.getItem(TOKEN_KEY) || ''; }
@@ -465,6 +525,9 @@ async function refreshDriver(){
   try{ DRV.data = await aget('/api/admin/driver?id=' + encodeURIComponent(DRV.cur)); }catch(e){ return; }
   var d = DRV.data.driver, s = DRV.data.summary, v = DRV.data.vehicles.filter(function(x){ return x.active; })[0];
   $('dName').textContent = d.name;
+  $('dPhoto').innerHTML = d.photo ? '<img alt="" style="width:100%;height:100%;object-fit:cover">' : '🙂';
+  if(d.photo) $('dPhoto').firstChild.src = d.photo;
+  $('dPhotoDel').classList.toggle('hidden', !d.photo); $('dPhotoMsg').textContent = '';
   $('dSub').textContent = d.email + (d.phone ? ' · ' + d.phone : '') + (v ? ' · ' + v.plate : ' · araç yok') + (d.status === 'active' ? '' : ' · PASİF');
   $('dKpis').innerHTML =
       '<div class="kpi"><div class="lbl">Yolculuk</div><div class="val" style="font-size:22px">' + num(s.trips) + '</div></div>'
@@ -650,6 +713,128 @@ $('fPay').addEventListener('submit', function(e){
   saveDrv(f, { payout_method: f.payout_method.value, payout_name: f.payout_name.value, iban: f.iban.value, papara: f.papara.value, payout_note: f.payout_note.value });
 });
 
+/* ===================== Sürücü fotoğrafı ===================== */
+function squarePhoto(file){
+  return new Promise(function(res, rej){
+    var img = new Image(), u = URL.createObjectURL(file);
+    img.onload = function(){
+      var s = Math.min(img.width, img.height), sz = Math.min(480, s), c = document.createElement('canvas');
+      c.width = c.height = sz;
+      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, sz, sz);
+      URL.revokeObjectURL(u);
+      var q = 0.85, out = c.toDataURL('image/jpeg', q);
+      while(out.length > 190000 && q > 0.35){ q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+      if(out.length > 190000) return rej(new Error('Fotoğraf çok büyük'));
+      res(out.split(',')[1]);
+    };
+    img.onerror = function(){ URL.revokeObjectURL(u); rej(new Error('Görsel okunamadı')); };
+    img.src = u;
+  });
+}
+$('dPhotoIn').addEventListener('change', async function(e){
+  var file = e.target.files[0]; e.target.value = ''; if(!file) return;
+  $('dPhotoMsg').style.color = 'var(--muted)'; $('dPhotoMsg').textContent = 'Yükleniyor…';
+  try{ await apost('/api/admin/driver/photo', { id: DRV.cur, data: await squarePhoto(file) }); await refreshDriver(); $('dPhotoMsg').style.color = 'var(--ok)'; $('dPhotoMsg').textContent = 'Kaydedildi'; }
+  catch(err){ $('dPhotoMsg').style.color = 'var(--danger)'; $('dPhotoMsg').textContent = err.message; }
+});
+$('dPhotoDel').addEventListener('click', async function(){
+  if(!confirm('Sürücü fotoğrafı kaldırılsın mı?')) return;
+  try{ await apost('/api/admin/driver/photo', { id: DRV.cur, data: '' }); await refreshDriver(); }catch(err){ alert(err.message); }
+});
+
+/* ===================== Başvurular ===================== */
+var APPS = { list: [], f: 'acik', cur: null, data: null };
+var APPST = { yeni:['Yeni','warn'], inceleniyor:['İnceleniyor','warn'], onaylandi:['Onaylandı','ok'], reddedildi:['Reddedildi','off'] };
+var VEHS = { kendi:'Kendi taksisi', calisiyor:'Plaka sahibine çalışıyor', yok:'Aracı yok' };
+async function loadApps(){
+  try{ var d = await aget('/api/admin/applications'); APPS.list = d.applications || []; renderApps(); }catch(e){}
+}
+function renderApps(){
+  var tb = document.querySelector('#tblApp tbody');
+  var rows = APPS.list.filter(function(a){
+    return APPS.f === 'hepsi' || (APPS.f === 'acik' ? (a.status === 'yeni' || a.status === 'inceleniyor') : a.status === APPS.f);
+  });
+  if(!rows.length){ tb.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">Bu listede başvuru yok.</td></tr>'; return; }
+  tb.innerHTML = rows.map(function(a){
+    var st = APPST[a.status] || [a.status, ''];
+    return '<tr data-id="' + esc(a.id) + '" style="cursor:pointer"><td><b>' + esc(a.name) + '</b><br><small style="color:var(--muted)">' + esc(a.email) + '</small></td>'
+      + '<td>' + esc(a.phone) + '</td><td>' + esc(a.city || '—') + '</td>'
+      + '<td>' + (a.plate ? esc(a.plate) + '<br><small style="color:var(--muted)">' + esc(CLS[a.class] || '') + '</small>' : esc(VEHS[a.vehicle_status] || '—')) + '</td>'
+      + '<td>' + num(a.docs) + '</td><td>' + fdate(a.created) + '</td><td><span class="pill ' + st[1] + '">' + st[0] + '</span></td></tr>';
+  }).join('');
+}
+$('appFilter').addEventListener('click', function(e){
+  var b = e.target.closest('button[data-f]'); if(!b) return;
+  APPS.f = b.dataset.f;
+  document.querySelectorAll('#appFilter button').forEach(function(x){ x.classList.toggle('on', x === b); });
+  renderApps();
+});
+document.querySelector('#tblApp tbody').addEventListener('click', function(e){
+  var tr = e.target.closest('tr[data-id]'); if(tr) openApp(tr.dataset.id);
+});
+$('appBack').addEventListener('click', function(){ $('appDetail').classList.add('hidden'); $('appList').classList.remove('hidden'); loadApps(); });
+async function openApp(id){
+  APPS.cur = id;
+  $('appList').classList.add('hidden'); $('appDetail').classList.remove('hidden');
+  try{ APPS.data = await aget('/api/admin/application?id=' + encodeURIComponent(id)); }catch(e){ return; }
+  var a = APPS.data.application, st = APPST[a.status] || [a.status, ''];
+  var yr = new Date().getFullYear();
+  $('aPhoto').innerHTML = APPS.data.photo ? '<img alt="" style="width:100%;height:100%;object-fit:cover">' : '🙂';
+  if(APPS.data.photo) $('aPhoto').firstChild.src = APPS.data.photo;
+  $('aName').textContent = a.name;
+  $('aSub').innerHTML = esc(a.email) + ' · ' + esc(a.phone) + '<br>Başvuru: ' + fdate(a.created);
+  $('aStatus').className = 'pill ' + st[1]; $('aStatus').textContent = st[0];
+  function row(k, v){ return '<div class="item"><span style="color:var(--muted)">' + k + '</span><b style="text-align:right">' + v + '</b></div>'; }
+  var yn = function(b){ return b ? '<span style="color:var(--ok)">Var</span>' : '<span style="color:var(--muted)">Yok</span>'; };
+  $('aInfo').innerHTML = row('Doğum yılı', a.birth_year ? a.birth_year + ' (' + (yr - a.birth_year) + ' yaş)' : '—')
+    + row('Şehir', esc(a.city || '—'))
+    + row('Ehliyet', a.license_year ? a.license_year + ' (' + (yr - a.license_year) + ' yıllık)' : '—')
+    + row('Taksi deneyimi', esc(a.experience || '—'))
+    + row('Taksi şoför kartı', yn(a.driver_card)) + row('SRC belgesi', yn(a.src)) + row('Psikoteknik', yn(a.psycho))
+    + row('Araç', esc(VEHS[a.vehicle_status] || '—'))
+    + (a.plate ? row('Plaka', esc(a.plate)) + row('Taksi türü', esc(CLS[a.class] || a.class)) + row('Marka / model / yıl', esc([a.brand, a.model, a.year || ''].filter(Boolean).join(' · ') || '—')) : '')
+    + (a.message ? '<div style="margin-top:10px;font-size:14px"><span style="color:var(--muted)">Not:</span> ' + esc(a.message) + '</div>' : '');
+  var docs = APPS.data.documents || [];
+  $('aDocs').innerHTML = docs.length ? docs.map(function(x){
+    return '<div class="item" data-id="' + esc(x.id) + '"><div><b>' + esc(DOCK[x.kind] || x.kind) + '</b><small>' + esc(x.name || '') + ' · ' + Math.round((x.size || 0) / 1024) + ' KB</small></div>'
+      + '<div class="acts"><button class="linkbtn" type="button">Aç</button></div></div>';
+  }).join('') : '<div style="color:var(--muted);font-size:14px">Belge yok.</div>';
+  var done = a.status === 'onaylandi';
+  $('aActions').classList.toggle('hidden', done);
+  $('aApproved').classList.toggle('hidden', !done);
+  if(done) $('aApproved').innerHTML = '<b style="color:var(--ok)">Onaylandı · sürücü hesabı açıldı.</b> <button class="linkbtn" type="button" id="aGoDrv" style="margin-left:10px">Sürücüyü aç →</button>';
+  var n = $('fAppNote'); n.status.value = a.status === 'onaylandi' ? 'yeni' : a.status; n.note.value = a.admin_note || ''; fmsg(n, '', true);
+  $('fApprove').password.value = ''; fmsg($('fApprove'), '', true);
+}
+$('aDocs').addEventListener('click', async function(e){
+  var b = e.target.closest('button'); if(!b) return;
+  var id = b.closest('.item').dataset.id, w = window.open('', '_blank');
+  try{
+    var d = await aget('/api/admin/application/doc?id=' + encodeURIComponent(id));
+    var bin = atob(d.document.data), arr = new Uint8Array(bin.length);
+    for(var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([arr], { type: d.document.mime }));
+    if(w) w.location = url; else location.href = url;
+  }catch(err){ if(w) w.close(); alert(err.message); }
+});
+$('aApproved').addEventListener('click', function(e){
+  if(e.target.id !== 'aGoDrv') return;
+  var did = APPS.data.application.driver_id;
+  document.querySelector('.sidebar nav a[data-sec=soforler]').click();
+  openDriver(did);
+});
+$('fApprove').addEventListener('submit', async function(e){
+  e.preventDefault(); var f = e.target;
+  if(!confirm(APPS.data.application.name + ' için sürücü hesabı açılsın mı?')) return;
+  try{ await apost('/api/admin/application/approve', { id: APPS.cur, password: f.password.value }); await openApp(APPS.cur); load().catch(function(){}); }
+  catch(err){ fmsg(f, err.message); }
+});
+$('fAppNote').addEventListener('submit', async function(e){
+  e.preventDefault(); var f = e.target;
+  try{ await apost('/api/admin/application/update', { id: APPS.cur, status: f.status.value, note: f.note.value }); fmsg(f, 'Kaydedildi', true); await openApp(APPS.cur); load().catch(function(){}); }
+  catch(err){ fmsg(f, err.message); }
+});
+
 $('loginForm').addEventListener('submit', async function(e){
   e.preventDefault();
   $('err').textContent = '';
@@ -669,11 +854,12 @@ document.querySelectorAll('.sidebar nav a').forEach(function(a){
     e.preventDefault();
     document.querySelectorAll('.sidebar nav a').forEach(function(x){ x.classList.remove('active'); });
     a.classList.add('active');
-    ['genel','soforler','yolculuklar','ayarlar'].forEach(function(s){
+    ['genel','soforler','basvurular','yolculuklar','ayarlar'].forEach(function(s){
       $('sec-' + s).classList.toggle('hidden', s !== a.dataset.sec);
     });
     if(a.dataset.sec === 'ayarlar') loadCfg();
     if(a.dataset.sec === 'soforler') loadDrivers();
+    if(a.dataset.sec === 'basvurular'){ $('appDetail').classList.add('hidden'); $('appList').classList.remove('hidden'); loadApps(); }
   });
 });
 

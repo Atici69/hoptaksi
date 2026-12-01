@@ -1,6 +1,6 @@
 // Headless Chrome + DevTools protokolü ile yolcu ve sürücü uygulamasında tam yolculuk
 import { spawn } from 'node:child_process';
-import { post, admin } from './lib.mjs';
+import { post, admin, JPEG } from './lib.mjs';
 const B = process.env.B || 'http://127.0.0.1:3911';
 const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=9333', '--user-data-dir=/tmp/cdp-prof', '--window-size=390,844', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -35,6 +35,7 @@ try {
   const d = await post('/api/admin/drivers', { name: 'Deneme Sürücü', email: 'e2e@test.com', phone: '05320000099', password: 'sifre1234' }, A);
   await post('/api/admin/vehicle', { driver_id: d.id, plate: '34 EE 299', brand: 'Fiat', model: 'Egea', color: 'Sarı', class: 'standart' }, A);
   await post('/api/admin/driver/update', { id: d.id, fields: { nav: 'yandex' } }, A);
+  await post('/api/admin/driver/photo', { id: d.id, data: JPEG }, A);
 
   console.log('— Sürücü uygulaması');
   const D = await tab(B + '/sofor');
@@ -72,7 +73,8 @@ try {
   await P.click('[data-act="quick"][data-id="ist"]').catch(async e => { console.log((await P.text()).slice(0, 300)); throw e; }); await sleep(800);
   ok('üye girişi yokken çağrı engellenir, üyelik formu açılır', (await (async () => { await P.click('[data-act="order"]'); return !!(await P.ev(`!!document.getElementById('regEmail')`)); })()));
   ok('SMS ile giriş "yakında" olarak kapalı görünür', (await P.text()).includes('SMS kodu ile giriş · yakında'));
-  await P.ev(`document.getElementById('regName').value='Ayşe Yılmaz'; document.getElementById('regEmail').value='ayse@test.com'; document.getElementById('regPhone').value='0555 123 45 67'; document.getElementById('regPw').value='ayse12345';`);
+  ok('üyelik formu ad soyad ve telefon istemez', !(await P.ev(`!!(document.getElementById('regName')||document.getElementById('regPhone'))`)));
+  await P.ev(`document.getElementById('regEmail').value='ayse@test.com'; document.getElementById('regPw').value='ayse12345';`);
   await P.click('[data-act="register"]'); await sleep(800);
   ok('gizlilik onayı olmadan üye olunamaz', (await P.text()).includes('Gizlilik politikasını onaylaman'));
   await P.ev(`document.getElementById('regKvkk').checked=true`);
@@ -97,6 +99,7 @@ try {
   await sleep(3000);
   const pt = await P.text();
   ok('yolcu sürücüyü ve plakayı görür', pt.includes('34 EE 299') && pt.includes('Deneme Sürücü'), pt.slice(0, 200));
+  ok('yolcu sürücünün fotoğrafını görür', await P.ev(`(function(){var i=document.querySelector('.dava img'); return !!(i && i.complete && i.naturalWidth > 0);})()`), await P.ev(`(document.querySelector('.dava')||{}).outerHTML`));
   const live = await (await fetch(B + '/api/admin/driver?id=' + d.id, { headers: A })).json();
   ok('sürücünün canlı konumu sunucuya ve yolcuya gider', live.driver.last_lat != null && Math.abs(live.driver.last_lat - 41.0369) < 0.01, JSON.stringify([live.driver.last_lat, live.driver.last_lon]));
   await P.shot('/tmp/e2e-5-yolcu-surucu-yolda.png');
@@ -104,6 +107,7 @@ try {
   ok('sürücü yolculuğu başlatır', (await D.ev('S.ride && S.ride.status')) === 'riding');
   await sleep(2500);
   ok('yolcu ekranı yolculuk sürüyor gösterir', (await P.text()).includes('YOLCULUK SÜRÜYOR'));
+  ok('yolculuk sırasında sürücü adı ve plakası görünür', (await P.text()).includes('Deneme Sürücü') && (await P.text()).includes('34 EE 299'));
   const est = await D.ev('S.ride.est');
   await D.ev(`(function(){var i=document.getElementById('meterIn'); i.value='${est}'; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   await D.click('[data-act="next"]'); await sleep(1500);
@@ -124,7 +128,7 @@ try {
   await P.ev(`document.getElementById('lostDesc').value='Siyah şemsiye arka koltukta';`);
   await P.click('[data-act="lostsend"]'); await sleep(1200);
   const det = await (await fetch(B + '/api/admin/driver?id=' + d.id, { headers: A })).json();
-  ok('kayıp eşya bildirimi yöneticiye ve sürücüye bağlanır', det.lost.length === 1 && det.lost[0].contact.includes('555'));
+  ok('kayıp eşya bildirimi yöneticiye ve sürücüye bağlanır', det.lost.length === 1 && det.lost[0].contact.includes('ayse@test.com'));
   ok('yönetici yolculuğu, bahşişi ve puanı görür', det.trips[0].status === 'done' && det.trips[0].tip === 20 && det.trips[0].stars === 5);
   await D.click('[data-act="tab"][data-v="earn"]'); await sleep(1500);
   ok('sürücü kazanç ekranında komisyonsuz hakkını görür', (await D.text()).includes('49 hakkın kaldı'));
