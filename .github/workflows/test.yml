@@ -24,6 +24,8 @@ jobs:
         run: node tests/func.mjs
       - name: Çağrı dağıtımı
         run: node tests/dispatch.mjs
+      - name: Ara durak
+        run: node tests/stops.mjs
       - name: Üyelik ve şifre sıfırlama
         run: OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/auth.mjs
       - name: Sürücü başvurusu ve fotoğraf

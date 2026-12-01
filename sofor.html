@@ -109,6 +109,8 @@ main{flex:1;overflow-y:auto;padding:12px 14px 96px;-webkit-overflow-scrolling:to
 .route .dots i{width:9px;height:9px;border-radius:50%;background:var(--lime)}
 .route .dots u{flex:1;width:2px;background:repeating-linear-gradient(180deg,var(--line) 0 4px,transparent 4px 8px);margin:3px 0}
 .route .dots i.end{background:var(--text)}
+.route .dots i.st{background:#fff;width:8px;height:8px}
+.route .txt div.done{opacity:.45;text-decoration:line-through}
 .route .txt{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:14px}
 .route .txt div{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .route .txt span{display:block;font-size:10.5px;font-weight:800;letter-spacing:1px;color:var(--muted);text-transform:uppercase}
@@ -608,6 +610,7 @@ document.addEventListener('click', function(e){
   else if(act === 'accept'){ acceptRide(); }
   else if(act === 'reject'){ rejectRide(); }
   else if(act === 'dropride'){ dropRide(); }
+  else if(act === 'stopdone'){ stopDone(); }
   else if(act === 'next'){ advance(); }
   else if(act === 'cont'){ S.summary = null; render(); tick(); }
   else if(act === 'call'){ toast('Yolcu telefon numarası paylaşmamış'); }
@@ -686,10 +689,10 @@ function navUrl(lat, lon, label){
 }
 function openNav(){
   var r = S.ride; if(!r) return;
-  var toDest = r.status === 'riding';
-  var u = toDest ? navUrl(r.dest_lat, r.dest_lon, r.dest_label) : navUrl(r.pickup_lat, r.pickup_lon, r.pickup);
-  if(ME.nav === 'yandex' && (toDest ? r.dest_lat : r.pickup_lat) != null){
-    var web = 'https://yandex.com.tr/harita/?rtext=~' + (toDest ? r.dest_lat + ',' + r.dest_lon : r.pickup_lat + ',' + r.pickup_lon) + '&rtt=auto';
+  var t0 = nextTarget(r);
+  var u = navUrl(t0.lat, t0.lon, t0.label);
+  if(ME.nav === 'yandex' && t0.lat != null){
+    var web = 'https://yandex.com.tr/harita/?rtext=~' + t0.lat + ',' + t0.lon + '&rtt=auto';
     var t = setTimeout(function(){ location.href = web; }, 1500);
     window.addEventListener('blur', function(){ clearTimeout(t); }, { once:true });
   }
@@ -714,6 +717,11 @@ function initMap(){
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19 }).addTo(LMAP);
   var pts = [];
   if(r.pickup_lat != null){ L.marker([r.pickup_lat, r.pickup_lon], { icon: pinIcon('#FFD21F','A') }).addTo(LMAP); pts.push([r.pickup_lat, r.pickup_lon]); }
+  (r.stops || []).forEach(function(x, i){
+    if(x.lat == null) return;
+    L.marker([x.lat, x.lon], { icon: pinIcon(i < (r.stop_idx || 0) ? '#6B7785' : '#7CC4FF', String(i+1)), opacity: i < (r.stop_idx || 0) ? 0.6 : 1 }).addTo(LMAP);
+    pts.push([x.lat, x.lon]);
+  });
   if(r.dest_lat != null){ L.marker([r.dest_lat, r.dest_lon], { icon: pinIcon('#FF9F1C','B') }).addTo(LMAP); pts.push([r.dest_lat, r.dest_lon]); }
   if(LAST){ LME = L.marker([LAST.lat, LAST.lon], { icon: pinIcon('#FFFFFF','') }).addTo(LMAP); pts.push([LAST.lat, LAST.lon]); }
   if(pts.length > 1) LMAP.fitBounds(pts, { padding:[28,28] });
@@ -805,6 +813,40 @@ function viewReq(){
     + '<button class="btn ghost" data-act="tab" data-v="earn">Kazanç detayı</button></div>';
 }
 
+/* Alış → ara duraklar → varış listesi */
+function routeHtml(r){
+  var st = r.stops || [], idx = r.stop_idx || 0;
+  var dots = '<i></i>', txt = '<div><span>Alış</span>' + esc(r.pickup || '—') + '</div>';
+  st.forEach(function(x, i){
+    dots += '<u></u><i class="st"></i>';
+    txt += '<div class="' + (i < idx ? 'done' : '') + '"><span>' + (i+1) + '. durak' + (i < idx ? ' · tamam' : (r.status === 'riding' && i === idx ? ' · sıradaki' : '')) + '</span>' + esc(x.label || '—') + '</div>';
+  });
+  dots += '<u></u><i class="end"></i>';
+  txt += '<div><span>Varış' + (st.length && r.status === 'riding' && idx >= st.length ? ' · sıradaki' : '') + '</span>' + esc(r.dest_label || '—') + '</div>';
+  return '<div class="route"><div class="dots">' + dots + '</div><div class="txt">' + txt + '</div></div>';
+}
+/* yolculukta sıradaki hedef: bekleyen ara durak ya da varış */
+function nextTarget(r){
+  var st = r.stops || [], idx = r.stop_idx || 0;
+  if(r.status !== 'riding') return { lat:r.pickup_lat, lon:r.pickup_lon, label:r.pickup, kind:'pickup' };
+  if(idx < st.length) return { lat:st[idx].lat, lon:st[idx].lon, label:st[idx].label, kind:'stop', n: idx+1 };
+  return { lat:r.dest_lat, lon:r.dest_lon, label:r.dest_label, kind:'dest' };
+}
+function stopDone(){
+  var r = S.ride; if(!r || S.busy) return;
+  S.busy = true;
+  api('/driver/ride/stop', { method:'POST', body:{ id:r.id }}).then(function(x){
+    S.busy = false;
+    if(x && x.__status === 401){ needLogin(); return; }
+    if(x && x.ok){
+      r.stop_idx = x.stop_idx;
+      var left = (r.stops || []).length - x.stop_idx;
+      toast(x.stop_idx + '. durak tamam · ' + (left > 0 ? (x.stop_idx+1) + '. durağa geç' : 'varışa geç'));
+      render();
+    } else toast((x && x.error) || 'Durak işaretlenemedi');
+  }).catch(function(){ S.busy = false; toast('Bağlantı hatası'); });
+}
+
 function viewRide(){
   var r = S.ride;
   if(r.status === 'searching') return viewIncoming(r);
@@ -812,19 +854,19 @@ function viewRide(){
   var fare = r.fare || 0;
   var net = netOf(fare);
   var ridingNow = r.status === 'riding';
+  var pendingStop = ridingNow && (r.stop_idx || 0) < (r.stops || []).length ? (r.stop_idx || 0) + 1 : 0;
   var meterNum = Math.round(parseFloat(String(S.meter).replace(',', '.')));
   var meterLo = r.meterMin || 0, meterHi = r.meterMax || 0;
   var meterOk = meterNum > 0 && meterNum <= 100000
     && (!meterLo || meterNum >= meterLo) && (!meterHi || meterNum <= meterHi);
-  return '<div class="statusbar"><span class="pill lime">' + esc(step.label.toUpperCase()) + '</span>'
+  var hint = pendingStop ? pendingStop + '. durağa gidiyorsun · yolcu inip binince "durak bitti"ye bas' : step.hint;
+  return '<div class="statusbar"><span class="pill lime">' + esc((pendingStop ? pendingStop + '. durak' : step.label).toUpperCase()) + '</span>'
     + '<span class="muted sm">' + (r.code ? '#' + esc(r.code) : '') + '</span></div>'
     + mapHtml(r.pickup, r.dest_label, 'Yolculuk · ' + km(r.dist))
     + '<div class="card">'
     + '<div class="steps">' + [0,1,2,3].map(function(i){ return '<i class="' + (i <= step.idx ? 'on':'') + '"></i>'; }).join('') + '</div>'
-    + '<div class="muted sm" style="margin-top:8px">' + esc(step.hint) + '</div>'
-    + '<div class="route"><div class="dots"><i></i><u></u><i class="end"></i></div>'
-    + '<div class="txt"><div><span>Alış</span>' + esc(r.pickup || '—') + '</div>'
-    + '<div><span>Varış</span>' + esc(r.dest_label || '—') + '</div></div></div>'
+    + '<div class="muted sm" style="margin-top:8px">' + esc(hint) + '</div>'
+    + routeHtml(r)
     + (ridingNow
         ? '<div class="krow" style="border:0;padding-bottom:2px"><span>Taksimetre tutarı (₺)</span><span class="v">sürücü girer</span></div>'
           + '<input id="meterIn" type="number" inputmode="decimal" min="0" step="1" placeholder="0" value="' + esc(S.meter) + '"'
@@ -838,10 +880,12 @@ function viewRide(){
     + '</div>'
     + (S.verify ? '<div class="code"><div><div class="muted sm">Doğrulama kodu</div>'
         + '<div class="muted sm" style="font-size:11px">Yolcuya sor, eşleşince başlat</div></div><b>' + esc(S.verify) + '</b></div>' : '')
-    + '<button class="btn lime" data-act="navgo" style="margin-bottom:8px">🧭 ' + (ridingNow ? 'Varışa' : 'Yolcuya') + ' yol tarifi · ' + esc(NAVN[ME.nav] || 'Harita') + '</button>'
+    + '<button class="btn lime" data-act="navgo" style="margin-bottom:8px">🧭 ' + (pendingStop ? pendingStop + '. durağa' : ridingNow ? 'Varışa' : 'Yolcuya') + ' yol tarifi · ' + esc(NAVN[ME.nav] || 'Harita') + '</button>'
     + '<div class="row">' + (r.client_phone ? '<a class="btn ghost" style="text-decoration:none;text-align:center" href="tel:' + esc(r.client_phone) + '">Yolcuyu ara</a>' : '<button class="btn ghost" data-act="call">Yolcuyu ara</button>')
     + '<button class="btn ghost" data-act="msg">Mesaj</button></div>'
-    + '<button class="btn lime" data-act="next"' + (S.busy || (ridingNow && !meterOk) ? ' disabled' : '') + '>'
+    + (pendingStop ? '<button class="btn lime" data-act="stopdone" style="margin-bottom:8px"' + (S.busy ? ' disabled' : '') + '>✓ ' + pendingStop + '. durak bitti · '
+        + (pendingStop < (r.stops||[]).length ? (pendingStop+1) + '. durağa geç' : 'varışa geç') + '</button>' : '')
+    + '<button class="btn ' + (pendingStop ? 'ghost' : 'lime') + '" data-act="next"' + (S.busy || (ridingNow && !meterOk) ? ' disabled' : '') + '>'
       + esc(ridingNow ? 'Yolculuğu bitir · tutarı gönder' : step.label) + '</button>'
     + (ridingNow ? '' : '<button class="btn ghost" data-act="dropride" style="margin-top:8px">Yolculuğu iptal et</button>')
     + '<div class="center muted sm" style="margin-top:10px">Yolcu bu ekranı canlı takip ediyor</div>';
@@ -861,9 +905,7 @@ function viewIncoming(r){
     + 'stroke-dasharray="' + circ + '" stroke-dashoffset="' + (circ * (1 - pct)) + '"/></svg>'
     + '<span id="cdNum">' + secs + '</span></div></div>'
     + '<div class="price">' + tl(fare) + '<small>Tahmini net kazancın ' + tl(netOf(fare)) + ' · ' + netNote() + '</small></div>'
-    + '<div class="route"><div class="dots"><i></i><u></u><i class="end"></i></div>'
-    + '<div class="txt"><div><span>Alış</span>' + esc(r.pickup || '—') + '</div>'
-    + '<div><span>Varış</span>' + esc(r.dest_label || '—') + '</div></div></div>'
+    + routeHtml(r)
     + (r.pickupKm != null ? '<div class="krow"><span>Yolcuya uzaklığın</span><span class="v">' + km(r.pickupKm) + '</span></div>' : '')
     + '<div class="krow"><span>Yolculuk mesafe / süre</span><span class="v">' + km(r.dist) + ' · ' + dk(r.dur) + '</span></div>'
     + '<div class="krow"><span>Yolcu</span><span class="v">' + esc(r.client || 'Yolcu') + '</span></div>'

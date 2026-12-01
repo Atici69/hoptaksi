@@ -214,7 +214,7 @@ async function ensure(env) {
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_lost_driver ON lost_items(driver_id)').run();
   for (const col of ['driver_id TEXT', 'pickup_lat REAL', 'pickup_lon REAL', 'dest_lat REAL', 'dest_lon REAL',
-    'drv_lat REAL', 'drv_lon REAL', 'drv_at INTEGER', 'client_phone TEXT', 'client_ip TEXT', 'pay_ref TEXT', 'pay_status TEXT']) {
+    'drv_lat REAL', 'drv_lon REAL', 'drv_at INTEGER', 'client_phone TEXT', 'client_ip TEXT', 'pay_ref TEXT', 'pay_status TEXT', 'stops TEXT', 'stop_idx INTEGER DEFAULT 0']) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_driver ON rides(driver_id)').run();
@@ -695,6 +695,13 @@ async function driverActiveRide(env, driverId) {
   ).bind(driverId).first();
 }
 
+// Ara duraklar: [{label, lat, lon}], en fazla MAX_STOPS
+const MAX_STOPS = 3;
+function parseStops(v) {
+  if (!v) return [];
+  try { const a = JSON.parse(v); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+
 function publicRide(r, forDriver, windowMs) {
   if (!r) return null;
   const win = windowMs == null ? DEFAULT_ACCEPT_SEC * 1000 : windowMs;
@@ -718,6 +725,8 @@ function publicRide(r, forDriver, windowMs) {
     meterMax: fb.max,
     verify: r.verify || null,
     rounds: r.rounds || 0,
+    stops: parseStops(r.stops),
+    stop_idx: r.stop_idx || 0,
     pickup_lat: r.pickup_lat == null ? null : r.pickup_lat,
     pickup_lon: r.pickup_lon == null ? null : r.pickup_lon,
     dest_lat: r.dest_lat == null ? null : r.dest_lat,
@@ -1669,7 +1678,18 @@ async function api(request, env, url) {
     if (pla == null || plo == null || dla == null || dlo == null) return json({ ok: false, error: 'Alınış ve varış noktası gerekli' }, 400);
     if (str(body.pickup, 120).length < 2 || str(body.dest_label, 120).length < 2) return json({ ok: false, error: 'Adres eksik' }, 400);
     if (!TARIFFS[body.vehicle]) return json({ ok: false, error: 'Taksi türü geçersiz' }, 400);
-    const crow = haversineKm(pla, plo, dla, dlo);
+    const rawStops = Array.isArray(body.stops) ? body.stops : [];
+    if (rawStops.length > MAX_STOPS) return json({ ok: false, error: 'En fazla ' + MAX_STOPS + ' ara durak eklenebilir' }, 400);
+    const stops = [];
+    for (const st of rawStops) {
+      const la = coord(st && st.lat, 90), lo = coord(st && st.lon, 180), label = str(st && st.label, 120);
+      if (la == null || lo == null || label.length < 2) return json({ ok: false, error: 'Ara durak adresi eksik' }, 400);
+      stops.push({ label, lat: la, lon: lo });
+    }
+    // kuş uçuşu mesafe: alınış → duraklar → varış
+    const legs = [[pla, plo]].concat(stops.map(x => [x.lat, x.lon]), [[dla, dlo]]);
+    let crow = 0;
+    for (let i = 1; i < legs.length; i++) crow += haversineKm(legs[i - 1][0], legs[i - 1][1], legs[i][0], legs[i][1]);
     if (crow > 250) return json({ ok: false, error: 'Yolculuk mesafesi çok uzun' }, 400);
     const dist = Math.min(Math.max(num(body.dist), crow), crow * 3 + 2);
     const dur = Math.min(Math.max(num(body.dur), 1), 600);
@@ -1695,8 +1715,8 @@ async function api(request, env, url) {
     const now = Date.now();
     await env.DB.prepare(
       `INSERT INTO rides (id, code, status, pickup, dest_label, vehicle, fare, dist, dur, client, client_phone,
-         pickup_lat, pickup_lon, dest_lat, dest_lon, client_ip, passenger_id, created, updated)
-       VALUES (?, ?, 'searching', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         pickup_lat, pickup_lon, dest_lat, dest_lon, client_ip, passenger_id, stops, stop_idx, created, updated)
+       VALUES (?, ?, 'searching', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
     ).bind(
       id,
       code,
@@ -1711,6 +1731,7 @@ async function api(request, env, url) {
       pla, plo, dla, dlo,
       ip,
       pax.id,
+      stops.length ? JSON.stringify(stops) : '',
       now,
       now
     ).run();
@@ -1827,6 +1848,21 @@ async function api(request, env, url) {
     ).run();
     if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu çağrı artık müsait değil' }, 409);
     return json({ ok: true, verify, nav: drv.nav });
+  }
+
+  // --- sürücü: ara durak tamamlandı, sıradakine geç ---
+  if (path === '/api/driver/ride/stop' && method === 'POST') {
+    const sd = await checkDriver(env, driverTokenOf(request, body));
+    if (!sd) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(str(body.id, 60)).first();
+    if (!row || row.driver_id !== sd.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
+    if (row.status !== 'riding') return json({ ok: false, error: 'Duraklar yolculuk başlayınca işaretlenir' }, 409);
+    const n = parseStops(row.stops).length, idx = row.stop_idx || 0;
+    if (idx >= n) return json({ ok: false, error: 'Bekleyen ara durak yok' }, 409);
+    const res = await env.DB.prepare('UPDATE rides SET stop_idx = ?, updated = ? WHERE id = ? AND stop_idx = ?')
+      .bind(idx + 1, Date.now(), row.id, idx).run();
+    if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Durak zaten işaretlendi' }, 409);
+    return json({ ok: true, stop_idx: idx + 1 });
   }
 
   // --- sürücü: yolcu binmeden yolculuğu bırak (takılı ya da gelmeyen yolcu) ---

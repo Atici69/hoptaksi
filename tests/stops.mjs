@@ -1,0 +1,26 @@
+// Ara durak: çağrıda duraklar saklanır, sürücü sırayla işaretler
+import { get, post, check, summary, admin, ride, postRide } from './lib.mjs';
+const A = await admin();
+const d = await post('/api/admin/drivers', { name: 'Durak Sürücü', email: 'durak@test.com', phone: '05342220000', password: 'sifre1234' }, A);
+await post('/api/admin/vehicle', { driver_id: d.id, plate: '34 DR 100', class: 'standart' }, A);
+const H = { 'x-driver-token': (await post('/api/driver/login', { email: 'durak@test.com', password: 'sifre1234' })).token };
+console.log('— Ara durak');
+const stops = [{ label: 'Beşiktaş', lat: 41.043, lon: 29.005 }, { label: 'Üsküdar', lat: 41.026, lon: 29.015 }];
+check('4 durak reddedilir', !(await postRide({ ...ride(31), client_phone: '05557778001', stops: stops.concat(stops) })).ok);
+check('koordinatsız durak reddedilir', !(await postRide({ ...ride(32), client_phone: '05557778002', stops: [{ label: 'x' }] })).ok);
+const r = await postRide({ ...ride(33), client_phone: '05557778003', stops });
+check('duraklı çağrı oluşur', r.ok);
+const g = (await get('/api/ride?id=' + r.id)).ride;
+check('duraklar yolcuya döner', g.stops.length === 2 && g.stops[0].label === 'Beşiktaş' && g.stop_idx === 0);
+const f = await get('/api/driver/feed', H);
+check('sürücü akışında duraklar görünür', f.rides.some(x => x.id === r.id && x.stops.length === 2));
+check('kabul', (await post('/api/ride/accept', { id: r.id }, H)).ok);
+check('yolculuk başlamadan durak işaretlenmez', !(await post('/api/driver/ride/stop', { id: r.id }, H)).ok);
+for (const s of ['arriving', 'arrived', 'riding']) await post('/api/ride/status', { id: r.id, status: s }, H);
+check('1. durak bitti', (await post('/api/driver/ride/stop', { id: r.id }, H)).stop_idx === 1);
+check('yolcu 1. durağın bittiğini görür', (await get('/api/ride?id=' + r.id)).ride.stop_idx === 1);
+check('2. durak bitti', (await post('/api/driver/ride/stop', { id: r.id }, H)).stop_idx === 2);
+check('fazladan durak işaretlenmez', !(await post('/api/driver/ride/stop', { id: r.id }, H)).ok);
+const plain = await postRide({ ...ride(34), client_phone: '05557778004' });
+check('durak eklenmeyen çağrı eskisi gibi', plain.ok && (await get('/api/ride?id=' + plain.id)).ride.stops.length === 0);
+summary();
