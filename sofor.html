@@ -580,8 +580,7 @@ function advance(){
       var mi = el('meterIn'); if(mi) mi.focus();
       return;
     }
-    var early = !!(S.early || S.ride.end_req);
-    var lo = (early ? S.ride.meterFloor : S.ride.meterMin) || 0, hi = S.ride.meterMax || 0;
+    var rg = meterRange(S.ride), early = rg.early, lo = rg.lo, hi = rg.hi;
     if(lo && (amt < lo || amt > hi)){
       toast('Tutar ' + tl(lo) + '–' + tl(hi) + ' aralığında olmalı');
       return;
@@ -875,8 +874,7 @@ function viewRide(){
   var ridingNow = r.status === 'riding';
   var pendingStop = ridingNow && (r.stop_idx || 0) < (r.stops || []).length ? (r.stop_idx || 0) + 1 : 0;
   var meterNum = Math.round(parseFloat(String(S.meter).replace(',', '.')));
-  var early = !!(S.early || r.end_req);
-  var meterLo = (early ? r.meterFloor : r.meterMin) || 0, meterHi = r.meterMax || 0;
+  var rg = meterRange(r), early = rg.early, meterLo = rg.lo, meterHi = rg.hi;
   var meterOk = meterNum > 0 && meterNum <= 100000
     && (!meterLo || meterNum >= meterLo) && (!meterHi || meterNum <= meterHi);
   var hint = pendingStop ? pendingStop + '. durağa gidiyorsun · yolcu inip binince "durak bitti"ye bas' : step.hint;
@@ -892,6 +890,7 @@ function viewRide(){
           + '<input id="meterIn" type="number" inputmode="decimal" min="0" step="1" placeholder="0" value="' + esc(S.meter) + '"'
           + ' style="width:100%;padding:16px;margin:4px 0 6px;border-radius:14px;background:var(--bg);border:1px solid var(--line);'
           + 'color:var(--fg);font-size:30px;font-weight:800;text-align:center;letter-spacing:1px">'
+          + '<div id="meterWarn" class="sm" style="color:var(--danger);font-weight:700;margin-bottom:6px"></div>'
           + '<div class="muted sm" style="margin-bottom:10px">Taksimetrede yazan tutarı yaz. Yolcu bu tutarı görüp ödemeyi onaylar.</div>'
           + (r.end_req ? '<div class="card" style="border-color:var(--lime);padding:10px 12px;margin-bottom:10px;font-weight:700">🙋 Yolcu burada inmek istiyor. Taksimetre tutarını yazıp yolculuğu bitir.</div>' : '')
           + (meterLo ? '<div class="muted sm" style="margin-bottom:10px">Tahmini <b>' + tl(r.est || 0) + '</b> · girebileceğin aralık <b>' + tl(meterLo) + ' – ' + tl(meterHi) + '</b></div>' : '')
@@ -907,7 +906,7 @@ function viewRide(){
     + '<button class="btn ghost" data-act="msg">Mesaj</button></div>'
     + (pendingStop && !early ? '<button class="btn lime" data-act="stopdone" style="margin-bottom:8px"' + (S.busy ? ' disabled' : '') + '>✓ ' + pendingStop + '. durak bitti · '
         + (pendingStop < (r.stops||[]).length ? (pendingStop+1) + '. durağa geç' : 'varışa geç') + '</button>' : '')
-    + '<button class="btn ' + (pendingStop && !early ? 'ghost' : 'lime') + '" data-act="next"' + (S.busy || (ridingNow && !meterOk) ? ' disabled' : '') + '>'
+    + '<button class="btn ' + (pendingStop && !early ? 'ghost' : 'lime') + '" data-act="next"' + (S.busy || (ridingNow && !(meterNum > 0)) ? ' disabled' : '') + '>'
       + esc(ridingNow ? (early ? 'Yolculuğu burada bitir · tutarı gönder' : 'Yolculuğu bitir · tutarı gönder') : step.label) + '</button>'
     + (ridingNow ? '' : '<button class="btn ghost" data-act="dropride" style="margin-top:8px">Yolculuğu iptal et</button>')
     + '<div class="center muted sm" style="margin-top:10px">Yolcu bu ekranı canlı takip ediyor</div>';
@@ -1133,9 +1132,18 @@ document.addEventListener('input', function(e){
   S.meter = e.target.value;
   var b = document.querySelector('[data-act="next"]');
   var n = Math.round(parseFloat(String(S.meter).replace(',', '.')));
-  var lo = (S.ride && S.ride.meterMin) || 0, hi = (S.ride && S.ride.meterMax) || 0;
-  if(b) b.disabled = !(n > 0 && n <= 100000 && (!lo || n >= lo) && (!hi || n <= hi));
+  var rg = meterRange(S.ride), lo = rg.lo, hi = rg.hi;
+  var ok = n > 0 && n <= 100000 && (!lo || n >= lo) && (!hi || n <= hi);
+  if(b) b.disabled = !(n > 0);
+  var w = el('meterWarn');
+  if(w) w.textContent = !(n > 0) || ok ? '' : (n < lo ? 'En az ' + tl(lo) + ' girebilirsin' + (S.early || (S.ride && S.ride.end_req) ? ' (tarifenin minimum tutarı)' : ' · yolcu erken indiyse aşağıdaki kutucuğu işaretle') : 'En fazla ' + tl(hi) + ' girebilirsin');
 });
+/* Sürücünün girebileceği tutar aralığı; erken bitişte alt sınır tarifenin minimumu */
+function meterRange(r){
+  r = r || {};
+  var early = !!(S.early || r.end_req);
+  return { early: early, lo: (early ? r.meterFloor : r.meterMin) || 0, hi: r.meterMax || 0 };
+}
 if(!DTOKEN) gate(true);
 if(DTOKEN) loadMe();
 if(S.online && DTOKEN){ startPoll(); startGeo(); }
