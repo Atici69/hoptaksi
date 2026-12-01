@@ -1758,6 +1758,11 @@ async function api(request, env, url) {
   if (path === '/api/driver/feed' && method === 'GET') {
     const fdrv = await checkDriver(env, driverTokenOf(request, {}));
     if (!fdrv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    // Sürücünün süren bir yolculuğu varsa (uygulama kapanıp açıldıysa) onu geri ver; yeni çağrı gösterme.
+    const act = await env.DB.prepare(
+      `SELECT * FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding') ORDER BY updated DESC LIMIT 1`
+    ).bind(fdrv.id).first();
+    if (act) return json({ ok: true, located: true, rides: [], active: publicRide(act, true, windowMs) });
     const veh = await activeVehicle(env, fdrv.id);
     if (!veh) return json({ ok: true, rides: [], note: 'arac-yok' });
     const rows = await env.DB.prepare(
@@ -1790,6 +1795,10 @@ async function api(request, env, url) {
     const id = str(body.id, 60);
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
+    // Aynı sürücü kabulü tekrar gönderdiyse (cevap telefona ulaşmadıysa) başarı say.
+    if (row.driver_id === drv.id && ['accepted', 'arriving', 'arrived', 'riding'].includes(row.status)) {
+      return json({ ok: true, verify: row.verify, nav: drv.nav, ride: publicRide(row, true, windowMs) });
+    }
     if (row.status !== 'searching') return json({ ok: false, error: 'Bu çağrı artık müsait değil' }, 409);
     if (Date.now() - row.updated > windowMs) {
       return json({ ok: false, error: 'Çağrının süresi doldu, başka sürücüye yönlendirildi' }, 409);
@@ -1797,7 +1806,10 @@ async function api(request, env, url) {
     const busy = await env.DB.prepare(
       `SELECT id FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding') LIMIT 1`
     ).bind(drv.id).first();
-    if (busy) return json({ ok: false, error: 'Devam eden bir yolculuğun var' }, 409);
+    if (busy) {
+      const cur = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(busy.id).first();
+      return json({ ok: false, error: 'Devam eden bir yolculuğun var', active: publicRide(cur, true, windowMs) }, 409);
+    }
     const sum = await driverSummary(env, drv);
     const verify = String(Math.floor(1000 + Math.random() * 9000));
     const res = await env.DB.prepare(

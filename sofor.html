@@ -430,8 +430,9 @@ function tick(){
   api('/driver/feed').then(function(r){
     if(r && r.__status === 401){ needLogin(); return; }
     if(!r || !r.ok) return;
+    if(r.active){ adoptActive(r.active); return; }
     if(S.located !== r.located || S.noVehicle !== (r.note === 'arac-yok')){ S.located = r.located; S.noVehicle = r.note === 'arac-yok'; if(!S.ride) render(); }
-    var rides = r.rides || [];
+    var rides = (r.rides || []).filter(function(x){ return SKIP[x.id] !== (x.rounds||0); });
     if(!rides.length) return;
     if(S.ride) return;
     S.ride = rides[0];
@@ -440,6 +441,18 @@ function tick(){
     beep();
     render();
   }).catch(function(){});
+}
+
+/* Reddedilen çağrı aynı turda tekrar gösterilmez (yeni turda tekrar düşebilir). */
+var SKIP = {};
+/* Sunucuda bu sürücüye ait süren yolculuk varsa ekrana geri getir. */
+function adoptActive(rd){
+  if(!rd || !rd.id) return;
+  stopRing();
+  if(cdTimer){ clearInterval(cdTimer); cdTimer = null; }
+  var same = S.ride && S.ride.id === rd.id && S.ride.status === rd.status;
+  S.ride = rd; S.verify = rd.verify || S.verify || null;
+  if(!same){ render(); sendLoc(true); }
 }
 
 function syncRide(){
@@ -490,25 +503,38 @@ function acceptRide(){
   stopRing();
   if(!S.ride || S.busy) return;
   S.busy = true;
-  api('/ride/accept', { method:'POST', body:{ id: S.ride.id }}).then(function(r){
+  var ride = S.ride;
+  if(cdTimer){ clearInterval(cdTimer); cdTimer = null; } /* kabul beklenirken geri sayım çağrıyı silmesin */
+  api('/ride/accept', { method:'POST', body:{ id: ride.id }}).then(function(r){
     S.busy = false;
     if(r && r.ok){
-      S.ride.status = 'accepted'; S.verify = r.verify || null;
+      S.ride = r.ride || ride;
+      S.ride.status = S.ride.status && S.ride.status !== 'searching' ? S.ride.status : 'accepted';
+      S.verify = r.verify || null;
       if(r.nav) ME.nav = r.nav;
       toast('Çağrı kabul edildi · kod ' + (r.verify||'----'));
       sendLoc(true);
       render();
     } else if(r && r.__status === 401){
-      S.busy = false; needLogin();
+      needLogin();
+    } else if(r && r.active){
+      toast('Devam eden yolculuğun açılıyor');
+      adoptActive(r.active);
     } else {
       toast((r && r.error) || 'Çağrı alınamadı');
+      SKIP[ride.id] = ride.rounds || 0;
       S.ride = null; render();
     }
-  }).catch(function(){ S.busy = false; toast('Sunucuya ulaşılamadı'); });
+  }).catch(function(){
+    /* cevap gelmediyse kabul sunucuda olmuş olabilir; tekrar dene, sunucu aynı sürücüye başarı döner */
+    S.busy = false; toast('Bağlantı zayıf · tekrar deneniyor');
+    setTimeout(function(){ if(S.ride && S.ride.id === ride.id && S.ride.status === 'searching') acceptRide(); else tick(); }, 1500);
+  });
 }
 function rejectRide(){
   stopRing();
   var id = S.ride && S.ride.id;
+  if(id) SKIP[id] = S.ride.rounds || 0;
   S.ride = null; S.verify = null; render();
   if(id) toast('Çağrı reddedildi');
 }
@@ -1009,6 +1035,7 @@ function tickCountdown(){
     rg.setAttribute('stroke', secs <= 5 ? '#FF6B6B' : '#FFD21F');
     if(secs <= 0){
       clearInterval(cdTimer); cdTimer = null;
+      if(S.busy) return; /* kabul isteği yolda */
       S.ride = null; S.verify = null; render();
       toast('Süre doldu · çağrı başka sürücüye geçti');
     }
