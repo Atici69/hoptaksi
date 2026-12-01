@@ -186,6 +186,31 @@ nav svg{width:21px;height:21px;fill:currentColor}
 .gate .btn{margin-top:4px}
 .gate .linkbtn{display:block;margin:14px auto 0;color:var(--muted);font-size:13px;font-weight:800;text-decoration:underline}
 .gate .err.ok{color:var(--lime)}
+
+/* ---- yolcu hakkında: şikâyet / bildirim penceresi ---- */
+.ov{position:fixed;inset:0;background:rgba(5,8,12,.72);z-index:70;display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(3px)}
+.ov .sh{width:100%;max-width:520px;max-height:90vh;overflow-y:auto;background:var(--surf);border:1px solid var(--line);
+  border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
+.ov .shhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ov .shhead b{flex:1;font-size:16px}
+.ov .x{width:34px;height:34px;border-radius:50%;background:var(--surf2);font-size:18px;font-weight:900;color:var(--muted)}
+.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px;margin-bottom:12px}
+.seg button{flex:1;padding:10px 6px;border-radius:10px;font-size:13px;font-weight:900;color:var(--muted)}
+.seg button.on{background:var(--surf2);color:var(--text)}
+.seg button.on.warn{color:var(--red)}
+.chips{display:flex;flex-direction:column;gap:7px;margin:6px 0 10px}
+.chip{display:flex;align-items:center;gap:10px;text-align:left;padding:12px 13px;border-radius:13px;background:var(--bg);
+  border:1px solid var(--line);font-size:14px;font-weight:700}
+.chip i{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none}
+.chip.on{border-color:var(--lime);background:rgba(255,210,31,.08)}
+.chip.on i{border-color:var(--lime);background:radial-gradient(circle,var(--lime) 45%,transparent 50%)}
+.ta{width:100%;min-height:92px;background:var(--bg);border:1px solid var(--line);border-radius:13px;padding:12px;color:var(--text);
+  font:inherit;font-size:15px;resize:vertical;outline:none}
+.ta:focus{border-color:var(--lime)}
+.lbl{font-size:12px;font-weight:800;letter-spacing:.6px;color:var(--muted);text-transform:uppercase;margin-top:6px}
+.rlinks{display:flex;gap:14px;margin-top:5px}
+.rlinks button{font-size:12px;font-weight:800;color:var(--lime);padding:0}
+.rlinks span{font-size:12px;font-weight:800}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -204,6 +229,7 @@ nav svg{width:21px;height:21px;fill:currentColor}
   <nav id="nav"></nav>
 </div>
 
+<div id="reportOv"></div>
 <div class="gate" id="gate">
   <div class="box">
     <h2>Sürücü girişi</h2>
@@ -561,7 +587,11 @@ function dropRide(){
   api('/driver/ride/cancel', { method:'POST', body:{ id:S.ride.id }}).then(function(r){
     S.busy = false;
     if(r && r.__status === 401){ needLogin(); return; }
-    if(r && r.ok){ S.ride = null; S.verify = null; render(); toast('Yolculuk iptal edildi · yeni çağrılar geliyor'); tick(); }
+    if(r && r.ok){
+      var cid = S.ride.id, pre = S.ride.status === 'arrived' ? 'gelmedi' : '';
+      S.ride = null; S.verify = null; render(); toast('Yolculuk iptal edildi · yeni çağrılar geliyor'); tick();
+      if(pre) openReport(cid, 'sikayet', pre);
+    }
     else toast((r && r.error) || 'İptal edilemedi');
   }).catch(function(){ S.busy = false; toast('Bağlantı hatası'); });
 }
@@ -651,6 +681,11 @@ document.addEventListener('click', function(e){
   else if(act === 'early'){ S.early = !S.early; render(); }
   else if(act === 'next'){ advance(); }
   else if(act === 'cont'){ S.summary = null; render(); tick(); }
+  else if(act === 'report'){ openReport(v, t.getAttribute('data-m') || 'sikayet'); }
+  else if(act === 'rpclose'){ closeReport(); }
+  else if(act === 'rpmode'){ RP.mode = v; RP.reason = ''; RP.text = ''; RP.msg = ''; renderReport(); }
+  else if(act === 'rpreason'){ RP.reason = v; if(RP.mode === 'bildirim' && !RP.text && NTPL[v]) RP.text = NTPL[v]; RP.msg = ''; renderReport(); }
+  else if(act === 'rpsend'){ sendReport(); }
   else if(act === 'call'){ toast('Yolcu telefon numarası paylaşmamış'); }
   else if(act === 'msg'){ toast('Uygulama içi mesaj yakında'); }
   else if(act === 'navgo'){ openNav(); }
@@ -695,6 +730,104 @@ document.addEventListener('click', function(e){
   else if(act === 'payout'){ toast('Kazanç ödemesi talebi yakında; şimdilik yolcudan doğrudan tahsil ediyorsun'); }
 
 });
+
+/* ================= yolcu hakkında: şikâyet oluştur · bildirim gönder ================= */
+var CMPS = { yeni:'alındı', inceleniyor:'inceleniyor', kapandi:'sonuçlandı' };
+/* bildirim konusuna göre hazır metin (sürücü değiştirebilir) */
+var NTPL = {
+  tesekkur: 'Benimle yolculuk ettiğin için teşekkürler, iyi günler dilerim!'
+};
+var NPH = {
+  esya: 'Ne kaldı, nerede? Örn. arka koltukta siyah bir şemsiye. Nasıl teslim edebileceğini de yaz.',
+  odeme: 'Örn. ödeme eksik kaldı, kalan tutar 50 ₺.',
+  bekleme: 'Örn. alış noktasında 10 dakika bekledim, bir dahaki sefere zamanında gelirsen sevinirim.',
+  diger: 'Yolcunun uygulamasında görünecek mesaj'
+};
+var RP = null;
+function openReport(id, mode, reason){
+  if(!id) return;
+  RP = { id:id, mode:mode || 'sikayet', reason:reason || '', text:'', info:null, busy:false, msg:'', ok:false };
+  renderReport();
+  api('/driver/ride/report?id=' + encodeURIComponent(id)).then(function(r){
+    if(!RP || RP.id !== id) return;
+    if(r && r.__status === 401){ closeReport(); needLogin(); return; }
+    if(!r || !r.ok){ RP.msg = (r && r.error) || 'Yolculuk bilgisi alınamadı'; RP.info = { failed:true }; renderReport(); return; }
+    RP.info = r; renderReport();
+  }).catch(function(){ if(RP){ RP.msg = 'Sunucuya ulaşılamadı'; RP.info = { failed:true }; renderReport(); } });
+}
+function closeReport(){ RP = null; el('reportOv').innerHTML = ''; }
+function chipsHtml(map){
+  return '<div class="chips">' + Object.keys(map).map(function(k){
+    return '<button class="chip' + (RP.reason === k ? ' on' : '') + '" data-act="rpreason" data-v="' + k + '"><i></i>' + esc(map[k]) + '</button>';
+  }).join('') + '</div>';
+}
+function renderReport(){
+  var box = el('reportOv');
+  if(!RP){ box.innerHTML = ''; return; }
+  var i = RP.info, h = '';
+  var who = i && i.ride ? esc(i.ride.client || 'Yolcu') + ' · #' + esc(i.ride.code || '') : 'Yolculuk';
+  h += '<div class="ov"><div class="sh">'
+    + '<div class="shhead"><b>Yolcu hakkında<div class="muted sm" style="font-weight:700;margin-top:2px">' + who + '</div></b>'
+    + '<button class="x" data-act="rpclose" aria-label="Kapat">×</button></div>'
+    + '<div class="seg"><button class="' + (RP.mode === 'sikayet' ? 'on warn' : '') + '" data-act="rpmode" data-v="sikayet">⚠️ Şikâyet oluştur</button>'
+    + '<button class="' + (RP.mode === 'bildirim' ? 'on' : '') + '" data-act="rpmode" data-v="bildirim">🔔 Bildirim gönder</button></div>';
+  if(!i){
+    h += '<div class="center muted sm" style="padding:24px">Yükleniyor…</div>';
+  } else if(i.failed){
+    h += '<div class="card center sm" style="color:var(--red)">' + esc(RP.msg) + '</div>';
+  } else if(RP.mode === 'sikayet'){
+    if(i.complaint){
+      h += '<div class="card"><span class="pill ' + (i.complaint.status === 'kapandi' ? 'lime' : 'yel') + '">Şikâyetin ' + esc(CMPS[i.complaint.status] || i.complaint.status) + '</span>'
+        + '<div style="margin-top:10px;font-weight:800">' + esc(i.complaintReasons[i.complaint.reason] || i.complaint.reason) + '</div>'
+        + '<div class="muted sm" style="margin-top:4px;white-space:pre-line">' + esc(i.complaint.text) + '</div>'
+        + '<div class="muted sm" style="margin-top:8px">' + hm(i.complaint.created) + ' · HeroTaksi yönetimi inceliyor.</div></div>';
+    } else if(!i.canComplain){
+      h += '<div class="card muted sm">Bu yolculuk için şikâyet süresi (7 gün) doldu.</div>';
+    } else {
+      h += '<div class="lbl">Sebep</div>' + chipsHtml(i.complaintReasons)
+        + '<div class="lbl">Ne oldu? Açıkla</div>'
+        + '<textarea class="ta" id="rpText" maxlength="1000" placeholder="Olanı kısaca anlat: ne zaman, nerede, ne yaşandı?">' + esc(RP.text) + '</textarea>'
+        + '<div class="muted sm" style="margin-top:6px">Şikâyetin yalnızca HeroTaksi yönetimine gider; yolcu görmez. Gerekirse yolcu uyarılır, pasife alınır ya da engellenir.</div>';
+    }
+  } else {
+    if(!i.canNotify){
+      h += '<div class="card muted sm">' + (i.notified >= 3 ? 'Bu yolculuk için 3 bildirim hakkını kullandın.' : 'Yolcuya bildirim yolculuktan sonraki 24 saat içinde gönderilebilir.') + '</div>';
+    } else {
+      h += '<div class="lbl">Konu</div>' + chipsHtml(i.notifyReasons)
+        + '<div class="lbl">Yolcuya mesajın</div>'
+        + '<textarea class="ta" id="rpText" maxlength="500" placeholder="' + esc(NPH[RP.reason] || NPH.diger) + '">' + esc(RP.text) + '</textarea>'
+        + '<div class="muted sm" style="margin-top:6px">Bildirim yolcunun uygulamasına düşer. Telefon numaranı paylaşman gerekmez. ' + (3 - (i.notified || 0)) + ' bildirim hakkın var.</div>';
+    }
+  }
+  var canSend = i && !i.failed && (RP.mode === 'sikayet' ? (!i.complaint && i.canComplain) : i.canNotify);
+  h += '<div class="sm" style="min-height:18px;margin-top:8px;font-weight:700;color:' + (RP.ok ? 'var(--lime)' : 'var(--red)') + '">' + (i && !i.failed ? esc(RP.msg) : '') + '</div>';
+  if(canSend) h += '<button class="btn ' + (RP.mode === 'sikayet' ? 'red' : 'lime') + '" data-act="rpsend"' + (RP.busy ? ' disabled' : '') + '>'
+    + (RP.mode === 'sikayet' ? 'Şikâyeti gönder' : 'Bildirimi gönder') + '</button>';
+  h += '<button class="btn ghost" data-act="rpclose">Kapat</button></div></div>';
+  box.innerHTML = h;
+}
+document.addEventListener('input', function(e){ if(RP && e.target && e.target.id === 'rpText') RP.text = e.target.value; });
+el('reportOv').addEventListener('click', function(e){ if(e.target.classList && e.target.classList.contains('ov')) closeReport(); });
+function sendReport(){
+  if(!RP || RP.busy || !RP.info) return;
+  var mode = RP.mode, txt = (RP.text || '').trim();
+  if(!RP.reason){ RP.ok = false; RP.msg = mode === 'sikayet' ? 'Şikâyet sebebini seç' : 'Bildirim konusunu seç'; renderReport(); return; }
+  if(mode === 'sikayet' && txt.length < 10){ RP.ok = false; RP.msg = 'Ne olduğunu birkaç kelimeyle açıkla'; renderReport(); var ta = el('rpText'); if(ta) ta.focus(); return; }
+  if(mode === 'bildirim' && txt.length < 3){ RP.ok = false; RP.msg = 'Yolcuya iletilecek mesajı yaz'; renderReport(); return; }
+  RP.busy = true; renderReport();
+  var id = RP.id;
+  api(mode === 'sikayet' ? '/driver/complaint' : '/driver/notify', { method:'POST', body:{ ride_id:id, reason:RP.reason, text:txt } }).then(function(r){
+    if(!RP || RP.id !== id) return;
+    RP.busy = false;
+    if(r && r.__status === 401){ closeReport(); needLogin(); return; }
+    if(r && r.ok){
+      toast(mode === 'sikayet' ? 'Şikâyetin yönetime iletildi' : 'Bildirim yolcuya gönderildi');
+      loadTrips();
+      openReport(id, mode);
+      RP.ok = true; RP.msg = mode === 'sikayet' ? '' : 'Gönderildi.';
+    } else { RP.ok = false; RP.msg = (r && r.error) || 'Gönderilemedi'; renderReport(); }
+  }).catch(function(){ if(RP){ RP.busy = false; RP.ok = false; RP.msg = 'Sunucuya ulaşılamadı'; renderReport(); } });
+}
 
 /* ================= görünüm ================= */
 function ic(k){
@@ -973,6 +1106,8 @@ function viewSummary(){
     + esc(s.pickup || '—') + ' → ' + esc(s.dest || '—') + '</span></div>'
     + '<div class="krow" style="text-align:left"><span>Yolcu puanı</span><span class="v">' + (s.stars ? '★ ' + s.stars : '—') + '</span></div>'
     + '<div class="krow" style="text-align:left"><span>Bugünkü toplam</span><span class="v">' + S.stats.todayTrips + ' yolculuk · ' + tl(S.stats.todayEarnings) + '</span></div>'
+    + '<div class="row" style="margin-top:4px"><button class="btn ghost" data-act="report" data-v="' + esc(s.id) + '" data-m="sikayet">⚠️ Yolcuyu şikâyet et</button>'
+    + '<button class="btn ghost" data-act="report" data-v="' + esc(s.id) + '" data-m="bildirim">🔔 Yolcuya bildirim</button></div>'
     + '<button class="btn lime" data-act="cont">Yeni çağrıya hazır ol</button></div>';
 }
 
@@ -1037,7 +1172,13 @@ function viewHist(){
         var amt = (t.fare||0) + (t.tip||0);
         return '<div class="trip"><div class="ico">🚕</div><div class="mid">'
           + '<b>' + esc(t.pickup || '—') + ' → ' + esc(t.dest_label || '—') + '</b>'
-          + '<div class="muted sm">' + hm(t.updated) + ' · ' + km(t.dist) + (t.stars ? ' · ★ ' + t.stars : '') + '</div></div>'
+          + '<div class="muted sm">' + hm(t.updated) + ' · ' + km(t.dist) + (t.stars ? ' · ★ ' + t.stars : '') + '</div>'
+          + (t.member ? '<div class="rlinks">'
+              + (t.complaint ? '<span style="color:var(--muted)">Şikâyet: ' + esc(CMPS[t.complaint] || t.complaint) + '</span>'
+                 : (Date.now() - t.updated < 7 * 86400000 ? '<button data-act="report" data-v="' + esc(t.id) + '" data-m="sikayet">Şikâyet et</button>' : ''))
+              + (Date.now() - t.updated < 86400000 && (t.notified || 0) < 3 ? '<button data-act="report" data-v="' + esc(t.id) + '" data-m="bildirim">Bildirim gönder</button>' : '')
+              + '</div>' : '')
+          + '</div>'
           + '<div class="amt">' + tl(amt) + '<span>' + (t.tip ? '+' + tl(t.tip) + ' bahşiş' : 'ücret') + '</span></div></div>';
       }).join('')
     + '</div>'

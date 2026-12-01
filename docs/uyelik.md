@@ -8,6 +8,31 @@
 - Oturum cihazda 90 gün açık kalır. Şifre değişince ya da sıfırlanınca diğer cihazlardaki oturumlar kapanır.
 - Yolculuklar üyeliğe bağlanır (`rides.passenger_id`); yönetim panelindeki "Üye yolcu" kartı kayıtlı yolcu sayısını gösterir.
 
+## Yolcu yönetimi (yönetim paneli › Yolcular)
+
+- **Üyeler** listesi: ad, e-posta, telefon, tamamlanan yolculuk, harcama, açık şikâyet, üyelik tarihi, durum.
+  Tümü / Aktif / Pasif / Engelli / Şikâyetli filtresi ve arama var.
+- Bir yolcuya tıklayınca: yolculukları (sürücü ve plaka ile), sürücülerin şikâyetleri, gönderilen bildirimler ve şu düğmeler:
+  - **Aktif al** — yolcu yeniden giriş yapıp taksi çağırabilir; eski oturumu da yeniden çalışır.
+  - **Pasif al** — geçici kapatma. Gerekçe zorunlu.
+  - **Engelle** — kalıcı kapatma. Gerekçe zorunlu; aynı e-postayla yeniden üye olunamaz.
+  - Pasif / engelli yolcu giriş yapamaz, taksi çağıramaz; uygulama oturumu kapatır ve gerekçeyi gösterir.
+    Henüz sürücü bulmamış çağrısı iptal edilir (sürücüsü yoldaysa yolculuk sürer).
+  - **Bildirim gönder** — başlık + mesaj yolcunun uygulamasına düşer; istenirse e-postayla da gider (Resend bağlıysa).
+  - **Bilgilerini güncelle** — ad, e-posta, telefon, yönetici notu, yeni şifre (yeni şifre verilirse açık oturumları kapanır).
+- **Tüm üyelere bildirim** düğmesi aynı bildirimi bütün aktif üyelere gönderir (yalnızca uygulama içi).
+- **Şikâyetler** sekmesi: sürücülerin yolcu şikâyetleri; durum (Yeni · İnceleniyor · Kapandı) ve yönetici notu buradan yönetilir.
+  Kenar çubuğundaki sayı bekleyen şikâyet sayısıdır.
+
+## Sürücünün yolcu hakkında şikâyeti ve bildirimi
+
+Sürücü uygulamasında yolculuk bitince özet ekranında, **Geçmiş** listesinde ve "yolcu geldim" sonrası yolculuğu iptal edince açılır:
+
+- **Şikâyet oluştur** — sebep (yolcu gelmedi, son anda iptal, ödeme, kaba davranış, araca zarar, güvenlik, diğer) + açıklama (en az 10 karakter).
+  Yolculuktan sonra 7 gün içinde, yolculuk başına bir kez. Yalnızca yönetime gider; yolcu görmez. Sürücü sonucunu (alındı · inceleniyor · sonuçlandı) görür.
+- **Bildirim gönder** — konu (araçta eşyan kaldı, ödeme, bekleme, teşekkürler, diğer) + mesaj. Yolculuktan sonra 24 saat içinde,
+  yolculuk başına en fazla 3 bildirim. Yolcunun uygulamasında ekranda açılır ve Hesap › Bildirimler'de kalır.
+
 ## Şifremi unuttum (yolcu · sürücü · yönetici)
 
 1. Giriş ekranında **Şifremi unuttum** → e-posta yazılır.
@@ -61,3 +86,10 @@ Kodla giriş yalnızca o numarayla daha önce e-postayla üye olmuş yolcular i�
 | `GET /api/auth/options` | SMS açık mı |
 | `POST /api/p/sms/send`, `POST /api/p/sms/verify` | SMS kodu (kapalıyken 503) |
 | `POST /api/admin/recovery`, `POST /api/admin/sms` | Kurtarma e-postası, SMS anahtarı (yönetici) |
+| `GET /api/p/notifications`, `POST /api/p/notifications/read` | Yolcunun bildirimleri / okundu (tek ya da tümü) |
+| `GET /api/admin/passengers`, `GET /api/admin/passenger?id=` | Üye listesi / ayrıntı (yönetici) |
+| `POST /api/admin/passenger/update` | `{id, fields:{name,email,phone,note,password,status:'active'\|'passive'\|'blocked',reason}}` |
+| `POST /api/admin/passenger/notify` | `{id, title, body, email}` ya da `{all:true, title, body}` |
+| `GET /api/admin/complaints`, `POST /api/admin/complaint/update` | Şikâyet listesi / durum + not |
+| `GET /api/driver/ride/report?id=` | Yolculuk için şikâyet / bildirim durumu (sürücü) |
+| `POST /api/driver/complaint`, `POST /api/driver/notify` | `{ride_id, reason, text}` (sürücü) |

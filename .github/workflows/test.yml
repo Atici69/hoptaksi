@@ -28,6 +28,8 @@ jobs:
         run: node tests/stops.mjs
       - name: Sistem taksimetresi (yolculuk ölçümü)
         run: node tests/meter.mjs
+      - name: Yolcu yönetimi, şikâyet ve bildirim
+        run: node tests/members.mjs
       - name: Üyelik ve şifre sıfırlama
         run: OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/auth.mjs
       - name: Sürücü başvurusu ve fotoğraf

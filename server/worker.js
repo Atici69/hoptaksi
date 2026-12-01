@@ -297,6 +297,42 @@ async function ensure(env) {
     )`
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_app_docs ON app_docs(app_id)').run();
+  // ---- yolcu yönetimi: durum gerekçesi, yönetici notu; sürücü şikâyetleri; uygulama içi bildirimler ----
+  for (const col of ["note TEXT DEFAULT ''", "status_reason TEXT DEFAULT ''", 'status_at INTEGER']) {
+    try { await env.DB.prepare('ALTER TABLE passengers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS complaints (
+      id TEXT PRIMARY KEY,
+      ride_id TEXT NOT NULL,
+      driver_id TEXT NOT NULL,
+      passenger_id TEXT NOT NULL,
+      reason TEXT DEFAULT 'diger',
+      text TEXT DEFAULT '',
+      status TEXT DEFAULT 'yeni',
+      admin_note TEXT DEFAULT '',
+      created INTEGER, updated INTEGER
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_complaints_pax ON complaints(passenger_id)').run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_complaints_ride ON complaints(ride_id)').run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS notifications (
+      id TEXT PRIMARY KEY,
+      uid TEXT NOT NULL,
+      sender TEXT DEFAULT 'admin',
+      sender_id TEXT DEFAULT '',
+      sender_name TEXT DEFAULT '',
+      ride_id TEXT DEFAULT '',
+      reason TEXT DEFAULT '',
+      title TEXT DEFAULT '',
+      body TEXT DEFAULT '',
+      read_at INTEGER,
+      created INTEGER
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_notif_uid ON notifications(uid, created)').run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_notif_ride ON notifications(ride_id)').run();
   // tek seferlik geçişler
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY, at INTEGER)').run();
   const mig = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('kampanya-2026-12', Date.now()).run();
@@ -478,14 +514,36 @@ async function makePassengerToken(env, id, ver) {
   const exp = Date.now() + 90 * 24 * 3600 * 1000;
   return 'p.' + id + '.' + exp + '.' + (await signDrv(env, verMsg('passenger|' + id + '|' + exp, ver)));
 }
-async function checkPassenger(env, token) {
+// İmzası geçerli anahtarın yolcusu (durumu ne olursa olsun); geçersizse null
+async function passengerOfToken(env, token) {
   const p = String(token || '').split('.');
   if (p.length !== 4 || p[0] !== 'p') return null;
   const exp = Number(p[2]);
   if (!Number.isFinite(exp) || exp < Date.now()) return null;
   const u = await env.DB.prepare('SELECT * FROM passengers WHERE id = ?').bind(p[1]).first();
   if (!u || (await signDrv(env, verMsg('passenger|' + p[1] + '|' + exp, u.tok_ver))) !== p[3]) return null;
-  return u.status === 'active' ? u : null;
+  return u;
+}
+async function checkPassenger(env, token) {
+  const u = await passengerOfToken(env, token);
+  return u && u.status === 'active' ? u : null;
+}
+// Yolcu hesap durumları: aktif · pasif (geçici olarak kapalı) · engelli (kalıcı)
+const PAX_STATUS = ['active', 'passive', 'blocked'];
+function inactiveMessage(u) {
+  const why = u && u.status_reason ? ' Gerekçe: ' + u.status_reason + '.' : '';
+  return u && u.status === 'blocked'
+    ? 'Hesabın engellendi.' + why + ' İtiraz için destek@herotaksi.com.tr adresine yaz.'
+    : 'Hesabın geçici olarak pasif.' + why + ' Destekle iletişime geç: destek@herotaksi.com.tr';
+}
+// Giriş gerektiren yolcu ucu: aktif yolcuyu ya da hazır hata yanıtını döner.
+// Pasif / engelli hesap 403 + blocked:true alır; uygulama oturumu kapatıp gerekçeyi gösterir.
+async function paxGate(env, request, body, msg401) {
+  const tok = passengerTokenOf(request, body);
+  const u = await passengerOfToken(env, tok);
+  if (u && u.status === 'active') return { u };
+  if (u) return { res: json({ ok: false, blocked: true, account: u.status, error: inactiveMessage(u) }, 403) };
+  return { res: json({ ok: false, error: msg401 || 'Giriş yapman gerekiyor', login: true }, 401) };
 }
 function passengerTokenOf(request, body) {
   return request.headers.get('x-passenger-token') || (body && body.passenger_token) || '';
@@ -591,6 +649,28 @@ function publicApplication(a) {
   const { akey, ip, ...rest } = a;
   return rest;
 }
+
+// ---- sürücünün yolcu hakkındaki şikâyeti ve yolcuya bildirimi ----
+const COMPLAINT_REASONS = {
+  gelmedi: 'Yolcu gelmedi / çok bekletti',
+  iptal: 'Son anda iptal etti',
+  odeme: 'Ödeme yapmadı / eksik ödedi',
+  davranis: 'Kaba ya da saygısız davranış',
+  hasar: 'Araca zarar verdi / kirletti',
+  guvenlik: 'Güvenliğimi tehdit etti',
+  diger: 'Diğer'
+};
+const COMPLAINT_STATUS = ['yeni', 'inceleniyor', 'kapandi'];
+const NOTIFY_REASONS = {
+  esya: 'Araçta eşyan kaldı',
+  odeme: 'Ödeme hakkında',
+  bekleme: 'Bekleme / gecikme hakkında',
+  tesekkur: 'Teşekkürler',
+  diger: 'Sürücünden mesaj'
+};
+const COMPLAINT_WINDOW = 7 * 86400000;  // şikâyet: yolculuktan sonra 7 gün
+const NOTIFY_WINDOW = 24 * 3600000;     // yolcuya bildirim: yolculuktan sonra 24 saat
+const NOTIFY_PER_RIDE = 3;
 
 // Komisyon: her sürücünün ilk free_rides (10) yolculuğu komisyonsuz, sonrası sabit %8
 const COMMISSION_RATE = 8;
@@ -985,6 +1065,7 @@ async function api(request, env, url) {
     });
 
     const apps = await env.DB.prepare("SELECT COUNT(*) AS n FROM applications WHERE status IN ('yeni', 'inceleniyor')").first();
+    const compl = await env.DB.prepare("SELECT COUNT(*) AS n FROM complaints WHERE status IN ('yeni', 'inceleniyor')").first();
     const members = await env.DB.prepare(
       'SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN created >= ? THEN 1 ELSE 0 END), 0) AS today FROM passengers'
     ).bind(dayStart).first();
@@ -1000,6 +1081,7 @@ async function api(request, env, url) {
       passengers: v.p,
       members: { total: (members && members.n) || 0, today: (members && members.today) || 0 },
       applications: { open: (apps && apps.n) || 0 },
+      complaints: { open: (compl && compl.n) || 0 },
       drivers: v.d,
       rides: {
         total: totals.total || 0,
@@ -1076,16 +1158,33 @@ async function api(request, env, url) {
     if (!email || !pw) return json({ ok: false, error: 'E-posta ve şifre gerekli' }, 400);
     const u = await env.DB.prepare('SELECT * FROM passengers WHERE email = ?').bind(email).first();
     if (!u || !(await verifyPassword(pw, u.pw))) { noteFail(key); return json({ ok: false, error: 'E-posta ya da şifre hatalı' }, 401); }
-    if (u.status !== 'active') return json({ ok: false, error: 'Hesabın kapalı. Destekle iletişime geç.' }, 403);
+    if (u.status !== 'active') return json({ ok: false, blocked: true, account: u.status, error: inactiveMessage(u) }, 403);
     loginFails.delete(key);
     return json({ ok: true, token: await makePassengerToken(env, u.id, u.tok_ver), passenger: publicPassenger(u) });
   }
 
   if (path.startsWith('/api/p/') && !['/api/p/sms/send', '/api/p/sms/verify'].includes(path)) {
-    const u = await checkPassenger(env, passengerTokenOf(request, body));
-    if (!u) return json({ ok: false, error: 'Giriş yapman gerekiyor' }, 401);
+    const g = await paxGate(env, request, body);
+    if (g.res) return g.res;
+    const u = g.u;
 
     if (path === '/api/p/me' && method === 'GET') return json({ ok: true, passenger: publicPassenger(u) });
+
+    // Uygulama içi bildirimler (yönetici ve sürücüden gelenler)
+    if (path === '/api/p/notifications' && method === 'GET') {
+      const rows = await env.DB.prepare(
+        `SELECT id, sender, sender_name, ride_id, reason, title, body, read_at, created FROM notifications
+         WHERE uid = ? ORDER BY created DESC LIMIT 50`
+      ).bind(u.id).all();
+      const un = await env.DB.prepare('SELECT COUNT(*) AS n FROM notifications WHERE uid = ? AND read_at IS NULL').bind(u.id).first();
+      return json({ ok: true, notifications: rows.results || [], unread: (un && un.n) || 0 });
+    }
+    if (path === '/api/p/notifications/read' && method === 'POST') {
+      const now = Date.now(), nid = str(body.id, 60);
+      if (nid) await env.DB.prepare('UPDATE notifications SET read_at = ? WHERE id = ? AND uid = ? AND read_at IS NULL').bind(now, nid, u.id).run();
+      else await env.DB.prepare('UPDATE notifications SET read_at = ? WHERE uid = ? AND read_at IS NULL').bind(now, u.id).run();
+      return json({ ok: true });
+    }
 
     // Uygulama kapanıp açılınca süren (ya da ödemesi bekleyen) yolculuğu geri ver
     if (path === '/api/p/ride' && method === 'GET') {
@@ -1482,7 +1581,9 @@ async function api(request, env, url) {
     const needAdmin = ['/api/admin/drivers', '/api/admin/driver', '/api/admin/driver/update', '/api/admin/vehicle',
       '/api/admin/vehicle/delete', '/api/admin/document', '/api/admin/document/delete', '/api/admin/lost/update',
       '/api/admin/driver/photo', '/api/admin/applications', '/api/admin/application', '/api/admin/application/doc',
-      '/api/admin/application/update', '/api/admin/application/approve'];
+      '/api/admin/application/update', '/api/admin/application/approve',
+      '/api/admin/passengers', '/api/admin/passenger', '/api/admin/passenger/update', '/api/admin/passenger/notify',
+      '/api/admin/complaints', '/api/admin/complaint/update'];
     if (needAdmin.includes(path) && !(await checkToken(env, atoken))) {
       return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
     }
@@ -1733,6 +1834,148 @@ async function api(request, env, url) {
       return jsonC({ ok: true, driver_id: did }, 200, origin);
     }
 
+    // ===================== yönetim paneli: yolcular (üyeler) =====================
+    if (path === '/api/admin/passengers' && method === 'GET') {
+      const rows = await env.DB.prepare(
+        `SELECT p.id, p.name, p.email, p.phone, p.status, p.status_reason, p.created, p.updated,
+           (SELECT COUNT(*) FROM rides r WHERE r.passenger_id = p.id) AS rides,
+           (SELECT COUNT(*) FROM rides r WHERE r.passenger_id = p.id AND r.status = 'done') AS done,
+           (SELECT COALESCE(SUM(fare + tip), 0) FROM rides r WHERE r.passenger_id = p.id AND r.status = 'done') AS spent,
+           (SELECT MAX(created) FROM rides r WHERE r.passenger_id = p.id) AS last_ride,
+           (SELECT COUNT(*) FROM complaints c WHERE c.passenger_id = p.id) AS complaints,
+           (SELECT COUNT(*) FROM complaints c WHERE c.passenger_id = p.id AND c.status IN ('yeni', 'inceleniyor')) AS complaints_open
+         FROM passengers p ORDER BY p.created DESC LIMIT 2000`
+      ).all();
+      return jsonC({ ok: true, passengers: rows.results || [] }, 200, origin);
+    }
+
+    if (path === '/api/admin/passenger' && method === 'GET') {
+      const id = str(url.searchParams.get('id'), 60);
+      const p = await env.DB.prepare('SELECT * FROM passengers WHERE id = ?').bind(id).first();
+      if (!p) return jsonC({ ok: false, error: 'Yolcu bulunamadı' }, 404, origin);
+      const { pw, tok_ver, ...pub } = p;
+      const rides = await env.DB.prepare(
+        `SELECT id, code, status, pickup, dest_label, vehicle, fare, tip, stars, dist, dur, payment, paid,
+                driver_id, driver_name, driver_plate, early, created, updated
+         FROM rides WHERE passenger_id = ? ORDER BY created DESC LIMIT 200`
+      ).bind(id).all();
+      const complaints = await env.DB.prepare(
+        `SELECT c.*, d.name AS driver_name, r.code AS ride_code, r.pickup, r.dest_label, r.created AS ride_created
+         FROM complaints c LEFT JOIN drivers d ON d.id = c.driver_id LEFT JOIN rides r ON r.id = c.ride_id
+         WHERE c.passenger_id = ? ORDER BY c.created DESC`
+      ).bind(id).all();
+      const notes = await env.DB.prepare(
+        'SELECT id, sender, sender_name, ride_id, reason, title, body, read_at, created FROM notifications WHERE uid = ? ORDER BY created DESC LIMIT 100'
+      ).bind(id).all();
+      const sum = await env.DB.prepare(
+        `SELECT COUNT(*) AS rides, COALESCE(SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END), 0) AS done,
+                COALESCE(SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END), 0) AS cancelled,
+                COALESCE(SUM(CASE WHEN status = 'done' THEN fare + tip ELSE 0 END), 0) AS spent
+         FROM rides WHERE passenger_id = ?`
+      ).bind(id).first();
+      return jsonC({ ok: true, passenger: pub, rides: rides.results || [], complaints: complaints.results || [],
+        notifications: notes.results || [], summary: sum, mailReady: mailReady(env),
+        complaintReasons: COMPLAINT_REASONS, notifyReasons: NOTIFY_REASONS }, 200, origin);
+    }
+
+    if (path === '/api/admin/passenger/update' && method === 'POST') {
+      const id = str(body.id, 60);
+      const p = await env.DB.prepare('SELECT * FROM passengers WHERE id = ?').bind(id).first();
+      if (!p) return jsonC({ ok: false, error: 'Yolcu bulunamadı' }, 404, origin);
+      const f = body.fields || {};
+      const next = {
+        name: f.name != null ? str(f.name, 40) : p.name,
+        email: f.email != null ? normEmail(f.email) : p.email,
+        phone: f.phone != null ? normPhone(f.phone) : p.phone,
+        note: f.note != null ? str(f.note, 1000) : (p.note || ''),
+        status: f.status != null ? (PAX_STATUS.includes(f.status) ? f.status : null) : p.status,
+        reason: f.reason != null ? str(f.reason, 300) : (p.status_reason || '')
+      };
+      if (!next.status) return jsonC({ ok: false, error: 'Durum geçersiz' }, 400, origin);
+      if (next.name.length === 1) return jsonC({ ok: false, error: 'Ad soyad en az 2 karakter olmalı' }, 400, origin);
+      if (!validEmail(next.email)) return jsonC({ ok: false, error: 'Geçerli bir e-posta yaz' }, 400, origin);
+      if (f.phone != null && str(f.phone, 30) && !next.phone) return jsonC({ ok: false, error: 'Geçerli bir cep telefonu yaz (05xx xxx xx xx)' }, 400, origin);
+      if (next.email !== p.email && (await env.DB.prepare('SELECT id FROM passengers WHERE email = ? AND id != ?').bind(next.email, id).first())) {
+        return jsonC({ ok: false, error: 'Bu e-posta başka bir üyede kayıtlı' }, 409, origin);
+      }
+      if (next.phone && next.phone !== p.phone && (await env.DB.prepare('SELECT id FROM passengers WHERE phone = ? AND id != ?').bind(next.phone, id).first())) {
+        return jsonC({ ok: false, error: 'Bu telefon başka bir üyede kayıtlı' }, 409, origin);
+      }
+      if (next.status !== 'active' && next.status !== p.status && next.reason.length < 3) {
+        return jsonC({ ok: false, error: next.status === 'blocked' ? 'Engelleme gerekçesini yaz' : 'Pasife alma gerekçesini yaz' }, 400, origin);
+      }
+      if (next.status === 'active') next.reason = '';
+      let pwSql = '', pwArgs = [];
+      if (f.password) {
+        if (String(f.password).length < 8 || String(f.password).length > 200) return jsonC({ ok: false, error: 'Şifre en az 8 karakter olmalı' }, 400, origin);
+        pwSql = ', pw = ?, tok_ver = COALESCE(tok_ver, 0) + 1'; pwArgs = [await hashPassword(String(f.password))];
+      }
+      const now = Date.now();
+      const statusAt = next.status !== p.status ? now : (p.status_at || null);
+      const verified = next.phone === p.phone ? p.phone_verified : 0;
+      await env.DB.prepare(
+        `UPDATE passengers SET name = ?, email = ?, phone = ?, phone_verified = ?, note = ?, status = ?, status_reason = ?, status_at = ?, updated = ?${pwSql} WHERE id = ?`
+      ).bind(next.name, next.email, next.phone, verified, next.note, next.status, next.reason, statusAt, now, ...pwArgs, id).run();
+      let cancelled = 0;
+      if (next.status !== 'active' && p.status === 'active') {
+        // pasif / engelli yolcunun henüz sürücü bulmamış çağrısı kapatılır
+        const c = await env.DB.prepare("UPDATE rides SET status = 'cancelled', updated = ? WHERE passenger_id = ? AND status = 'searching'").bind(now, id).run();
+        cancelled = (c.meta && c.meta.changes) || 0;
+      }
+      return jsonC({ ok: true, status: next.status, cancelled }, 200, origin);
+    }
+
+    if (path === '/api/admin/passenger/notify' && method === 'POST') {
+      const title = str(body.title, 80), text = str(body.body, 1000);
+      if (title.length < 2) return jsonC({ ok: false, error: 'Başlık yaz' }, 400, origin);
+      if (text.length < 3) return jsonC({ ok: false, error: 'Mesajı yaz' }, 400, origin);
+      const now = Date.now();
+      if (body.all) {
+        // tüm aktif üyelere uygulama içi bildirim (e-posta toplu gönderilmez)
+        const r = await env.DB.prepare(
+          `INSERT INTO notifications (id, uid, sender, sender_id, sender_name, ride_id, reason, title, body, created)
+           SELECT lower(hex(randomblob(16))), id, 'admin', '', 'HeroTaksi', '', 'toplu', ?, ?, ? FROM passengers WHERE status = 'active'`
+        ).bind(title, text, now).run();
+        return jsonC({ ok: true, sent: (r.meta && r.meta.changes) || 0 }, 200, origin);
+      }
+      const p = await env.DB.prepare('SELECT id, name, email FROM passengers WHERE id = ?').bind(str(body.id, 60)).first();
+      if (!p) return jsonC({ ok: false, error: 'Yolcu bulunamadı' }, 404, origin);
+      await env.DB.prepare(
+        `INSERT INTO notifications (id, uid, sender, sender_id, sender_name, ride_id, reason, title, body, created)
+         VALUES (?, ?, 'admin', '', 'HeroTaksi', '', '', ?, ?, ?)`
+      ).bind(crypto.randomUUID(), p.id, title, text, now).run();
+      let mailed = false;
+      if (body.email && mailReady(env)) {
+        const e = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        const hi = p.name ? 'Merhaba ' + p.name.split(' ')[0] + ',' : 'Merhaba,';
+        try {
+          mailed = await sendMail(env, p.email, title + ' · HeroTaksi', hi + '\n\n' + text + '\n\nHeroTaksi',
+            '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14">' + MAIL_LOGO +
+            '<p>' + e(hi) + '</p><p><b>' + e(title) + '</b></p><p style="white-space:pre-line">' + e(text) + '</p></div>');
+        } catch (err) { mailed = false; }
+      }
+      return jsonC({ ok: true, sent: 1, mailed }, 200, origin);
+    }
+
+    if (path === '/api/admin/complaints' && method === 'GET') {
+      const rows = await env.DB.prepare(
+        `SELECT c.*, d.name AS driver_name, p.name AS passenger_name, p.email AS passenger_email, p.status AS passenger_status,
+                r.code AS ride_code, r.pickup, r.dest_label, r.created AS ride_created
+         FROM complaints c LEFT JOIN drivers d ON d.id = c.driver_id LEFT JOIN passengers p ON p.id = c.passenger_id
+         LEFT JOIN rides r ON r.id = c.ride_id ORDER BY c.created DESC LIMIT 500`
+      ).all();
+      return jsonC({ ok: true, complaints: rows.results || [], reasons: COMPLAINT_REASONS }, 200, origin);
+    }
+
+    if (path === '/api/admin/complaint/update' && method === 'POST') {
+      const st = COMPLAINT_STATUS.includes(body.status) ? body.status : null;
+      if (!st) return jsonC({ ok: false, error: 'Durum geçersiz' }, 400, origin);
+      const r = await env.DB.prepare('UPDATE complaints SET status = ?, admin_note = ?, updated = ? WHERE id = ?')
+        .bind(st, str(body.note, 1000), Date.now(), str(body.id, 60)).run();
+      if (!r.meta || !r.meta.changes) return jsonC({ ok: false, error: 'Şikâyet bulunamadı' }, 404, origin);
+      return jsonC({ ok: true }, 200, origin);
+    }
+
     if (path === '/api/admin/lost/update' && method === 'POST') {
       const status = ['yeni', 'iletildi', 'bulundu', 'kapandi'].includes(body.status) ? body.status : 'yeni';
       await env.DB.prepare('UPDATE lost_items SET status = ?, admin_note = ?, updated = ? WHERE id = ?')
@@ -1786,8 +2029,9 @@ async function api(request, env, url) {
 
   // --- çağrı oluştur (yolcu) ---
   if (path === '/api/ride' && method === 'POST') {
-    const pax = await checkPassenger(env, passengerTokenOf(request, body));
-    if (!pax) return json({ ok: false, error: 'Taksi çağırmak için üye girişi yap', login: true }, 401);
+    const pg = await paxGate(env, request, body, 'Taksi çağırmak için üye girişi yap');
+    if (pg.res) return pg.res;
+    const pax = pg.u;
     const pla = coord(body.pickup_lat, 90), plo = coord(body.pickup_lon, 180);
     const dla = coord(body.dest_lat, 90), dlo = coord(body.dest_lon, 180);
     // ad ve telefon üyelikten gelir; yolcunun gönderdiği değerler kullanılmaz
@@ -2029,6 +2273,55 @@ async function api(request, env, url) {
     return json({ ok: true });
   }
 
+  // --- sürücü: yolculuk bitince ya da iptal edilince yolcuyu şikâyet et / yolcuya bildirim gönder ---
+  if ((path === '/api/driver/complaint' || path === '/api/driver/notify' || path === '/api/driver/ride/report') &&
+      (method === 'POST' || path === '/api/driver/ride/report')) {
+    const rd = await checkDriver(env, driverTokenOf(request, body));
+    if (!rd) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const rideId = str(method === 'GET' ? url.searchParams.get('id') : body.ride_id, 60);
+    const row = await env.DB.prepare('SELECT id, code, status, driver_id, passenger_id, client, updated FROM rides WHERE id = ?').bind(rideId).first();
+    if (!row || row.driver_id !== rd.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
+    if (!['done', 'cancelled'].includes(row.status)) return json({ ok: false, error: 'Yolculuk bittikten ya da iptal edildikten sonra kullanılabilir' }, 409);
+    if (!row.passenger_id) return json({ ok: false, error: 'Bu yolculukta üye yolcu yok' }, 409);
+    const age = Date.now() - num(row.updated);
+    const complaint = await env.DB.prepare('SELECT id, reason, text, status, created FROM complaints WHERE ride_id = ? AND driver_id = ?').bind(row.id, rd.id).first();
+    const sent = await env.DB.prepare("SELECT COUNT(*) AS n FROM notifications WHERE ride_id = ? AND sender = 'driver' AND sender_id = ?").bind(row.id, rd.id).first();
+    const sentN = (sent && sent.n) || 0;
+    if (path === '/api/driver/ride/report') {
+      return json({ ok: true, ride: { id: row.id, code: row.code, status: row.status, client: row.client },
+        complaint: complaint || null, notified: sentN,
+        canComplain: !complaint && age < COMPLAINT_WINDOW, canNotify: sentN < NOTIFY_PER_RIDE && age < NOTIFY_WINDOW,
+        complaintReasons: COMPLAINT_REASONS, notifyReasons: NOTIFY_REASONS });
+    }
+    const reason = str(body.reason, 20), text = str(body.text, 1000);
+    if (path === '/api/driver/complaint') {
+      if (!COMPLAINT_REASONS[reason]) return json({ ok: false, error: 'Şikâyet sebebini seç' }, 400);
+      if (text.length < 10) return json({ ok: false, error: 'Ne olduğunu en az birkaç kelimeyle açıkla' }, 400);
+      if (complaint) return json({ ok: false, error: 'Bu yolculuk için şikâyetin zaten alındı' }, 409);
+      if (age > COMPLAINT_WINDOW) return json({ ok: false, error: 'Şikâyet yolculuktan sonraki 7 gün içinde yapılabilir' }, 409);
+      const now = Date.now();
+      await env.DB.prepare(
+        `INSERT INTO complaints (id, ride_id, driver_id, passenger_id, reason, text, status, admin_note, created, updated)
+         VALUES (?, ?, ?, ?, ?, ?, 'yeni', '', ?, ?)`
+      ).bind(crypto.randomUUID(), row.id, rd.id, row.passenger_id, reason, str(body.text, 1000), now, now).run();
+      return json({ ok: true });
+    }
+    // bildirim
+    if (!NOTIFY_REASONS[reason]) return json({ ok: false, error: 'Bildirim konusunu seç' }, 400);
+    const msg = str(body.text, 500);
+    if (msg.length < 3) return json({ ok: false, error: 'Yolcuya iletilecek mesajı yaz' }, 400);
+    if (age > NOTIFY_WINDOW) return json({ ok: false, error: 'Yolcuya bildirim yolculuktan sonraki 24 saat içinde gönderilebilir' }, 409);
+    if (sentN >= NOTIFY_PER_RIDE) return json({ ok: false, error: 'Bu yolculuk için en fazla ' + NOTIFY_PER_RIDE + ' bildirim gönderilebilir' }, 429);
+    if (limited('dnotify:' + rd.id, 20, 3600000)) return json({ ok: false, error: 'Çok fazla bildirim gönderdin. Biraz sonra tekrar dene.' }, 429);
+    const first = String(rd.name || 'Sürücün').split(' ')[0];
+    await env.DB.prepare(
+      `INSERT INTO notifications (id, uid, sender, sender_id, sender_name, ride_id, reason, title, body, created)
+       VALUES (?, ?, 'driver', ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(crypto.randomUUID(), row.passenger_id, rd.id, first, row.id, reason,
+      NOTIFY_REASONS[reason], msg, Date.now()).run();
+    return json({ ok: true, left: NOTIFY_PER_RIDE - sentN - 1 });
+  }
+
   // --- tarife (İBB) ---
   if (path === '/api/tariff' && method === 'GET') {
     return jsonC({ ok: true, updated: TARIFF_UPDATED, source: TARIFF_SOURCE, url: TARIFF_URL, switchKmh: TARIFF_SWITCH_KMH, classes: TARIFFS }, 200, origin);
@@ -2184,7 +2477,10 @@ async function api(request, env, url) {
     if (!drv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
     const limit = clampInt(url.searchParams.get('limit'), 1, 50, 20);
     const rows = await env.DB.prepare(
-      `SELECT id, code, pickup, dest_label, vehicle, fare, tip, stars, dist, dur, payment, updated
+      `SELECT id, code, pickup, dest_label, vehicle, fare, tip, stars, dist, dur, payment, updated,
+         CASE WHEN passenger_id IS NULL OR passenger_id = '' THEN 0 ELSE 1 END AS member,
+         (SELECT c.status FROM complaints c WHERE c.ride_id = rides.id AND c.driver_id = rides.driver_id) AS complaint,
+         (SELECT COUNT(*) FROM notifications n WHERE n.ride_id = rides.id AND n.sender = 'driver') AS notified
        FROM rides WHERE status = 'done' AND driver_id = ? ORDER BY updated DESC LIMIT ?`
     ).bind(drv.id, limit).all();
     return json({ ok: true, trips: rows.results || [] });
