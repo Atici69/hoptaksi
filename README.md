@@ -28,4 +28,4 @@ verir, ödeme sunucuya işlenir. Ayrıntı: `docs/iki-tarafli-akis.md`.
 ## Sınırlar
 
 Yolcular e-posta + şifreyle üye olur; sürücü, yolcu ve yönetici "Şifremi unuttum" ile e-postadan şifre yeniler
-(ayrıntı: `docs/uyelik.md`). SMS ile giriş hazır ama kapalı. Ödeme nakit ya da uygulamadan kredi kartıyla (iyzico); kart ödemesi iyzico anahtarları eklenince açılır (ayrıntı: `docs/odeme.md`).
+(ayrıntı: `docs/uyelik.md`). SMS ile giriş hazır ama kapalı. Ödeme nakit ya da uygulamadan kredi kartıyla (Sipay); kart ödemesi Sipay bilgileri eklenince açılır (ayrıntı: `docs/odeme.md`).

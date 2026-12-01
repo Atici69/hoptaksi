@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 // HeroTaksi · Node.js sunucusu (Natro cPanel)
 // Cloudflare Worker kodunu (worker.js) değiştirmeden çalıştırır:
 //   env.DB     → yerleşik SQLite (node:sqlite) üzerinde D1 uyumlu küçük katman
@@ -127,21 +128,39 @@ export function start(port) {
   const env = { DB: d1(openDb(DB_PATH)), ASSETS: assets, ADMIN_PASSWORD: E.ADMIN_PASSWORD, RIDE_IP_LIMIT: E.RIDE_IP_LIMIT, REG_IP_LIMIT: E.REG_IP_LIMIT, APPLY_IP_LIMIT: E.APPLY_IP_LIMIT,
     ADMIN_EMAIL: E.ADMIN_EMAIL, APP_URL: E.APP_URL, RESEND_API_KEY: E.RESEND_API_KEY, MAIL_FROM: E.MAIL_FROM,
     NETGSM_USER: E.NETGSM_USER, NETGSM_PASS: E.NETGSM_PASS, NETGSM_HEADER: E.NETGSM_HEADER,
-    IYZICO_API_KEY: E.IYZICO_API_KEY, IYZICO_SECRET_KEY: E.IYZICO_SECRET_KEY, IYZICO_BASE_URL: E.IYZICO_BASE_URL };
-  // Testlerde iyzico taklidi (yalnızca TRIP_TEST=1 ve IYZICO_TEST=1): ödeme formu açılır ve ödeme başarılı sayılır;
+    SIPAY_APP_ID: E.SIPAY_APP_ID, SIPAY_APP_SECRET: E.SIPAY_APP_SECRET, SIPAY_MERCHANT_KEY: E.SIPAY_MERCHANT_KEY, SIPAY_BASE_URL: E.SIPAY_BASE_URL };
+  // Testlerde Sipay taklidi (yalnızca TRIP_TEST=1 ve SIPAY_TEST=1): ödeme bağlantısı açılır ve ödeme başarılı sayılır;
   // sepette 13 ₺ bahşiş varsa kart reddedilmiş gibi davranır (başarısız ödeme testi için).
-  if (E.TRIP_TEST === '1' && E.IYZICO_TEST === '1') {
-    const forms = new Map();
-    env.IYZICO_HOOK = async (uri, body) => {
-      if (uri.endsWith('/initialize/auth/ecom')) {
-        const token = 'tok-' + body.conversationId + '-' + forms.size;
-        forms.set(token, body);
-        return { status: 'success', token, paymentPageUrl: 'https://sandbox-cpp.iyzipay.com?token=' + token, checkoutFormContent: '' };
+  if (E.TRIP_TEST === '1' && E.SIPAY_TEST === '1') {
+    const links = new Map();
+    env.SIPAY_APP_SECRET = 'test-app-secret'; env.SIPAY_MERCHANT_KEY = 'test-merchant-key';
+    // hash_key, Sipay belgesindeki doğrulama koduyla çözülür: üretilen hash'in Sipay'in beklediği biçimde olduğu test edilir
+    const unhash = (hk) => {
+      try {
+        const [iv, salt, msg] = String(hk).replace(/__/g, '/').split(':');
+        const pw = crypto.createHash('sha1').update(env.SIPAY_APP_SECRET).digest('hex');
+        const key = crypto.createHash('sha256').update(pw + salt).digest('hex').slice(0, 32);
+        const d = crypto.createDecipheriv('aes-256-cbc', Buffer.from(key, 'utf8'), Buffer.from(iv, 'utf8'));
+        return d.update(msg, 'base64', 'utf8') + d.final('utf8');
+      } catch (e) { return ''; }
+    };
+    env.SIPAY_HOOK = async (uri, body) => {
+      if (uri === '/ccpayment/purchase/link') {
+        const inv = JSON.parse(body.invoice);
+        const order = 'VP' + Date.now() + links.size;
+        links.set(inv.invoice_id, { inv, order });
+        return { status: true, status_code: 100, success_message: 'Success !', link: 'https://provisioning.sipay.com.tr/ccpayment/makepayment/' + order, order_id: order };
       }
-      const f = forms.get(body.token);
-      if (!f) return { status: 'failure', errorMessage: 'Geçersiz token' };
-      if (f.basketItems.some(x => x.id === 'bahsis' && Number(x.price) === 13)) return { status: 'success', paymentStatus: 'FAILURE', errorMessage: 'Kart reddedildi', basketId: f.basketId };
-      return { status: 'success', paymentStatus: 'SUCCESS', fraudStatus: 1, paymentId: 'P' + Date.now(), paidPrice: Number(f.paidPrice), basketId: f.basketId };
+      if (uri === '/ccpayment/api/checkstatus') {
+        const l = links.get(body.invoice_id);
+        if (unhash(body.hash_key) !== body.invoice_id + '|' + env.SIPAY_MERCHANT_KEY) return { status_code: 68, transaction_status: '', message: 'Invalid hash key', invoice_id: body.invoice_id };
+        if (!l || body.merchant_key !== env.SIPAY_MERCHANT_KEY) return { status_code: 32, transaction_status: 'Failed', message: 'Invalid invoice id', invoice_id: body.invoice_id };
+        if (l.inv.items.some(x => x.name === 'Sürücü bahşişi' && Number(x.price) === 13)) {
+          return { status_code: 41, transaction_status: 'Failed', message: 'Kart reddedildi', invoice_id: body.invoice_id, order_id: l.order, transaction_amount: Number(l.inv.total) };
+        }
+        return { status_code: 100, transaction_status: 'Completed', invoice_id: body.invoice_id, order_id: l.order, transaction_amount: Number(l.inv.total), transaction_type: 'Auth' };
+      }
+      return { status: false, status_code: 0 };
     };
   }
   // Test: yolculuk ölçümü testleri konum zamanını kendisi verir (canlıda asla açılmaz)

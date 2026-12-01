@@ -434,8 +434,8 @@
         <div id="recmsg" style="font-size:13px;margin-top:10px;color:var(--muted)"></div>
       </div>
       <div class="panel" style="max-width:520px;margin-top:16px">
-        <h3>Kredi kartıyla ödeme (iyzico)</h3>
-        <p style="color:var(--muted);font-size:13px;margin:0 0 10px">Yolcu yolculuk sonunda nakit ya da kredi kartı seçer. Kart ödemesi iyzico'nun 3D Secure ödeme sayfasında yapılır; kart bilgisi HeroTaksi'ye gelmez.</p>
+        <h3>Kredi kartıyla ödeme (Sipay)</h3>
+        <p style="color:var(--muted);font-size:13px;margin:0 0 10px">Yolcu yolculuk sonunda nakit ya da kredi kartı seçer. Kart ödemesi Sipay'in 3D Secure ödeme sayfasında yapılır; kart bilgisi HeroTaksi'ye gelmez.</p>
         <div id="cardmsg" style="font-size:14px">—</div>
       </div>
       <div class="panel" style="max-width:520px;margin-top:16px">
@@ -690,7 +690,7 @@ document.querySelector('#tblDTrips tbody').addEventListener('click', function(e)
     + ' · Plaka: ' + esc(r.driver_plate || '—') + '<br>Taksimetre: ' + money(r.fare || 0) + ' · Bahşiş: ' + money(r.tip || 0)
     + ' · Ödeme: ' + (PAYL[r.payment] || '—') + (r.paid ? ' (ödendi)' : (r.pay_status ? ' (' + (PAYST[r.pay_status] || r.pay_status) + ')' : ''))
     + (r.discount ? ' · İlk yolculuk indirimi ' + money(r.discount) + ' (HeroTaksi karşılar)' : '')
-    + (r.payment === 'kart' && r.paid ? ' · Karttan çekilen ' + money(r.charged) + (r.pay_id ? ' · iyzico no ' + esc(r.pay_id) : '') : '') + '<br>Çağrı: ' + fdate(r.created) + ' · Son güncelleme: ' + fdate(r.updated)
+    + (r.payment === 'kart' && r.paid ? ' · Karttan çekilen ' + money(r.charged) + (r.pay_id ? ' · Sipay sipariş no ' + esc(r.pay_id) : '') : '') + '<br>Çağrı: ' + fdate(r.created) + ' · Son güncelleme: ' + fdate(r.updated)
     + ' · Yolculuk no: ' + esc(r.id)
     + (r.board_at ? '<br>Sistem ölçümü: <b>' + String(Math.round((r.trip_km || 0) * 10) / 10).replace('.', ',') + ' km · ' + Math.round((r.trip_wait || 0) / 60) + ' dk bekleme</b>'
         + (r.meter_max ? ' · izin verilen en yüksek tutar ' + money(r.meter_max) : '') + (r.early ? ' · erken bitti' : '')
@@ -1223,8 +1223,8 @@ async function loadCfg(){
       : (d.recoveryEmail ? 'Yenileme bağlantıları bu adrese gider.' : (d.recoveryFromEnv ? 'Sunucu ayarındaki adres kullanılıyor.' : 'Henüz adres tanımlı değil.'));
     var c = d.card || {};
     $('cardmsg').innerHTML = !c.ready
-      ? '<b style="color:#ffb020">Kapalı</b> · iyzico anahtarları (IYZICO_API_KEY, IYZICO_SECRET_KEY) GitHub gizli değişkenlerine eklenince açılır. Şimdilik yolcular yalnızca nakit görür.'
-      : (c.live ? '<b style="color:var(--ok)">Açık · canlı</b> · gerçek kartlardan tahsilat yapılıyor.' : '<b style="color:#ffb020">Açık · test (sandbox)</b> · yalnızca iyzico test kartları çalışır; canlıya geçmek için IYZICO_BASE_URL = https://api.iyzipay.com');
+      ? '<b style="color:#ffb020">Kapalı</b> · Sipay bilgileri (SIPAY_APP_ID, SIPAY_APP_SECRET, SIPAY_MERCHANT_KEY) GitHub gizli değişkenlerine eklenince açılır. Şimdilik yolcular yalnızca nakit görür.'
+      : (c.live ? '<b style="color:var(--ok)">Açık · canlı</b> · gerçek kartlardan tahsilat yapılıyor.' : '<b style="color:#ffb020">Açık · test (sandbox)</b> · yalnızca Sipay test kartları çalışır; canlıya geçmek için SIPAY_BASE_URL = https://app.sipay.com.tr');
     $('smsOn').checked = !!d.smsEnabled;
     $('smsOn').disabled = !d.smsConfigured;
     $('smsmsg').style.color = 'var(--muted)';
