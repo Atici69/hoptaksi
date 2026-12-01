@@ -536,7 +536,7 @@ function refreshSummary(){
   api('/ride?id=' + encodeURIComponent(S.summary.id)).then(function(r){
     if(!r || !r.ok || !r.ride) return;
     var rd = r.ride;
-    if(!rd.paid) return;
+    if(!rd.paid){ if((rd.pay_status || '') !== (S.summary.payStatus || '')){ S.summary.payStatus = rd.pay_status || ''; render(); } return; }
     S.summary.paid = 1;
     S.summary.payment = rd.payment || '';
     S.summary.tip = rd.tip || 0;
@@ -1090,7 +1090,7 @@ function viewIncoming(r){
 }
 
 function payLabel(v){
-  return v === 'nakit' ? 'Nakit' : v === 'kart' ? 'Kart (POS)' : v === 'online' ? 'Uygulamadan kartla' : v === 'cuzdan' ? 'HeroCüzdan' : '';
+  return v === 'nakit' ? 'Nakit (elden)' : v === 'kart' ? 'Kredi kartı (uygulamadan)' : '';
 }
 function viewSummary(){
   var s = S.summary;
@@ -1101,7 +1101,10 @@ function viewSummary(){
     + (s.tip ? '<div class="krow" style="text-align:left"><span>Bahşiş</span><span class="v">' + tl(s.tip) + '</span></div>' : '')
     + '<div class="krow" style="text-align:left"><span>Elinde kalacak · ' + netNote() + '</span><span class="v" style="color:var(--lime)">' + tl(netOf(s.base||0) + (s.tip||0)) + '</span></div>'
     + '<div class="krow" style="text-align:left"><span>Ödeme</span><span class="v">'
-    + (s.paid ? esc(payLabel(s.payment)) + ' · onaylandı' : 'Yolcunun onayı bekleniyor…') + '</span></div>'
+    + (s.paid ? esc(payLabel(s.payment)) + ' · ' + (s.payment === 'kart' ? 'ödendi' : 'onaylandı')
+       : s.payStatus === 'pending' ? 'Yolcu kartla ödüyor…' : 'Yolcunun onayı bekleniyor…') + '</span></div>'
+    + (s.paid && s.payment === 'kart' ? '<div class="card" style="border-color:var(--lime);text-align:left;font-size:13px;font-weight:700;margin:8px 0 0">💳 Ücret kartla ödendi. Yolcudan para alma; tutar hakedişine eklenir.</div>'
+       : s.paid && s.payment === 'nakit' ? '<div class="card" style="text-align:left;font-size:13px;font-weight:700;margin:8px 0 0">💵 Yolcu nakit ödeyecek: ' + tl(s.fare) + ' tahsil et.</div>' : '')
     + '<div class="krow" style="text-align:left"><span>Güzergâh</span><span class="v" style="max-width:60%;text-align:right">'
     + esc(s.pickup || '—') + ' → ' + esc(s.dest || '—') + '</span></div>'
     + '<div class="krow" style="text-align:left"><span>Yolcu puanı</span><span class="v">' + (s.stars ? '★ ' + s.stars : '—') + '</span></div>'
@@ -1124,6 +1127,7 @@ function viewEarn(){
       + '<div class="card"><div class="krow"><span>Taksimetre tutarı</span><span class="v">' + tl(w.fares) + '</span></div>'
       + '<div class="krow"><span>Bahşiş (komisyonsuz)</span><span class="v">+' + tl(w.tips || 0) + '</span></div>'
       + '<div class="krow"><span>Komisyonsuz yolculuk</span><span class="v">' + (w.freeRides || 0) + '</span></div>'
+      + (w.card ? '<div class="krow"><span>Kartla ödenen (hakedişine aktarılır)</span><span class="v">' + tl(w.card) + '</span></div>' : '')
       + '<div class="krow"><span>Komisyon (%' + w.rate + ' · ücret üzerinden)</span><span class="v" style="color:var(--danger)">−' + tl(w.commission) + '</span></div>'
       + '<div class="krow" style="border-top:1px solid var(--line);margin-top:8px;padding-top:9px"><span><b>Net kazanç</b></span><span class="v" style="color:var(--lime);font-weight:800">' + tl(w.net) + '</span></div>'
       + '<div class="muted sm" style="margin-top:8px">' + (w.freeLeft > 0 ? 'İlk ' + (w.freeRides + w.freeLeft) + ' yolculuğun komisyonsuz · ' + w.freeLeft + ' hakkın kaldı.' : 'Komisyon sabit %' + w.rate + '. Bahşişten komisyon alınmaz.') + '</div>'

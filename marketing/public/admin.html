@@ -434,6 +434,11 @@
         <div id="recmsg" style="font-size:13px;margin-top:10px;color:var(--muted)"></div>
       </div>
       <div class="panel" style="max-width:520px;margin-top:16px">
+        <h3>Kredi kartıyla ödeme (Sipay)</h3>
+        <p style="color:var(--muted);font-size:13px;margin:0 0 10px">Yolcu yolculuk sonunda nakit ya da kredi kartı seçer. Kart ödemesi Sipay'in 3D Secure ödeme sayfasında yapılır; kart bilgisi HeroTaksi'ye gelmez.</p>
+        <div id="cardmsg" style="font-size:14px">—</div>
+      </div>
+      <div class="panel" style="max-width:520px;margin-top:16px">
         <h3>SMS ile giriş</h3>
         <p style="color:var(--muted);font-size:13px;margin:0 0 14px">Yolcular telefonlarına gelen kodla giriş yapar. SMS ücretli olduğu için şimdilik kapalı; yolcular e-posta ve şifreyle üye olur.</p>
         <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer"><input type="checkbox" id="smsOn"> SMS ile girişi aç</label>
@@ -570,7 +575,8 @@ var DRV = { list: [], cur: null, data: null };
 var CLS = { standart:'Sarı taksi', konfor:'Turkuaz taksi', xl:'8+1 taksi', luks:'Lüks (siyah) taksi' };
 var DOCK = { ehliyet:'Ehliyet', sofor_karti:'Taksi şoför kartı', ruhsat:'Araç ruhsatı', sigorta:'Trafik sigortası', muayene:'Muayene', src:'SRC belgesi', psikoteknik:'Psikoteknik raporu', adli_sicil:'Adli sicil kaydı', fotograf:'Sürücü fotoğrafı', diger:'Diğer' };
 var LOSTS = { yeni:'Yeni', iletildi:'Sürücüye iletildi', bulundu:'Bulundu', kapandi:'Kapandı' };
-var PAYL = { nakit:'Nakit', kart:'Kart', cuzdan:'Cüzdan', online:'Online' };
+var PAYL = { nakit:'Nakit', kart:'Kredi kartı', cuzdan:'Cüzdan', online:'Online' };
+var PAYST = { pending:'kart ödemesi bekleniyor', failed:'kart reddedildi', success:'ödendi' };
 function tok(){ return sessionStorage.getItem(TOKEN_KEY) || ''; }
 async function aget(path){
   var r = await fetch(API + path, { headers: { 'x-admin-token': tok() } });
@@ -655,6 +661,7 @@ async function refreshDriver(){
   p.iban.value = fmtIban(d.iban); p.papara.value = d.papara || ''; p.payout_note.value = d.payout_note || '';
   togglePay();
   $('payoutSummary').innerHTML = 'Toplam ciro <b>' + money(s.fares + s.tips) + '</b> · komisyon <b>' + money(s.commission) + '</b> · sürücünün payı <b style="color:var(--lime)">' + money(s.net) + '</b>'
+    + '<br>Kartla tahsil edilen (HeroTaksi hesabında, sürücüye aktarılacak): <b>' + money(s.card || 0) + '</b>'
     + '<br><small style="color:var(--muted)">İlk ' + d.free_rides + ' yolculuk komisyonsuz, sonrası ücret üzerinden %' + s.rate + '. Bahşişten komisyon alınmaz. Ücreti yolcudan sürücü tahsil ediyor; bu tutar komisyon alacağını gösterir.</small>';
   renderTrips(); renderLost(); renderVehicles(); renderDocs();
 }
@@ -681,7 +688,9 @@ document.querySelector('#tblDTrips tbody').addEventListener('click', function(e)
   var x = document.createElement('tr'); x.className = 'tripx';
   x.innerHTML = '<td colspan="8">Yolcu: <b>' + esc(r.client || '—') + '</b> · Taksi türü: ' + esc(CLS[r.vehicle] || r.vehicle || '—')
     + ' · Plaka: ' + esc(r.driver_plate || '—') + '<br>Taksimetre: ' + money(r.fare || 0) + ' · Bahşiş: ' + money(r.tip || 0)
-    + ' · Ödeme: ' + (PAYL[r.payment] || '—') + (r.paid ? ' (ödendi)' : '') + '<br>Çağrı: ' + fdate(r.created) + ' · Son güncelleme: ' + fdate(r.updated)
+    + ' · Ödeme: ' + (PAYL[r.payment] || '—') + (r.paid ? ' (ödendi)' : (r.pay_status ? ' (' + (PAYST[r.pay_status] || r.pay_status) + ')' : ''))
+    + (r.discount ? ' · İlk yolculuk indirimi ' + money(r.discount) + ' (HeroTaksi karşılar)' : '')
+    + (r.payment === 'kart' && r.paid ? ' · Karttan çekilen ' + money(r.charged) + (r.pay_id ? ' · Sipay sipariş no ' + esc(r.pay_id) : '') : '') + '<br>Çağrı: ' + fdate(r.created) + ' · Son güncelleme: ' + fdate(r.updated)
     + ' · Yolculuk no: ' + esc(r.id)
     + (r.board_at ? '<br>Sistem ölçümü: <b>' + String(Math.round((r.trip_km || 0) * 10) / 10).replace('.', ',') + ' km · ' + Math.round((r.trip_wait || 0) / 60) + ' dk bekleme</b>'
         + (r.meter_max ? ' · izin verilen en yüksek tutar ' + money(r.meter_max) : '') + (r.early ? ' · erken bitti' : '')
@@ -1212,6 +1221,10 @@ async function loadCfg(){
     $('recmsg').textContent = !d.mailReady
       ? 'E-posta gönderim servisi (Resend) henüz bağlı değil; bağlanana kadar yenileme e-postaları gitmez.'
       : (d.recoveryEmail ? 'Yenileme bağlantıları bu adrese gider.' : (d.recoveryFromEnv ? 'Sunucu ayarındaki adres kullanılıyor.' : 'Henüz adres tanımlı değil.'));
+    var c = d.card || {};
+    $('cardmsg').innerHTML = !c.ready
+      ? '<b style="color:#ffb020">Kapalı</b> · Sipay bilgileri (SIPAY_APP_ID, SIPAY_APP_SECRET, SIPAY_MERCHANT_KEY) GitHub gizli değişkenlerine eklenince açılır. Şimdilik yolcular yalnızca nakit görür.'
+      : (c.live ? '<b style="color:var(--ok)">Açık · canlı</b> · gerçek kartlardan tahsilat yapılıyor.' : '<b style="color:#ffb020">Açık · test (sandbox)</b> · yalnızca Sipay test kartları çalışır; canlıya geçmek için SIPAY_BASE_URL = https://app.sipay.com.tr');
     $('smsOn').checked = !!d.smsEnabled;
     $('smsOn').disabled = !d.smsConfigured;
     $('smsmsg').style.color = 'var(--muted)';
