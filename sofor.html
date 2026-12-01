@@ -176,6 +176,9 @@ nav svg{width:21px;height:21px;fill:currentColor}
 .gate input{width:100%;padding:13px;border-radius:12px;background:var(--bg);border:1px solid var(--line);
   color:var(--text);font-size:16px;margin-bottom:8px}
 .gate input:focus{outline:none;border-color:var(--lime)}
+.pf label{display:block;font-size:12px;color:var(--muted);font-weight:700;margin:10px 0 5px}
+.pf input{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:inherit;font:inherit;font-size:16px}
+.pf input:focus{outline:none;border-color:var(--lime)}
 .gate .err{color:var(--red);font-size:12.5px;min-height:17px;margin-bottom:6px}
 .gate .btn{margin-top:4px}
 .gate .linkbtn{display:block;margin:14px auto 0;color:var(--muted);font-size:13px;font-weight:800;text-decoration:underline}
@@ -361,7 +364,7 @@ function loadMe(){
   return api('/driver/me').then(function(r){
     if(r && r.__status === 401){ needLogin(); return; }
     if(!r || !r.ok) return;
-    ME.name = r.driver.name; ME.email = r.driver.email; ME.photo = r.driver.photo || ''; ME.nav = r.driver.nav || 'google'; ME.payout = r.driver.payout_method;
+    ME.name = r.driver.name; ME.email = r.driver.email; ME.phone = r.driver.phone || ''; ME.photo = r.driver.photo || ''; ME.nav = r.driver.nav || 'google'; ME.payout = r.driver.payout_method;
     ME.hasVehicle = !!r.vehicle;
     ME.plate = r.vehicle ? r.vehicle.plate : ''; ME.car = r.vehicle ? r.vehicle.car : '';
     ME.rating = r.summary.rating || 0; ME.freeLeft = r.summary.freeLeft || 0; ME.rate = r.summary.rate || 10;
@@ -574,6 +577,21 @@ document.addEventListener('click', function(e){
   else if(act === 'locrequest'){ try{ HeroLoc.request(); }catch(e){} }
   else if(act === 'appsettings'){ try{ HeroLoc.openAppSettings(); }catch(e){} }
   else if(act === 'locsettings'){ try{ HeroLoc.openLocationSettings(); }catch(e){} }
+  else if(act === 'saveprofile'){
+    var pv = function(id){ return (el(id) || {}).value || ''; };
+    var m = el('pfMsg'); if(m){ m.style.color = 'var(--muted)'; m.textContent = 'Kaydediliyor…'; }
+    t.disabled = true;
+    api('/driver/profile', { method:'POST', body:{ plate: pv('pfPlate'), email: pv('pfEmail').trim(), phone: pv('pfPhone'), password: pv('pfPw') } }).then(function(r){
+      t.disabled = false;
+      if(r && r.__status === 401){ needLogin(); return; }
+      if(r && r.ok){
+        ME.email = r.email; ME.phone = r.phone; ME.plate = r.plate; PF = {};
+        if(window.HopNative){ try{ HopNative.setPlate(ME.plate); }catch(e){} }
+        toast(r.changed ? 'Bilgilerin güncellendi' : 'Değişiklik yok');
+        loadMe();
+      } else if(m){ m.style.color = 'var(--danger)'; m.textContent = (r && r.error) || 'Kaydedilemedi'; }
+    }).catch(function(){ t.disabled = false; if(m){ m.style.color = 'var(--danger)'; m.textContent = 'Sunucuya ulaşılamadı'; } });
+  }
   else if(act === 'logout'){ if(confirm('Çıkış yapılsın mı?')){ stopGeo(); needLogin(); } }
   else if(act === 'battery'){
     if(window.HopNative){ try{ HopNative.openBatterySettings(); toast('Ayarlar açıldı'); }catch(e){ toast('Açılamadı'); } }
@@ -903,6 +921,13 @@ function viewHist(){
     + '<button class="btn ghost" data-act="refresh">Yenile</button>';
 }
 
+/* düzenlenen alanlar ekran yenilense de kaybolmasın */
+var PF = {};
+function pfVal(k, def){ return PF[k] != null ? PF[k] : (def || ''); }
+document.addEventListener('input', function(e){
+  var map = { pfPlate:'plate', pfEmail:'email', pfPhone:'phone' };
+  if(e.target && map[e.target.id]) PF[map[e.target.id]] = e.target.value;
+});
 function viewAcc(){
   var st = S.stats;
   var PAYN = { iban:'Banka havalesi (IBAN)', papara:'Papara', nakit:'Elden nakit' };
@@ -921,7 +946,16 @@ function viewAcc(){
     + '<div class="krow"><span>Navigasyon</span><span class="v">' + esc(NAVN[ME.nav] || '—') + '</span></div>'
     + '<div class="krow"><span>Hakediş ödemesi</span><span class="v">' + esc(PAYN[ME.payout] || '—') + '</span></div>'
     + (ME.hasVehicle ? '' : '<div class="muted sm" style="color:var(--danger);margin-top:8px">Hesabına tanımlı araç yok; çağrı kabul edemezsin. Yöneticinden aracını eklemesini iste.</div>')
-    + '<div class="muted sm" style="margin-top:8px">Bilgilerin, aracın ve belgelerin yöneticin tarafından güncellenir.</div></div>'
+    + '</div>'
+    + '<div class="card pf"><div class="h2" style="font-weight:800;margin-bottom:2px">Bilgilerimi güncelle</div>'
+    + '<div class="muted sm">Plaka yolcuya gösterilir; değişiklikler yöneticine de bildirilir.</div>'
+    + '<label for="pfPlate">Plaka</label><input id="pfPlate" maxlength="16" autocapitalize="characters" placeholder="34 T 1234" value="' + esc(pfVal('plate', ME.plate)) + '" style="text-transform:uppercase">'
+    + '<label for="pfEmail">E-posta (giriş için)</label><input id="pfEmail" type="email" maxlength="120" autocapitalize="off" spellcheck="false" value="' + esc(pfVal('email', ME.email)) + '">'
+    + '<label for="pfPhone">Cep telefonu</label><input id="pfPhone" type="tel" maxlength="20" placeholder="05xx xxx xx xx" value="' + esc(pfVal('phone', ME.phone)) + '">'
+    + '<label for="pfPw">Mevcut şifre <span style="font-weight:600">(yalnızca e-postayı değiştirirken)</span></label><input id="pfPw" type="password" maxlength="200" autocomplete="current-password">'
+    + '<div class="muted sm" id="pfMsg" style="min-height:18px;margin-top:8px"></div>'
+    + '<button class="btn lime" data-act="saveprofile" style="margin-top:4px">Kaydet</button>'
+    + '<div class="muted sm" style="margin-top:8px">Fotoğrafın, araç bilgilerin ve belgelerin yöneticin tarafından güncellenir.</div></div>'
     + '<div class="card"><div class="krow"><span>Çağrı sesi</span><span class="v" style="color:' + (S.sound ? 'var(--lime)' : 'var(--muted)') + '">' + (S.sound ? 'Açık' : 'Sessiz') + '</span></div>'
     + '<div class="muted sm">Kapalıyken çağrı sessiz gelir, telefon yine titrer.</div>'
     + '<button class="btn ' + (S.sound ? 'ghost' : 'lime') + '" data-act="sound" style="margin-top:10px">' + (S.sound ? 'Sesi kapat' : 'Sesi aç') + '</button></div>'

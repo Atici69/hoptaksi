@@ -96,4 +96,24 @@ check('aracı olmayan başvuru tamamlanır', (await post('/api/apply/submit', { 
 check('başvuru reddedilir', (await post('/api/admin/application/update', { id: ap2.id, status: 'reddedildi', note: 'Şoför kartı okunmuyor' }, A)).ok);
 check('reddedilen başvuruda not saklanır', (await get('/api/admin/application?id=' + ap2.id, A)).application.admin_note === 'Şoför kartı okunmuyor');
 
+console.log('— Sürücü: plaka, e-posta, telefon güncelleme');
+const pem = 'profil' + T + '@test.com';
+const pd = await post('/api/admin/drivers', { name: 'Profil Sürücü', email: pem, phone: '05321230000', password: 'sifre1234' }, A);
+const pl = await post('/api/driver/login', { email: pem, password: 'sifre1234' });
+const PH = { 'x-driver-token': pl.token };
+check('girişsiz güncellenemez', (await post('/api/driver/profile', { plate: '34 A 1' })).status === 401);
+check('kötü plaka reddedilir', (await post('/api/driver/profile', { plate: 'XYZ' }, PH)).status === 400);
+const np = '34 PR ' + String(T).slice(-4);
+const u1 = await post('/api/driver/profile', { plate: np.toLowerCase(), email: pem, phone: '0532 999 88 77' }, PH);
+check('aracı olmayan sürücü plakasını yazınca araç açılır, telefon güncellenir', u1.ok && u1.plate === np && u1.phone === '05329998877', JSON.stringify(u1));
+check('yeni plaka sürücü bilgisinde görünür', (await get('/api/driver/me', PH)).vehicle.plate === np);
+check('başka sürücünün plakası alınamaz', (await post('/api/driver/profile', { plate: '34 TK 4321' }, PH)).status === 409);
+check('şifresiz e-posta değiştirilemez', (await post('/api/driver/profile', { email: 'yeni' + pem }, PH)).status === 400);
+check('başka sürücünün e-postası alınamaz', (await post('/api/driver/profile', { email: em, password: 'sifre1234' }, PH)).status === 409);
+const u2 = await post('/api/driver/profile', { email: 'yeni' + pem, password: 'sifre1234' }, PH);
+check('mevcut şifreyle e-posta değişir', u2.ok && u2.email === 'yeni' + pem);
+check('yeni e-postayla giriş yapılır', (await post('/api/driver/login', { email: 'yeni' + pem, password: 'sifre1234' })).ok);
+const pn = (await get('/api/admin/driver?id=' + pd.id, A)).driver.note;
+check('değişiklikler yönetici notuna düşer', pn.includes(np) && pn.includes('yeni' + pem) && pn.includes('05329998877'), pn);
+
 process.exit(summary() ? 1 : 0);
