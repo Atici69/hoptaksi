@@ -572,10 +572,20 @@ document.querySelector('#tblDTrips tbody').addEventListener('click', function(e)
   x.innerHTML = '<td colspan="8">Yolcu: <b>' + esc(r.client || '—') + '</b> · Taksi türü: ' + esc(CLS[r.vehicle] || r.vehicle || '—')
     + ' · Plaka: ' + esc(r.driver_plate || '—') + '<br>Taksimetre: ' + money(r.fare || 0) + ' · Bahşiş: ' + money(r.tip || 0)
     + ' · Ödeme: ' + (PAYL[r.payment] || '—') + (r.paid ? ' (ödendi)' : '') + '<br>Çağrı: ' + fdate(r.created) + ' · Son güncelleme: ' + fdate(r.updated)
-    + ' · Yolculuk no: ' + esc(r.id) + '</td>';
+    + ' · Yolculuk no: ' + esc(r.id)
+    + (r.board_at ? '<br>Sistem ölçümü: <b>' + String(Math.round((r.trip_km || 0) * 10) / 10).replace('.', ',') + ' km · ' + Math.round((r.trip_wait || 0) / 60) + ' dk bekleme</b>'
+        + (r.meter_max ? ' · izin verilen en yüksek tutar ' + money(r.meter_max) : '') + (r.early ? ' · erken bitti' : '')
+        + (r.trip_gps ? '' : ' · <span style="color:#e66">sürücü konumu gelmedi</span>')
+        + '<br>Biniş: ' + mapLink(r.board_lat, r.board_lon) + ' (' + fdate(r.board_at) + ')'
+        + (r.drop_at ? ' · İniş: ' + mapLink(r.drop_lat, r.drop_lon) + ' (' + fdate(r.drop_at) + ')' : '') : '')
+    + '</td>';
   tr.after(x);
 });
 
+function mapLink(lat, lon){
+  if(lat == null || lon == null) return '—';
+  return '<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + (+lat).toFixed(5) + ',' + (+lon).toFixed(5) + '">haritada gör</a>';
+}
 function renderLost(){
   var list = DRV.data.lost || [];
   $('lostList').innerHTML = list.length ? list.map(function(l){

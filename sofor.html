@@ -482,10 +482,14 @@ function syncRide(){
       changed = true;
     }
     if(changed){
-      ['stops','stop_idx','end_req','dist','dur','fare','est','meterMin','meterMax','meterFloor'].forEach(function(k){ S.ride[k] = rd[k]; });
+      ['stops','stop_idx','end_req','dist','dur','fare','est','meterMin','meterMax','meterFloor','trip'].forEach(function(k){ S.ride[k] = rd[k]; });
       ringOnce();
       render();
+      return;
     }
+    /* ölçüm her yoklamada güncellenir; yazılan tutar ve odak bozulmasın diye yalnız bu kutu yenilenir */
+    ['meterMin','meterMax','meterFloor','trip','est'].forEach(function(k){ S.ride[k] = rd[k]; });
+    var tl0 = el('tripLive'); if(tl0) tl0.innerHTML = tripLiveHtml(S.ride);
   }).catch(function(){});
 }
 
@@ -581,23 +585,22 @@ function advance(){
       return;
     }
     var rg = meterRange(S.ride), early = rg.early, lo = rg.lo, hi = rg.hi;
-    if(lo && (amt < lo || amt > hi)){
+    /* üst sınırı sunucu son konumla birlikte kesin olarak kontrol eder */
+    if(lo && (amt < lo || (!S.ride.trip && amt > hi))){
       toast('Tutar ' + tl(lo) + '–' + tl(hi) + ' aralığında olmalı');
       return;
     }
     S.busy = true;
-    api('/ride/status', { method:'POST', body:{ id:id, status:'done', fare: amt, early: early ? 1 : 0 }}).then(function(r){
-      S.busy = false;
-      if(r && r.__status === 401){ needLogin(); return; }
-      if(r && r.ok){
-        var rd = {};
-        for(var k in S.ride) rd[k] = S.ride[k];
-        rd.status = 'done'; rd.fare = amt; rd.tip = 0; rd.paid = 0;
-        finishLocal(rd);
-      } else {
-        toast((r && r.error) || 'Tutar gönderilemedi');
-      }
-    }).catch(function(){ S.busy = false; toast('Bağlantı hatası'); });
+    var fin = { id:id, status:'done', fare: amt, early: early ? 1 : 0 };
+    /* iniş noktası: taze konum yoksa önce konumu al (en çok 8 sn) */
+    var send = function(){
+      if(LAST && Date.now() - lastFix < 60000 && !(LAST.acc > 80)){ fin.lat = LAST.lat; fin.lon = LAST.lon; }
+      finishSend(fin);
+    };
+    if(LAST && Date.now() - lastFix < 20000) send();
+    else if(navigator.geolocation){
+      navigator.geolocation.getCurrentPosition(function(p){ onFix(p); send(); }, send, { enableHighAccuracy:true, timeout:8000, maximumAge:10000 });
+    } else send();
     return;
   }
   S.busy = true;
@@ -607,6 +610,23 @@ function advance(){
     if(r && r.ok){ S.ride.status = step.next; render(); }
     else toast('Durum güncellenemedi');
   }).catch(function(){ S.busy = false; toast('Bağlantı hatası'); });
+}
+function finishSend(fin){
+    var id = fin.id, amt = fin.fare;
+    api('/ride/status', { method:'POST', body: fin }).then(function(r){
+      S.busy = false;
+      if(r && r.__status === 401){ needLogin(); return; }
+      if(r && r.ok){
+        var rd = {};
+        for(var k in S.ride) rd[k] = S.ride[k];
+        rd.status = 'done'; rd.fare = amt; rd.tip = 0; rd.paid = 0;
+        finishLocal(rd);
+      } else {
+        if(r && r.max){ S.ride.meterMax = r.max; S.ride.meterMin = r.min; if(r.trip) S.ride.trip = r.trip; }
+        var w = el('meterWarn'); if(w) w.textContent = (r && r.error) || 'Tutar gönderilemedi';
+        toast((r && r.error) || 'Tutar gönderilemedi');
+      }
+    }).catch(function(){ S.busy = false; toast('Bağlantı hatası'); });
 }
 
 document.addEventListener('click', function(e){
@@ -750,7 +770,7 @@ function initMap(){
 /* ---------- canlı konum ---------- */
 var GEO = null, lastSent = 0, lastFix = 0;
 function onFix(p){
-  LAST = { lat: p.coords.latitude, lon: p.coords.longitude };
+  LAST = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy || 0 };
   lastFix = Date.now();
   if(LME) LME.setLatLng([LAST.lat, LAST.lon]);
   else if(LMAP) LME = L.marker([LAST.lat, LAST.lon], { icon: pinIcon('#FFFFFF','') }).addTo(LMAP);
@@ -796,7 +816,7 @@ function sendLoc(force){
   var gap = (S.ride && S.ride.status && S.ride.status !== 'searching') ? 4000 : 15000;
   if(!force && Date.now() - lastSent < gap) return;
   lastSent = Date.now();
-  api('/driver/location', { method:'POST', body:{ lat: LAST.lat, lon: LAST.lon } }).catch(function(){});
+  api('/driver/location', { method:'POST', body:{ lat: LAST.lat, lon: LAST.lon, acc: Math.round(LAST.acc || 0) } }).catch(function(){});
 }
 
 function headerBlock(){
@@ -893,7 +913,7 @@ function viewRide(){
           + '<div id="meterWarn" class="sm" style="color:var(--danger);font-weight:700;margin-bottom:6px"></div>'
           + '<div class="muted sm" style="margin-bottom:10px">Taksimetrede yazan tutarı yaz. Yolcu bu tutarı görüp ödemeyi onaylar.</div>'
           + (r.end_req ? '<div class="card" style="border-color:var(--lime);padding:10px 12px;margin-bottom:10px;font-weight:700">🙋 Yolcu burada inmek istiyor. Taksimetre tutarını yazıp yolculuğu bitir.</div>' : '')
-          + (meterLo ? '<div class="muted sm" style="margin-bottom:10px">Tahmini <b>' + tl(r.est || 0) + '</b> · girebileceğin aralık <b>' + tl(meterLo) + ' – ' + tl(meterHi) + '</b></div>' : '')
+          + '<div id="tripLive">' + tripLiveHtml(r) + '</div>'
           + (r.end_req ? '' : '<label class="muted sm" style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" data-act="early"' + (early ? ' checked' : '') + '> Yolcu yolda indi · erken bitir (alt sınır ' + tl(r.meterFloor || 0) + ')</label>')
         : '<div class="krow"><span>Yolculuk tutarı</span><span class="v">' + tl(fare) + '</span></div>'
           + '<div class="krow"><span>Elinde kalacak · ' + netNote() + '</span><span class="v" style="color:var(--lime)">' + tl(net) + '</span></div>')
@@ -1138,6 +1158,22 @@ document.addEventListener('input', function(e){
   var w = el('meterWarn');
   if(w) w.textContent = !(n > 0) || ok ? '' : (n < lo ? 'En az ' + tl(lo) + ' girebilirsin' + (S.early || (S.ride && S.ride.end_req) ? ' (tarifenin minimum tutarı)' : ' · yolcu erken indiyse aşağıdaki kutucuğu işaretle') : 'En fazla ' + tl(hi) + ' girebilirsin');
 });
+/* Sistemin ölçtüğü yolculuk ve girilebilecek en yüksek tutar */
+function tripLiveHtml(r){
+  var rg = meterRange(r), t = r.trip;
+  var h = '';
+  if(t){
+    h += '<div class="card" style="padding:10px 12px;margin-bottom:10px">'
+      + '<div class="krow"><span>Sistem ölçümü</span><span class="v">' + String(t.km).replace('.', ',') + ' km · ' + t.waitMin + ' dk bekleme</span></div>'
+      + '<div class="krow"><span>Hesaplanan taksimetre</span><span class="v">~' + tl(t.fare) + '</span></div>'
+      + '<div class="krow" style="border:0"><span>Yazabileceğin en yüksek tutar</span><span class="v" style="color:var(--lime)">' + tl(rg.hi) + '</span></div>'
+      + (t.gps ? '' : '<div class="muted sm" style="margin-top:4px">Konum gelmiyor · ölçüm için uygulamanın konum iznini açık tut.</div>')
+      + '</div>';
+  } else if(rg.lo){
+    h += '<div class="muted sm" style="margin-bottom:10px">Tahmini <b>' + tl(r.est || 0) + '</b> · girebileceğin aralık <b>' + tl(rg.lo) + ' – ' + tl(rg.hi) + '</b></div>';
+  }
+  return h;
+}
 /* Sürücünün girebileceği tutar aralığı; erken bitişte alt sınır tarifenin minimumu */
 function meterRange(r){
   r = r || {};

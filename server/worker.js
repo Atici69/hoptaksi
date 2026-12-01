@@ -214,7 +214,10 @@ async function ensure(env) {
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_lost_driver ON lost_items(driver_id)').run();
   for (const col of ['driver_id TEXT', 'pickup_lat REAL', 'pickup_lon REAL', 'dest_lat REAL', 'dest_lon REAL',
-    'drv_lat REAL', 'drv_lon REAL', 'drv_at INTEGER', 'client_phone TEXT', 'client_ip TEXT', 'pay_ref TEXT', 'pay_status TEXT', 'stops TEXT', 'stop_idx INTEGER DEFAULT 0', 'end_req INTEGER DEFAULT 0', 'early INTEGER DEFAULT 0']) {
+    'drv_lat REAL', 'drv_lon REAL', 'drv_at INTEGER', 'client_phone TEXT', 'client_ip TEXT', 'pay_ref TEXT', 'pay_status TEXT', 'stops TEXT', 'stop_idx INTEGER DEFAULT 0', 'end_req INTEGER DEFAULT 0', 'early INTEGER DEFAULT 0',
+    'board_lat REAL', 'board_lon REAL', 'board_at INTEGER', 'drop_lat REAL', 'drop_lon REAL', 'drop_at INTEGER',
+    'trip_lat REAL', 'trip_lon REAL', 'trip_at INTEGER', 'trip_km REAL DEFAULT 0', 'trip_wait INTEGER DEFAULT 0',
+    'trip_pts INTEGER DEFAULT 0', 'trip_gps INTEGER DEFAULT 0', 'trip_gap REAL DEFAULT 0', 'meter_max INTEGER DEFAULT 0']) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_driver ON rides(driver_id)').run();
@@ -674,14 +677,100 @@ function fareEstimate(dist, dur, vehicle) {
 }
 
 /* Sürücünün girebileceği tutar aralığı: minimumun ve tahminin altına düşemez, aşırı yüksek olamaz */
+/* ---- Yolculuk ölçümü (sistem taksimetresi) ----
+   Sürücü uygulamasının gönderdiği konumlarla biniş → iniş arası kilometre ve bekleme süresi tutulur.
+   İBB taksimetresi gibi: 12,5 km/sa altında süre, üstünde mesafe ücretlenir.
+   Telefon arka plandayken (navigasyon) konum gelmezse aradaki boşluk kuş uçuşu × 1,3 yol katsayısıyla tamamlanır. */
+const ROAD_FACTOR = 1.3;
+// Testlerde konum zamanı istekle verilir (yalnız yerel test sunucusunda TRIP_TEST=1)
+const clockOf = (env, body) => (env.TRIP_TEST === '1' && body && body.at ? num(body.at) : Date.now());
+const GAP_SEC = 90;        // bundan uzun konum boşluğu "kesinti" sayılır
+const GAP_KMH = 30;        // kesintide ortalama şehir içi hız
+const JUMP_KMH = 160;      // bundan hızlı sıçrama GPS hatasıdır, yok sayılır
+const JITTER_KM = 0.015;   // 15 m altı oynama yerinde durmaktır
+const OVER_PCT = 0.15, OVER_TL = 30; // ölçümün üstüne izin verilen pay (GPS ve taksimetre farkı)
+const GAP_PCT = 0.4;       // konum kesintisinde tahmin edilen kısmın ücretine ek pay (gerçek yol ve trafik bilinmiyor)
+function tripStep(row, lat, lon, now) {
+  if (row.trip_at == null || row.trip_lat == null) return { trip_lat: lat, trip_lon: lon, trip_at: now, trip_km: row.trip_km || 0, trip_wait: row.trip_wait || 0, trip_gap: row.trip_gap || 0 };
+  const dt = (now - row.trip_at) / 1000;
+  if (!(dt > 0)) return null;
+  const d = haversineKm(row.trip_lat, row.trip_lon, lat, lon);
+  let km = num(row.trip_km), wait = num(row.trip_wait), gap = num(row.trip_gap);
+  if (dt > GAP_SEC) {
+    const road = d * ROAD_FACTOR;
+    km += road;
+    gap += road;
+    wait += Math.max(0, dt - (road / GAP_KMH) * 3600);
+  } else if (d < JITTER_KM) {
+    wait += dt;
+    return { trip_lat: row.trip_lat, trip_lon: row.trip_lon, trip_at: now, trip_km: km, trip_wait: Math.round(wait), trip_gap: gap };
+  } else {
+    const kmh = d / (dt / 3600);
+    if (kmh > JUMP_KMH) return null;
+    if (kmh < TARIFF_SWITCH_KMH) wait += dt; else km += d;
+  }
+  return { trip_lat: lat, trip_lon: lon, trip_at: now, trip_km: Math.round(km * 1000) / 1000, trip_wait: Math.round(wait), trip_gap: Math.round(gap * 1000) / 1000 };
+}
+async function saveTripStep(env, row, lat, lon, now, extraGps) {
+  const st = tripStep(row, lat, lon, now);
+  if (!st) return row;
+  await env.DB.prepare(
+    `UPDATE rides SET trip_lat = ?, trip_lon = ?, trip_at = ?, trip_km = ?, trip_wait = ?, trip_gap = ?, trip_pts = trip_pts + 1, trip_gps = trip_gps + ?, updated = ? WHERE id = ?`
+  ).bind(st.trip_lat, st.trip_lon, st.trip_at, st.trip_km, st.trip_wait, st.trip_gap, extraGps ? 1 : 0, now, row.id).run();
+  return Object.assign({}, row, st, { trip_pts: (row.trip_pts || 0) + 1, trip_gps: (row.trip_gps || 0) + (extraGps ? 1 : 0) });
+}
+// Yolculuk başlarken biniş noktası: sürücünün son konumu (2 dk'dan yeni) yoksa alınış noktası
+async function startTrip(env, row, now) {
+  let lat = row.pickup_lat, lon = row.pickup_lon, gps = 0;
+  if (row.driver_id) {
+    const d = await env.DB.prepare('SELECT last_lat, last_lon, last_at FROM drivers WHERE id = ?').bind(row.driver_id).first();
+    if (d && d.last_lat != null && d.last_at && now - d.last_at < 120000) { lat = d.last_lat; lon = d.last_lon; gps = 1; }
+  }
+  await env.DB.prepare(
+    `UPDATE rides SET status = 'riding', board_lat = ?, board_lon = ?, board_at = ?, trip_lat = ?, trip_lon = ?, trip_at = ?,
+       trip_km = 0, trip_wait = 0, trip_gap = 0, trip_pts = 0, trip_gps = ?, updated = ? WHERE id = ?`
+  ).bind(lat, lon, now, lat, lon, now, gps, now, row.id).run();
+}
+// Ölçülen yolculuk: km, bekleme dakikası ve bunlarla İBB tarifesinden hesaplanan taksimetre tutarı
+function tripMeasure(row, now) {
+  if (!row.board_at || !(row.trip_pts > 0)) return null; // binişten sonra hiç konum gelmediyse ölçüm yok
+  const t = tariffOf(row.vehicle);
+  let km = num(row.trip_km), waitSec = num(row.trip_wait);
+  // son konumdan bu yana geçen süre: araç durmuş sayılmaz, kesinti olarak tahmin edilmez; yalnız 90 sn'ye kadar bekleme eklenir
+  if (row.status === 'riding' && row.trip_at && now) waitSec += Math.min(GAP_SEC, Math.max(0, (now - row.trip_at) / 1000));
+  const waitMin = waitSec / 60;
+  const fare = Math.max(t.min, Math.round(t.open + km * t.km + waitMin * t.perMin));
+  const gapKm = Math.round(num(row.trip_gap) * 10) / 10;
+  return { km: Math.round(km * 10) / 10, waitMin: Math.round(waitMin), fare, gps: (row.trip_gps || 0) > 0, gapKm,
+    gapExtra: Math.round(num(row.trip_gap) * t.km * GAP_PCT) };
+}
+
+// Sürücünün girebileceği tutar aralığı.
+// Yolculuk ölçüldüyse üst sınır ölçülen tutar + %15 + 30 ₺; ölçüm yoksa rota tahmini.
 // Erken bitişte (yolcu yolda indi) alt sınır yalnızca tarifenin minimum tutarıdır.
-function fareBounds(row, early) {
+function fareBounds(row, early, now) {
   const e = fareEstimate(row.dist, row.dur, row.vehicle);
+  const m = tripMeasure(row, now || Date.now());
+  if (m) {
+    let max = Math.max(e.t.min, Math.round(m.fare * (1 + OVER_PCT)) + OVER_TL + m.gapExtra);
+    // son konum 2 dakikadan eskiyse ölçüm yarım kalmış olabilir: rota tahmininin sınırı da kabul edilir
+    if (row.status === 'riding' && row.trip_at && (now || Date.now()) - row.trip_at > 120000) {
+      max = Math.max(max, Math.max(Math.round(e.est * 1.6), e.est + 150));
+    }
+    return {
+      est: m.fare,
+      floor: e.t.min,
+      min: early ? e.t.min : Math.max(e.t.min, Math.round(m.fare * 0.6)),
+      max,
+      measured: m
+    };
+  }
   return {
     est: e.est,
     floor: e.t.min,
     min: early ? e.t.min : Math.max(e.t.min, Math.round(e.est * 0.8)),
-    max: Math.max(Math.round(e.est * 1.6), e.est + 150)
+    max: Math.max(Math.round(e.est * 1.6), e.est + 150),
+    measured: null
   };
 }
 
@@ -727,6 +816,9 @@ function publicRide(r, forDriver, windowMs) {
     meterMin: fb.min,
     meterMax: fb.max,
     meterFloor: fb.floor,
+    trip: fb.measured ? { km: fb.measured.km, waitMin: fb.measured.waitMin, fare: fb.measured.fare, gps: fb.measured.gps, gapKm: fb.measured.gapKm } : null,
+    board: r.board_lat != null ? { lat: r.board_lat, lon: r.board_lon, at: r.board_at } : null,
+    drop: r.drop_lat != null ? { lat: r.drop_lat, lon: r.drop_lon, at: r.drop_at } : null,
     end_req: r.end_req || 0,
     verify: r.verify || null,
     rounds: r.rounds || 0,
@@ -1268,6 +1360,11 @@ async function api(request, env, url) {
       `UPDATE rides SET drv_lat = ?, drv_lon = ?, drv_at = ?
        WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding')`
     ).bind(lat, lon, now, d.id).run();
+    const acc = num(body.acc, 0);
+    if (!(acc > 80)) { // 80 m'den kötü doğruluktaki konum ölçüme katılmaz
+      const tr = await env.DB.prepare(`SELECT * FROM rides WHERE driver_id = ? AND status = 'riding' LIMIT 1`).bind(d.id).first();
+      if (tr && tr.board_at) await saveTripStep(env, tr, lat, lon, clockOf(env, body), true);
+    }
     return json({ ok: true });
   }
 
@@ -1429,7 +1526,8 @@ async function api(request, env, url) {
       ).bind(id).all();
       const trips = await env.DB.prepare(
         `SELECT id, code, status, pickup, dest_label, vehicle, fare, tip, stars, dist, dur, payment, paid,
-                driver_plate, client, created, updated
+                driver_plate, client, created, updated, trip_km, trip_wait, trip_gps, trip_gap, meter_max, early,
+                board_lat, board_lon, board_at, drop_lat, drop_lon, drop_at
          FROM rides WHERE driver_id = ? ORDER BY created DESC LIMIT 200`
       ).bind(id).all();
       const lost = await env.DB.prepare(
@@ -1959,29 +2057,38 @@ async function api(request, env, url) {
       if (!(meter > 0) || meter > 100000) {
         return json({ ok: false, error: 'Taksimetre tutarını yaz' }, 400);
       }
-      const early = !!(body.early || row.end_req);
-      const fb = fareBounds(row, early);
-      if (meter < fb.min || meter > fb.max) {
-        return json(
-          {
-            ok: false,
-            error: `Tutar ${fb.min}–${fb.max} ₺ aralığında olmalı (tahmini ${fb.est} ₺)`,
-            est: fb.est,
-            min: fb.min,
-            max: fb.max
-          },
-          400
-        );
-      }
       if (row.status !== 'riding') {
         return json({ ok: false, error: 'Yolculuk başlamadan bitirilemez' }, 409);
       }
+      const now = clockOf(env, body);
+      let cur = row;
+      // bitirirken gönderilen son konum iniş noktasıdır ve ölçüme eklenir
+      const flat = num(body.lat, NaN), flon = num(body.lon, NaN);
+      const hasFinal = Math.abs(flat) <= 90 && Math.abs(flon) <= 180;
+      if (hasFinal && row.board_at) cur = await saveTripStep(env, row, flat, flon, now, true);
+      const early = !!(body.early || row.end_req);
+      const fb = fareBounds(cur, early, now);
+      if (meter < fb.min || meter > fb.max) {
+        const m = fb.measured;
+        const why = meter > fb.max
+          ? (m ? `Sistem yolculuğu ${m.km.toLocaleString('tr-TR')} km ve ${m.waitMin} dk bekleme olarak ölçtü (taksimetre ~${m.fare} ₺). En fazla ${fb.max} ₺ yazabilirsin.`
+               : `Tutar en fazla ${fb.max} ₺ olabilir (tahmini ${fb.est} ₺).`)
+          : `Tutar en az ${fb.min} ₺ olmalı.`;
+        return json({ ok: false, error: why, est: fb.est, min: fb.min, max: fb.max, trip: m }, 400);
+      }
+      const dropLat = hasFinal ? flat : (cur.trip_lat != null ? cur.trip_lat : null);
+      const dropLon = hasFinal ? flon : (cur.trip_lon != null ? cur.trip_lon : null);
       await env.DB.prepare(
-        `UPDATE rides SET status = 'done', fare = ?, tip = 0, paid = 0, payment = '', early = ?, updated = ? WHERE id = ?`
-      ).bind(meter, early ? 1 : 0, Date.now(), id).run();
+        `UPDATE rides SET status = 'done', fare = ?, tip = 0, paid = 0, payment = '', early = ?, meter_max = ?,
+           drop_lat = ?, drop_lon = ?, drop_at = ?, updated = ? WHERE id = ?`
+      ).bind(meter, early ? 1 : 0, fb.max, dropLat, dropLon, now, now, id).run();
       return json({ ok: true, status: 'done', fare: meter });
     }
 
+    if (next === 'riding') {
+      await startTrip(env, row, Date.now());
+      return json({ ok: true, status: next });
+    }
     await env.DB.prepare('UPDATE rides SET status = ?, updated = ? WHERE id = ? AND driver_id = ?')
       .bind(next, Date.now(), id, sdrv.id).run();
     return json({ ok: true, status: next });
@@ -1990,13 +2097,12 @@ async function api(request, env, url) {
   // --- yolcu: yolculuğu başlat (sürücü geldiğinde, kendi çağrısı) ---
   if (path === '/api/ride/start' && method === 'POST') {
     const id = str(body.id, 60);
-    const row = await env.DB.prepare('SELECT status FROM rides WHERE id = ?').bind(id).first();
+    const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
     if (['accepted', 'arriving', 'arrived'].indexOf(row.status) < 0) {
       return json({ ok: false, error: 'Yolculuk bu durumda başlatılamaz' }, 409);
     }
-    await env.DB.prepare(`UPDATE rides SET status = 'riding', updated = ? WHERE id = ?`)
-      .bind(Date.now(), id).run();
+    await startTrip(env, row, Date.now());
     return json({ ok: true, status: 'riding' });
   }
 

@@ -379,6 +379,11 @@ function applyRide(ride){
   if(!ride) return;
   S.rideStatus = ride.status;
   S.endReq = !!ride.end_req;
+  if(ride.trip){
+    S.trip = ride.trip;
+    var tk = document.getElementById('tripKm');
+    if(tk) tk.textContent = tripText(ride.trip);
+  }
   if(ride.stops){
     var js = JSON.stringify(ride.stops);
     if(S.rideStopsKey !== js){
@@ -796,6 +801,7 @@ function viewArrived(){
     + '<button class="btn ghost" style="margin-top:9px" data-act="cancel">İptal et</button>';
 }
 
+function tripText(t){ return String(t.km).replace('.', ',')+' km · '+t.waitMin+' dk bekleme'; }
 function tripStopsHtml(){
   var st = S.rideStops || [];
   if(!st.length) return '';
@@ -815,7 +821,7 @@ function viewTrip(){
     + '<div class="progress"><i id="prog" style="width:2%"></i></div>'
     + tripStopsHtml()
     + '<div class="meta" style="margin-top:12px"><span class="tag">'+ic('pin')+S.dest.name+'</span>'
-    + '<span class="tag">'+ic('road')+S.dist.toFixed(1)+' km</span></div>'
+    + '<span class="tag">'+ic('road')+'<span id="tripKm">'+(S.trip ? tripText(S.trip) : S.dist.toFixed(1)+' km')+'</span></span></div>'
     + driverMini(S.driver)
     + '<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="midstop">+ Durak ekle</button>'
     + (S.endReq ? '<button class="btn ghost" disabled>İnme isteğin iletildi</button>' : '<button class="btn ghost" data-act="endreq">Burada ineceğim</button>') + '</div>'
@@ -835,8 +841,10 @@ function viewDone(){
   }
   return '<div class="grab"></div>'
     + '<div class="center"><div class="big">Yolculuk tamamlandı</div>'
-    + '<div class="muted sm">'+S.dest.name+' · '+S.dist.toFixed(1)+' km</div></div>'
+    + '<div class="muted sm">'+S.dest.name+' · '+(S.trip ? String(S.trip.km).replace('.', ',') : S.dist.toFixed(1))+' km</div></div>'
     + '<div class="receipt" style="margin-top:14px">'
+    + (S.trip ? '<div class="krow"><span>Ölçülen yolculuk</span><span>'+tripText(S.trip)+'</span></div>'
+        + '<div class="krow"><span>Tarifeye göre hesaplanan</span><span>~'+tl(S.trip.fare)+'</span></div>' : '')
     + '<div class="krow"><span>Taksimetre tutarı</span><span>'+tl(base)+'</span></div>'
     + (S.tip?'<div class="krow"><span>Bahşiş</span><span>'+tl(S.tip)+'</span></div>':'')
     + '<div class="krow total"><span>Toplam</span><span>'+tl(total)+'</span></div></div>'
@@ -1720,7 +1728,7 @@ function reset(){
   stopCountdown();
   S.phase='idle'; S.dest=null; S.driver=null; S.tip=0; S.star=0;
   S.rideId=null; S.rideCode=null; S.rideStatus=null; S.rideExpiresIn=null; S.drvPos=null; S.routePts=null;
-  S.stops=[]; S.stopIdx=0; S.rideStops=null; S.estPts=null; S.rideStopsKey=null; S.endReq=false; S.midStop=null; S.midPick=null;
+  S.trip=null; S.stops=[]; S.stopIdx=0; S.rideStops=null; S.estPts=null; S.rideStopsKey=null; S.endReq=false; S.midStop=null; S.midPick=null;
   clearRoute();
   S.tab='home';
   render();

@@ -108,8 +108,21 @@ try {
   await sleep(2500);
   ok('yolcu ekranı yolculuk sürüyor gösterir', (await P.text()).includes('YOLCULUK SÜRÜYOR'));
   ok('yolculuk sırasında sürücü adı ve plakası görünür', (await P.text()).includes('Deneme Sürücü') && (await P.text()).includes('34 EE 299'));
-  const est = await D.ev('S.ride.est');
-  await D.ev(`(function(){var i=document.getElementById('meterIn'); i.value='${est}'; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  // araç yol alıyor; sürücü uygulaması ön planda (ayrıntılı ölçüm testi: tests/meter.mjs)
+  await D.send('Page.bringToFront');
+  for (let i = 1; i <= 3; i++) {
+    await D.send('Emulation.setGeolocationOverride', { latitude: 41.0369, longitude: 28.9855 + i * 0.0012, accuracy: 10 });
+    await sleep(4500);
+  }
+  await sleep(3000);
+  const meterType = (v) => D.ev(`(function(){var i=document.getElementById('meterIn'); i.value='${v}'; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  const trip = await D.ev('JSON.stringify(S.ride.trip)');
+  ok('sürücü sistem ölçümünü görür', trip && trip !== 'null' && (await D.ev(`(document.getElementById('tripLive')||{}).textContent||''`)).includes('Sistem ölçümü'), trip);
+  await meterType(9999);
+  await D.click('[data-act="next"]'); await sleep(1500);
+  ok('ölçümün çok üstündeki tutar kabul edilmez', (await D.ev('S.ride && S.ride.status')) === 'riding' && !!(await D.ev(`(document.getElementById('meterWarn')||{}).textContent`)));
+  const est = await D.ev('S.ride.trip ? S.ride.trip.fare : S.ride.est');
+  await meterType(est);
   await D.click('[data-act="next"]'); await sleep(1500);
   ok('sürücü taksimetre tutarını girip bitirir', !!(await D.ev('S.summary')));
   await sleep(3000);
