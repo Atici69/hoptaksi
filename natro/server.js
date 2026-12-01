@@ -126,7 +126,24 @@ export function start(port) {
   const E = process.env;
   const env = { DB: d1(openDb(DB_PATH)), ASSETS: assets, ADMIN_PASSWORD: E.ADMIN_PASSWORD, RIDE_IP_LIMIT: E.RIDE_IP_LIMIT, REG_IP_LIMIT: E.REG_IP_LIMIT, APPLY_IP_LIMIT: E.APPLY_IP_LIMIT,
     ADMIN_EMAIL: E.ADMIN_EMAIL, APP_URL: E.APP_URL, RESEND_API_KEY: E.RESEND_API_KEY, MAIL_FROM: E.MAIL_FROM,
-    NETGSM_USER: E.NETGSM_USER, NETGSM_PASS: E.NETGSM_PASS, NETGSM_HEADER: E.NETGSM_HEADER };
+    NETGSM_USER: E.NETGSM_USER, NETGSM_PASS: E.NETGSM_PASS, NETGSM_HEADER: E.NETGSM_HEADER,
+    IYZICO_API_KEY: E.IYZICO_API_KEY, IYZICO_SECRET_KEY: E.IYZICO_SECRET_KEY, IYZICO_BASE_URL: E.IYZICO_BASE_URL };
+  // Testlerde iyzico taklidi (yalnızca TRIP_TEST=1 ve IYZICO_TEST=1): ödeme formu açılır ve ödeme başarılı sayılır;
+  // sepette 13 ₺ bahşiş varsa kart reddedilmiş gibi davranır (başarısız ödeme testi için).
+  if (E.TRIP_TEST === '1' && E.IYZICO_TEST === '1') {
+    const forms = new Map();
+    env.IYZICO_HOOK = async (uri, body) => {
+      if (uri.endsWith('/initialize/auth/ecom')) {
+        const token = 'tok-' + body.conversationId + '-' + forms.size;
+        forms.set(token, body);
+        return { status: 'success', token, paymentPageUrl: 'https://sandbox-cpp.iyzipay.com?token=' + token, checkoutFormContent: '' };
+      }
+      const f = forms.get(body.token);
+      if (!f) return { status: 'failure', errorMessage: 'Geçersiz token' };
+      if (f.basketItems.some(x => x.id === 'bahsis' && Number(x.price) === 13)) return { status: 'success', paymentStatus: 'FAILURE', errorMessage: 'Kart reddedildi', basketId: f.basketId };
+      return { status: 'success', paymentStatus: 'SUCCESS', fraudStatus: 1, paymentId: 'P' + Date.now(), paidPrice: Number(f.paidPrice), basketId: f.basketId };
+    };
+  }
   // Test: yolculuk ölçümü testleri konum zamanını kendisi verir (canlıda asla açılmaz)
   if (E.TRIP_TEST === '1') env.TRIP_TEST = '1';
   // Test/deneme: e-postaları ve SMS'leri göndermek yerine dosyaya yaz (MAIL_OUTBOX=/yol/outbox.jsonl)
