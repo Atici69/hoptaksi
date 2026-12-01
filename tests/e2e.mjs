@@ -131,7 +131,7 @@ try {
   ok('kayıp eşya bildirimi yöneticiye ve sürücüye bağlanır', det.lost.length === 1 && det.lost[0].contact.includes('ayse@test.com'));
   ok('yönetici yolculuğu, bahşişi ve puanı görür', det.trips[0].status === 'done' && det.trips[0].tip === 20 && det.trips[0].stars === 5);
   await D.click('[data-act="tab"][data-v="earn"]'); await sleep(1500);
-  ok('sürücü kazanç ekranında komisyonsuz hakkını görür', (await D.text()).includes('49 hakkın kaldı'));
+  ok('sürücü kazanç ekranında komisyonsuz hakkını görür', (await D.text()).includes('İlk 10 yolculuğun komisyonsuz · 9 hakkın kaldı'));
   await D.shot('/tmp/e2e-8-surucu-kazanc.png');
   console.log('— Hesap');
   await P.click('[data-act="tab"][data-tab="acc"]');
