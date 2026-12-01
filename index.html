@@ -378,7 +378,15 @@ function checkRide(){
 function applyRide(ride){
   if(!ride) return;
   S.rideStatus = ride.status;
+  S.endReq = !!ride.end_req;
   if(ride.stops){
+    var js = JSON.stringify(ride.stops);
+    if(S.rideStopsKey !== js){
+      S.rideStopsKey = js;
+      S.stops = ride.stops.map(function(x){ return {name:x.label, addr:'', lat:x.lat, lon:x.lon}; });
+      if(ride.dist) S.dist = ride.dist;
+      if(S.rideId && S.dest && ride.status!=='searching' && !S.midStop) updateRoute();
+    }
     S.rideStops = ride.stops;
     var ni = ride.stop_idx || 0;
     if(ni > S.stopIdx && S.phase==='trip'){
@@ -388,6 +396,13 @@ function applyRide(ride){
     S.stopIdx = ni;
   }
   if(ride.expiresIn!=null) S.rideExpiresIn = ride.expiresIn;
+  /* yolculuk sırasında durak seçerken ekranı değiştirme */
+  if(S.midStop && ['accepted','arriving','arrived','riding'].indexOf(ride.status)>-1){
+    if(ride.driver && ride.driver.lat!=null){ S.drvPos = {lat:ride.driver.lat, lon:ride.driver.lon}; }
+    S.midStop.ret = ride.status==='riding' ? 'trip' : ride.status==='arrived' ? 'arrived' : 'pickup';
+    return;
+  }
+  if(S.midStop){ S.midStop = null; S.midPick = null; S.searchFor = 'dest'; endMapPick(); }
   if(ride.rebroadcast){
     toast('Kabul gelmedi · çağrı yeniden iletildi ('+(((ride.rounds)||1)+1)+'. tur)');
     alertRebroadcast();
@@ -638,7 +653,7 @@ function viewSearch(){
   return '<div class="grab"></div>'
     + '<div class="searchhead">'
     + '<button class="iconbtn" data-act="back">‹</button>'
-    + '<input id="q" placeholder="'+(S.searchFor==='pickup'?'Alınış adresini ara':S.searchFor==='stop'?'Ara durak adresini ara':'Gideceğin adresi ara')+'" autocomplete="off"/>'
+    + '<input id="q" placeholder="'+(S.searchFor==='pickup'?'Alınış adresini ara':S.searchFor==='stop'||S.searchFor==='midstop'?'Ara durak adresini ara':'Gideceğin adresi ara')+'" autocomplete="off"/>'
     + '</div><div id="results">'+resultsHtml('')+'</div>';
 }
 
@@ -765,6 +780,7 @@ function viewPickup(){
     + driverCard(d)
     + '<div class="btnrow"><button class="btn ghost" data-act="msg">Mesaj</button>'
     + '<button class="btn ghost" data-act="call">Ara</button></div>'
+    + '<button class="btn ghost" style="margin-top:9px" data-act="midstop">+ Durak ekle</button>'
     + '<button class="btn red" style="margin-top:9px" data-act="cancel">Yolculuğu iptal et</button>'
     + '<div class="sheetnote">Araca bindiğinde sürücüye 4 haneli kodu söyle.</div>';
 }
@@ -801,7 +817,9 @@ function viewTrip(){
     + '<div class="meta" style="margin-top:12px"><span class="tag">'+ic('pin')+S.dest.name+'</span>'
     + '<span class="tag">'+ic('road')+S.dist.toFixed(1)+' km</span></div>'
     + driverMini(S.driver)
-    + '<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="share">Yolculuğu paylaş</button>'
+    + '<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="midstop">+ Durak ekle</button>'
+    + (S.endReq ? '<button class="btn ghost" disabled>İnme isteğin iletildi</button>' : '<button class="btn ghost" data-act="endreq">Burada ineceğim</button>') + '</div>'
+    + '<div class="btnrow" style="margin-top:8px"><button class="btn ghost" data-act="share">Yolculuğu paylaş</button>'
     + '<button class="btn red" data-act="sos">Acil durum</button></div>'
     + '<div class="sheetnote">Yolculuk bilgilerini yakınlarınla paylaşabilir, acil durumda 112\'yi tek dokunuşla arayabilirsin.</div>';
 }
@@ -1318,6 +1336,8 @@ function render(){
     else html = viewDone();
   } else if(S.tab!=='home'){
     html = S.tab==='trips'?viewTrips():S.tab==='pay'?viewPay():viewAcc();
+  } else if(S.phase==='midconfirm'){
+    html = viewMidConfirm();
   } else if(S.phase==='pickmap'){
     html = viewPickMap();
   } else if(S.phase==='search'){
@@ -1354,6 +1374,13 @@ function pickPlace(id){
     setPickup({lat:p.lat, lon:p.lon, label:p.name+(p.addr?', '+p.addr:''), real:true});
     S.searchFor='dest'; S.phase='idle'; render(); return;
   }
+  if(S.searchFor==='midstop'){
+    S.midPick = {name:p.name, addr:p.addr||'', lat:p.lat, lon:p.lon};
+    var pending = (S.rideStops||[]).length - (S.stopIdx||0);
+    if(pending > 0){ S.phase='midconfirm'; render(); }
+    else sendMidStop(false);
+    return;
+  }
   if(S.searchFor==='stop'){
     if(S.stops.length >= MAX_STOPS){ toast('En fazla '+MAX_STOPS+' ara durak eklenebilir'); }
     else { S.stops.push({name:p.name, addr:p.addr||'', lat:p.lat, lon:p.lon}); toast((S.stops.length)+'. durak eklendi'); }
@@ -1363,6 +1390,45 @@ function pickPlace(id){
   S.dest = p;
   S.phase = 'confirm';
   updateRoute();
+}
+
+/* Yolculuk sırasında durak ekleme */
+function startMidStop(){
+  if((S.rideStops||[]).length >= 5){ toast('En fazla 5 durak olabilir'); return; }
+  S.midStop = {ret: S.phase}; S.midPick = null; S.tab = 'home';
+  S.searchFor = 'midstop'; S.phase = 'search'; render();
+}
+function endMidStop(){
+  var ret = S.midStop ? S.midStop.ret : 'trip';
+  S.midStop = null; S.midPick = null; S.searchFor = 'dest';
+  S.phase = ret; render();
+  checkRide();
+}
+function sendMidStop(first){
+  var p = S.midPick; if(!p || !S.rideId) return;
+  api('/ride/stop/add', {method:'POST', body:{id:S.rideId, label:p.name, lat:p.lat, lon:p.lon, first: first ? 1 : 0}}).then(function(r){
+    if(r && r.__status===401){ sessionEnded(); return; }
+    if(r && r.ok){ toast(r.position+'. durak olarak eklendi · sürücüye iletildi'); S.rideStopsKey = null; }
+    else toast((r && r.error) || 'Durak eklenemedi');
+    endMidStop();
+  }).catch(function(){ toast('Sunucuya ulaşılamadı'); endMidStop(); });
+}
+function endRequest(){
+  if(!S.rideId || S.endReq) return;
+  if(!confirm('Sürücüye burada inmek istediğini bildirelim mi? Sürücü taksimetre tutarıyla yolculuğu bitirir.')) return;
+  api('/ride/end-request', {method:'POST', body:{id:S.rideId}}).then(function(r){
+    if(r && r.ok){ S.endReq = true; toast('Sürücüye iletildi · yolculuk burada bitecek'); render(); }
+    else toast((r && r.error) || 'İstek gönderilemedi');
+  }).catch(function(){ toast('Sunucuya ulaşılamadı'); });
+}
+function viewMidConfirm(){
+  var p = S.midPick || {}, next = (S.rideStops||[])[S.stopIdx||0];
+  return '<div class="grab"></div>'
+    + '<div class="muted sm" style="margin-bottom:4px">Yeni durak</div>'
+    + '<div style="font-weight:800;font-size:17px;margin-bottom:14px">'+esc(p.name)+'</div>'
+    + '<button class="btn" data-act="midfirst">Önce buraya git'+(next?' ('+esc(next.label)+' öncesi)':'')+'</button>'
+    + '<button class="btn ghost" style="margin-top:8px" data-act="midlast">Varıştan önce son durak olsun</button>'
+    + '<button class="btn ghost" style="margin-top:8px" data-act="midcancel">Vazgeç</button>';
 }
 
 /* Alınış → ara duraklar → varış rotası; durak eklenince/silinince yeniden çizilir. */
@@ -1375,18 +1441,18 @@ function updateRoute(){
   S.estPts = pts; S.routePts = null;
   S.dist = pathLength(pts);
   S.dur = Math.max(4, S.dist/0.42) + S.stops.length*STOP_WAIT_MIN; /* ~25 km/sa ortalama + durak bekleme */
-  showRoute(); render();
+  showRoute(); if(!S.midStop) render();
   var key = wp.map(function(w){ return (+w.lon).toFixed(6)+','+(+w.lat).toFixed(6); }).join(';');
   S.routeKey = key;
   fetch('https://router.project-osrm.org/route/v1/driving/'+key+'?overview=full&geometries=geojson')
     .then(function(r){ return r.json(); })
     .then(function(d){
       var rt = d.routes && d.routes[0];
-      if(!rt || S.routeKey!==key || S.phase!=='confirm') return;
+      if(!rt || S.routeKey!==key || (S.phase!=='confirm' && !S.rideId)) return;
       S.routePts = rt.geometry.coordinates.map(function(c){ return {lat:c[1], lon:c[0]}; });
       S.dist = rt.distance/1000;
       S.dur = Math.max(3, rt.duration/60*1.25) + S.stops.length*STOP_WAIT_MIN;
-      showRoute(); render();
+      showRoute(); if(!S.midStop) render();
     }).catch(function(){});
 }
 
@@ -1504,15 +1570,15 @@ function confirmMapPick(){
     S.phase = 'idle'; render();
   } else {
     PH['m-pick'] = {id:'m-pick', name:label, addr:'Haritadan seçildi', lat:at.lat, lon:at.lon};
-    if(S.mapFor==='stop') S.searchFor = 'stop';
+    if(S.mapFor==='stop' || S.mapFor==='midstop') S.searchFor = S.mapFor;
     pickPlace('m-pick');
   }
 }
 function viewPickMap(){
   return '<div class="grab"></div>'
-    + '<div class="muted sm" style="margin-bottom:6px">'+(S.mapFor==='pickup'?'Alınış noktası':S.mapFor==='stop'?'Ara durak':'Gideceğin yer')+' · haritayı kaydırarak iğneyi yerleştir</div>'
+    + '<div class="muted sm" style="margin-bottom:6px">'+(S.mapFor==='pickup'?'Alınış noktası':S.mapFor==='stop'||S.mapFor==='midstop'?'Ara durak':'Gideceğin yer')+' · haritayı kaydırarak iğneyi yerleştir</div>'
     + '<div class="loc" style="font-weight:800;font-size:16px;margin-bottom:12px"><span class="pulse"></span><span id="pickLabel">'+esc(S.pickLabel||'')+'</span></div>'
-    + '<button class="btn" data-act="pickok">'+(S.mapFor==='pickup'?'Alınış noktası burası':S.mapFor==='stop'?'Durak burası':'Buraya gideceğim')+'</button>'
+    + '<button class="btn" data-act="pickok">'+(S.mapFor==='pickup'?'Alınış noktası burası':S.mapFor==='stop'||S.mapFor==='midstop'?'Durak burası':'Buraya gideceğim')+'</button>'
     + '<div class="btnrow" style="margin-top:8px"><button class="btn ghost" data-act="pickgps">📍 Konumumu kullan</button><button class="btn ghost" data-act="pickcancel">Vazgeç</button></div>';
 }
 
@@ -1634,7 +1700,7 @@ function reset(){
   stopCountdown();
   S.phase='idle'; S.dest=null; S.driver=null; S.tip=0; S.star=0;
   S.rideId=null; S.rideCode=null; S.rideStatus=null; S.rideExpiresIn=null; S.drvPos=null; S.routePts=null;
-  S.stops=[]; S.stopIdx=0; S.rideStops=null; S.estPts=null;
+  S.stops=[]; S.stopIdx=0; S.rideStops=null; S.estPts=null; S.rideStopsKey=null; S.endReq=false; S.midStop=null; S.midPick=null;
   clearRoute();
   S.tab='home';
   render();
@@ -1655,7 +1721,8 @@ document.addEventListener('click', function(e){
   var id = el.getAttribute('data-id');
   var v = el.getAttribute('data-v');
 
-  if(act==='tab'){ S.tab = el.getAttribute('data-tab'); if(S.phase==='pickmap') endMapPick(); if(S.tab!=='home') S.phase='idle'; render(); }
+  if(act==='tab'){ S.tab = el.getAttribute('data-tab'); if(S.phase==='pickmap') endMapPick();
+    if(S.midStop){ S.phase = S.midStop.ret; S.midStop = null; S.midPick = null; S.searchFor = 'dest'; } if(S.tab!=='home') S.phase='idle'; render(); }
   else if(act==='search'){ S.searchFor='dest'; S.phase='search'; render(); }
   else if(act==='setpickup'){ S.searchFor='pickup'; S.phase='search'; render(); }
   else if(act==='locate'){ locate(false); }
@@ -1663,12 +1730,17 @@ document.addEventListener('click', function(e){
   else if(act==='appsettings'){ var n2=nativeLoc(); if(n2) n2.openAppSettings(); }
   else if(act==='locsettings'){ var n3=nativeLoc(); if(n3) n3.openLocationSettings(); }
   else if(act==='mappick0'){ S.searchFor='pickup'; startMapPick('pickup'); }
-  else if(act==='mappick'){ startMapPick(S.searchFor==='pickup' ? 'pickup' : S.searchFor==='stop' ? 'stop' : 'dest'); }
+  else if(act==='mappick'){ startMapPick(S.searchFor==='pickup' ? 'pickup' : S.searchFor==='stop' ? 'stop' : S.searchFor==='midstop' ? 'midstop' : 'dest'); }
+  else if(act==='midstop'){ startMidStop(); }
+  else if(act==='midfirst'){ sendMidStop(true); }
+  else if(act==='midlast'){ sendMidStop(false); }
+  else if(act==='midcancel'){ endMidStop(); }
+  else if(act==='endreq'){ endRequest(); }
   else if(act==='addstop'){ if(S.stops.length < MAX_STOPS){ S.searchFor='stop'; S.phase='search'; render(); } }
   else if(act==='rmstop'){ S.stops.splice(+id, 1); updateRoute(); }
   else if(act==='pickok'){ confirmMapPick(); }
   else if(act==='pickgps'){ S.mapFor='pickup'; locate(false); }
-  else if(act==='pickcancel'){ endMapPick(); S.searchFor='dest'; S.phase = S.dest ? 'confirm' : 'idle'; render(); }
+  else if(act==='pickcancel'){ endMapPick(); if(S.midStop){ endMidStop(); return; } S.searchFor='dest'; S.phase = S.dest ? 'confirm' : 'idle'; render(); }
   else if(['authmode','login','register','forgot','smssend','smsverify','saveme','chpw','logout'].indexOf(act)>-1){ authAct(act, v); }
   else if(act==='lost'){ e.preventDefault(); S.lostFor=id; render(); }
   else if(act==='lostcancel'){ S.lostFor=null; render(); }
@@ -1680,7 +1752,8 @@ document.addEventListener('click', function(e){
     }).catch(function(){ toast('Sunucuya ulaşılamadı'); });
   }
   else if(act==='back'){
-    if(S.searchFor==='stop' && S.dest){ S.searchFor='dest'; S.phase='confirm'; render(); }
+    if(S.midStop){ endMidStop(); }
+    else if(S.searchFor==='stop' && S.dest){ S.searchFor='dest'; S.phase='confirm'; render(); }
     else { S.searchFor='dest'; S.phase='idle'; S.stops=[]; clearRoute(); render(); }
   }
   else if(act==='pick' || act==='quick'){ pickPlace(id); }

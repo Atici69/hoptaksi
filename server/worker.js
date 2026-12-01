@@ -214,7 +214,7 @@ async function ensure(env) {
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_lost_driver ON lost_items(driver_id)').run();
   for (const col of ['driver_id TEXT', 'pickup_lat REAL', 'pickup_lon REAL', 'dest_lat REAL', 'dest_lon REAL',
-    'drv_lat REAL', 'drv_lon REAL', 'drv_at INTEGER', 'client_phone TEXT', 'client_ip TEXT', 'pay_ref TEXT', 'pay_status TEXT', 'stops TEXT', 'stop_idx INTEGER DEFAULT 0']) {
+    'drv_lat REAL', 'drv_lon REAL', 'drv_at INTEGER', 'client_phone TEXT', 'client_ip TEXT', 'pay_ref TEXT', 'pay_status TEXT', 'stops TEXT', 'stop_idx INTEGER DEFAULT 0', 'end_req INTEGER DEFAULT 0', 'early INTEGER DEFAULT 0']) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_driver ON rides(driver_id)').run();
@@ -674,11 +674,13 @@ function fareEstimate(dist, dur, vehicle) {
 }
 
 /* Sürücünün girebileceği tutar aralığı: minimumun ve tahminin altına düşemez, aşırı yüksek olamaz */
-function fareBounds(row) {
+// Erken bitişte (yolcu yolda indi) alt sınır yalnızca tarifenin minimum tutarıdır.
+function fareBounds(row, early) {
   const e = fareEstimate(row.dist, row.dur, row.vehicle);
   return {
     est: e.est,
-    min: Math.max(e.t.min, Math.round(e.est * 0.8)),
+    floor: e.t.min,
+    min: early ? e.t.min : Math.max(e.t.min, Math.round(e.est * 0.8)),
     max: Math.max(Math.round(e.est * 1.6), e.est + 150)
   };
 }
@@ -697,6 +699,7 @@ async function driverActiveRide(env, driverId) {
 
 // Ara duraklar: [{label, lat, lon}], en fazla MAX_STOPS
 const MAX_STOPS = 3;
+const MAX_TOTAL_STOPS = 5; // yolculuk sırasında eklenenlerle birlikte
 function parseStops(v) {
   if (!v) return [];
   try { const a = JSON.parse(v); return Array.isArray(a) ? a : []; } catch (e) { return []; }
@@ -723,6 +726,8 @@ function publicRide(r, forDriver, windowMs) {
     est: fb.est,
     meterMin: fb.min,
     meterMax: fb.max,
+    meterFloor: fb.floor,
+    end_req: r.end_req || 0,
     verify: r.verify || null,
     rounds: r.rounds || 0,
     stops: parseStops(r.stops),
@@ -1850,6 +1855,42 @@ async function api(request, env, url) {
     return json({ ok: true, verify, nav: drv.nav });
   }
 
+  // --- yolcu: yolculuk sırasında durak ekle (önce buraya / varıştan önce) ---
+  if (path === '/api/ride/stop/add' && method === 'POST') {
+    const pax = await checkPassenger(env, passengerTokenOf(request, body));
+    if (!pax) return json({ ok: false, error: 'Üye girişi gerekli', login: true }, 401);
+    const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(str(body.id, 60)).first();
+    if (!row || row.passenger_id !== pax.id) return json({ ok: false, error: 'bulunamadı' }, 404);
+    if (!['accepted', 'arriving', 'arrived', 'riding'].includes(row.status)) return json({ ok: false, error: 'Bu yolculuğa durak eklenemez' }, 409);
+    const la = coord(body.lat, 90), lo = coord(body.lon, 180), label = str(body.label, 120);
+    if (la == null || lo == null || label.length < 2) return json({ ok: false, error: 'Durak adresi eksik' }, 400);
+    const stops = parseStops(row.stops), idx = row.stop_idx || 0;
+    if (stops.length >= MAX_TOTAL_STOPS) return json({ ok: false, error: 'En fazla ' + MAX_TOTAL_STOPS + ' durak olabilir' }, 409);
+    // eski ve yeni güzergâhın kuş uçuşu farkı kadar mesafe ekle (yol katsayısı 1,3)
+    const legKm = list => { let k = 0; for (let i = 1; i < list.length; i++) k += haversineKm(list[i - 1][0], list[i - 1][1], list[i][0], list[i][1]); return k; };
+    const path0 = [[row.pickup_lat, row.pickup_lon]].concat(stops.map(x => [x.lat, x.lon]), [[row.dest_lat, row.dest_lon]]);
+    const at = body.first ? idx : stops.length; // önce buraya: sıradaki duraktan önce; değilse varıştan önce
+    stops.splice(at, 0, { label, lat: la, lon: lo, added: 1 });
+    const path1 = [[row.pickup_lat, row.pickup_lon]].concat(stops.map(x => [x.lat, x.lon]), [[row.dest_lat, row.dest_lon]]);
+    const extra = Math.max(0, legKm(path1) - legKm(path0)) * 1.3;
+    const dist = Math.round((num(row.dist) + extra) * 10) / 10;
+    const dur = Math.round(num(row.dur) + extra / 0.42 + 2);
+    await env.DB.prepare('UPDATE rides SET stops = ?, dist = ?, dur = ?, fare = ?, end_req = 0, updated = ? WHERE id = ?')
+      .bind(JSON.stringify(stops), dist, dur, fareEstimate(dist, dur, row.vehicle).est, Date.now(), row.id).run();
+    return json({ ok: true, stops, position: at + 1, dist, dur });
+  }
+
+  // --- yolcu: "burada ineceğim" — sürücü yolculuğu erken bitirebilir ---
+  if (path === '/api/ride/end-request' && method === 'POST') {
+    const pax = await checkPassenger(env, passengerTokenOf(request, body));
+    if (!pax) return json({ ok: false, error: 'Üye girişi gerekli', login: true }, 401);
+    const res = await env.DB.prepare(
+      `UPDATE rides SET end_req = 1, updated = ? WHERE id = ? AND passenger_id = ? AND status = 'riding'`
+    ).bind(Date.now(), str(body.id, 60), pax.id).run();
+    if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Yolculuk başlamadan bu istek gönderilemez' }, 409);
+    return json({ ok: true });
+  }
+
   // --- sürücü: ara durak tamamlandı, sıradakine geç ---
   if (path === '/api/driver/ride/stop' && method === 'POST') {
     const sd = await checkDriver(env, driverTokenOf(request, body));
@@ -1904,7 +1945,8 @@ async function api(request, env, url) {
       if (!(meter > 0) || meter > 100000) {
         return json({ ok: false, error: 'Taksimetre tutarını yaz' }, 400);
       }
-      const fb = fareBounds(row);
+      const early = !!(body.early || row.end_req);
+      const fb = fareBounds(row, early);
       if (meter < fb.min || meter > fb.max) {
         return json(
           {
@@ -1921,8 +1963,8 @@ async function api(request, env, url) {
         return json({ ok: false, error: 'Yolculuk başlamadan bitirilemez' }, 409);
       }
       await env.DB.prepare(
-        `UPDATE rides SET status = 'done', fare = ?, tip = 0, paid = 0, payment = '', updated = ? WHERE id = ?`
-      ).bind(meter, Date.now(), id).run();
+        `UPDATE rides SET status = 'done', fare = ?, tip = 0, paid = 0, payment = '', early = ?, updated = ? WHERE id = ?`
+      ).bind(meter, early ? 1 : 0, Date.now(), id).run();
       return json({ ok: true, status: 'done', fare: meter });
     }
 
