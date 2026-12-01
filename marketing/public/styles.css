@@ -52,7 +52,9 @@ nav.top{
 }
 nav.top .row{display:flex;align-items:center;justify-content:space-between;height:72px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px}
-.brand .mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--lime),#7BE0FF);display:grid;place-items:center;color:#0B0F14;font-weight:900}
+.brand{font-weight:900;letter-spacing:-.04em}
+.brand .mark{width:38px;height:38px;display:block;flex:none}
+.brand .tk{color:#FFD21F;margin-left:-10px}
 nav.top .links{display:flex;gap:28px;font-size:14px;color:var(--muted)}
 nav.top .links a:hover{color:var(--text)}
 nav.top .cta{display:flex;gap:10px}

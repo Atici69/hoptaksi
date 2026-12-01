@@ -2,19 +2,99 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="brand/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="brand/icon-192.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HeroTaksi — Taksi çağırmak hiç bu kadar kolay olmamıştı</title>
+<title>HeroTaksi — Şehrin kahramanı her yerde!</title>
 <meta name="description" content="HeroTaksi ile saniyeler içinde taksi çağır, sürücünü canlı izle, güvenle yolculuk yap. Android ve iOS için ücretsiz.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<style>
+/* ---- ana sayfa slaytı ---- */
+.hslider{padding:70px 0 40px}
+.hslider .slides{position:relative;min-height:540px}
+.hslider .slide{position:absolute;inset:0;opacity:0;visibility:hidden;transform:translateX(40px);transition:opacity .6s ease,transform .6s ease,visibility 0s .6s}
+.hslider .slide.on{position:relative;opacity:1;visibility:visible;transform:none;transition:opacity .6s ease,transform .6s ease}
+.hslider .grid{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center}
+.hslider h1{font-size:60px;line-height:1.05;margin:16px 0 18px;font-weight:900;letter-spacing:-.03em}
+.hslider .yel{color:#FFD21F}
+.hslider .lead{font-size:18px;color:var(--muted);margin:0 0 28px;max-width:520px}
+.hslider .actions{display:flex;gap:12px;flex-wrap:wrap}
+.hslider .stats{display:flex;gap:32px;margin-top:36px;flex-wrap:wrap}
+.hslider .stats b{display:block;font-size:28px;font-weight:800}
+.hslider .stats span{font-size:13px;color:var(--muted)}
+.scene{position:relative;height:500px;border-radius:28px;overflow:hidden;background:radial-gradient(120% 90% at 70% 10%,#22324a 0%,#0f1722 60%,#0B0F14 100%);border:1px solid var(--line)}
+.scene .city{position:absolute;left:0;right:0;bottom:70px;width:100%;height:170px}
+.scene .road{position:absolute;left:0;right:0;bottom:0;height:72px;background:#10161f;border-top:3px solid #FFD21F33}
+.scene .road:after{content:"";position:absolute;left:0;right:0;top:34px;height:4px;background:repeating-linear-gradient(90deg,#FFD21F66 0 40px,transparent 40px 80px)}
+.scene .moon{position:absolute;right:46px;top:40px;width:70px;height:70px;border-radius:50%;background:#FFE680;box-shadow:0 0 60px #FFD21F66}
+.scene .car{position:absolute;bottom:40px;right:4%;width:62%}
+.s1 .flyer{position:absolute;left:6%;bottom:56px;width:36%;transform-origin:50% 100%}
+.s1 .fig{width:100%;display:block;overflow:visible}
+.s1 .cape{transform-origin:200px 150px;animation:cape 1.1s ease-in-out infinite}
+.s1 .dust{position:absolute;left:8%;bottom:50px;width:32%;height:30px;display:flex;justify-content:space-between;pointer-events:none}
+.s1 .dust i{width:34px;height:20px;border-radius:50%;background:#cfd8e3;opacity:0}
+.slide.on .s1 .flyer{animation:descend 1.7s cubic-bezier(.2,.7,.25,1) both}
+.slide.on .s1 .car{animation:arrive 1.3s .2s cubic-bezier(.2,.8,.3,1) both}
+.slide.on .s1 .dust i{animation:puff .9s 1.35s ease-out both}
+.slide.on .s1 .dust i:nth-child(2){animation-delay:1.4s}
+.slide.on .s1 .dust i:nth-child(3){animation-delay:1.45s}
+@keyframes descend{0%{transform:translate(40%,-140%) rotate(-14deg) scale(.7)}70%{transform:translate(0,4%) rotate(2deg) scale(1)}82%{transform:translate(0,0) scaleY(.92)}100%{transform:none}}
+@keyframes arrive{0%{transform:translateX(120%)}100%{transform:none}}
+@keyframes puff{0%{opacity:.7;transform:scale(.3) translateY(0)}100%{opacity:0;transform:scale(1.6) translateY(-14px)}}
+@keyframes cape{0%,100%{transform:skewX(0deg) scaleX(1)}50%{transform:skewX(-5deg) scaleX(1.05)}}
+.s2 .speed{position:absolute;left:8%;bottom:90px;display:flex;flex-direction:column;gap:16px}
+.s2 .speed i{display:block;height:7px;border-radius:4px;background:#FFD21F;width:90px;opacity:.8}
+.s2 .speed i:nth-child(2){width:60px;margin-left:24px}
+.slide.on .s2 .speed i{animation:zoom .9s ease-in-out infinite}
+.slide.on .s2 .car.drive{animation:arrive 1s cubic-bezier(.2,.8,.3,1) both, bob .5s 1s ease-in-out infinite}
+.slide.on .s2 .wheel{transform-box:fill-box;transform-origin:center}
+@keyframes zoom{0%{transform:translateX(30px);opacity:0}50%{opacity:.9}100%{transform:translateX(-30px);opacity:0}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.s2 .coupon{position:absolute;left:8%;top:44px;background:#FFD21F;color:#0B0F14;border-radius:18px;padding:16px 22px;display:grid;grid-template-columns:auto auto;column-gap:18px;align-items:center;box-shadow:0 18px 40px #0008;transform:rotate(-4deg)}
+.s2 .coupon small{grid-column:1;font-weight:800;letter-spacing:2px;font-size:11px}
+.s2 .coupon b{grid-column:1;font-size:30px;font-weight:900;letter-spacing:-.5px}
+.s2 .coupon span{grid-column:2;grid-row:1/3;font-size:48px;font-weight:900;border-left:3px dashed #0B0F14;padding-left:16px}
+.slide.on .s2 .coupon{animation:pop .6s .5s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes pop{0%{transform:scale(.3) rotate(-20deg);opacity:0}100%{transform:rotate(-4deg);opacity:1}}
+.s3{display:grid;place-items:center}
+.s3 .bigmark{width:58%;max-width:300px;position:relative;z-index:1;filter:drop-shadow(0 20px 40px #0009)}
+.s3 .ring{position:absolute;width:76%;aspect-ratio:1;border-radius:50%;border:3px dashed #FFD21F55}
+.slide.on .s3 .ring{animation:spin 18s linear infinite}
+.slide.on .s3 .bigmark{animation:pop2 .8s cubic-bezier(.3,1.5,.5,1) both}
+.s3 .pill{position:absolute;z-index:2;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;font-size:14px;font-weight:600;box-shadow:var(--shadow)}
+.s3 .pill b{color:#FFD21F;font-size:22px;margin-right:6px}
+.s3 .p1{left:6%;top:14%}.s3 .p2{right:6%;bottom:14%}
+.slide.on .s3 .p1{animation:pop2 .6s .5s both}.slide.on .s3 .p2{animation:pop2 .6s .7s both}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pop2{0%{transform:scale(.4);opacity:0}100%{transform:none;opacity:1}}
+.sctl{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:26px}
+.sctl .dots{display:flex;gap:10px}
+.sctl .dots button{width:12px;height:12px;border-radius:6px;border:0;background:#3a4656;cursor:pointer;padding:0;transition:width .3s,background .3s}
+.sctl .dots button.on{width:34px;background:#FFD21F}
+.sctl .arrow{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:24px;line-height:1;cursor:pointer}
+.sctl .arrow:hover{border-color:#FFD21F;color:#FFD21F}
+@media (max-width:900px){
+  .hslider{padding:36px 0 30px}
+  .hslider .grid{grid-template-columns:1fr;gap:26px}
+  .hslider h1{font-size:40px}
+  .scene{height:340px}
+  .hslider .stats{gap:22px;margin-top:24px}
+}
+@media (prefers-reduced-motion:reduce){
+  .hslider .slide,.hslider .slide.on{transition:none}
+  .hslider *{animation:none!important}
+}
+</style>
+
 </head>
 <body>
 
 <nav class="top">
   <div class="container row">
-    <a class="brand" href="/"><span class="mark">H</span>HeroTaksi</a>
+    <a class="brand" href="/"><img class="mark" src="brand/hero-mark.svg" alt="" width="38" height="38">hero<span class="tk">taksi</span></a>
     <div class="links">
       <a href="#ozellikler">Özellikler</a>
       <a href="#nasil">Nasıl çalışır</a>
@@ -32,28 +112,161 @@
   </div>
 </nav>
 
-<section class="hero">
-  <div class="container grid">
-    <div>
-      <span class="badge"><span class="dot"></span> Türkiye'nin yeni taksi uygulaması</span>
-      <h1>Taksi çağırmak <span class="grad">hiç bu kadar kolay</span> olmamıştı.</h1>
-      <p class="lead">HeroTaksi ile saniyeler içinde taksi çağır, sürücünü canlı izle, güvenle yolculuk yap. Resmi taksimetre tarifesi, ek ücret yok.</p>
-      <div class="actions">
-        <a class="btn primary" href="#indir">Hemen indir</a>
-        <a class="btn ghost" href="/surucu-ol">🚕 Sürücü ol</a>
+<section class="hero hslider" aria-roledescription="slayt gösterisi" aria-label="HeroTaksi tanıtım">
+  <div class="slides" id="slides">
+
+    <article class="slide on" aria-roledescription="slayt" aria-label="1 / 3">
+      <div class="container grid">
+        <div class="copy">
+          <span class="badge"><span class="dot"></span> Türkiye'nin yeni taksi uygulaması</span>
+          <h1>Şehrin kahramanı <span class="yel">her yerde!</span></h1>
+          <p class="lead">HeroTaksi ile saniyeler içinde sarı taksi çağır, sürücünü canlı izle, güvenle yolculuk yap. Resmi taksimetre tarifesi, ek ücret yok.</p>
+          <div class="actions">
+            <a class="btn primary" href="#indir">Hemen indir</a>
+            <a class="btn ghost" href="/surucu-ol">🚕 Sürücü ol</a>
+          </div>
+          <div class="stats">
+            <div><b>İBB</b><span>Resmi taksimetre tarifesi</span></div>
+            <div><b>Canlı</b><span>Sürücü takibi</span></div>
+            <div><b>%0</b><span>Ek ücret</span></div>
+          </div>
+        </div>
+        <div class="scene s1">
+          <div class="moon"></div>
+          <svg class="city" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 200 L0 120 L40 120 L40 90 L70 90 L70 130 L110 130 L110 70 L150 70 L150 110 L190 110 L190 40 L205 30 L220 40 L220 120 L260 120 L260 80 L300 80 L300 130 L340 130 L340 60 L352 50 L364 60 L364 100 L400 100 L400 140 L440 140 L440 90 L480 90 L480 120 L520 120 L520 70 L560 70 L560 130 L600 130 L600 200 Z" fill="#141c27"/>
+            <g fill="#FFD21F" opacity=".5"><rect x="120" y="85" width="6" height="8"/><rect x="134" y="100" width="6" height="8"/><rect x="198" y="60" width="6" height="8"/><rect x="270" y="95" width="6" height="8"/><rect x="350" y="80" width="6" height="8"/><rect x="452" y="105" width="6" height="8"/><rect x="530" y="85" width="6" height="8"/><rect x="540" y="100" width="6" height="8"/></g>
+          </svg>
+          <div class="road"></div>
+          <svg class="car" viewBox="0 0 420 240" aria-hidden="true">
+            <ellipse cx="236" cy="226" rx="150" ry="9" fill="#000" opacity=".35"/>
+            <path d="M92 206 L94 166 Q97 148 118 145 L160 140 L192 100 Q199 92 210 92 L300 92 Q313 92 322 103 L350 140 L378 146 Q398 151 398 172 L398 206 Z" fill="#FFD21F" stroke="#0B0F14" stroke-width="6" stroke-linejoin="round"/>
+            <path d="M200 104 L248 104 L248 138 L176 138 Z" fill="#2c3d52"/>
+            <path d="M260 104 L304 104 Q311 104 315 110 L333 138 L260 138 Z" fill="#2c3d52"/>
+            <rect x="226" y="70" width="70" height="22" rx="6" fill="#0B0F14"/>
+            <text x="261" y="87" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="16" fill="#FFD21F">HERO</text>
+            <g fill="#0B0F14"><rect x="110" y="160" width="12" height="9"/><rect x="134" y="160" width="12" height="9"/><rect x="158" y="160" width="12" height="9"/><rect x="182" y="160" width="12" height="9"/><rect x="206" y="160" width="12" height="9"/><rect x="230" y="160" width="12" height="9"/><rect x="254" y="160" width="12" height="9"/><rect x="278" y="160" width="12" height="9"/><rect x="302" y="160" width="12" height="9"/><rect x="326" y="160" width="12" height="9"/><rect x="350" y="160" width="12" height="9"/><rect x="374" y="160" width="12" height="9"/><rect x="122" y="169" width="12" height="9"/><rect x="146" y="169" width="12" height="9"/><rect x="170" y="169" width="12" height="9"/><rect x="194" y="169" width="12" height="9"/><rect x="218" y="169" width="12" height="9"/><rect x="242" y="169" width="12" height="9"/><rect x="266" y="169" width="12" height="9"/><rect x="290" y="169" width="12" height="9"/><rect x="314" y="169" width="12" height="9"/><rect x="338" y="169" width="12" height="9"/><rect x="362" y="169" width="12" height="9"/></g>
+            <rect x="384" y="150" width="14" height="9" rx="3" fill="#F5F7F2" stroke="#0B0F14" stroke-width="3"/>
+            <g class="wheel"><circle cx="148" cy="208" r="26" fill="#0B0F14"/><circle cx="148" cy="208" r="10" fill="#FFD21F"/></g>
+            <g class="wheel"><circle cx="338" cy="208" r="26" fill="#0B0F14"/><circle cx="338" cy="208" r="10" fill="#FFD21F"/></g>
+          </svg>
+          <div class="flyer"><svg class="fig" viewBox="0 0 400 500" role="img" aria-label="Pelerinli kahraman taksici gökten iniyor">
+            <g class="cape">
+              <path d="M152 150 L248 150 C 320 230, 350 340, 372 446 C 312 428, 262 452, 214 436 C 168 452, 112 428, 28 446 C 50 340, 80 230, 152 150 Z" fill="#FFD21F" stroke="#0B0F14" stroke-width="6" stroke-linejoin="round"/>
+              <path d="M152 150 L248 150 C 300 230, 318 330, 330 430 L70 430 C 82 330, 100 230, 152 150 Z" fill="#E8B800" opacity=".55"/>
+            </g>
+            <rect x="164" y="328" width="30" height="104" rx="8" fill="#1f2b3a"/><rect x="206" y="328" width="30" height="104" rx="8" fill="#1f2b3a"/>
+            <rect x="152" y="420" width="46" height="30" rx="10" fill="#F5F7F2"/><rect x="202" y="420" width="46" height="30" rx="10" fill="#F5F7F2"/>
+            <polyline points="156,178 112,246 158,298" fill="none" stroke="#1f2b3a" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+            <polyline points="244,178 288,246 242,298" fill="none" stroke="#1f2b3a" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M148 168 Q200 152 252 168 L242 340 L158 340 Z" fill="#26364a"/>
+            <path d="M180 160 L200 192 L220 160 Z" fill="#F5F7F2"/>
+            <circle cx="200" cy="234" r="27" fill="#FFD21F" stroke="#0B0F14" stroke-width="4"/>
+            <text x="200" y="244" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="28" fill="#0B0F14">H</text>
+            <rect x="158" y="314" width="84" height="16" rx="4" fill="#FFD21F"/><rect x="188" y="312" width="24" height="20" rx="4" fill="#0B0F14" stroke="#FFD21F" stroke-width="3"/>
+            <circle cx="160" cy="300" r="15" fill="#F2C9A0"/><circle cx="240" cy="300" r="15" fill="#F2C9A0"/>
+            <rect x="188" y="140" width="24" height="24" rx="6" fill="#e8b98e"/>
+            <circle cx="157" cy="116" r="9" fill="#e8b98e"/><circle cx="243" cy="116" r="9" fill="#e8b98e"/>
+            <circle cx="200" cy="112" r="43" fill="#F2C9A0"/>
+            <path d="M157 104 Q200 92 243 104 L241 126 Q200 117 159 126 Z" fill="#0B0F14"/>
+            <ellipse cx="183" cy="112" rx="8" ry="5" fill="#F5F7F2"/><ellipse cx="217" cy="112" rx="8" ry="5" fill="#F5F7F2"/>
+            <path d="M185 136 Q200 148 215 136" stroke="#0B0F14" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <path d="M155 96 C 155 52, 245 52, 245 96 Z" fill="#0B0F14"/>
+            <rect x="155" y="84" width="90" height="13" fill="#FFD21F"/>
+            <g fill="#0B0F14"><rect x="155" y="84" width="11" height="6.5"/><rect x="177" y="84" width="11" height="6.5"/><rect x="199" y="84" width="11" height="6.5"/><rect x="221" y="84" width="11" height="6.5"/><rect x="166" y="90.5" width="11" height="6.5"/><rect x="188" y="90.5" width="11" height="6.5"/><rect x="210" y="90.5" width="11" height="6.5"/><rect x="232" y="90.5" width="11" height="6.5"/></g>
+            <path d="M153 97 Q200 106 260 96 L265 105 Q206 120 151 106 Z" fill="#0B0F14"/>
+          </svg></div>
+          <div class="dust"><i></i><i></i><i></i></div>
+        </div>
       </div>
-      <div class="stats">
-        <div><b>İBB</b><span>Resmi taksimetre tarifesi</span></div>
-        <div><b>Canlı</b><span>Sürücü takibi</span></div>
-        <div><b>%0</b><span>Ek ücret</span></div>
+    </article>
+
+    <article class="slide" aria-roledescription="slayt" aria-label="2 / 3">
+      <div class="container grid">
+        <div class="copy">
+          <span class="badge"><span class="dot"></span> Yolcu kampanyası</span>
+          <h1>İlk yolculuğuna <span class="yel">%20 indirim</span></h1>
+          <p class="lead">Yeni üyelere ilk yolculukta %20 indirim, en fazla 100 ₺. HERO20 kodu, uygulama içi kartla ödeme açıldığında geçerli.</p>
+          <div class="actions">
+            <a class="btn primary" href="#indir">Uygulamayı indir</a>
+            <a class="btn ghost" href="https://app.herotaksi.com.tr/kampanyalar.html">Kampanya koşulları</a>
+          </div>
+        </div>
+        <div class="scene s2">
+          <svg class="city" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 200 L0 120 L40 120 L40 90 L70 90 L70 130 L110 130 L110 70 L150 70 L150 110 L190 110 L190 40 L205 30 L220 40 L220 120 L260 120 L260 80 L300 80 L300 130 L340 130 L340 60 L352 50 L364 60 L364 100 L400 100 L400 140 L440 140 L440 90 L480 90 L480 120 L520 120 L520 70 L560 70 L560 130 L600 130 L600 200 Z" fill="#141c27"/>
+            <g fill="#FFD21F" opacity=".5"><rect x="120" y="85" width="6" height="8"/><rect x="134" y="100" width="6" height="8"/><rect x="198" y="60" width="6" height="8"/><rect x="270" y="95" width="6" height="8"/><rect x="350" y="80" width="6" height="8"/><rect x="452" y="105" width="6" height="8"/><rect x="530" y="85" width="6" height="8"/><rect x="540" y="100" width="6" height="8"/></g>
+          </svg>
+          <div class="road"></div>
+          <div class="speed"><i></i><i></i><i></i></div>
+          <svg class="car drive" viewBox="0 0 420 240" aria-hidden="true">
+            <ellipse cx="236" cy="226" rx="150" ry="9" fill="#000" opacity=".35"/>
+            <path d="M92 206 L94 166 Q97 148 118 145 L160 140 L192 100 Q199 92 210 92 L300 92 Q313 92 322 103 L350 140 L378 146 Q398 151 398 172 L398 206 Z" fill="#FFD21F" stroke="#0B0F14" stroke-width="6" stroke-linejoin="round"/>
+            <path d="M200 104 L248 104 L248 138 L176 138 Z" fill="#2c3d52"/>
+            <path d="M260 104 L304 104 Q311 104 315 110 L333 138 L260 138 Z" fill="#2c3d52"/>
+            <rect x="226" y="70" width="70" height="22" rx="6" fill="#0B0F14"/>
+            <text x="261" y="87" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="16" fill="#FFD21F">HERO</text>
+            <g fill="#0B0F14"><rect x="110" y="160" width="12" height="9"/><rect x="134" y="160" width="12" height="9"/><rect x="158" y="160" width="12" height="9"/><rect x="182" y="160" width="12" height="9"/><rect x="206" y="160" width="12" height="9"/><rect x="230" y="160" width="12" height="9"/><rect x="254" y="160" width="12" height="9"/><rect x="278" y="160" width="12" height="9"/><rect x="302" y="160" width="12" height="9"/><rect x="326" y="160" width="12" height="9"/><rect x="350" y="160" width="12" height="9"/><rect x="374" y="160" width="12" height="9"/><rect x="122" y="169" width="12" height="9"/><rect x="146" y="169" width="12" height="9"/><rect x="170" y="169" width="12" height="9"/><rect x="194" y="169" width="12" height="9"/><rect x="218" y="169" width="12" height="9"/><rect x="242" y="169" width="12" height="9"/><rect x="266" y="169" width="12" height="9"/><rect x="290" y="169" width="12" height="9"/><rect x="314" y="169" width="12" height="9"/><rect x="338" y="169" width="12" height="9"/><rect x="362" y="169" width="12" height="9"/></g>
+            <rect x="384" y="150" width="14" height="9" rx="3" fill="#F5F7F2" stroke="#0B0F14" stroke-width="3"/>
+            <g class="wheel"><circle cx="148" cy="208" r="26" fill="#0B0F14"/><circle cx="148" cy="208" r="10" fill="#FFD21F"/></g>
+            <g class="wheel"><circle cx="338" cy="208" r="26" fill="#0B0F14"/><circle cx="338" cy="208" r="10" fill="#FFD21F"/></g>
+          </svg>
+          <div class="coupon"><small>KOD</small><b>HERO20</b><span>%20</span></div>
+        </div>
       </div>
+    </article>
+
+    <article class="slide" aria-roledescription="slayt" aria-label="3 / 3">
+      <div class="container grid">
+        <div class="copy">
+          <span class="badge"><span class="dot"></span> Sürücü kampanyası</span>
+          <h1>İlk 10 yolculuk <span class="yel">komisyonsuz</span></h1>
+          <p class="lead">Kazancının tamamı sende. Sonrasında sabit %8 komisyon; bahşişten hiç komisyon alınmaz. Başvurunu yap, belgelerini yükle, yola çık.</p>
+          <div class="actions">
+            <a class="btn primary" href="/surucu-ol">Sürücü ol</a>
+            <a class="btn ghost" href="https://app.herotaksi.com.tr/herotaksi-surucu.apk">Sürücü uygulaması</a>
+          </div>
+        </div>
+        <div class="scene s3">
+          <div class="ring"></div>
+          <svg class="bigmark" viewBox="0 0 200 200" aria-hidden="true">
+<circle cx="100" cy="100" r="96" fill="#FFD21F"/>
+<path d="M52 76 C 26 104, 18 140, 26 170 L66 146 Z" fill="#0B0F14"/>
+<path d="M148 76 C 174 104, 182 140, 174 170 L134 146 Z" fill="#0B0F14"/>
+<rect x="76" y="34" width="48" height="19" rx="5" fill="#0B0F14"/>
+<text x="100" y="48.5" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="900" font-size="12" letter-spacing="0.5" fill="#FFD21F">HERO</text>
+<path d="M58 98 L70 60 Q72 54 80 54 L120 54 Q128 54 130 60 L142 98 Z" fill="#FFD21F" stroke="#0B0F14" stroke-width="5" stroke-linejoin="round"/>
+<path d="M70 95 L79 66 L121 66 L130 95 Z" fill="#2c3d52"/>
+<circle cx="100" cy="86" r="11" fill="#F2C9A0"/>
+<path d="M89 84 Q100 79 111 84 L110 90 Q100 87 90 90 Z" fill="#0B0F14"/>
+<path d="M88 80 C 88 66, 112 66, 112 80 Z" fill="#0B0F14"/>
+<path d="M86 80 Q100 83 116 79 L117 83 Q101 87 85 84 Z" fill="#0B0F14"/>
+<rect x="38" y="96" width="124" height="54" rx="16" fill="#FFD21F" stroke="#0B0F14" stroke-width="5"/>
+<g fill="#0B0F14"><rect x="41" y="106" width="10" height="7"/><rect x="61" y="106" width="10" height="7"/><rect x="81" y="106" width="10" height="7"/><rect x="101" y="106" width="10" height="7"/><rect x="121" y="106" width="10" height="7"/><rect x="141" y="106" width="10" height="7"/><rect x="51" y="113" width="10" height="7"/><rect x="71" y="113" width="10" height="7"/><rect x="91" y="113" width="10" height="7"/><rect x="111" y="113" width="10" height="7"/><rect x="131" y="113" width="10" height="7"/></g>
+<circle cx="60" cy="133" r="9" fill="#F5F7F2" stroke="#0B0F14" stroke-width="4"/>
+<circle cx="140" cy="133" r="9" fill="#F5F7F2" stroke="#0B0F14" stroke-width="4"/>
+<rect x="82" y="127" width="36" height="13" rx="4" fill="#0B0F14"/>
+<rect x="46" y="146" width="24" height="20" rx="6" fill="#0B0F14"/>
+<rect x="130" y="146" width="24" height="20" rx="6" fill="#0B0F14"/>
+<rect x="30" y="92" width="12" height="9" rx="3" fill="#0B0F14"/>
+<rect x="158" y="92" width="12" height="9" rx="3" fill="#0B0F14"/>
+</svg>
+
+          <div class="pill p1"><b>%0</b> ilk 10 yolculuk</div>
+          <div class="pill p2"><b>%8</b> sonrası sabit</div>
+        </div>
+      </div>
+    </article>
+
+  </div>
+  <div class="container sctl">
+    <button class="arrow" type="button" id="sPrev" aria-label="Önceki slayt">‹</button>
+    <div class="dots" id="sDots" role="tablist">
+      <button type="button" class="on" aria-label="1. slayt"></button>
+      <button type="button" aria-label="2. slayt"></button>
+      <button type="button" aria-label="3. slayt"></button>
     </div>
-    <div class="visual">
-      <div class="glow"></div>
-      <img src="assets/hero.jpg" alt="HeroTaksi uygulama önizlemesi">
-      <div class="floating f1"> “Taksi 2 dk içinde geldi!” ★★★★★</div>
-      <div class="floating f2">Taksimetre tutarı · ek ücret yok</div>
-    </div>
+    <button class="arrow" type="button" id="sNext" aria-label="Sonraki slayt">›</button>
   </div>
 </section>
 
@@ -145,8 +358,8 @@
     <h2>Kampanyalar</h2>
     <p class="section-lead">Biri yolcular, biri sürücüler için. Gizli şart yok.</p>
     <div class="campaigns">
-      <div class="camp"><span class="tag">YOLCU</span><h3>İlk yolculuğuna %50 indirim</h3><p>En fazla 100 ₺ · HERO50 koduyla, uygulamadan kartla ödemede. Uygulama içi kartla ödeme açıldığında geçerli.</p><div class="price">%50</div></div>
-      <div class="camp"><span class="tag">SÜRÜCÜ</span><h3>İlk 50 yolculuk komisyonsuz</h3><p>Kazancının tamamı sende. Sonrasında sabit %10 komisyon; bahşişten komisyon alınmaz.</p><div class="price">%0</div></div>
+      <div class="camp"><span class="tag">YOLCU</span><h3>İlk yolculuğuna %20 indirim</h3><p>En fazla 100 ₺ · HERO20 koduyla, uygulamadan kartla ödemede. Uygulama içi kartla ödeme açıldığında geçerli.</p><div class="price">%20</div></div>
+      <div class="camp"><span class="tag">SÜRÜCÜ</span><h3>İlk 10 yolculuk komisyonsuz</h3><p>Kazancının tamamı sende. Sonrasında sabit %8 komisyon; bahşişten komisyon alınmaz.</p><div class="price">%0</div></div>
     </div>
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:26px">
       <a class="btn primary" href="https://app.herotaksi.com.tr/kampanyalar.html">Kampanya koşulları</a>
@@ -209,5 +422,32 @@
   </div>
 </footer>
 
+<script>
+(function(){
+  var root=document.getElementById('slides'); if(!root) return;
+  var slides=[].slice.call(root.querySelectorAll('.slide')), dots=[].slice.call(document.querySelectorAll('#sDots button'));
+  var cur=0, timer=null, DELAY=7000;
+  var still=window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function go(i){
+    i=(i+slides.length)%slides.length; if(i===cur) return;
+    slides[cur].classList.remove('on'); dots[cur].classList.remove('on');
+    cur=i; slides[cur].classList.add('on'); dots[cur].classList.add('on');
+    restart();
+  }
+  function restart(){ clearInterval(timer); if(!still) timer=setInterval(function(){ go(cur+1); }, DELAY); }
+  dots.forEach(function(d,i){ d.addEventListener('click',function(){ go(i); }); });
+  document.getElementById('sPrev').addEventListener('click',function(){ go(cur-1); });
+  document.getElementById('sNext').addEventListener('click',function(){ go(cur+1); });
+  var sec=root.parentNode;
+  sec.addEventListener('mouseenter',function(){ clearInterval(timer); });
+  sec.addEventListener('mouseleave',restart);
+  sec.addEventListener('focusin',function(){ clearInterval(timer); });
+  var x0=null;
+  root.addEventListener('touchstart',function(e){ x0=e.touches[0].clientX; },{passive:true});
+  root.addEventListener('touchend',function(e){ if(x0==null) return; var dx=e.changedTouches[0].clientX-x0; if(Math.abs(dx)>50) go(cur+(dx<0?1:-1)); x0=null; });
+  document.addEventListener('visibilitychange',function(){ if(document.hidden) clearInterval(timer); else restart(); });
+  restart();
+})();
+</script>
 </body>
 </html>

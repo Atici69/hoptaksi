@@ -1,8 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 200" width="680" height="200" role="img" aria-label="HeroTaksi">
-  <rect width="680" height="200" rx="44" fill="#0B0F14"/>
-  <rect x="40" y="58" width="242" height="84" rx="42" fill="#C8FF3D"/>
-  <text x="161" y="124" text-anchor="middle" font-family="Poppins, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="60" font-weight="700" letter-spacing="-2" fill="#0B0F14">hero</text>
-  <text x="306" y="124" font-family="Poppins, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="58" font-weight="700" letter-spacing="0.5" fill="#EEF3F7">taksi</text>
-  <rect x="510" y="96" width="130" height="6" rx="3" fill="#FFC93C" opacity="0.9"/>
-  <text x="510" y="84" font-family="Poppins, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="3" fill="#8B99A8">İSTANBUL</text>
+<rect width="680" height="200" rx="44" fill="#0B0F14"/>
+<g transform="translate(30,20) scale(0.8)"><circle cx="100" cy="100" r="96" fill="#FFD21F"/>
+<path d="M52 76 C 26 104, 18 140, 26 170 L66 146 Z" fill="#0B0F14"/>
+<path d="M148 76 C 174 104, 182 140, 174 170 L134 146 Z" fill="#0B0F14"/>
+<rect x="76" y="34" width="48" height="19" rx="5" fill="#0B0F14"/>
+<text x="100" y="48.5" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="900" font-size="12" letter-spacing="0.5" fill="#FFD21F">HERO</text>
+<path d="M58 98 L70 60 Q72 54 80 54 L120 54 Q128 54 130 60 L142 98 Z" fill="#FFD21F" stroke="#0B0F14" stroke-width="5" stroke-linejoin="round"/>
+<path d="M70 95 L79 66 L121 66 L130 95 Z" fill="#2c3d52"/>
+<circle cx="100" cy="86" r="11" fill="#F2C9A0"/>
+<path d="M89 84 Q100 79 111 84 L110 90 Q100 87 90 90 Z" fill="#0B0F14"/>
+<path d="M88 80 C 88 66, 112 66, 112 80 Z" fill="#0B0F14"/>
+<path d="M86 80 Q100 83 116 79 L117 83 Q101 87 85 84 Z" fill="#0B0F14"/>
+<rect x="38" y="96" width="124" height="54" rx="16" fill="#FFD21F" stroke="#0B0F14" stroke-width="5"/>
+<g fill="#0B0F14"><rect x="41" y="106" width="10" height="7"/><rect x="61" y="106" width="10" height="7"/><rect x="81" y="106" width="10" height="7"/><rect x="101" y="106" width="10" height="7"/><rect x="121" y="106" width="10" height="7"/><rect x="141" y="106" width="10" height="7"/><rect x="51" y="113" width="10" height="7"/><rect x="71" y="113" width="10" height="7"/><rect x="91" y="113" width="10" height="7"/><rect x="111" y="113" width="10" height="7"/><rect x="131" y="113" width="10" height="7"/></g>
+<circle cx="60" cy="133" r="9" fill="#F5F7F2" stroke="#0B0F14" stroke-width="4"/>
+<circle cx="140" cy="133" r="9" fill="#F5F7F2" stroke="#0B0F14" stroke-width="4"/>
+<rect x="82" y="127" width="36" height="13" rx="4" fill="#0B0F14"/>
+<rect x="46" y="146" width="24" height="20" rx="6" fill="#0B0F14"/>
+<rect x="130" y="146" width="24" height="20" rx="6" fill="#0B0F14"/>
+<rect x="30" y="92" width="12" height="9" rx="3" fill="#0B0F14"/>
+<rect x="158" y="92" width="12" height="9" rx="3" fill="#0B0F14"/>
+</g>
+<text x="214" y="122" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="78" font-weight="900" letter-spacing="-3" fill="#F5F7F2">hero<tspan fill="#FFD21F">taksi</tspan></text>
+<text x="218" y="158" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="16" font-weight="600" letter-spacing="4" fill="#9aa7b4">ŞEHRİN KAHRAMANI HER YERDE!</text>
 </svg>

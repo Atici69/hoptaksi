@@ -38,9 +38,9 @@ body.pickmap #sheet{max-height:34vh}
 
 #brand{position:absolute;z-index:500;top:calc(14px + env(safe-area-inset-top));left:16px;
   display:flex;align-items:center;gap:7px;pointer-events:none}
-#brand .mark{background:var(--lime);color:#0B0F14;font-weight:900;font-size:17px;letter-spacing:-.6px;
-  padding:6px 11px;border-radius:13px}
-#brand .word{font-weight:800;font-size:15px;letter-spacing:.4px;color:#dfe7ee;text-shadow:0 1px 8px #000}
+#brand .mark{width:36px;height:36px;display:block;filter:drop-shadow(0 2px 8px rgba(0,0,0,.55))}
+#brand .word{font-weight:900;font-size:19px;letter-spacing:-.6px;color:#F5F7F2;text-shadow:0 1px 8px #000}
+#brand .word b{color:#FFD21F;font-weight:900}
 
 #sheet{position:absolute;left:0;right:0;bottom:70px;z-index:600;background:var(--surf);
   border-radius:26px 26px 0 0;padding:8px 18px calc(16px + env(safe-area-inset-bottom));
@@ -224,7 +224,7 @@ body.riding #tabbar{display:none}
 <body>
 <div id="map"></div>
 <div id="mappin">📍</div>
-<div id="brand"><span class="mark">hero</span><span class="word">taksi</span></div>
+<div id="brand"><img class="mark" src="brand/hero-mark.svg" alt="HeroTaksi" width="36" height="36"><span class="word">hero<b>taksi</b></span></div>
 <main id="sheet"></main>
 <nav id="tabbar"></nav>
 <div id="toast"></div>
@@ -928,7 +928,7 @@ function viewPay(){
     + '<div class="section-title">Kupon</div>'
     + '<div class="card"><div class="payrow" style="margin:0;border:0;background:none;padding:0">'
     + '<span class="pi" style="color:var(--lime)">'+ic('star')+'</span>'
-    + '<span style="flex:1"><b>HERO50</b><small>İlk yolculuğa %50, en fazla 100 ₺ · uygulama içi kartla ödeme açıldığında</small></span></div></div>'
+    + '<span style="flex:1"><b>HERO20</b><small>İlk yolculuğa %20, en fazla 100 ₺ · uygulama içi kartla ödeme açıldığında</small></span></div></div>'
     + '<div class="sheetnote">Ücret taksimetreye göre yolculuk sonunda sürücüye ödenir. Kart bilgin uygulamada istenmez ve saklanmaz.</div>';
   return h;
 }
@@ -1001,7 +1001,7 @@ function viewAcc(){
     + '<input id="pwNew" type="password" maxlength="200" autocomplete="new-password" placeholder="Yeni şifre (en az 8 karakter)" style="'+INP+';margin-bottom:10px">'
     + '<button class="btn ghost" data-act="chpw">Şifreyi değiştir</button></div>'
     + '<div class="list" style="margin-top:12px">'
-    + '<a class="row" href="kampanyalar.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('star')+'</span><span class="rmain"><b>Kampanyalar</b><small>İlk yolculuğa %50 indirim</small></span><span class="rchev">›</span></a>'
+    + '<a class="row" href="kampanyalar.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('star')+'</span><span class="rmain"><b>Kampanyalar</b><small>İlk yolculuğa %20 indirim</small></span><span class="rchev">›</span></a>'
     + '<a class="row" href="gizlilik.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('shield')+'</span><span class="rmain"><b>Gizlilik politikası</b><small>Verilerin nasıl kullanıldığı · KVKK</small></span><span class="rchev">›</span></a>'
     + '</div>'
     + '<button class="btn red" data-act="logout" style="margin-top:12px">Çıkış yap</button>'
@@ -1141,7 +1141,7 @@ function driverHtml(){
     + '<div class="big">'+tl(dStats.earnings||0)+'</div>'
     + '<div class="muted sm">Sunucudaki toplam kazanç</div></div>'
     + '<div class="card"><div class="krow"><span>Tamamlanan yolculuk</span><span>'+(dStats.trips||0)+'</span></div>'
-    + '<div class="krow"><span>Komisyon (%15)</span><span>'+tl(Math.round((dStats.earnings||0)*0.15))+'</span></div>'
+    + '<div class="krow"><span>Komisyon (%8)</span><span>'+tl(Math.round((dStats.earnings||0)*0.08))+'</span></div>'
     + '<div class="krow"><span>Puan</span><span>★ '+(dStats.rating?dStats.rating.toFixed(2):'—')+'</span></div></div>'
     + '<div id="reqArea">'+reqAreaHtml()+'</div>'
     + (DTOK

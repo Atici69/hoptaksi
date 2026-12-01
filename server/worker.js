@@ -167,7 +167,7 @@ async function ensure(env) {
       papara TEXT DEFAULT '',
       payout_note TEXT DEFAULT '',
       note TEXT DEFAULT '',
-      free_rides INTEGER DEFAULT 50,
+      free_rides INTEGER DEFAULT 10,
       last_lat REAL, last_lon REAL, last_at INTEGER,
       created INTEGER, updated INTEGER
     )`
@@ -294,6 +294,14 @@ async function ensure(env) {
     )`
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_app_docs ON app_docs(app_id)').run();
+  // tek seferlik geçişler
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY, at INTEGER)').run();
+  const mig = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('kampanya-2026-12', Date.now()).run();
+  if (mig.meta && mig.meta.changes) {
+    // Yeni kampanya: ilk 10 yolculuk komisyonsuz. Eski varsayılan (50) hakkı olan sürücüler 10'a çekilir;
+    // yöneticinin elle verdiği farklı haklar korunur.
+    await env.DB.prepare('UPDATE drivers SET free_rides = 10 WHERE free_rides = 50').run();
+  }
   schemaReady = true;
 }
 
@@ -506,6 +514,7 @@ async function sendMail(env, to, subject, text, html) {
   if (!r.ok) console.log('E-posta gönderilemedi: ' + r.status + ' ' + (await r.text()).slice(0, 200));
   return r.ok;
 }
+const MAIL_LOGO = '<p style="margin:0 0 18px"><img src="https://app.herotaksi.com.tr/brand/herotaksi-logo.png" width="240" height="71" alt="HeroTaksi" style="display:block;border-radius:12px"></p>';
 function appUrl(env) { return String(env.APP_URL || 'https://app.herotaksi.com.tr').replace(/\/+$/, ''); }
 const RESET_MIN = 30;
 const KIND_LABEL = { p: 'HeroTaksi', d: 'HeroTaksi Sürücü', a: 'HeroTaksi Yönetim Paneli' };
@@ -515,7 +524,7 @@ function resetMail(kind, name, link) {
     RESET_MIN + ' dakika içinde şu bağlantıyı aç:\n\n' + link + '\n\nBu isteği sen yapmadıysan bu e-postayı yok say; şifren değişmez.\n\nHeroTaksi';
   const e = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const html = '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14">' +
-    '<p style="font-size:22px;font-weight:800;margin:0 0 16px">hero<span style="color:#9bd400">taksi</span></p>' +
+    '' + MAIL_LOGO + '' +
     '<p>' + e(hi) + '</p><p>' + e(KIND_LABEL[kind]) + ' hesabın için şifre yenileme isteği aldık. Bağlantı ' + RESET_MIN + ' dakika geçerli ve tek kullanımlık.</p>' +
     '<p style="margin:24px 0"><a href="' + e(link) + '" style="background:#b6f400;color:#0b0f14;padding:13px 22px;border-radius:12px;text-decoration:none;font-weight:800">Yeni şifre belirle</a></p>' +
     '<p style="color:#667;font-size:13px">Bu isteği sen yapmadıysan bu e-postayı yok say; şifren değişmez.</p></div>';
@@ -580,15 +589,16 @@ function publicApplication(a) {
   return rest;
 }
 
-// Komisyon: her sürücünün ilk free_rides (50) yolculuğu komisyonsuz, sonrası sabit %10
-const COMMISSION_RATE = 10;
+// Komisyon: her sürücünün ilk free_rides (10) yolculuğu komisyonsuz, sonrası sabit %8
+const COMMISSION_RATE = 8;
+const FREE_RIDES = 10;
 async function driverSummary(env, d) {
   const all = await env.DB.prepare(
     `SELECT COUNT(*) AS trips, COALESCE(SUM(fare), 0) AS fares, COALESCE(SUM(tip), 0) AS tips,
             COALESCE(AVG(CASE WHEN stars > 0 THEN stars END), 0) AS rating
      FROM rides WHERE status = 'done' AND driver_id = ?`
   ).bind(d.id).first();
-  const free = num(d.free_rides, 50);
+  const free = num(d.free_rides, FREE_RIDES);
   const paidRides = await env.DB.prepare(
     `SELECT COALESCE(SUM(fare), 0) AS f FROM (
        SELECT fare FROM rides WHERE status = 'done' AND driver_id = ? ORDER BY updated ASC LIMIT -1 OFFSET ?)`
@@ -1323,7 +1333,7 @@ async function api(request, env, url) {
     try {
       await sendMail(env, app.email, 'Sürücü başvurun alındı · HeroTaksi',
         'Merhaba ' + first + ',\n\nHeroTaksi sürücü başvurunu aldık. Belgelerini inceleyip en kısa sürede sana e-postayla ya da telefonla dönüş yapacağız.\n\nHeroTaksi',
-        '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14"><p style="font-size:22px;font-weight:800;margin:0 0 16px">hero<span style="color:#9bd400">taksi</span></p>' +
+        '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14">' + MAIL_LOGO + '' +
         '<p>Merhaba ' + first.replace(/[&<>"]/g, '') + ',</p><p>HeroTaksi sürücü başvurunu aldık. Belgelerini inceleyip en kısa sürede sana e-postayla ya da telefonla dönüş yapacağız.</p></div>');
     } catch (e) { /* e-posta gitmese de başvuru alınmış sayılır */ }
     return jsonC({ ok: true }, 200, origin);
@@ -1364,8 +1374,8 @@ async function api(request, env, url) {
       if (exists) return jsonC({ ok: false, error: 'Bu e-postayla kayıtlı bir sürücü var' }, 409, origin);
       const id = crypto.randomUUID(), now = Date.now();
       await env.DB.prepare(
-        `INSERT INTO drivers (id, name, email, phone, pw, status, created, updated) VALUES (?, ?, ?, ?, ?, 'active', ?, ?)`
-      ).bind(id, name, email, phone, await hashPassword(pw), now, now).run();
+        `INSERT INTO drivers (id, name, email, phone, pw, status, free_rides, created, updated) VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)`
+      ).bind(id, name, email, phone, await hashPassword(pw), FREE_RIDES, now, now).run();
       return jsonC({ ok: true, id }, 200, origin);
     }
 
@@ -1409,7 +1419,7 @@ async function api(request, env, url) {
         papara: f.papara != null ? str(f.papara, 40) : d.papara,
         payout_note: f.payout_note != null ? str(f.payout_note, 200) : d.payout_note,
         note: f.note != null ? str(f.note, 1000) : d.note,
-        free_rides: f.free_rides != null ? clampInt(f.free_rides, 0, 10000, 50) : d.free_rides
+        free_rides: f.free_rides != null ? clampInt(f.free_rides, 0, 10000, FREE_RIDES) : d.free_rides
       };
       if (next.name.length < 2) return jsonC({ ok: false, error: 'Ad soyad gerekli' }, 400, origin);
       if (!validEmail(next.email)) return jsonC({ ok: false, error: 'Geçerli bir e-posta yaz' }, 400, origin);
@@ -1553,9 +1563,9 @@ async function api(request, env, url) {
       const photo = docs.filter(x => x.kind === 'fotograf')[0];
       const did = crypto.randomUUID(), now = Date.now();
       await env.DB.prepare(
-        `INSERT INTO drivers (id, name, email, phone, pw, status, photo, photo_at, note, created, updated)
-         VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)`
-      ).bind(did, a.name, a.email, a.phone, await hashPassword(pw || randHex(16)), photo ? photo.data : null, photo ? now : null,
+        `INSERT INTO drivers (id, name, email, phone, pw, status, free_rides, photo, photo_at, note, created, updated)
+         VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)`
+      ).bind(did, a.name, a.email, a.phone, await hashPassword(pw || randHex(16)), FREE_RIDES, photo ? photo.data : null, photo ? now : null,
         'Başvurudan eklendi (' + new Date(a.created).toISOString().slice(0, 10) + ')', now, now).run();
       let vid = '';
       if (a.vehicle_status !== 'yok' && a.plate) {
@@ -1578,7 +1588,7 @@ async function api(request, env, url) {
       try {
         await sendMail(env, a.email, 'Sürücü başvurun onaylandı · HeroTaksi',
           'Merhaba ' + first + ',\n\nHeroTaksi sürücü başvurun onaylandı. ' + how + ' ' + a.email + ' adresinle sürücü uygulamasına giriş yapabilirsin.\n\nSürücü uygulaması: ' + appUrl(env) + '/herotaksi-surucu.apk\n\nHeroTaksi',
-          '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14"><p style="font-size:22px;font-weight:800;margin:0 0 16px">hero<span style="color:#9bd400">taksi</span></p>' +
+          '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14">' + MAIL_LOGO + '' +
           '<p>Merhaba ' + first.replace(/[&<>"]/g, '') + ',</p><p>HeroTaksi sürücü başvurun onaylandı. ' + how + ' <b>' + a.email.replace(/[&<>"]/g, '') + '</b> adresinle sürücü uygulamasına giriş yapabilirsin.</p>' +
           '<p style="margin:24px 0"><a href="' + appUrl(env) + '/herotaksi-surucu.apk" style="background:#b6f400;color:#0b0f14;padding:13px 22px;border-radius:12px;text-decoration:none;font-weight:800">Sürücü uygulamasını indir</a></p></div>');
       } catch (e) { /* yoksay */ }
@@ -1921,7 +1931,7 @@ async function api(request, env, url) {
       `SELECT fare, tip FROM rides WHERE status = 'done' AND driver_id = ? AND updated >= ? ORDER BY updated ASC`
     ).bind(drv.id, weekStart).all();
     const list = weekRows.results || [];
-    const free = num(drv.free_rides, 50);
+    const free = num(drv.free_rides, FREE_RIDES);
     let idx = num(before && before.n), fares = 0, tips = 0, commission = 0, freeRides = 0;
     for (const r of list) {
       idx++;
