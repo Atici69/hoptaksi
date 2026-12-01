@@ -868,7 +868,7 @@ function viewEarn(){
       + '<div class="krow"><span>Komisyonsuz yolculuk</span><span class="v">' + (w.freeRides || 0) + '</span></div>'
       + '<div class="krow"><span>Komisyon (%' + w.rate + ' · ücret üzerinden)</span><span class="v" style="color:var(--danger)">−' + tl(w.commission) + '</span></div>'
       + '<div class="krow" style="border-top:1px solid var(--line);margin-top:8px;padding-top:9px"><span><b>Net kazanç</b></span><span class="v" style="color:var(--lime);font-weight:800">' + tl(w.net) + '</span></div>'
-      + '<div class="muted sm" style="margin-top:8px">' + (w.freeLeft > 0 ? 'İlk 50 yolculuğun komisyonsuz · ' + w.freeLeft + ' hakkın kaldı.' : 'Komisyon sabit %' + w.rate + '. Bahşişten komisyon alınmaz.') + '</div>'
+      + '<div class="muted sm" style="margin-top:8px">' + (w.freeLeft > 0 ? 'İlk ' + (w.freeRides + w.freeLeft) + ' yolculuğun komisyonsuz · ' + w.freeLeft + ' hakkın kaldı.' : 'Komisyon sabit %' + w.rate + '. Bahşişten komisyon alınmaz.') + '</div>'
       + '</div>';
   } else {
     head += '<div class="card center muted sm" style="padding:20px">Haftalık hesap yükleniyor…</div>';

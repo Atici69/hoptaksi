@@ -928,7 +928,7 @@ function viewPay(){
     + '<div class="section-title">Kupon</div>'
     + '<div class="card"><div class="payrow" style="margin:0;border:0;background:none;padding:0">'
     + '<span class="pi" style="color:var(--lime)">'+ic('star')+'</span>'
-    + '<span style="flex:1"><b>HERO50</b><small>İlk yolculuğa %50, en fazla 100 ₺ · uygulama içi kartla ödeme açıldığında</small></span></div></div>'
+    + '<span style="flex:1"><b>HERO20</b><small>İlk yolculuğa %20, en fazla 100 ₺ · uygulama içi kartla ödeme açıldığında</small></span></div></div>'
     + '<div class="sheetnote">Ücret taksimetreye göre yolculuk sonunda sürücüye ödenir. Kart bilgin uygulamada istenmez ve saklanmaz.</div>';
   return h;
 }
@@ -1001,7 +1001,7 @@ function viewAcc(){
     + '<input id="pwNew" type="password" maxlength="200" autocomplete="new-password" placeholder="Yeni şifre (en az 8 karakter)" style="'+INP+';margin-bottom:10px">'
     + '<button class="btn ghost" data-act="chpw">Şifreyi değiştir</button></div>'
     + '<div class="list" style="margin-top:12px">'
-    + '<a class="row" href="kampanyalar.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('star')+'</span><span class="rmain"><b>Kampanyalar</b><small>İlk yolculuğa %50 indirim</small></span><span class="rchev">›</span></a>'
+    + '<a class="row" href="kampanyalar.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('star')+'</span><span class="rmain"><b>Kampanyalar</b><small>İlk yolculuğa %20 indirim</small></span><span class="rchev">›</span></a>'
     + '<a class="row" href="gizlilik.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('shield')+'</span><span class="rmain"><b>Gizlilik politikası</b><small>Verilerin nasıl kullanıldığı · KVKK</small></span><span class="rchev">›</span></a>'
     + '</div>'
     + '<button class="btn red" data-act="logout" style="margin-top:12px">Çıkış yap</button>'
@@ -1141,7 +1141,7 @@ function driverHtml(){
     + '<div class="big">'+tl(dStats.earnings||0)+'</div>'
     + '<div class="muted sm">Sunucudaki toplam kazanç</div></div>'
     + '<div class="card"><div class="krow"><span>Tamamlanan yolculuk</span><span>'+(dStats.trips||0)+'</span></div>'
-    + '<div class="krow"><span>Komisyon (%15)</span><span>'+tl(Math.round((dStats.earnings||0)*0.15))+'</span></div>'
+    + '<div class="krow"><span>Komisyon (%8)</span><span>'+tl(Math.round((dStats.earnings||0)*0.08))+'</span></div>'
     + '<div class="krow"><span>Puan</span><span>★ '+(dStats.rating?dStats.rating.toFixed(2):'—')+'</span></div></div>'
     + '<div id="reqArea">'+reqAreaHtml()+'</div>'
     + (DTOK
