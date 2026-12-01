@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="hop_bg">#0B0F14</color>
-    <color name="hop_lime">#C8FF3D</color>
+    <color name="hop_lime">#FFD21F</color>
 
     <style name="AppTheme" parent="@android:style/Theme.NoTitleBar">
         <item name="android:windowBackground">@color/hop_bg</item>

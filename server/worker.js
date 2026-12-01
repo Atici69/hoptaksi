@@ -526,7 +526,7 @@ function resetMail(kind, name, link) {
   const html = '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14">' +
     '' + MAIL_LOGO + '' +
     '<p>' + e(hi) + '</p><p>' + e(KIND_LABEL[kind]) + ' hesabın için şifre yenileme isteği aldık. Bağlantı ' + RESET_MIN + ' dakika geçerli ve tek kullanımlık.</p>' +
-    '<p style="margin:24px 0"><a href="' + e(link) + '" style="background:#b6f400;color:#0b0f14;padding:13px 22px;border-radius:12px;text-decoration:none;font-weight:800">Yeni şifre belirle</a></p>' +
+    '<p style="margin:24px 0"><a href="' + e(link) + '" style="background:#FFD21F;color:#0b0f14;padding:13px 22px;border-radius:12px;text-decoration:none;font-weight:800">Yeni şifre belirle</a></p>' +
     '<p style="color:#667;font-size:13px">Bu isteği sen yapmadıysan bu e-postayı yok say; şifren değişmez.</p></div>';
   return { subject: 'Şifre yenileme · ' + KIND_LABEL[kind], text, html };
 }
@@ -1590,7 +1590,7 @@ async function api(request, env, url) {
           'Merhaba ' + first + ',\n\nHeroTaksi sürücü başvurun onaylandı. ' + how + ' ' + a.email + ' adresinle sürücü uygulamasına giriş yapabilirsin.\n\nSürücü uygulaması: ' + appUrl(env) + '/herotaksi-surucu.apk\n\nHeroTaksi',
           '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14">' + MAIL_LOGO + '' +
           '<p>Merhaba ' + first.replace(/[&<>"]/g, '') + ',</p><p>HeroTaksi sürücü başvurun onaylandı. ' + how + ' <b>' + a.email.replace(/[&<>"]/g, '') + '</b> adresinle sürücü uygulamasına giriş yapabilirsin.</p>' +
-          '<p style="margin:24px 0"><a href="' + appUrl(env) + '/herotaksi-surucu.apk" style="background:#b6f400;color:#0b0f14;padding:13px 22px;border-radius:12px;text-decoration:none;font-weight:800">Sürücü uygulamasını indir</a></p></div>');
+          '<p style="margin:24px 0"><a href="' + appUrl(env) + '/herotaksi-surucu.apk" style="background:#FFD21F;color:#0b0f14;padding:13px 22px;border-radius:12px;text-decoration:none;font-weight:800">Sürücü uygulamasını indir</a></p></div>');
       } catch (e) { /* yoksay */ }
       return jsonC({ ok: true, driver_id: did }, 200, origin);
     }

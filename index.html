@@ -17,7 +17,7 @@
 <style>
 :root{
   --bg:#0B0F14; --surf:#151C24; --surf2:#1D2632; --line:#26313D;
-  --lime:#C8FF3D; --yellow:#FFC93C; --text:#EEF3F7; --muted:#8B99A8;
+  --lime:#FFD21F; --yellow:#FFC93C; --text:#EEF3F7; --muted:#8B99A8;
   --red:#FF6B6B;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -62,9 +62,9 @@ body.riding #tabbar{display:none}
 .sm{font-size:12px}
 .hello{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 .loc{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin-top:3px}
-.pulse{width:9px;height:9px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 0 rgba(200,255,61,.7);
+.pulse{width:9px;height:9px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 0 rgba(255, 210, 31,.7);
   animation:pulse 1.9s infinite}
-@keyframes pulse{70%{box-shadow:0 0 0 9px rgba(200,255,61,0)}100%{box-shadow:0 0 0 0 rgba(200,255,61,0)}}
+@keyframes pulse{70%{box-shadow:0 0 0 9px rgba(255, 210, 31,0)}100%{box-shadow:0 0 0 0 rgba(255, 210, 31,0)}}
 .avatar{width:42px;height:42px;border-radius:50%;background:var(--surf2);border:1px solid var(--line);
   display:grid;place-items:center;font-weight:800;font-size:13px;color:var(--lime)}
 
@@ -133,7 +133,7 @@ body.riding #tabbar{display:none}
 
 .btn{width:100%;background:var(--lime);color:#0B0F14;font-weight:900;font-size:16px;letter-spacing:.2px;
   border-radius:18px;padding:17px;display:flex;align-items:center;justify-content:center;gap:8px;
-  box-shadow:0 10px 26px rgba(200,255,61,.18)}
+  box-shadow:0 10px 26px rgba(255, 210, 31,.18)}
 .btn:active{transform:translateY(1px)}
 .btn.ghost{background:#1a232e;color:#c9d5df;box-shadow:none;border:1px solid var(--line);font-weight:700}
 .btn.red{background:#2a1620;color:#ff8f8f;box-shadow:none;border:1px solid #4a2333;font-weight:700}
@@ -217,7 +217,7 @@ body.riding #tabbar{display:none}
   display:grid;place-items:center;font-size:16px;box-shadow:0 3px 12px rgba(0,0,0,.6)}
 .dot{padding:10px}
 .dot i{display:block;width:14px;height:14px;border-radius:50%;background:var(--lime);
-  border:3px solid #0B0F14;box-shadow:0 0 0 3px rgba(200,255,61,.35)}
+  border:3px solid #0B0F14;box-shadow:0 0 0 3px rgba(255, 210, 31,.35)}
 .dot.b i{background:var(--yellow);border-radius:4px;box-shadow:0 0 0 3px rgba(255,201,60,.3)}
 </style>
 </head>
@@ -503,7 +503,7 @@ function showRoute(){
   destMarker = L.marker([d.lat,d.lon],{icon:dotIcon(true)}).addTo(map);
   var pts = S.routePts || curve(PICKUP,d,44);
   routeLine = L.polyline(pts.map(function(p){return [p.lat,p.lon];}),{
-    color:'#C8FF3D', weight:5, opacity:.95, lineCap:'round'
+    color:'#FFD21F', weight:5, opacity:.95, lineCap:'round'
   }).addTo(map);
   map.fitBounds(routeLine.getBounds(),{paddingTopLeft:[30,90],paddingBottomRight:[30,300]});
 }
@@ -714,7 +714,7 @@ function driverCard(d){
     + driverAva(d, 'dava')
     + '<span class="dn"><b>'+esc(d.name)+'</b><small>★ '+Number(d.rating||4.9).toFixed(2)+' · doğrulanmış sürücü</small>'
     + '<small>'+esc(d.car || 'Taksi')+'</small></span>'
-    + '<span class="plate"><b>'+esc(d.plate)+'</b><small>Doğrulama kodu</small><b style="background:#C8FF3D;margin-top:4px">'+esc(d.code)+'</b></span>'
+    + '<span class="plate"><b>'+esc(d.plate)+'</b><small>Doğrulama kodu</small><b style="background:#FFD21F;margin-top:4px">'+esc(d.code)+'</b></span>'
     + '</div>';
 }
 /* yolculuk sırasında küçük sürücü satırı: fotoğraf, ad soyad, plaka */
@@ -1162,7 +1162,7 @@ function reqAreaHtml(){
   if(!r) return '<div class="card center" style="padding:20px"><div class="spinner" style="width:32px;height:32px;margin:0 auto 10px"></div>'
     + '<div class="muted sm">Yeni çağrı bekleniyor…</div></div>';
   if(r.status==='searching'){
-    return '<div class="card" style="border-color:#C8FF3D">'
+    return '<div class="card" style="border-color:#FFD21F">'
       + '<div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>Yeni çağrı</b><span class="muted sm">Kod '+r.code+'</span></div>'
       + '<div class="krow"><span>Yolcu</span><span>'+(r.client||'Yolcu')+'</span></div>'
       + '<div class="krow"><span>Güzergâh</span><span>'+r.pickup+' → '+r.dest_label+'</span></div>'

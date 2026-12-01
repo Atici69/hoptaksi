@@ -28,7 +28,7 @@
 .sugg{position:absolute;left:0;right:0;top:100%;z-index:1000;background:var(--card2);border:1px solid var(--line);border-radius:12px;margin-top:4px;overflow:hidden;box-shadow:var(--shadow)}
 .sugg button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);font:inherit;font-size:14px;padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--line)}
 .sugg button:last-child{border-bottom:0}
-.sugg button:hover,.sugg button.on{background:rgba(200,255,61,.08)}
+.sugg button:hover,.sugg button.on{background:rgba(255, 210, 31,.08)}
 .sugg small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .swap{display:flex;justify-content:flex-end;margin:-6px 0 6px}
 .swap button{background:var(--bg);border:1px solid var(--line);color:var(--muted);border-radius:999px;font:inherit;font-size:12px;font-weight:700;padding:5px 12px;cursor:pointer}
@@ -37,7 +37,7 @@
 .classes button{background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--text);font:inherit;padding:10px 6px;cursor:pointer;text-align:center}
 .classes button b{display:block;font-size:13px}
 .classes button span{display:block;font-size:11px;color:var(--muted);margin-top:2px}
-.classes button.on{border-color:var(--lime);background:rgba(200,255,61,.08)}
+.classes button.on{border-color:var(--lime);background:rgba(255, 210, 31,.08)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 .chips button{background:none;border:1px dashed var(--line);color:var(--muted);border-radius:999px;font:inherit;font-size:12px;padding:5px 10px;cursor:pointer}
 .chips button:hover{color:var(--lime);border-color:var(--lime)}
@@ -73,7 +73,7 @@
 .faq summary:after{content:"+";float:right;color:var(--lime);font-weight:900}
 .faq details[open] summary:after{content:"−"}
 .faq p{color:var(--muted);font-size:14px;line-height:1.65;margin:10px 0 0}
-.cta-band{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;background:linear-gradient(135deg,rgba(200,255,61,.12),rgba(123,224,255,.08));border:1px solid var(--line);border-radius:var(--r);padding:28px 30px}
+.cta-band{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;background:linear-gradient(135deg,rgba(255, 210, 31,.12),rgba(123,224,255,.08));border:1px solid var(--line);border-radius:var(--r);padding:28px 30px}
 .cta-band h3{margin:0 0 4px;font-size:22px}
 .cta-band p{margin:0;color:var(--muted)}
 .src{font-size:12px;color:var(--muted);margin-top:12px}
@@ -134,7 +134,7 @@
         <div class="field">
           <label for="to">Nereye</label>
           <div class="inp">
-            <span class="dot" style="background:#7BE0FF"></span>
+            <span class="dot" style="background:#FF9F1C"></span>
             <input id="to" autocomplete="off" placeholder="Gideceğin yer" aria-autocomplete="list">
           </div>
           <div class="sugg" id="to-s" hidden></div>
@@ -305,8 +305,8 @@ var mFrom = null, mTo = null, line = null;
 function drawPoints(){
   if (mFrom) { map.removeLayer(mFrom); mFrom = null; }
   if (mTo) { map.removeLayer(mTo); mTo = null; }
-  if (S.from) mFrom = L.marker([S.from.lat,S.from.lon], {icon:pin('#C8FF3D')}).addTo(map);
-  if (S.to) mTo = L.marker([S.to.lat,S.to.lon], {icon:pin('#7BE0FF')}).addTo(map);
+  if (S.from) mFrom = L.marker([S.from.lat,S.from.lon], {icon:pin('#FFD21F')}).addTo(map);
+  if (S.to) mTo = L.marker([S.to.lat,S.to.lon], {icon:pin('#FF9F1C')}).addTo(map);
   if (S.from && !S.to) map.setView([S.from.lat,S.from.lon], 14);
   if (S.to && !S.from) map.setView([S.to.lat,S.to.lon], 14);
 }
@@ -416,7 +416,7 @@ function update(){
       var r = d.routes && d.routes[0];
       if (!r) throw new Error('rota yok');
       S.route = { km: r.distance/1000, min: r.duration/60 * 1.25, exact: true };
-      line = L.geoJSON(r.geometry, { style:{ color:'#C8FF3D', weight:5, opacity:.9 } }).addTo(map);
+      line = L.geoJSON(r.geometry, { style:{ color:'#FFD21F', weight:5, opacity:.9 } }).addTo(map);
       map.fitBounds(line.getBounds(), { padding:[40,40] });
       renderOut();
     })
@@ -424,7 +424,7 @@ function update(){
       if (my !== rseq) return;
       var k = hav(S.from, S.to) * 1.35;
       S.route = { km:k, min:k/25*60, exact:false };
-      line = L.polyline([[S.from.lat,S.from.lon],[S.to.lat,S.to.lon]], { color:'#C8FF3D', weight:4, dashArray:'8 8' }).addTo(map);
+      line = L.polyline([[S.from.lat,S.from.lon],[S.to.lat,S.to.lon]], { color:'#FFD21F', weight:4, dashArray:'8 8' }).addTo(map);
       map.fitBounds(line.getBounds(), { padding:[40,40] });
       renderOut();
     });

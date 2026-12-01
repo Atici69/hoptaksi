@@ -18,7 +18,7 @@
 <style>
 :root{
   --bg:#0B0F14; --surf:#151C24; --surf2:#1D2632; --line:#26313D;
-  --lime:#C8FF3D; --lime-dim:#9dd12b; --text:#EEF3F7; --muted:#8B99A8;
+  --lime:#FFD21F; --lime-dim:#D9A800; --text:#EEF3F7; --muted:#8B99A8;
   --red:#FF6B6B; --yellow:#FFC93C;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -38,14 +38,14 @@ header{display:flex;align-items:center;gap:10px;padding:12px 14px 10px;border-bo
 .online{display:flex;align-items:center;gap:8px;background:var(--surf);border:1px solid var(--line);
   border-radius:99px;padding:6px 8px 6px 12px}
 .online .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
-.online.on .dot{background:var(--lime);box-shadow:0 0 0 4px rgba(200,255,61,.14)}
+.online.on .dot{background:var(--lime);box-shadow:0 0 0 4px rgba(255, 210, 31,.14)}
 .online .lab{font-size:12px;font-weight:800;letter-spacing:.4px}
 .online.on .lab{color:var(--lime)}
 .switch{width:44px;height:26px;border-radius:99px;background:var(--surf2);position:relative;
   border:1px solid var(--line);transition:background .18s}
 .switch i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
   background:#7b8896;transition:transform .18s,background .18s}
-.online.on .switch{background:rgba(200,255,61,.18);border-color:rgba(200,255,61,.5)}
+.online.on .switch{background:rgba(255, 210, 31,.18);border-color:rgba(255, 210, 31,.5)}
 .online.on .switch i{transform:translateX(18px);background:var(--lime)}
 
 main{flex:1;overflow-y:auto;padding:12px 14px 96px;-webkit-overflow-scrolling:touch}
@@ -61,7 +61,7 @@ main{flex:1;overflow-y:auto;padding:12px 14px 96px;-webkit-overflow-scrolling:to
 .big small{font-size:15px;font-weight:700;color:var(--muted);letter-spacing:0}
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 11px;
   font-size:10.5px;font-weight:900;letter-spacing:1.1px;text-transform:uppercase}
-.pill.lime{background:rgba(200,255,61,.14);color:var(--lime);border:1px solid rgba(200,255,61,.35)}
+.pill.lime{background:rgba(255, 210, 31,.14);color:var(--lime);border:1px solid rgba(255, 210, 31,.35)}
 .pill.grey{background:var(--surf2);color:var(--muted);border:1px solid var(--line)}
 .pill.yel{background:rgba(255,201,60,.14);color:var(--yellow);border:1px solid rgba(255,201,60,.35)}
 .pill.red{background:rgba(255,107,107,.14);color:var(--red);border:1px solid rgba(255,107,107,.35)}
@@ -81,7 +81,7 @@ main{flex:1;overflow-y:auto;padding:12px 14px 96px;-webkit-overflow-scrolling:to
 /* ---- harita ---- */
 .map{position:relative;height:196px;border-radius:20px;overflow:hidden;margin-bottom:12px;
   border:1px solid var(--line);background:
-    radial-gradient(circle at 78% 18%,rgba(200,255,61,.10),transparent 55%),
+    radial-gradient(circle at 78% 18%,rgba(255, 210, 31,.10),transparent 55%),
     repeating-linear-gradient(90deg,#111820 0 1px,transparent 1px 42px),
     repeating-linear-gradient(0deg,#111820 0 1px,transparent 1px 42px),
     linear-gradient(160deg,#16202b,#0d141b)}
@@ -90,14 +90,14 @@ main{flex:1;overflow-y:auto;padding:12px 14px 96px;-webkit-overflow-scrolling:to
   border-radius:99px;padding:6px 11px;font-size:11px;font-weight:800;letter-spacing:.4px;backdrop-filter:blur(6px)}
 .map .car{position:absolute;width:34px;height:34px;border-radius:50%;background:var(--lime);
   color:#0B0F14;display:grid;place-items:center;font-weight:900;font-size:10.5px;letter-spacing:-.3px;
-  box-shadow:0 6px 18px rgba(200,255,61,.35);transform:translate(-50%,-50%)}
+  box-shadow:0 6px 18px rgba(255, 210, 31,.35);transform:translate(-50%,-50%)}
 .map .tag{position:absolute;background:rgba(11,15,20,.86);border:1px solid var(--line);border-radius:10px;
   padding:5px 9px;font-size:11px;font-weight:800;transform:translate(-50%,-140%);max-width:150px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ---- teklif kartı ---- */
-.req{border:1px solid rgba(200,255,61,.45);background:
-  linear-gradient(180deg,rgba(200,255,61,.07),rgba(21,28,36,.98));border-radius:22px;padding:16px;margin-bottom:12px}
+.req{border:1px solid rgba(255, 210, 31,.45);background:
+  linear-gradient(180deg,rgba(255, 210, 31,.07),rgba(21,28,36,.98));border-radius:22px;padding:16px;margin-bottom:12px}
 .reqhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .ring{position:relative;width:58px;height:58px;flex:none}
 .ring svg{transform:rotate(-90deg)}
@@ -116,8 +116,8 @@ main{flex:1;overflow-y:auto;padding:12px 14px 96px;-webkit-overflow-scrolling:to
 /* ---- bekleme ---- */
 .wait{text-align:center;padding:26px 10px}
 .pulse{width:88px;height:88px;border-radius:50%;margin:0 auto 16px;position:relative;
-  background:radial-gradient(circle,rgba(200,255,61,.22),transparent 70%)}
-.pulse:before,.pulse:after{content:"";position:absolute;inset:14px;border-radius:50%;border:2px solid rgba(200,255,61,.5);
+  background:radial-gradient(circle,rgba(255, 210, 31,.22),transparent 70%)}
+.pulse:before,.pulse:after{content:"";position:absolute;inset:14px;border-radius:50%;border:2px solid rgba(255, 210, 31,.5);
   animation:pulse 2.4s ease-out infinite}
 .pulse:after{animation-delay:1.2s}
 @keyframes pulse{0%{transform:scale(.7);opacity:.9}100%{transform:scale(1.5);opacity:0}}
@@ -631,7 +631,7 @@ function ic(k){
 function routeSvg(){
   return '<svg viewBox="0 0 320 196" preserveAspectRatio="none">'
     + '<path d="M34 168 L34 118 Q34 106 46 106 L160 106 Q172 106 172 94 L172 54 Q172 42 184 42 L286 42" '
-    + 'fill="none" stroke="#C8FF3D" stroke-width="5" stroke-linecap="round" opacity=".92"/>'
+    + 'fill="none" stroke="#FFD21F" stroke-width="5" stroke-linecap="round" opacity=".92"/>'
     + '<path d="M34 168 L34 118 Q34 106 46 106 L160 106 Q172 106 172 94 L172 54 Q172 42 184 42 L286 42" '
     + 'fill="none" stroke="#0B0F14" stroke-width="1.5" stroke-dasharray="2 10" stroke-linecap="round" opacity=".55"/>'
     + '</svg>';
@@ -675,8 +675,8 @@ function initMap(){
   LMAP = L.map(box, { zoomControl:false, attributionControl:false, dragging:true, scrollWheelZoom:false });
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19 }).addTo(LMAP);
   var pts = [];
-  if(r.pickup_lat != null){ L.marker([r.pickup_lat, r.pickup_lon], { icon: pinIcon('#C8FF3D','A') }).addTo(LMAP); pts.push([r.pickup_lat, r.pickup_lon]); }
-  if(r.dest_lat != null){ L.marker([r.dest_lat, r.dest_lon], { icon: pinIcon('#7BE0FF','B') }).addTo(LMAP); pts.push([r.dest_lat, r.dest_lon]); }
+  if(r.pickup_lat != null){ L.marker([r.pickup_lat, r.pickup_lon], { icon: pinIcon('#FFD21F','A') }).addTo(LMAP); pts.push([r.pickup_lat, r.pickup_lon]); }
+  if(r.dest_lat != null){ L.marker([r.dest_lat, r.dest_lon], { icon: pinIcon('#FF9F1C','B') }).addTo(LMAP); pts.push([r.dest_lat, r.dest_lon]); }
   if(LAST){ LME = L.marker([LAST.lat, LAST.lon], { icon: pinIcon('#FFFFFF','') }).addTo(LMAP); pts.push([LAST.lat, LAST.lon]); }
   if(pts.length > 1) LMAP.fitBounds(pts, { padding:[28,28] });
   else if(pts.length === 1) LMAP.setView(pts[0], 15);
@@ -818,7 +818,7 @@ function viewIncoming(r){
     + '<div class="reqhead"><span class="pill lime">Yeni çağrı</span>'
     + '<div class="ring"><svg width="58" height="58">'
     + '<circle cx="29" cy="29" r="25" fill="none" stroke="#26313D" stroke-width="4"/>'
-    + '<circle id="cdRing" cx="29" cy="29" r="25" fill="none" stroke="#C8FF3D" stroke-width="4" stroke-linecap="round" '
+    + '<circle id="cdRing" cx="29" cy="29" r="25" fill="none" stroke="#FFD21F" stroke-width="4" stroke-linecap="round" '
     + 'stroke-dasharray="' + circ + '" stroke-dashoffset="' + (circ * (1 - pct)) + '"/></svg>'
     + '<span id="cdNum">' + secs + '</span></div></div>'
     + '<div class="price">' + tl(fare) + '<small>Tahmini net kazancın ' + tl(netOf(fare)) + ' · ' + netNote() + '</small></div>'
@@ -1006,7 +1006,7 @@ function tickCountdown(){
     var circ = 2 * Math.PI * 25;
     n.textContent = secs;
     rg.setAttribute('stroke-dashoffset', String(circ * (1 - pct)));
-    rg.setAttribute('stroke', secs <= 5 ? '#FF6B6B' : '#C8FF3D');
+    rg.setAttribute('stroke', secs <= 5 ? '#FF6B6B' : '#FFD21F');
     if(secs <= 0){
       clearInterval(cdTimer); cdTimer = null;
       S.ride = null; S.verify = null; render();

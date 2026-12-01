@@ -38,7 +38,7 @@ public class Main extends Activity {
     private static final String HOME = "https://app.herotaksi.com.tr/";
     private static final int BG = Color.rgb(11, 15, 20);
     private static final int MUTED = Color.rgb(139, 153, 168);
-    private static final int LIME = Color.rgb(200, 255, 61);
+    private static final int LIME = Color.rgb(255, 210, 31);
 
     /* Açılış ekranı en az bu kadar görünür (harita daha erken hazır olsa bile). */
     private static final int SPLASH_MIN_MS = 2200;
