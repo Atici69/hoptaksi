@@ -1139,6 +1139,62 @@ async function api(request, env, url) {
     });
   }
 
+  // --- sürücü: e-posta, telefon ve plaka güncelle ---
+  // E-posta giriş bilgisi olduğu için değiştirilirken mevcut şifre istenir.
+  // Plaka değişikliği aktif aracı günceller ve yöneticinin görmesi için sürücü notuna yazılır.
+  if (path === '/api/driver/profile' && method === 'POST') {
+    const d = await checkDriver(env, driverTokenOf(request, body));
+    if (!d) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const email = body.email != null ? normEmail(body.email) : d.email;
+    const phone = body.phone != null ? normPhone(body.phone) : d.phone;
+    if (!validEmail(email)) return json({ ok: false, error: 'Geçerli bir e-posta yaz' }, 400);
+    if (body.phone != null && !phone) return json({ ok: false, error: 'Geçerli bir cep telefonu yaz (05xx xxx xx xx)' }, 400);
+    if (email !== d.email) {
+      if (!(await verifyPassword(String(body.password || ''), d.pw))) return json({ ok: false, error: 'E-postayı değiştirmek için mevcut şifreni yaz' }, 400);
+      if (await env.DB.prepare('SELECT id FROM drivers WHERE email = ? AND id != ?').bind(email, d.id).first()) {
+        return json({ ok: false, error: 'Bu e-posta başka bir sürücüde kayıtlı' }, 409);
+      }
+    }
+    const veh = await activeVehicle(env, d.id);
+    const notes = [];
+    let plate = veh ? veh.plate : '';
+    if (body.plate != null) {
+      const np = str(body.plate, 16).toUpperCase().replace(/\s+/g, ' ').trim();
+      if (!/^\d{2} ?[A-Z]{1,3} ?\d{2,4}$/.test(np)) return json({ ok: false, error: 'Plaka 34 T 1234 biçiminde olmalı' }, 400);
+      const norm = x => String(x || '').replace(/\s+/g, '');
+      if (norm(np) !== norm(plate)) {
+        const busy = await env.DB.prepare(
+          `SELECT id FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding') LIMIT 1`
+        ).bind(d.id).first();
+        if (busy) return json({ ok: false, error: 'Devam eden yolculuk varken plaka değiştirilemez' }, 409);
+        const other = await env.DB.prepare(
+          "SELECT v.id FROM vehicles v WHERE REPLACE(v.plate, ' ', '') = ? AND v.driver_id != ? AND v.active = 1 LIMIT 1"
+        ).bind(norm(np), d.id).first();
+        if (other) return json({ ok: false, error: 'Bu plaka başka bir sürücünün aracında kayıtlı' }, 409);
+        const now = Date.now();
+        if (veh) {
+          await env.DB.prepare('UPDATE vehicles SET plate = ?, updated = ? WHERE id = ?').bind(np, now, veh.id).run();
+        } else {
+          await env.DB.prepare(
+            `INSERT INTO vehicles (id, driver_id, plate, brand, model, color, year, class, active, created, updated)
+             VALUES (?, ?, ?, '', '', '', 0, 'standart', 1, ?, ?)`
+          ).bind(crypto.randomUUID(), d.id, np, now, now).run();
+        }
+        notes.push('plaka ' + (plate || '(yok)') + ' → ' + np);
+        plate = np;
+      }
+    }
+    if (email !== d.email) notes.push('e-posta ' + d.email + ' → ' + email);
+    if (phone !== d.phone) notes.push('telefon ' + (d.phone || '(yok)') + ' → ' + phone);
+    if (notes.length) {
+      const stamp = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
+      const note = (String(d.note || '') + '\n' + stamp + ' sürücü değiştirdi: ' + notes.join(', ')).trim().slice(-1000);
+      await env.DB.prepare('UPDATE drivers SET email = ?, phone = ?, note = ?, updated = ? WHERE id = ?')
+        .bind(email, phone, note, Date.now(), d.id).run();
+    }
+    return json({ ok: true, email, phone, plate, changed: notes.length });
+  }
+
   // --- sürücü: şifre değiştir ---
   if (path === '/api/driver/password' && method === 'POST') {
     const d = await checkDriver(env, driverTokenOf(request, body));
