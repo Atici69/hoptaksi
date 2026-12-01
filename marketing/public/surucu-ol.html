@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sürücü ol — HeroTaksi</title>
+<meta name="description" content="HeroTaksi sürücüsü ol: ilk 50 yolculuk komisyonsuz, sonrası sabit %10. Başvuru formunu doldur, belgelerini yükle.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>
+.apply{padding:56px 0 80px}
+.apply h1{font-size:clamp(30px,5vw,46px);line-height:1.1;margin:14px 0 12px}
+.apply .lead{color:var(--muted);font-size:17px;max-width:640px;margin:0 0 26px}
+.perks{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 30px}
+.perk{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.perk b{display:block;font-size:22px;color:var(--lime)}
+.perk span{color:var(--muted);font-size:13px}
+.req{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin:0 0 24px}
+.req h3{margin:0 0 10px;font-size:16px}
+.req ul{margin:0;padding-left:18px;color:var(--muted);font-size:14px;line-height:1.8}
+.req ul b{color:var(--text)}
+form.af{display:flex;flex-direction:column;gap:18px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+.box h2{font-size:18px;margin:0 0 4px}
+.box .sub{color:var(--muted);font-size:13px;margin:0 0 16px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+.g2 .full{grid-column:1/-1}
+.af label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);font-weight:600}
+.af input[type=text],.af input[type=email],.af input[type=tel],.af input[type=number],.af select,.af textarea{
+  background:var(--bg);border:1px solid var(--line);color:var(--text);padding:12px 13px;border-radius:12px;font:inherit;font-size:15px;width:100%;box-sizing:border-box}
+.af input:focus,.af select:focus,.af textarea:focus{outline:none;border-color:var(--lime)}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.5;cursor:pointer}
+.chk input{margin-top:3px;width:18px;height:18px;accent-color:#C8FF3D;flex:none}
+.chks{display:flex;flex-direction:column;gap:10px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.seg label{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px;cursor:pointer}
+.seg label:has(input:checked){border-color:var(--lime);background:rgba(200,255,61,.07)}
+.seg input{accent-color:#C8FF3D}
+.docs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.doc{position:relative;display:flex;gap:12px;align-items:center;background:var(--bg);border:1px dashed var(--line);border-radius:14px;padding:12px;cursor:pointer;min-height:76px}
+.doc:hover{border-color:var(--lime)}
+.doc.ok{border-style:solid;border-color:rgba(61,220,151,.6)}
+.doc.bad{border-color:var(--danger)}
+.doc input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.doc .th{width:52px;height:52px;border-radius:10px;background:var(--card2);display:grid;place-items:center;font-size:22px;flex:none;overflow:hidden}
+.doc .th img{width:100%;height:100%;object-fit:cover}
+.doc b{display:block;font-size:14px}
+.doc small{display:block;color:var(--muted);font-size:12px;margin-top:2px;line-height:1.4}
+.doc .must{color:var(--lime);font-size:11px;font-weight:800;letter-spacing:.4px}
+.photo{display:flex;gap:16px;align-items:center}
+.photo .doc{flex:1}
+.ava{width:96px;height:96px;border-radius:50%;background:var(--bg);border:2px dashed var(--line);display:grid;place-items:center;font-size:34px;overflow:hidden;flex:none}
+.ava img{width:100%;height:100%;object-fit:cover}
+.msg{font-size:14px;min-height:20px}
+.msg.err{color:var(--danger)}
+.prog{height:8px;background:var(--bg);border-radius:6px;overflow:hidden;display:none}
+.prog i{display:block;height:100%;width:0;background:var(--lime);transition:width .25s}
+.done{display:none;text-align:center;padding:40px 20px}
+.done .ic{font-size:54px}
+.hidden{display:none!important}
+@media (max-width:760px){.g2,.docs,.perks{grid-template-columns:1fr}.seg{grid-template-columns:1fr}.photo{flex-direction:column;align-items:stretch}.ava{margin:0 auto}}
+</style>
+</head>
+<body>
+
+<nav class="top">
+  <div class="container row">
+    <a class="brand" href="/"><span class="mark">H</span>HeroTaksi</a>
+    <div class="links">
+      <a href="/#ozellikler">Özellikler</a>
+      <a href="/#fiyatlar">Fiyatlar</a>
+      <a href="/#kampanyalar">Kampanyalar</a>
+      <a href="/#indir">İndir</a>
+    </div>
+    <div class="cta">
+      <a class="btn primary" href="/#indir">Uygulamayı indir</a>
+    </div>
+  </div>
+</nav>
+
+<section class="apply">
+  <div class="container narrow">
+    <span class="badge"><span class="dot"></span> Sürücü başvurusu</span>
+    <h1>HeroTaksi'de <span class="grad">sürücü ol</span></h1>
+    <p class="lead">Taksini HeroTaksi'ye bağla, çağrıları telefonundan al. Formu doldur, belgelerini yükle; inceleyip sana dönüş yapalım.</p>
+
+    <div class="perks">
+      <div class="perk"><b>%0</b><span>İlk 50 yolculuk komisyonsuz</span></div>
+      <div class="perk"><b>%10</b><span>Sonrası sabit komisyon · bahşiş tamamen senin</span></div>
+      <div class="perk"><b>İBB</b><span>Resmi taksimetre tarifesi</span></div>
+    </div>
+
+    <div class="req">
+      <h3>Başvuru için gerekenler</h3>
+      <ul>
+        <li><b>22–66 yaş</b> arasında olmak, en az <b>2 yıllık B sınıfı ehliyet</b></li>
+        <li>Belediyeden alınmış <b>taksi şoför kartı</b> (İstanbul'da İBB TUHİM)</li>
+        <li>e-Devlet'ten alınmış, son 6 ay içinde tarihli <b>adli sicil kaydı</b></li>
+        <li>Yüzünün net göründüğü <b>profil fotoğrafı</b> (güneş gözlüğü ve şapka olmadan) · yolcular seni bu fotoğrafla tanır</li>
+        <li>Ticari taksi için <b>araç ruhsatı</b>; varsa trafik sigortası, SRC ve psikoteknik belgesi</li>
+      </ul>
+    </div>
+
+    <form class="af" id="af" novalidate autocomplete="on">
+      <div class="box">
+        <h2>Kişisel bilgiler</h2>
+        <p class="sub">Sana bu bilgilerle ulaşacağız. Onaylanırsa sürücü uygulamasına bu e-postayla giriş yaparsın.</p>
+        <div class="g2">
+          <label class="f full">Ad soyad<input type="text" name="name" maxlength="60" autocomplete="name" required></label>
+          <label class="f">Cep telefonu<input type="tel" name="phone" maxlength="20" autocomplete="tel" placeholder="05xx xxx xx xx" required></label>
+          <label class="f">E-posta<input type="email" name="email" maxlength="120" autocomplete="email" required></label>
+          <label class="f">Doğum yılı<input type="number" name="birth_year" min="1940" max="2010" inputmode="numeric" placeholder="1985" required></label>
+          <label class="f">Çalışacağın şehir<select name="city" required>
+            <option value="İstanbul">İstanbul</option><option value="Ankara">Ankara</option><option value="İzmir">İzmir</option>
+            <option value="Antalya">Antalya</option><option value="Bursa">Bursa</option><option value="Muğla">Muğla</option>
+            <option value="Adana">Adana</option><option value="Mersin">Mersin</option><option value="Kayseri">Kayseri</option>
+            <option value="Diğer">Diğer</option></select></label>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2>Ehliyet ve belgeler</h2>
+        <p class="sub">Taksi şoförlüğü için istenen yasal belgeler.</p>
+        <div class="g2">
+          <label class="f">Ehliyet alış yılı<input type="number" name="license_year" min="1960" max="2030" inputmode="numeric" placeholder="2010" required></label>
+          <label class="f">Taksi şoförlüğü deneyimi<select name="experience">
+            <option value="">Seç</option><option value="Yeni başlıyorum">Yeni başlıyorum</option><option value="1 yıldan az">1 yıldan az</option>
+            <option value="1-3 yıl">1–3 yıl</option><option value="3-10 yıl">3–10 yıl</option><option value="10 yıldan fazla">10 yıldan fazla</option></select></label>
+          <div class="full chks">
+            <label class="chk"><input type="checkbox" name="driver_card"> <span><b>Taksi şoför kartım var</b> (İBB / belediye)</span></label>
+            <label class="chk"><input type="checkbox" name="src"> <span>SRC belgem var</span></label>
+            <label class="chk"><input type="checkbox" name="psycho"> <span>Psikoteknik raporum var</span></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2>Araç</h2>
+        <p class="sub">Çağrılar aracının taksi türüne göre gelir.</p>
+        <div class="seg" style="margin-bottom:14px">
+          <label><input type="radio" name="vehicle_status" value="kendi"> Kendi taksim var</label>
+          <label><input type="radio" name="vehicle_status" value="calisiyor"> Plaka sahibine çalışıyorum</label>
+          <label><input type="radio" name="vehicle_status" value="yok"> Şu an aracım yok</label>
+        </div>
+        <div class="g2" id="vehBox">
+          <label class="f">Plaka<input type="text" name="plate" maxlength="16" placeholder="34 T 1234" style="text-transform:uppercase"></label>
+          <label class="f">Taksi türü<select name="class"><option value="standart">Sarı taksi</option><option value="konfor">Turkuaz taksi</option><option value="xl">8+1 taksi</option><option value="luks">Lüks (siyah) taksi</option></select></label>
+          <label class="f">Marka<input type="text" name="brand" maxlength="30" placeholder="Fiat"></label>
+          <label class="f">Model<input type="text" name="model" maxlength="30" placeholder="Egea"></label>
+          <label class="f">Model yılı<input type="number" name="year" min="1990" max="2030" inputmode="numeric" placeholder="2020"></label>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2>Fotoğraf ve belgeler</h2>
+        <p class="sub">Fotoğrafını çek ya da galeriden seç; belgeler için JPG, PNG ya da PDF (en fazla 1 MB). Büyük fotoğraflar otomatik küçültülür.</p>
+        <div class="photo" style="margin-bottom:14px">
+          <div class="ava" id="avaPrev">🙂</div>
+          <label class="doc" data-kind="fotograf"><input type="file" accept="image/*"><span class="th">📷</span>
+            <span><span class="must">ZORUNLU</span><b>Profil fotoğrafı</b><small>Yüzün ve omuzların görünsün, önden, aydınlık ortamda. Güneş gözlüğü ve şapka olmasın. Yolculara bu fotoğraf gösterilir.</small></span></label>
+        </div>
+        <div class="docs">
+          <label class="doc" data-kind="ehliyet"><input type="file" accept="image/*,application/pdf"><span class="th">🪪</span>
+            <span><span class="must">ZORUNLU</span><b>Ehliyet</b><small>Ön yüz, okunaklı</small></span></label>
+          <label class="doc" data-kind="sofor_karti"><input type="file" accept="image/*,application/pdf"><span class="th">🚕</span>
+            <span><span class="must">ZORUNLU</span><b>Taksi şoför kartı</b><small>İBB / belediye kartının fotoğrafı</small></span></label>
+          <label class="doc" data-kind="adli_sicil"><input type="file" accept="image/*,application/pdf"><span class="th">📄</span>
+            <span><span class="must">ZORUNLU</span><b>Adli sicil kaydı</b><small>e-Devlet'ten barkodlu PDF, son 6 ay</small></span></label>
+          <label class="doc" data-kind="ruhsat"><input type="file" accept="image/*,application/pdf"><span class="th">📘</span>
+            <span><span class="must" id="ruhsatMust">ZORUNLU</span><b>Araç ruhsatı</b><small>Ticari taksi ruhsatı</small></span></label>
+          <label class="doc" data-kind="sigorta"><input type="file" accept="image/*,application/pdf"><span class="th">🛡️</span>
+            <span><b>Trafik sigortası</b><small>İsteğe bağlı</small></span></label>
+          <label class="doc" data-kind="src"><input type="file" accept="image/*,application/pdf"><span class="th">🎓</span>
+            <span><b>SRC belgesi</b><small>İsteğe bağlı</small></span></label>
+          <label class="doc" data-kind="psikoteknik"><input type="file" accept="image/*,application/pdf"><span class="th">🧠</span>
+            <span><b>Psikoteknik raporu</b><small>İsteğe bağlı</small></span></label>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2>Eklemek istediklerin</h2>
+        <label class="f" style="margin-bottom:14px">Not (isteğe bağlı)<textarea name="message" rows="3" maxlength="1000" placeholder="Çalışma saatlerin, bölgen…"></textarea></label>
+        <div class="chks">
+          <label class="chk"><input type="checkbox" name="kvkk"> <span>Başvurumun değerlendirilmesi için kişisel verilerimin ve belgelerimin işlenmesine ilişkin <a href="https://app.herotaksi.com.tr/gizlilik" target="_blank" rel="noopener" style="color:var(--lime)">aydınlatma metnini</a> okudum, kabul ediyorum.</span></label>
+          <label class="chk"><input type="checkbox" name="truth"> <span>Verdiğim bilgilerin ve belgelerin doğru ve güncel olduğunu beyan ederim.</span></label>
+        </div>
+      </div>
+
+      <div class="prog" id="prog"><i></i></div>
+      <div class="msg" id="msg"></div>
+      <button class="btn primary" type="submit" id="sendBtn" style="align-self:flex-start;padding:15px 30px">Başvuruyu gönder</button>
+    </form>
+
+    <div class="done box" id="done">
+      <div class="ic">✅</div>
+      <h2 style="font-size:24px;margin:10px 0 8px">Başvurun alındı</h2>
+      <p style="color:var(--muted);max-width:460px;margin:0 auto 20px">Belgelerini inceleyip sana e-postayla ya da telefonla dönüş yapacağız. Onaylanınca sürücü uygulamasına bu e-postayla giriş yapabilirsin.</p>
+      <a class="btn primary" href="https://app.herotaksi.com.tr/herotaksi-surucu.apk">Sürücü uygulamasını indir</a>
+      <a class="btn ghost" href="/" style="margin-left:8px">Ana sayfa</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container row">
+    <div>© 2026 HeroTaksi. Tüm hakları saklıdır.</div>
+    <div class="links">
+      <a href="https://app.herotaksi.com.tr/gizlilik">Gizlilik</a>
+      <a href="https://app.herotaksi.com.tr/gizlilik">KVKK</a>
+      <a href="mailto:yakupatici34@gmail.com">İletişim</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+var API = (location.hostname === 'herotaksi.com.tr' || location.hostname === 'www.herotaksi.com.tr' || /github\.io$|freebuff\.site$/.test(location.hostname))
+  ? 'https://app.herotaksi.com.tr' : '';
+var F = document.getElementById('af');
+var FILES = {};           // tür → { mime, data, name }
+var LABEL = { fotograf:'Profil fotoğrafı', ehliyet:'Ehliyet', sofor_karti:'Taksi şoför kartı', adli_sicil:'Adli sicil kaydı', ruhsat:'Araç ruhsatı',
+  sigorta:'Trafik sigortası', src:'SRC belgesi', psikoteknik:'Psikoteknik raporu' };
+
+function msg(t, bad){ var m = document.getElementById('msg'); m.textContent = t || ''; m.className = 'msg' + (bad ? ' err' : ''); }
+function vstatus(){ var c = F.querySelector('input[name=vehicle_status]:checked'); return c ? c.value : ''; }
+function syncVeh(){
+  var none = vstatus() === 'yok';
+  document.getElementById('vehBox').classList.toggle('hidden', none);
+  document.getElementById('ruhsatMust').textContent = none ? 'GEREKMİYOR' : 'ZORUNLU';
+}
+F.querySelectorAll('input[name=vehicle_status]').forEach(function(r){ r.addEventListener('change', syncVeh); });
+
+// Görseli küçült: belge en fazla 1600 px, profil fotoğrafı ortadan kare 480 px
+function shrink(file, square){
+  return new Promise(function(res, rej){
+    var img = new Image(), u = URL.createObjectURL(file);
+    img.onload = function(){
+      var c = document.createElement('canvas'), x = c.getContext('2d');
+      if(square){
+        var s = Math.min(img.width, img.height), sz = Math.min(480, s);
+        c.width = c.height = sz;
+        x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, sz, sz);
+      } else {
+        var sc = Math.min(1, 1600 / Math.max(img.width, img.height));
+        c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+        x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        x.drawImage(img, 0, 0, c.width, c.height);
+      }
+      URL.revokeObjectURL(u);
+      var limit = square ? 190000 : 1400000, q = 0.85, out = c.toDataURL('image/jpeg', q);
+      while(out.length > limit && q > 0.35){ q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+      if(out.length > limit) return rej(new Error('Görsel çok büyük'));
+      res({ mime: 'image/jpeg', data: out.split(',')[1], preview: out });
+    };
+    img.onerror = function(){ URL.revokeObjectURL(u); rej(new Error('Görsel okunamadı. JPG ya da PNG seç.')); };
+    img.src = u;
+  });
+}
+function readPdf(file){
+  return new Promise(function(res, rej){
+    if(file.size > 1100000) return rej(new Error('PDF en fazla 1 MB olabilir'));
+    var r = new FileReader();
+    r.onload = function(){ res({ mime: 'application/pdf', data: String(r.result).split(',')[1] }); };
+    r.onerror = function(){ rej(new Error('Dosya okunamadı')); };
+    r.readAsDataURL(file);
+  });
+}
+F.querySelectorAll('.doc').forEach(function(box){
+  var inp = box.querySelector('input[type=file]'), kind = box.dataset.kind;
+  inp.addEventListener('change', async function(){
+    var file = inp.files[0]; if(!file) return;
+    box.classList.remove('ok', 'bad');
+    var small = box.querySelector('small');
+    try{
+      var isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      if(kind === 'fotograf' && isPdf) throw new Error('Profil için fotoğraf seç');
+      var x = isPdf ? await readPdf(file) : await shrink(file, kind === 'fotograf');
+      x.name = file.name.slice(0, 120);
+      FILES[kind] = x;
+      box.classList.add('ok');
+      small.textContent = '✓ ' + file.name;
+      var th = box.querySelector('.th');
+      if(x.preview){ th.innerHTML = '<img alt="">'; th.firstChild.src = x.preview; }
+      else th.textContent = '📄';
+      if(kind === 'fotograf'){ var a = document.getElementById('avaPrev'); a.innerHTML = '<img alt="">'; a.firstChild.src = x.preview; }
+    }catch(err){
+      delete FILES[kind]; box.classList.add('bad'); small.textContent = err.message;
+    }
+    inp.value = '';
+  });
+});
+
+async function post(path, body){
+  var r = await fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  var d = await r.json().catch(function(){ return {}; });
+  if(!r.ok || !d.ok){ var e = new Error(d.error || 'Gönderilemedi. Bağlantını kontrol edip tekrar dene.'); e.data = d; throw e; }
+  return d;
+}
+function setProg(p){ var b = document.getElementById('prog'); b.style.display = p == null ? 'none' : 'block'; b.firstChild.style.width = (p || 0) + '%'; }
+
+F.addEventListener('submit', async function(e){
+  e.preventDefault();
+  var need = ['fotograf', 'ehliyet', 'sofor_karti', 'adli_sicil'].concat(vstatus() && vstatus() !== 'yok' ? ['ruhsat'] : []);
+  var missing = need.filter(function(k){ return !FILES[k]; });
+  F.querySelectorAll('.doc').forEach(function(b){ b.classList.toggle('bad', missing.indexOf(b.dataset.kind) >= 0); });
+  var E = F.elements;
+  var body = {
+    name: E.name.value.trim(), phone: E.phone.value, email: E.email.value.trim(), birth_year: E.birth_year.value, city: E.city.value,
+    license_year: E.license_year.value, experience: E.experience.value, driver_card: E.driver_card.checked, src: E.src.checked, psycho: E.psycho.checked,
+    vehicle_status: vstatus(), plate: E.plate.value, class: E['class'].value, brand: E.brand.value, model: E.model.value, year: E.year.value,
+    message: E.message.value, kvkk: E.kvkk.checked, truth: E.truth.checked
+  };
+  if(!body.vehicle_status) return msg('Araç durumunu seç.', true);
+  if(missing.length) return msg('Eksik: ' + missing.map(function(k){ return LABEL[k]; }).join(', '), true);
+  var btn = document.getElementById('sendBtn'); btn.disabled = true;
+  msg('Bilgiler gönderiliyor…'); setProg(4);
+  try{
+    var app = await post('/api/apply', body);
+    var kinds = Object.keys(FILES).filter(function(k){ return k !== 'ruhsat' || body.vehicle_status !== 'yok'; });
+    for(var i = 0; i < kinds.length; i++){
+      var k = kinds[i];
+      msg('Yükleniyor: ' + LABEL[k] + ' (' + (i + 1) + '/' + kinds.length + ')');
+      await post('/api/apply/doc', { id: app.id, key: app.key, kind: k, name: FILES[k].name, mime: FILES[k].mime, data: FILES[k].data });
+      setProg(8 + Math.round((i + 1) / kinds.length * 84));
+    }
+    msg('Başvuru tamamlanıyor…');
+    await post('/api/apply/submit', { id: app.id, key: app.key });
+    setProg(100);
+    F.classList.add('hidden'); document.getElementById('done').style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }catch(err){
+    setProg(null);
+    msg(err.message + (err.data && err.data.missing ? ': ' + err.data.missing.map(function(k){ return LABEL[k] || k; }).join(', ') : ''), true);
+  }finally{ btn.disabled = false; }
+});
+syncVeh();
+</script>
+</body>
+</html>

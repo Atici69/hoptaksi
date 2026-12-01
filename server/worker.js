@@ -262,6 +262,38 @@ async function ensure(env) {
     try { await env.DB.prepare('ALTER TABLE ' + t + ' ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_passenger ON rides(passenger_id)').run();
+  // ---- sürücü fotoğrafı, sürücü başvuruları ----
+  for (const col of ['photo TEXT', 'photo_at INTEGER']) {
+    try { await env.DB.prepare('ALTER TABLE drivers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS applications (
+      id TEXT PRIMARY KEY,
+      akey TEXT NOT NULL,
+      status TEXT DEFAULT 'taslak',
+      name TEXT, email TEXT, phone TEXT, birth_year INTEGER DEFAULT 0, city TEXT DEFAULT '',
+      license_year INTEGER DEFAULT 0, driver_card INTEGER DEFAULT 0, src INTEGER DEFAULT 0, psycho INTEGER DEFAULT 0,
+      vehicle_status TEXT DEFAULT '', plate TEXT DEFAULT '', class TEXT DEFAULT 'standart',
+      brand TEXT DEFAULT '', model TEXT DEFAULT '', year INTEGER DEFAULT 0,
+      experience TEXT DEFAULT '', message TEXT DEFAULT '',
+      admin_note TEXT DEFAULT '', driver_id TEXT DEFAULT '', ip TEXT DEFAULT '',
+      created INTEGER, updated INTEGER
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_app_status ON applications(status)').run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS app_docs (
+      id TEXT PRIMARY KEY,
+      app_id TEXT NOT NULL,
+      kind TEXT DEFAULT '',
+      name TEXT DEFAULT '',
+      mime TEXT DEFAULT '',
+      size INTEGER DEFAULT 0,
+      data TEXT,
+      created INTEGER
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_app_docs ON app_docs(app_id)').run();
   schemaReady = true;
 }
 
@@ -530,8 +562,23 @@ function vehicleLabel(v) {
 const NAV_APPS = ['google', 'yandex', 'waze', 'apple'];
 const PAYOUT_METHODS = ['iban', 'papara', 'nakit'];
 const VEHICLE_CLASSES = ['standart', 'konfor', 'xl', 'luks'];
-const DOC_KINDS = ['ehliyet', 'ruhsat', 'sigorta', 'muayene', 'src', 'adli_sicil', 'fotograf', 'diger'];
+const DOC_KINDS = ['ehliyet', 'sofor_karti', 'ruhsat', 'sigorta', 'muayene', 'src', 'psikoteknik', 'adli_sicil', 'fotograf', 'diger'];
 const DOC_MAX = 1500000; // base64 uzunluğu (~1,1 MB dosya)
+const PHOTO_MAX = 200000; // sürücü profil fotoğrafı (base64, ~150 KB)
+const B64_RE = /^[A-Za-z0-9+/=]+$/;
+function cleanB64(v) { return String(v || '').replace(/^data:[^,]*,/, ''); }
+
+// ---- sürücü başvurusu ----
+// Diğer taksi uygulamalarının (BiTaksi, Uber Taksi) ve İBB şoför kartının istediği bilgiler esas alındı.
+const APP_DOC_KINDS = ['fotograf', 'ehliyet', 'sofor_karti', 'adli_sicil', 'ruhsat', 'sigorta', 'src', 'psikoteknik'];
+const APP_REQUIRED = ['fotograf', 'ehliyet', 'sofor_karti', 'adli_sicil'];
+const APP_VEHICLE = ['kendi', 'calisiyor', 'yok'];
+const APP_STATUS = ['yeni', 'inceleniyor', 'onaylandi', 'reddedildi'];
+function publicApplication(a) {
+  if (!a) return null;
+  const { akey, ip, ...rest } = a;
+  return rest;
+}
 
 // Komisyon: her sürücünün ilk free_rides (50) yolculuğu komisyonsuz, sonrası sabit %10
 const COMMISSION_RATE = 10;
@@ -556,7 +603,8 @@ async function driverSummary(env, d) {
 }
 function publicDriver(d) {
   if (!d) return null;
-  const { pw, ...rest } = d;
+  const { pw, photo, ...rest } = d;
+  rest.photo = photo ? 'data:image/jpeg;base64,' + photo : '';
   return rest;
 }
 
@@ -668,6 +716,7 @@ function publicRide(r, forDriver, windowMs) {
           plate: r.driver_plate,
           car: r.driver_car,
           rating: r.driver_rating,
+          photo: r._photo_at ? '/api/ride/photo?id=' + encodeURIComponent(r.id) + '&v=' + r._photo_at : '',
           lat: r.drv_lat == null ? null : r.drv_lat,
           lon: r.drv_lon == null ? null : r.drv_lon,
           at: r.drv_at || null
@@ -807,6 +856,7 @@ async function api(request, env, url) {
       bucket.revenue += (r.fare || 0) + (r.tip || 0);
     });
 
+    const apps = await env.DB.prepare("SELECT COUNT(*) AS n FROM applications WHERE status IN ('yeni', 'inceleniyor')").first();
     const members = await env.DB.prepare(
       'SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN created >= ? THEN 1 ELSE 0 END), 0) AS today FROM passengers'
     ).bind(dayStart).first();
@@ -821,6 +871,7 @@ async function api(request, env, url) {
       ok: true,
       passengers: v.p,
       members: { total: (members && members.n) || 0, today: (members && members.today) || 0 },
+      applications: { open: (apps && apps.n) || 0 },
       drivers: v.d,
       rides: {
         total: totals.total || 0,
@@ -868,17 +919,18 @@ async function api(request, env, url) {
 
   if (path === '/api/p/register' && method === 'POST') {
     if (limited('reg:' + ipAddr, Number(env.REG_IP_LIMIT) || 10, 3600000)) return json({ ok: false, error: 'Çok fazla kayıt denemesi. Biraz sonra tekrar dene.' }, 429);
+    // Üyelik yalnızca e-posta + şifreyle açılır; ad ve telefon isteğe bağlıdır (Hesap ekranından eklenebilir)
     const name = str(body.name, 40), email = normEmail(body.email), phone = normPhone(body.phone);
     const pw = String(body.password == null ? '' : body.password);
-    if (name.length < 2) return json({ ok: false, error: 'Adını ve soyadını yaz' }, 400);
+    if (name.length === 1) return json({ ok: false, error: 'Adını ve soyadını yaz' }, 400);
     if (!validEmail(email)) return json({ ok: false, error: 'Geçerli bir e-posta yaz' }, 400);
-    if (!phone) return json({ ok: false, error: 'Geçerli bir cep telefonu yaz (05xx xxx xx xx)' }, 400);
+    if (str(body.phone, 30) && !phone) return json({ ok: false, error: 'Geçerli bir cep telefonu yaz (05xx xxx xx xx)' }, 400);
     if (pw.length < 8 || pw.length > 200) return json({ ok: false, error: 'Şifre en az 8 karakter olmalı' }, 400);
     if (!body.kvkk) return json({ ok: false, error: 'Gizlilik politikasını onaylaman gerekiyor' }, 400);
     if (await env.DB.prepare('SELECT id FROM passengers WHERE email = ?').bind(email).first()) {
       return json({ ok: false, error: 'Bu e-postayla zaten üyelik var. Giriş yap ya da şifreni yenile.' }, 409);
     }
-    if (await env.DB.prepare('SELECT id FROM passengers WHERE phone = ?').bind(phone).first()) {
+    if (phone && (await env.DB.prepare('SELECT id FROM passengers WHERE phone = ?').bind(phone).first())) {
       return json({ ok: false, error: 'Bu telefon numarasıyla zaten üyelik var' }, 409);
     }
     const id = crypto.randomUUID(), now = Date.now();
@@ -910,9 +962,9 @@ async function api(request, env, url) {
     if (path === '/api/p/profile' && method === 'POST') {
       const name = body.name != null ? str(body.name, 40) : u.name;
       const phone = body.phone != null ? normPhone(body.phone) : u.phone;
-      if (name.length < 2) return json({ ok: false, error: 'Adını ve soyadını yaz' }, 400);
-      if (!phone) return json({ ok: false, error: 'Geçerli bir cep telefonu yaz (05xx xxx xx xx)' }, 400);
-      if (phone !== u.phone && (await env.DB.prepare('SELECT id FROM passengers WHERE phone = ? AND id != ?').bind(phone, u.id).first())) {
+      if (name.length === 1) return json({ ok: false, error: 'Adını ve soyadını yaz' }, 400);
+      if (body.phone != null && str(body.phone, 30) && !phone) return json({ ok: false, error: 'Geçerli bir cep telefonu yaz (05xx xxx xx xx)' }, 400);
+      if (phone && phone !== u.phone && (await env.DB.prepare('SELECT id FROM passengers WHERE phone = ? AND id != ?').bind(phone, u.id).first())) {
         return json({ ok: false, error: 'Bu telefon numarası başka bir hesapta kayıtlı' }, 409);
       }
       const verified = phone === u.phone ? u.phone_verified : 0;
@@ -1080,7 +1132,8 @@ async function api(request, env, url) {
     const sum = await driverSummary(env, d);
     return json({
       ok: true,
-      driver: { id: d.id, name: d.name, email: d.email, phone: d.phone, nav: d.nav, payout_method: d.payout_method },
+      driver: { id: d.id, name: d.name, email: d.email, phone: d.phone, nav: d.nav, payout_method: d.payout_method,
+        photo: d.photo ? 'data:image/jpeg;base64,' + d.photo : '' },
       vehicle: v ? { plate: v.plate, car: vehicleLabel(v), class: v.class } : null,
       summary: sum
     });
@@ -1131,11 +1184,102 @@ async function api(request, env, url) {
     return json({ ok: true });
   }
 
+  // ===================== sürücü başvurusu (tanıtım sitesindeki "Sürücü ol" formu) =====================
+  // 1) /api/apply bilgileri kaydeder ve tek kullanımlık yükleme anahtarı verir
+  // 2) /api/apply/doc her belgeyi ayrı yükler (istek boyutu küçük kalsın diye)
+  // 3) /api/apply/submit zorunlu belgeleri kontrol edip başvuruyu yöneticiye düşürür
+  if (path === '/api/apply' && method === 'POST') {
+    if (limited('apply:' + ipAddr, Number(env.APPLY_IP_LIMIT) || 8, 3600000)) {
+      return jsonC({ ok: false, error: 'Çok fazla başvuru denemesi. Biraz sonra tekrar dene.' }, 429, origin);
+    }
+    const nowYear = new Date().getUTCFullYear();
+    const a = {
+      name: str(body.name, 60), email: normEmail(body.email), phone: normPhone(body.phone),
+      birth_year: clampInt(body.birth_year, 0, 2100, 0), city: str(body.city, 40),
+      license_year: clampInt(body.license_year, 0, 2100, 0),
+      driver_card: body.driver_card ? 1 : 0, src: body.src ? 1 : 0, psycho: body.psycho ? 1 : 0,
+      vehicle_status: APP_VEHICLE.includes(body.vehicle_status) ? body.vehicle_status : '',
+      plate: str(body.plate, 16).toUpperCase().replace(/\s+/g, ' '),
+      class: VEHICLE_CLASSES.includes(body.class) ? body.class : 'standart',
+      brand: str(body.brand, 30), model: str(body.model, 30), year: clampInt(body.year, 0, 2100, 0),
+      experience: str(body.experience, 200), message: str(body.message, 1000)
+    };
+    if (a.name.length < 3 || a.name.indexOf(' ') < 0) return jsonC({ ok: false, error: 'Adını ve soyadını yaz' }, 400, origin);
+    if (!a.phone) return jsonC({ ok: false, error: 'Geçerli bir cep telefonu yaz (05xx xxx xx xx)' }, 400, origin);
+    if (!validEmail(a.email)) return jsonC({ ok: false, error: 'Geçerli bir e-posta yaz' }, 400, origin);
+    const age = nowYear - a.birth_year;
+    if (!a.birth_year || age < 18 || age > 90) return jsonC({ ok: false, error: 'Doğum yılını yaz' }, 400, origin);
+    if (age < 22 || age > 66) return jsonC({ ok: false, error: 'Taksi şoför kartı için 22–66 yaş arasında olmak gerekiyor' }, 400, origin);
+    if (!a.city) return jsonC({ ok: false, error: 'Çalışacağın şehri seç' }, 400, origin);
+    if (!a.license_year || a.license_year > nowYear || a.license_year < a.birth_year + 17) return jsonC({ ok: false, error: 'Ehliyet alış yılını yaz' }, 400, origin);
+    if (nowYear - a.license_year < 2) return jsonC({ ok: false, error: 'En az 2 yıllık ehliyet gerekiyor' }, 400, origin);
+    if (!a.driver_card) return jsonC({ ok: false, error: 'Taksi şoför kartı (İBB / belediye) gerekiyor' }, 400, origin);
+    if (!a.vehicle_status) return jsonC({ ok: false, error: 'Araç durumunu seç' }, 400, origin);
+    if (a.vehicle_status !== 'yok' && !/^\d{2} ?[A-Z]{1,3} ?\d{2,4}$/.test(a.plate)) return jsonC({ ok: false, error: 'Plaka 34 T 1234 biçiminde olmalı' }, 400, origin);
+    if (!body.kvkk) return jsonC({ ok: false, error: 'Aydınlatma metnini onaylaman gerekiyor' }, 400, origin);
+    if (!body.truth) return jsonC({ ok: false, error: 'Bilgilerin doğru olduğunu onaylaman gerekiyor' }, 400, origin);
+    const open = await env.DB.prepare(
+      "SELECT id FROM applications WHERE (email = ? OR phone = ?) AND status IN ('yeni', 'inceleniyor')"
+    ).bind(a.email, a.phone).first();
+    if (open) return jsonC({ ok: false, error: 'Bu e-posta ya da telefonla incelenen bir başvurun var. Sonucu e-postayla bildireceğiz.' }, 409, origin);
+    if (await env.DB.prepare('SELECT id FROM drivers WHERE email = ?').bind(a.email).first()) {
+      return jsonC({ ok: false, error: 'Bu e-postayla zaten sürücü hesabı var. Sürücü uygulamasından giriş yap.' }, 409, origin);
+    }
+    const id = crypto.randomUUID(), akey = randHex(24), now = Date.now();
+    await env.DB.prepare(
+      `INSERT INTO applications (id, akey, status, name, email, phone, birth_year, city, license_year, driver_card, src, psycho,
+         vehicle_status, plate, class, brand, model, year, experience, message, ip, created, updated)
+       VALUES (?, ?, 'taslak', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(id, akey, a.name, a.email, a.phone, a.birth_year, a.city, a.license_year, a.driver_card, a.src, a.psycho,
+      a.vehicle_status, a.vehicle_status === 'yok' ? '' : a.plate, a.class, a.brand, a.model, a.year, a.experience, a.message,
+      ipAddr, now, now).run();
+    return jsonC({ ok: true, id, key: akey, required: APP_REQUIRED.concat(a.vehicle_status === 'yok' ? [] : ['ruhsat']) }, 200, origin);
+  }
+
+  if ((path === '/api/apply/doc' || path === '/api/apply/submit') && method === 'POST') {
+    const app = await env.DB.prepare('SELECT * FROM applications WHERE id = ?').bind(str(body.id, 60)).first();
+    if (!app || app.akey !== String(body.key || '') || app.status !== 'taslak' || Date.now() - app.created > 6 * 3600000) {
+      return jsonC({ ok: false, error: 'Başvuru oturumu geçersiz. Formu yeniden gönder.' }, 403, origin);
+    }
+    if (path === '/api/apply/doc') {
+      const kind = APP_DOC_KINDS.includes(body.kind) ? body.kind : '';
+      const mime = str(body.mime, 60), data = cleanB64(body.data);
+      if (!kind) return jsonC({ ok: false, error: 'Belge türü geçersiz' }, 400, origin);
+      const okMime = kind === 'fotograf' ? /^image\/jpeg$/.test(mime) : /^(image\/(jpeg|png|webp)|application\/pdf)$/.test(mime);
+      if (!okMime) return jsonC({ ok: false, error: kind === 'fotograf' ? 'Fotoğraf JPG olmalı' : 'Yalnızca JPG, PNG, WEBP ya da PDF' }, 400, origin);
+      if (!data || data.length > (kind === 'fotograf' ? PHOTO_MAX : DOC_MAX) || !B64_RE.test(data)) {
+        return jsonC({ ok: false, error: 'Dosya en fazla 1 MB olabilir' }, 400, origin);
+      }
+      const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM app_docs WHERE app_id = ?').bind(app.id).first();
+      if (n && n.n >= 16) return jsonC({ ok: false, error: 'Çok fazla dosya' }, 400, origin);
+      await env.DB.prepare('DELETE FROM app_docs WHERE app_id = ? AND kind = ?').bind(app.id, kind).run();
+      await env.DB.prepare(
+        'INSERT INTO app_docs (id, app_id, kind, name, mime, size, data, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+      ).bind(crypto.randomUUID(), app.id, kind, str(body.name, 120), mime, Math.round(data.length * 3 / 4), data, Date.now()).run();
+      return jsonC({ ok: true }, 200, origin);
+    }
+    const have = await env.DB.prepare('SELECT kind FROM app_docs WHERE app_id = ?').bind(app.id).all();
+    const kinds = (have.results || []).map(r => r.kind);
+    const need = APP_REQUIRED.concat(app.vehicle_status === 'yok' ? [] : ['ruhsat']).filter(k => !kinds.includes(k));
+    if (need.length) return jsonC({ ok: false, error: 'Eksik belge', missing: need }, 400, origin);
+    await env.DB.prepare("UPDATE applications SET status = 'yeni', akey = ?, updated = ? WHERE id = ?").bind(randHex(24), Date.now(), app.id).run();
+    const first = app.name.split(' ')[0];
+    try {
+      await sendMail(env, app.email, 'Sürücü başvurun alındı · HeroTaksi',
+        'Merhaba ' + first + ',\n\nHeroTaksi sürücü başvurunu aldık. Belgelerini inceleyip en kısa sürede sana e-postayla ya da telefonla dönüş yapacağız.\n\nHeroTaksi',
+        '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14"><p style="font-size:22px;font-weight:800;margin:0 0 16px">hero<span style="color:#9bd400">taksi</span></p>' +
+        '<p>Merhaba ' + first.replace(/[&<>"]/g, '') + ',</p><p>HeroTaksi sürücü başvurunu aldık. Belgelerini inceleyip en kısa sürede sana e-postayla ya da telefonla dönüş yapacağız.</p></div>');
+    } catch (e) { /* e-posta gitmese de başvuru alınmış sayılır */ }
+    return jsonC({ ok: true }, 200, origin);
+  }
+
   // ===================== yönetim paneli: sürücüler =====================
   if (path.startsWith('/api/admin/')) {
     const atoken = request.headers.get('x-admin-token') || body.token || url.searchParams.get('token');
     const needAdmin = ['/api/admin/drivers', '/api/admin/driver', '/api/admin/driver/update', '/api/admin/vehicle',
-      '/api/admin/vehicle/delete', '/api/admin/document', '/api/admin/document/delete', '/api/admin/lost/update'];
+      '/api/admin/vehicle/delete', '/api/admin/document', '/api/admin/document/delete', '/api/admin/lost/update',
+      '/api/admin/driver/photo', '/api/admin/applications', '/api/admin/application', '/api/admin/application/doc',
+      '/api/admin/application/update', '/api/admin/application/approve'];
     if (needAdmin.includes(path) && !(await checkToken(env, atoken))) {
       return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
     }
@@ -1295,6 +1439,96 @@ async function api(request, env, url) {
       return jsonC({ ok: true }, 200, origin);
     }
 
+    if (path === '/api/admin/driver/photo' && method === 'POST') {
+      const id = str(body.id, 60);
+      const d = await env.DB.prepare('SELECT id FROM drivers WHERE id = ?').bind(id).first();
+      if (!d) return jsonC({ ok: false, error: 'Sürücü bulunamadı' }, 404, origin);
+      const data = cleanB64(body.data);
+      if (data && (data.length > PHOTO_MAX || !B64_RE.test(data))) return jsonC({ ok: false, error: 'Fotoğraf çok büyük' }, 400, origin);
+      await env.DB.prepare('UPDATE drivers SET photo = ?, photo_at = ?, updated = ? WHERE id = ?')
+        .bind(data || null, Date.now(), Date.now(), id).run();
+      return jsonC({ ok: true }, 200, origin);
+    }
+
+    if (path === '/api/admin/applications' && method === 'GET') {
+      const rows = await env.DB.prepare(
+        `SELECT a.id, a.status, a.name, a.email, a.phone, a.city, a.plate, a.vehicle_status, a.class, a.created, a.updated, a.driver_id,
+           (SELECT COUNT(*) FROM app_docs x WHERE x.app_id = a.id) AS docs
+         FROM applications a WHERE a.status != 'taslak' ORDER BY a.created DESC LIMIT 300`
+      ).all();
+      return jsonC({ ok: true, applications: rows.results || [] }, 200, origin);
+    }
+
+    if (path === '/api/admin/application' && method === 'GET') {
+      const a = await env.DB.prepare('SELECT * FROM applications WHERE id = ?').bind(str(url.searchParams.get('id'), 60)).first();
+      if (!a) return jsonC({ ok: false, error: 'Başvuru bulunamadı' }, 404, origin);
+      const docs = await env.DB.prepare('SELECT id, kind, name, mime, size, created FROM app_docs WHERE app_id = ? ORDER BY created ASC').bind(a.id).all();
+      const ph = await env.DB.prepare("SELECT data FROM app_docs WHERE app_id = ? AND kind = 'fotograf'").bind(a.id).first();
+      return jsonC({ ok: true, application: publicApplication(a), documents: docs.results || [],
+        photo: ph ? 'data:image/jpeg;base64,' + ph.data : '' }, 200, origin);
+    }
+
+    if (path === '/api/admin/application/doc' && method === 'GET') {
+      const doc = await env.DB.prepare('SELECT * FROM app_docs WHERE id = ?').bind(str(url.searchParams.get('id'), 60)).first();
+      if (!doc) return jsonC({ ok: false, error: 'Belge bulunamadı' }, 404, origin);
+      return jsonC({ ok: true, document: doc }, 200, origin);
+    }
+
+    if (path === '/api/admin/application/update' && method === 'POST') {
+      const a = await env.DB.prepare('SELECT id, status FROM applications WHERE id = ?').bind(str(body.id, 60)).first();
+      if (!a || a.status === 'taslak') return jsonC({ ok: false, error: 'Başvuru bulunamadı' }, 404, origin);
+      if (a.status === 'onaylandi') return jsonC({ ok: false, error: 'Onaylanan başvuru değiştirilemez' }, 409, origin);
+      const st = ['yeni', 'inceleniyor', 'reddedildi'].includes(body.status) ? body.status : a.status;
+      await env.DB.prepare('UPDATE applications SET status = ?, admin_note = ?, updated = ? WHERE id = ?')
+        .bind(st, str(body.note, 1000), Date.now(), a.id).run();
+      return jsonC({ ok: true }, 200, origin);
+    }
+
+    if (path === '/api/admin/application/approve' && method === 'POST') {
+      const a = await env.DB.prepare('SELECT * FROM applications WHERE id = ?').bind(str(body.id, 60)).first();
+      if (!a || a.status === 'taslak') return jsonC({ ok: false, error: 'Başvuru bulunamadı' }, 404, origin);
+      if (a.status === 'onaylandi') return jsonC({ ok: false, error: 'Bu başvuru zaten onaylandı' }, 409, origin);
+      const pw = String(body.password || '');
+      if (pw && pw.length < 8) return jsonC({ ok: false, error: 'Şifre en az 8 karakter olmalı' }, 400, origin);
+      if (await env.DB.prepare('SELECT id FROM drivers WHERE email = ?').bind(a.email).first()) {
+        return jsonC({ ok: false, error: 'Bu e-postayla kayıtlı bir sürücü var' }, 409, origin);
+      }
+      const docs = (await env.DB.prepare('SELECT * FROM app_docs WHERE app_id = ?').bind(a.id).all()).results || [];
+      const photo = docs.filter(x => x.kind === 'fotograf')[0];
+      const did = crypto.randomUUID(), now = Date.now();
+      await env.DB.prepare(
+        `INSERT INTO drivers (id, name, email, phone, pw, status, photo, photo_at, note, created, updated)
+         VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)`
+      ).bind(did, a.name, a.email, a.phone, await hashPassword(pw || randHex(16)), photo ? photo.data : null, photo ? now : null,
+        'Başvurudan eklendi (' + new Date(a.created).toISOString().slice(0, 10) + ')', now, now).run();
+      let vid = '';
+      if (a.vehicle_status !== 'yok' && a.plate) {
+        vid = crypto.randomUUID();
+        await env.DB.prepare(
+          `INSERT INTO vehicles (id, driver_id, plate, brand, model, color, year, class, active, created, updated)
+           VALUES (?, ?, ?, ?, ?, '', ?, ?, 1, ?, ?)`
+        ).bind(vid, did, a.plate, a.brand, a.model, a.year, a.class, now, now).run();
+      }
+      for (const x of docs) {
+        const onVehicle = (x.kind === 'ruhsat' || x.kind === 'sigorta') ? vid : '';
+        await env.DB.prepare(
+          `INSERT INTO documents (id, driver_id, vehicle_id, kind, name, mime, size, expires, data, created)
+           VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?)`
+        ).bind(crypto.randomUUID(), did, onVehicle, x.kind, x.name, x.mime, x.size, x.data, now).run();
+      }
+      await env.DB.prepare("UPDATE applications SET status = 'onaylandi', driver_id = ?, updated = ? WHERE id = ?").bind(did, now, a.id).run();
+      const first = a.name.split(' ')[0];
+      const how = pw ? 'Yöneticinin sana ilettiği şifreyle' : 'Şifreni sürücü uygulamasındaki "Şifremi unuttum" ile belirleyip';
+      try {
+        await sendMail(env, a.email, 'Sürücü başvurun onaylandı · HeroTaksi',
+          'Merhaba ' + first + ',\n\nHeroTaksi sürücü başvurun onaylandı. ' + how + ' ' + a.email + ' adresinle sürücü uygulamasına giriş yapabilirsin.\n\nSürücü uygulaması: ' + appUrl(env) + '/herotaksi-surucu.apk\n\nHeroTaksi',
+          '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14"><p style="font-size:22px;font-weight:800;margin:0 0 16px">hero<span style="color:#9bd400">taksi</span></p>' +
+          '<p>Merhaba ' + first.replace(/[&<>"]/g, '') + ',</p><p>HeroTaksi sürücü başvurun onaylandı. ' + how + ' <b>' + a.email.replace(/[&<>"]/g, '') + '</b> adresinle sürücü uygulamasına giriş yapabilirsin.</p>' +
+          '<p style="margin:24px 0"><a href="' + appUrl(env) + '/herotaksi-surucu.apk" style="background:#b6f400;color:#0b0f14;padding:13px 22px;border-radius:12px;text-decoration:none;font-weight:800">Sürücü uygulamasını indir</a></p></div>');
+      } catch (e) { /* yoksay */ }
+      return jsonC({ ok: true, driver_id: did }, 200, origin);
+    }
+
     if (path === '/api/admin/lost/update' && method === 'POST') {
       const status = ['yeni', 'iletildi', 'bulundu', 'kapandi'].includes(body.status) ? body.status : 'yeni';
       await env.DB.prepare('UPDATE lost_items SET status = ?, admin_note = ?, updated = ? WHERE id = ?')
@@ -1353,10 +1587,9 @@ async function api(request, env, url) {
     const pla = coord(body.pickup_lat, 90), plo = coord(body.pickup_lon, 180);
     const dla = coord(body.dest_lat, 90), dlo = coord(body.dest_lon, 180);
     // ad ve telefon üyelikten gelir; yolcunun gönderdiği değerler kullanılmaz
-    const client = str(pax.name, 40), phone = String(pax.phone || '').replace(/[^0-9+]/g, '').slice(0, 16);
+    const client = str(pax.name, 40) || 'Yolcu', phone = String(pax.phone || '').replace(/[^0-9+]/g, '').slice(0, 16);
     if (pla == null || plo == null || dla == null || dlo == null) return json({ ok: false, error: 'Alınış ve varış noktası gerekli' }, 400);
     if (str(body.pickup, 120).length < 2 || str(body.dest_label, 120).length < 2) return json({ ok: false, error: 'Adres eksik' }, 400);
-    if (client.length < 2 || phone.replace(/\D/g, '').length < 10) return json({ ok: false, error: 'Ad ve telefon gerekli' }, 400);
     if (!TARIFFS[body.vehicle]) return json({ ok: false, error: 'Taksi türü geçersiz' }, 400);
     const crow = haversineKm(pla, plo, dla, dlo);
     if (crow > 250) return json({ ok: false, error: 'Yolculuk mesafesi çok uzun' }, 400);
@@ -1365,15 +1598,16 @@ async function api(request, env, url) {
     // sahte çağrı koruması: aynı numaradan aynı anda tek açık çağrı, 10 dakikada en fazla 3; aynı IP'den 10 dakikada en fazla 30
     const ip = request.headers.get('cf-connecting-ip') || '';
     const since = Date.now() - 10 * 60000;
+    // sınırlar üyelik başına sayılır (telefon artık isteğe bağlı)
     const open = await env.DB.prepare(
-      `SELECT COUNT(*) AS n FROM rides WHERE client_phone = ? AND status IN ('searching', 'accepted', 'arriving', 'arrived', 'riding')`
-    ).bind(phone).first();
+      `SELECT COUNT(*) AS n FROM rides WHERE passenger_id = ? AND status IN ('searching', 'accepted', 'arriving', 'arrived', 'riding')`
+    ).bind(pax.id).first();
     if (open && open.n > 0) return json({ ok: false, error: 'Zaten açık bir çağrın var' }, 429);
     const recent = await env.DB.prepare(
-      `SELECT SUM(CASE WHEN client_phone = ? THEN 1 ELSE 0 END) AS byPhone,
+      `SELECT SUM(CASE WHEN passenger_id = ? THEN 1 ELSE 0 END) AS byPhone,
               SUM(CASE WHEN client_ip = ? AND client_ip != '' THEN 1 ELSE 0 END) AS byIp
        FROM rides WHERE created > ?`
-    ).bind(phone, ip, since).first();
+    ).bind(pax.id, ip, since).first();
     const ipLimit = Number(env.RIDE_IP_LIMIT) || 30; // mobil operatörler çok kullanıcıyı aynı IP arkasında toplar
     if (recent && (recent.byPhone >= 3 || recent.byIp >= ipLimit)) {
       return json({ ok: false, error: 'Çok fazla çağrı açtın. Birkaç dakika sonra tekrar dene.' }, 429);
@@ -1405,6 +1639,19 @@ async function api(request, env, url) {
     return json({ ok: true, id, code });
   }
 
+  // --- yolcu: eşleşen sürücünün fotoğrafı (yalnızca çağrı numarasını bilen görür) ---
+  if (path === '/api/ride/photo' && method === 'GET') {
+    const row = await env.DB.prepare('SELECT driver_id, status FROM rides WHERE id = ?').bind(str(url.searchParams.get('id'), 60)).first();
+    if (!row || !row.driver_id || !['accepted', 'arriving', 'arrived', 'riding', 'done'].includes(row.status)) {
+      return new Response('', { status: 404 });
+    }
+    const d = await env.DB.prepare('SELECT photo FROM drivers WHERE id = ?').bind(row.driver_id).first();
+    if (!d || !d.photo) return new Response('', { status: 404 });
+    const bin = atob(d.photo), arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Response(arr, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=86400' } });
+  }
+
   // --- çağrı durumu (yolcu yoklar) ---
   if (path === '/api/ride' && method === 'GET') {
     const id = str(url.searchParams.get('id'), 60);
@@ -1432,6 +1679,10 @@ async function api(request, env, url) {
       }
     }
 
+    if (row.driver_id) {
+      const ph = await env.DB.prepare("SELECT photo_at FROM drivers WHERE id = ? AND photo IS NOT NULL AND photo != ''").bind(row.driver_id).first();
+      row._photo_at = ph ? (ph.photo_at || 1) : 0;
+    }
     const out = publicRide(row, false, windowMs);
     out.rebroadcast = rebroadcast;
     return json({ ok: true, ride: out });

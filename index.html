@@ -148,6 +148,10 @@ body.riding #tabbar{display:none}
   border:1px solid var(--line);margin-bottom:14px}
 .dava{width:54px;height:54px;border-radius:16px;background:linear-gradient(140deg,#2b3a4a,#1a2530);
   display:grid;place-items:center;font-weight:900;font-size:17px;color:var(--lime);flex:none}
+.dava.hasph{padding:0;overflow:hidden;border-radius:50%;background:#1a2530}
+.dava img{width:100%;height:100%;object-fit:cover;display:block}
+.dava.sm{width:42px;height:42px;font-size:14px;border-radius:12px}
+.dava.sm.hasph{border-radius:50%}
 .dn b{font-size:15.5px}
 .dn small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
 .plate{margin-left:auto;text-align:right}
@@ -376,7 +380,7 @@ function applyRide(ride){
     alertRebroadcast();
   }
   if(ride.driver){
-    S.driver = {name:ride.driver.name, plate:ride.driver.plate, car:ride.driver.car,
+    S.driver = {name:ride.driver.name, plate:ride.driver.plate, car:ride.driver.car, photo:ride.driver.photo || '',
                 rating:ride.driver.rating, trips:'—', code:ride.verify || '----'};
     if(ride.driver.lat!=null && ride.driver.at && Date.now()-ride.driver.at < 120000){
       S.drvPos = {lat:ride.driver.lat, lon:ride.driver.lon};
@@ -700,13 +704,26 @@ function viewMatching(){
     + '</div>';
 }
 
+function driverAva(d, cls){
+  return d.photo
+    ? '<span class="'+cls+' hasph"><img src="'+esc(d.photo)+'" alt="'+esc(d.name)+'" onerror="this.parentNode.classList.remove(\'hasph\');this.remove()"></span>'
+    : '<span class="'+cls+'">'+esc(initials(d.name))+'</span>';
+}
 function driverCard(d){
   return '<div class="driver">'
-    + '<span class="dava">'+d.name.charAt(0)+d.name.split(' ')[1].charAt(0)+'</span>'
-    + '<span class="dn"><b>'+d.name+'</b><small>★ '+Number(d.rating||4.9).toFixed(2)+(d.trips&&d.trips!=='—'?' · '+d.trips+' yolculuk':' · doğrulanmış sürücü')+'</small>'
-    + '<small>'+d.car+'</small></span>'
-    + '<span class="plate"><b>'+d.plate+'</b><small>Doğrulama kodu</small><b style="background:#C8FF3D;margin-top:4px">'+d.code+'</b></span>'
+    + driverAva(d, 'dava')
+    + '<span class="dn"><b>'+esc(d.name)+'</b><small>★ '+Number(d.rating||4.9).toFixed(2)+' · doğrulanmış sürücü</small>'
+    + '<small>'+esc(d.car || 'Taksi')+'</small></span>'
+    + '<span class="plate"><b>'+esc(d.plate)+'</b><small>Doğrulama kodu</small><b style="background:#C8FF3D;margin-top:4px">'+esc(d.code)+'</b></span>'
     + '</div>';
+}
+/* yolculuk sırasında küçük sürücü satırı: fotoğraf, ad soyad, plaka */
+function driverMini(d){
+  if(!d) return '';
+  return '<div class="driver" style="padding:10px 12px;margin:12px 0 0">'
+    + driverAva(d, 'dava sm')
+    + '<span class="dn"><b>'+esc(d.name)+'</b><small>'+esc(d.car || 'Taksi')+'</small></span>'
+    + '<span class="plate"><b>'+esc(d.plate)+'</b></span></div>';
 }
 
 function viewPickup(){
@@ -742,7 +759,8 @@ function viewTrip(){
     + '<div class="progress"><i id="prog" style="width:2%"></i></div>'
     + '<div class="meta" style="margin-top:12px"><span class="tag">'+ic('pin')+S.dest.name+'</span>'
     + '<span class="tag">'+ic('road')+S.dist.toFixed(1)+' km</span></div>'
-    + '<div class="btnrow"><button class="btn ghost" data-act="share">Yolculuğu paylaş</button>'
+    + driverMini(S.driver)
+    + '<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="share">Yolculuğu paylaş</button>'
     + '<button class="btn red" data-act="sos">Acil durum</button></div>'
     + '<div class="sheetnote">Yolculuk bilgilerini yakınlarınla paylaşabilir, acil durumda 112\'yi tek dokunuşla arayabilirsin.</div>';
 }
@@ -881,7 +899,7 @@ function viewTrips(){
     h += '<div class="card" style="margin-top:12px;text-align:left"><b>Kayıp eşya bildir</b>'
       + '<div class="muted sm" style="margin:4px 0 8px">'+esc(t0.destName||'')+' · '+esc(t0.when||'')+'. Bildirimin yöneticiye ve sürücüne iletilir.</div>'
       + '<textarea id="lostDesc" maxlength="1000" rows="3" placeholder="Ne unuttun? (renk, marka, nerede bıraktığın)" style="width:100%;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:inherit;font:inherit"></textarea>'
-      + '<input id="lostContact" maxlength="120" placeholder="Sana ulaşabileceğimiz telefon ya da e-posta" value="'+esc(S.me.phone||'')+'" style="width:100%;padding:12px;margin:8px 0 10px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:inherit;font:inherit">'
+      + '<input id="lostContact" maxlength="120" placeholder="Sana ulaşabileceğimiz telefon ya da e-posta" value="'+esc(S.me.phone||(S.user&&S.user.email)||'')+'" style="width:100%;padding:12px;margin:8px 0 10px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:inherit;font:inherit">'
       + '<div class="btnrow"><button class="btn ghost" data-act="lostcancel">Vazgeç</button><button class="btn" data-act="lostsend">Gönder</button></div></div>';
   }
   if(!list.length){
@@ -932,9 +950,7 @@ function viewAuth(){
   }
   h += '<div class="card" style="text-align:left">';
   if(m==='register'){
-    h += '<input id="regName" maxlength="40" autocomplete="name" placeholder="Ad soyad" style="'+INP+'">'
-      + '<input id="regEmail" type="email" maxlength="120" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="E-posta" style="'+INP+'">'
-      + '<input id="regPhone" type="tel" maxlength="20" autocomplete="tel" placeholder="Cep telefonu (05xx xxx xx xx)" style="'+INP+'">'
+    h += '<input id="regEmail" type="email" maxlength="120" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="E-posta" style="'+INP+'">'
       + '<input id="regPw" type="password" maxlength="200" autocomplete="new-password" placeholder="Şifre (en az 8 karakter)" style="'+INP+'">'
       + '<label class="sm muted" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0 0"><input id="regKvkk" type="checkbox" style="margin-top:2px">'
       + '<span><a href="gizlilik.html" style="color:var(--lime)">Gizlilik politikasını</a> okudum, kabul ediyorum.</span></label>'
@@ -962,7 +978,7 @@ function viewAuth(){
       ? '<button class="btn ghost" data-act="authmode" data-v="sms" style="margin-top:10px">SMS kodu ile giriş</button>'
       : '<button class="btn ghost" disabled style="margin-top:10px;opacity:.5">SMS kodu ile giriş · yakında</button>';
   }
-  h += '<div class="sheetnote">Sürücü seni üyelikteki adınla tanır ve gerekirse cep numarandan arar.</div>';
+  h += '<div class="sheetnote">Üyelik için e-posta ve şifre yeterli. İstersen adını ve telefonunu sonra Hesap ekranından ekleyebilirsin.</div>';
   return h;
 }
 
@@ -971,13 +987,13 @@ function viewAcc(){
   var u = S.user;
   var h = '<div class="grab"></div>'
     + '<div class="hello" style="margin-top:6px"><div class="avatar" style="width:54px;height:54px;font-size:16px">'+esc(initials(u.name))+'</div>'
-    + '<div style="flex:1;min-width:0"><b style="font-size:16px">'+esc(u.name)+'</b>'
+    + '<div style="flex:1;min-width:0"><b style="font-size:16px">'+esc(u.name || 'HeroTaksi üyesi')+'</b>'
     + '<div class="muted sm" style="overflow:hidden;text-overflow:ellipsis">'+esc(u.email)+'</div></div></div>'
     + '<div class="section-title">Kişisel bilgiler</div>'
     + '<div class="card" style="text-align:left">'
-    + '<div class="muted sm" style="margin-bottom:6px">Sürücü seni bu adla tanır ve gerekirse bu numaradan arar.</div>'
-    + '<input id="meName" maxlength="40" placeholder="Ad soyad" value="'+esc(u.name)+'" style="'+INP+'">'
-    + '<input id="mePhone" maxlength="20" type="tel" placeholder="Cep telefonu (05xx xxx xx xx)" value="'+esc(u.phone)+'" style="'+INP+';margin-bottom:10px">'
+    + '<div class="muted sm" style="margin-bottom:6px">İsteğe bağlı. Yazarsan sürücü seni bu adla tanır ve gerekirse bu numaradan arar.</div>'
+    + '<input id="meName" maxlength="40" placeholder="Ad soyad (isteğe bağlı)" value="'+esc(u.name)+'" style="'+INP+'">'
+    + '<input id="mePhone" maxlength="20" type="tel" placeholder="Cep telefonu (isteğe bağlı)" value="'+esc(u.phone)+'" style="'+INP+';margin-bottom:10px">'
     + '<button class="btn" data-act="saveme">Kaydet</button></div>'
     + '<div class="section-title">Şifre değiştir</div>'
     + '<div class="card" style="text-align:left">'
@@ -1026,7 +1042,7 @@ function authAct(act, v){
     }).catch(function(){ authFail({error:'Sunucuya ulaşılamadı'}); });
   }
   else if(act==='register'){
-    var body = {name:val('regName'), email:val('regEmail'), phone:val('regPhone'),
+    var body = {email:val('regEmail'),
       password:(document.getElementById('regPw')||{}).value||'', kvkk:!!(document.getElementById('regKvkk')||{}).checked};
     if(!body.kvkk){ authFail({error:'Gizlilik politikasını onaylaman gerekiyor'}); return; }
     api('/p/register',{method:'POST', body:body}).then(function(r){

@@ -25,6 +25,7 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
 RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
 RewriteRule ^admin/?$ admin.html [L]
+RewriteRule ^surucu-ol/?$ surucu-ol.html [L]
 RewriteRule ^gizlilik/?$ APP_URL_PLACEHOLDER/gizlilik [L,R=302]
 Options -Indexes
 HT
