@@ -203,6 +203,15 @@ body.riding #tabbar{display:none}
   background:#e9f2f7;color:#0B0F14;font-weight:800;font-size:13px;padding:11px 18px;border-radius:999px;
   transition:.25s;pointer-events:none;max-width:86%;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+#tabbar .nb{position:absolute;transform:translate(13px,-9px);background:#FF5A6A;color:#fff;border-radius:99px;font-size:9.5px;font-weight:900;padding:1px 5px;min-width:16px;text-align:center}
+#noteOv{position:fixed;inset:0;z-index:950;background:rgba(5,8,12,.7);display:flex;align-items:center;justify-content:center;padding:22px;backdrop-filter:blur(3px)}
+#noteOv .nbox{width:100%;max-width:380px;background:var(--surf);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.6);animation:up .26s ease}
+.note{padding:12px 0;border-top:1px solid rgba(38,49,61,.6);text-align:left}
+.note:first-child{border-top:0}
+.note b{display:block;font-size:14px}
+.note p{margin:4px 0 0;font-size:13.5px;white-space:pre-line;color:var(--text)}
+.note small{display:block;color:var(--muted);font-size:11.5px;margin-top:5px}
+.note.unread b:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--lime);margin-right:7px;vertical-align:1px}
 .sheetnote{font-size:11px;color:#5d6b79;text-align:center;margin-top:12px;line-height:1.5}
 .stepper{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0}
 .stepper .lbl{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -232,6 +241,7 @@ body.riding #tabbar{display:none}
 <main id="sheet"></main>
 <nav id="tabbar"></nav>
 <div id="toast"></div>
+<div id="noteOvBox"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -339,7 +349,8 @@ var S = {
   searchFor:'dest', routePts:null, drvPos:null, lostFor:null, stops:[], stopIdx:0, rideStops:null,
   /* üyelik: giriş anahtarı ve hesap bilgisi */
   ptok: store.get('ptok', ''), user: store.get('puser', null),
-  authMode:'login', authMsg:'', authOk:false, smsOn:false, smsSent:false, afterAuth:false
+  authMode:'login', authMsg:'', authOk:false, smsOn:false, smsSent:false, afterAuth:false,
+  notes:[], unread:0
 };
 if(S.user){ S.me = {name:S.user.name, phone:S.user.phone}; }
 function initials(n){ n=String(n||'').trim(); if(!n) return '🙂'; var p=n.split(/\s+/); return ((p[0]||'')[0]+((p[1]||'')[0]||'')).toLocaleUpperCase('tr-TR'); }
@@ -357,9 +368,62 @@ function api(path, opts){
     body: opts.body ? JSON.stringify(opts.body) : undefined,
     cache: 'no-store'
   }).then(function(r){
-    return r.json().then(function(j){ j.__status = r.status; return j; },
+    return r.json().then(function(j){ j.__status = r.status; if(j.blocked && S.ptok) accountBlocked(j.error); return j; },
                           function(){ return { ok:false, __status:r.status }; });
   });
+}
+/* yönetici hesabı pasife aldı ya da engelledi: oturum kapanır, gerekçe gösterilir */
+function accountBlocked(msg){
+  setUser('', null); stopNotePoll();
+  S.authMode = 'login'; S.authOk = false; S.authMsg = msg || 'Hesabın kapalı.';
+  if(!S.rideId){ S.tab = 'acc'; S.phase = 'idle'; }
+  render();
+}
+
+/* ---------- bildirimler (yönetimden ve sürücünden) ---------- */
+var notePoll = null;
+function startNotePoll(){ stopNotePoll(); loadNotes(); notePoll = setInterval(function(){ if(!document.hidden) loadNotes(); }, 30000); }
+function stopNotePoll(){ if(notePoll){ clearInterval(notePoll); notePoll = null; } S.notes = []; S.unread = 0; }
+function loadNotes(){
+  if(!S.ptok) return;
+  api('/p/notifications').then(function(r){
+    if(!r || !r.ok) return;
+    var before = S.unread;
+    S.notes = r.notifications || []; S.unread = r.unread || 0;
+    if(S.unread !== before) renderTabs();
+    if(S.tab === 'acc') { var nl = document.getElementById('noteList'); if(nl) nl.innerHTML = notesHtml(); }
+    /* okunmamış yeni bildirim ekranda bir kez açılır */
+    var fresh = S.notes.filter(function(n){ return !n.read_at && !NOTE_SEEN[n.id]; })[0];
+    if(fresh) showNote(fresh);
+  }).catch(function(){});
+}
+var NOTE_SEEN = {};
+function noteFrom(n){ return n.sender === 'driver' ? 'Sürücün ' + (n.sender_name || '') : 'HeroTaksi'; }
+function noteWhen(ms){ return new Date(ms).toLocaleString('tr-TR', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}); }
+function showNote(n){
+  NOTE_SEEN[n.id] = 1;
+  if(document.getElementById('noteOv')) return;
+  document.getElementById('noteOvBox').innerHTML = '<div id="noteOv"><div class="nbox">'
+    + '<div class="tagline" style="margin-bottom:8px">🔔 ' + esc(noteFrom(n)) + '</div>'
+    + '<b style="font-size:17px;display:block">' + esc(n.title) + '</b>'
+    + '<p style="margin:10px 0 0;font-size:15px;line-height:1.5;white-space:pre-line">' + esc(n.body) + '</p>'
+    + '<div class="muted sm" style="margin-top:10px">' + noteWhen(n.created) + '</div>'
+    + '<button class="btn" data-act="noteok" data-id="' + esc(n.id) + '" style="margin-top:16px">Tamam</button>'
+    + (S.unread > 1 ? '<button class="btn ghost" data-act="noteall" style="margin-top:8px">Tüm bildirimler (' + S.unread + ')</button>' : '')
+    + '</div></div>';
+}
+function readNote(id){
+  api('/p/notifications/read', {method:'POST', body: id ? {id:id} : {}}).then(function(){ loadNotes(); }).catch(function(){});
+  S.notes.forEach(function(n){ if(!id || n.id === id) n.read_at = n.read_at || Date.now(); });
+  S.unread = S.notes.filter(function(n){ return !n.read_at; }).length;
+  renderTabs();
+}
+function notesHtml(){
+  if(!S.notes.length) return '<div class="muted sm" style="padding:6px 0">Henüz bildirim yok. HeroTaksi ve sürücülerinden gelen mesajlar burada görünür.</div>';
+  return S.notes.slice(0, 20).map(function(n){
+    return '<div class="note' + (n.read_at ? '' : ' unread') + '"><b>' + esc(n.title) + '</b><p>' + esc(n.body) + '</p>'
+      + '<small>' + esc(noteFrom(n)) + ' · ' + noteWhen(n.created) + '</small></div>';
+  }).join('');
 }
 
 var ridePoll=null;
@@ -1056,6 +1120,9 @@ function viewAcc(){
     + '<div class="hello" style="margin-top:6px"><div class="avatar" style="width:54px;height:54px;font-size:16px">'+esc(initials(u.name))+'</div>'
     + '<div style="flex:1;min-width:0"><b style="font-size:16px">'+esc(u.name || 'HeroTaksi üyesi')+'</b>'
     + '<div class="muted sm" style="overflow:hidden;text-overflow:ellipsis">'+esc(u.email)+'</div></div></div>'
+    + '<div class="section-title" style="display:flex;justify-content:space-between;align-items:center">Bildirimler'
+    + (S.unread ? ' <button data-act="noteread" style="color:var(--lime);font-size:12px;font-weight:800;text-transform:none;letter-spacing:0">Tümünü okundu say ('+S.unread+')</button>' : '') + '</div>'
+    + '<div class="card" id="noteList" style="padding-top:6px;padding-bottom:6px">'+notesHtml()+'</div>'
     + '<div class="section-title">Kişisel bilgiler</div>'
     + '<div class="card" style="text-align:left">'
     + '<div class="muted sm" style="margin-bottom:6px">İsteğe bağlı. Yazarsan sürücü seni bu adla tanır ve gerekirse bu numaradan arar.</div>'
@@ -1085,6 +1152,7 @@ function setUser(token, user){
 }
 function authDone(r, msg){
   setUser(r.token, r.passenger);
+  startNotePoll();
   S.authMsg = ''; S.smsSent = false;
   toast(msg);
   if(S.afterAuth){ S.afterAuth = false; S.tab = 'home'; }
@@ -1148,10 +1216,10 @@ function authAct(act, v){
       else toast((r && r.error) || 'Değiştirilemedi');
     }).catch(function(){ toast('Sunucuya ulaşılamadı'); });
   }
-  else if(act==='logout'){ setUser('', null); S.authMode = 'login'; S.authMsg = ''; toast('Çıkış yapıldı'); render(); }
+  else if(act==='logout'){ setUser('', null); stopNotePoll(); S.authMode = 'login'; S.authMsg = ''; toast('Çıkış yapıldı'); render(); }
 }
 function sessionEnded(){
-  setUser('', null); S.authMode = 'login'; S.tab = 'acc';
+  setUser('', null); stopNotePoll(); S.authMode = 'login'; S.tab = 'acc';
   S.authOk = false; S.authMsg = 'Oturumun sona erdi. Yeniden giriş yap.';
   render();
 }
@@ -1160,7 +1228,7 @@ function loadAuth(){
   if(!S.ptok) return;
   api('/p/me').then(function(r){
     if(r && r.__status===401){ setUser('', null); if(S.tab==='acc') render(); return; }
-    if(r && r.ok){ setUser(S.ptok, r.passenger); if(S.tab==='acc') render(); restoreRide(); }
+    if(r && r.ok){ setUser(S.ptok, r.passenger); if(S.tab==='acc') render(); restoreRide(); startNotePoll(); }
   }).catch(function(){});
 }
 /* Uygulama kapanıp açıldıysa süren yolculuğu sunucudan geri yükle */
@@ -1345,7 +1413,8 @@ var TABS = [
 function renderTabs(){
   var el = document.getElementById('tabbar');
   el.innerHTML = TABS.map(function(t){
-    return '<button class="'+(S.tab===t.id?'on':'')+'" data-act="tab" data-tab="'+t.id+'">'+ic(t.ico)+'<span>'+t.label+'</span></button>';
+    var nb = (t.id==='acc' && S.unread) ? '<i class="nb">'+(S.unread>9?'9+':S.unread)+'</i>' : '';
+    return '<button class="'+(S.tab===t.id?'on':'')+'" data-act="tab" data-tab="'+t.id+'">'+ic(t.ico)+'<span style="position:relative">'+t.label+nb+'</span></button>';
   }).join('');
 }
 
@@ -1770,6 +1839,9 @@ document.addEventListener('click', function(e){
   else if(act==='pickgps'){ S.mapFor='pickup'; locate(false); }
   else if(act==='pickcancel'){ endMapPick(); if(S.midStop){ endMidStop(); return; } S.searchFor='dest'; S.phase = S.dest ? 'confirm' : 'idle'; render(); }
   else if(['authmode','login','register','forgot','smssend','smsverify','saveme','chpw','logout'].indexOf(act)>-1){ authAct(act, v); }
+  else if(act==='noteok'){ document.getElementById('noteOvBox').innerHTML=''; readNote(id); }
+  else if(act==='noteall'){ document.getElementById('noteOvBox').innerHTML=''; S.tab='acc'; if(!S.rideId) S.phase='idle'; render(); }
+  else if(act==='noteread'){ readNote(''); render(); }
   else if(act==='lost'){ e.preventDefault(); S.lostFor=id; render(); }
   else if(act==='lostcancel'){ S.lostFor=null; render(); }
   else if(act==='lostsend'){
@@ -1842,7 +1914,7 @@ initMap();
 renderTabs();
 render();
 locate(true);
-document.addEventListener('visibilitychange', function(){ if(!document.hidden && !PICKUP.real && S.locHelp){ locate(true); } });
+document.addEventListener('visibilitychange', function(){ if(!document.hidden && !PICKUP.real && S.locHelp){ locate(true); } if(!document.hidden && notePoll) loadNotes(); });
 loadSettings().then(render);
 loadAuth();
 

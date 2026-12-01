@@ -42,6 +42,10 @@
 .item select,.item input{background:var(--bg);border:1px solid var(--line);color:var(--text);padding:7px 10px;border-radius:8px;font:inherit;font-size:13px}
 #tblDrv tbody tr{cursor:pointer}
 .tripx td{background:rgba(255,255,255,.02);font-size:13px;color:var(--muted)}
+#tblPax tbody tr{cursor:pointer}
+.nbox{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:14px}
+.nbox small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.cmp-text{white-space:pre-line;margin:6px 0 2px;color:var(--text)}
 @media (max-width:700px){.fgrid,.navopts{grid-template-columns:1fr}}
 </style>
 </head>
@@ -74,6 +78,7 @@
     <div class="brand"><img class="mark" src="brand/hero-mark.svg" alt="" width="38" height="38">hero<span class="tk">taksi</span></div>
     <nav>
       <a class="active" href="#genel" data-sec="genel">📊 Genel bakış</a>
+      <a href="#yolcular" data-sec="yolcular">👥 Yolcular <span id="cmpBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px" title="Bekleyen şikâyet"></span></a>
       <a href="#soforler" data-sec="soforler">🚗 Sürücüler</a>
       <a href="#basvurular" data-sec="basvurular">📝 Başvurular <span id="appBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px"></span></a>
       <a href="#yolculuklar" data-sec="yolculuklar">🚕 Yolculuklar</a>
@@ -113,6 +118,108 @@
         <div class="panel"><h3>Açık çağrılar</h3><div style="font-size:34px;font-weight:800;color:var(--lime)" id="k-active">—</div><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Şu an devam eden</p></div>
         <div class="panel"><h3>Bugünkü ciro</h3><div style="font-size:34px;font-weight:800" id="k-todayrev">—</div><p style="color:var(--muted);font-size:13px;margin:6px 0 0" id="k-todayrides">—</p></div>
         <div class="panel"><h3>İptal oranı</h3><div style="font-size:34px;font-weight:800" id="k-cancel">—</div><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Tüm çağrılar içinde</p></div>
+      </div>
+    </section>
+
+    <section id="sec-yolcular" class="hidden">
+      <div class="dtabs" id="paxTabs">
+        <button data-t="uyeler" class="on" type="button">Üyeler</button>
+        <button data-t="sikayet" type="button">Şikâyetler <span id="cmpBadge2" class="hidden" style="color:var(--danger)"></span></button>
+      </div>
+
+      <div id="paxListWrap">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+            <h3 style="margin:0">Üye yolcular <span id="paxCount" style="color:var(--muted);font-weight:600;font-size:14px"></span></h3>
+            <button class="btn ghost" id="bulkBtn" type="button" style="padding:9px 16px;font-size:13px">🔔 Tüm üyelere bildirim</button>
+          </div>
+          <form id="bulkForm" class="hidden fgrid" style="margin-bottom:16px;border:1px solid var(--line);border-radius:14px;padding:14px" autocomplete="off">
+            <p class="full" style="margin:0;color:var(--muted);font-size:13px">Bildirim tüm <b>aktif</b> üyelerin uygulamasına düşer (pasif ve engelli üyelere gitmez).</p>
+            <label class="full">Başlık<input name="title" maxlength="80" required placeholder="Örn. Hafta sonu kampanyası"></label>
+            <label class="full">Mesaj<textarea name="body" rows="3" maxlength="1000" required></textarea></label>
+            <div class="factions"><button class="btn primary" type="submit">Hepsine gönder</button><button class="linkbtn" type="button" id="bulkCancel">Vazgeç</button><span class="fmsg"></span></div>
+          </form>
+          <div class="dtabs" id="paxFilter">
+            <button data-f="hepsi" class="on" type="button">Tümü</button>
+            <button data-f="active" type="button">Aktif</button>
+            <button data-f="passive" type="button">Pasif</button>
+            <button data-f="blocked" type="button">Engelli</button>
+            <button data-f="sikayetli" type="button">Şikâyetli</button>
+          </div>
+          <div class="filters"><input type="text" id="pq" placeholder="Ad, e-posta veya telefon ara…"></div>
+          <table class="table" id="tblPax">
+            <thead><tr><th>Yolcu</th><th>Telefon</th><th>Yolculuk</th><th>Harcama</th><th>Şikâyet</th><th>Üyelik</th><th>Durum</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="paxDetail" class="hidden">
+        <button class="linkbtn" id="paxBack" type="button" style="margin-bottom:12px">← Yolcu listesine dön</button>
+        <div class="panel" style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center">
+          <div style="display:flex;gap:14px;align-items:center;min-width:240px">
+            <div id="pAva" style="width:64px;height:64px;border-radius:50%;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:20px;flex:none">—</div>
+            <div><h3 style="margin:0 0 4px" id="pName">—</h3><div style="color:var(--muted);font-size:13px;line-height:1.6" id="pSub"></div></div>
+          </div>
+          <div class="kpis" style="margin:0;flex:1;max-width:640px" id="pKpis"></div>
+        </div>
+        <div class="panel" id="pStatusBox"></div>
+        <div class="panel">
+          <div class="factions" id="pActs">
+            <button class="btn primary" type="button" data-pa="active">✓ Aktif al</button>
+            <button class="btn ghost" type="button" data-pa="passive">⏸ Pasif al</button>
+            <button class="btn ghost" type="button" data-pa="blocked" style="color:var(--danger);border-color:rgba(255,90,106,.45)">⛔ Engelle</button>
+            <button class="btn ghost" type="button" data-pa="notify">🔔 Bildirim gönder</button>
+            <button class="btn ghost" type="button" data-pa="edit">✏️ Bilgilerini güncelle</button>
+          </div>
+          <form id="fPaxStatus" class="hidden fgrid" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px" autocomplete="off">
+            <input type="hidden" name="status">
+            <p class="full" id="fPaxStatusInfo" style="margin:0;font-size:14px"></p>
+            <label class="full">Gerekçe (yolcu giriş yapmaya çalışınca bunu görür)<input name="reason" maxlength="300" placeholder="Örn. Sürücülere karşı saygısız davranış"></label>
+            <div class="factions"><button class="btn primary" type="submit">Onayla</button><button class="linkbtn" type="button" data-cancel="fPaxStatus">Vazgeç</button><span class="fmsg"></span></div>
+          </form>
+          <form id="fPaxNotify" class="hidden fgrid" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px" autocomplete="off">
+            <p class="full" style="margin:0;color:var(--muted);font-size:13px">Bildirim yolcunun uygulamasında “Bildirimler” bölümüne düşer; uygulamayı açınca ekranda görünür.</p>
+            <label class="full">Başlık<input name="title" maxlength="80" required placeholder="Örn. Hesabın hakkında"></label>
+            <label class="full">Mesaj<textarea name="body" rows="3" maxlength="1000" required></textarea></label>
+            <label class="full" style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--text)"><input type="checkbox" name="email"> E-postayla da gönder <span id="pMailNote" style="color:var(--muted);font-weight:500"></span></label>
+            <div class="factions"><button class="btn primary" type="submit">Gönder</button><button class="linkbtn" type="button" data-cancel="fPaxNotify">Vazgeç</button><span class="fmsg"></span></div>
+          </form>
+          <form id="fPaxEdit" class="hidden fgrid" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px" autocomplete="off">
+            <label>Ad soyad<input name="name" maxlength="40"></label>
+            <label>E-posta (giriş için)<input name="email" type="email" maxlength="120"></label>
+            <label>Cep telefonu<input name="phone" maxlength="20" placeholder="05xx xxx xx xx"></label>
+            <label>Yeni şifre (boş bırakırsan değişmez)<input name="password" minlength="8" maxlength="200" autocomplete="new-password"></label>
+            <label class="full">Not (yalnızca yöneticiler görür)<textarea name="note" rows="2" maxlength="1000"></textarea></label>
+            <div class="factions"><button class="btn primary" type="submit">Kaydet</button><button class="linkbtn" type="button" data-cancel="fPaxEdit">Vazgeç</button><span class="fmsg"></span></div>
+          </form>
+        </div>
+        <div class="dtabs" id="pTabs">
+          <button data-t="yolculuk" class="on" type="button">Yolculuklar</button>
+          <button data-t="sikayet" type="button">Sürücü şikâyetleri</button>
+          <button data-t="bildirim" type="button">Gönderilen bildirimler</button>
+        </div>
+        <div class="ppane" data-p="yolculuk"><div class="panel">
+          <table class="table" id="tblPTrips">
+            <thead><tr><th>Kod</th><th>Tarih</th><th>Güzergâh</th><th>Sürücü</th><th>Ücret</th><th>Ödeme</th><th>Puan</th><th>Durum</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div></div>
+        <div class="ppane hidden" data-p="sikayet"><div class="panel"><div id="pCmpList"></div></div></div>
+        <div class="ppane hidden" data-p="bildirim"><div class="panel"><div id="pNoteList"></div></div></div>
+      </div>
+
+      <div id="cmpWrap" class="hidden">
+        <div class="panel">
+          <h3>Sürücülerin yolcu şikâyetleri</h3>
+          <p style="color:var(--muted);font-size:13px;margin:0 0 12px">Sürücüler yolculuk bittikten ya da iptal edildikten sonra 7 gün içinde yolcuyu sebebiyle birlikte şikâyet edebilir. Yolcu şikâyeti görmez.</p>
+          <div class="dtabs" id="cmpFilter">
+            <button data-f="acik" class="on" type="button">Bekleyen</button>
+            <button data-f="kapandi" type="button">Kapanan</button>
+            <button data-f="hepsi" type="button">Tümü</button>
+          </div>
+          <div id="cmpList"></div>
+        </div>
       </div>
     </section>
 
@@ -402,6 +509,9 @@ function render(d){
   $('k-rev-d').textContent = 'bugün ' + money(d.rides.todayRevenue);
   $('k-rev-d').className = 'delta up';
 
+  var openCmp = (d.complaints && d.complaints.open) || 0;
+  $('cmpBadge').textContent = openCmp; $('cmpBadge').classList.toggle('hidden', !openCmp);
+  $('cmpBadge2').textContent = '· ' + openCmp; $('cmpBadge2').classList.toggle('hidden', !openCmp);
   var openApps = (d.applications && d.applications.open) || 0;
   $('appBadge').textContent = openApps; $('appBadge').classList.toggle('hidden', !openApps);
   $('k-active').textContent = num(d.rides.active);
@@ -754,6 +864,220 @@ $('dPhotoDel').addEventListener('click', async function(){
   try{ await apost('/api/admin/driver/photo', { id: DRV.cur, data: '' }); await refreshDriver(); }catch(err){ alert(err.message); }
 });
 
+/* ===================== Yolcular ===================== */
+var PAX = { list: [], f: 'hepsi', tab: 'uyeler', cur: null, data: null, cmps: [], cf: 'acik', reasons: {} };
+var PST = { active:['Aktif','ok'], passive:['Pasif','warn'], blocked:['Engelli','off'] };
+var CMPST = { yeni:['Yeni','warn'], inceleniyor:['İnceleniyor','warn'], kapandi:['Kapandı','ok'] };
+var RIDEL = {searching:'Aranıyor', accepted:'Kabul', arriving:'Geliyor', arrived:'Geldi', riding:'Yolda', done:'Tamamlandı', cancelled:'İptal', expired:'Süresi doldu'};
+function inits(n){ n = String(n || '').trim(); if(!n) return '🙂'; var p = n.split(/\s+/); return ((p[0] || '')[0] + ((p[1] || '')[0] || '')).toLocaleUpperCase('tr-TR'); }
+function paxTab(t){
+  PAX.tab = t;
+  document.querySelectorAll('#paxTabs button').forEach(function(b){ b.classList.toggle('on', b.dataset.t === t); });
+  $('paxDetail').classList.add('hidden');
+  $('paxListWrap').classList.toggle('hidden', t !== 'uyeler');
+  $('cmpWrap').classList.toggle('hidden', t !== 'sikayet');
+  if(t === 'uyeler') loadPax(); else loadCmps();
+}
+$('paxTabs').addEventListener('click', function(e){ var b = e.target.closest('button[data-t]'); if(b) paxTab(b.dataset.t); });
+async function loadPax(){
+  try{ var d = await aget('/api/admin/passengers'); PAX.list = d.passengers || []; renderPax(); }catch(e){}
+}
+function renderPax(){
+  var q = ($('pq').value || '').toLocaleLowerCase('tr-TR'), f = PAX.f;
+  var rows = PAX.list.filter(function(p){
+    if(f === 'sikayetli' && !p.complaints) return false;
+    if(['active','passive','blocked'].indexOf(f) > -1 && p.status !== f) return false;
+    return !q || [p.name, p.email, p.phone].join(' ').toLocaleLowerCase('tr-TR').indexOf(q) !== -1;
+  });
+  var c = { active:0, passive:0, blocked:0 };
+  PAX.list.forEach(function(p){ c[p.status] = (c[p.status] || 0) + 1; });
+  $('paxCount').textContent = '· ' + num(PAX.list.length) + ' üye · ' + num(c.active) + ' aktif' + (c.passive ? ' · ' + c.passive + ' pasif' : '') + (c.blocked ? ' · ' + c.blocked + ' engelli' : '');
+  var tb = document.querySelector('#tblPax tbody');
+  if(!rows.length){ tb.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">' + (PAX.list.length ? 'Bu filtrede yolcu yok.' : 'Henüz üye yolcu yok.') + '</td></tr>'; return; }
+  tb.innerHTML = rows.map(function(p){
+    var st = PST[p.status] || [p.status, ''];
+    return '<tr data-id="' + esc(p.id) + '"><td><b>' + esc(p.name || 'İsimsiz üye') + '</b><br><small style="color:var(--muted)">' + esc(p.email) + '</small></td>'
+      + '<td>' + esc(p.phone || '—') + '</td><td>' + num(p.done) + (p.rides > p.done ? ' <small style="color:var(--muted)">/ ' + num(p.rides) + ' çağrı</small>' : '') + '</td>'
+      + '<td>' + money(p.spent) + '</td>'
+      + '<td>' + (p.complaints_open ? '<span class="pill warn">' + p.complaints_open + ' açık</span>' : (p.complaints ? num(p.complaints) : '—')) + '</td>'
+      + '<td>' + fdate(p.created) + '</td><td><span class="pill ' + st[1] + '">' + st[0] + '</span></td></tr>';
+  }).join('');
+}
+$('pq').addEventListener('input', renderPax);
+$('paxFilter').addEventListener('click', function(e){
+  var b = e.target.closest('button[data-f]'); if(!b) return;
+  PAX.f = b.dataset.f;
+  document.querySelectorAll('#paxFilter button').forEach(function(x){ x.classList.toggle('on', x === b); });
+  renderPax();
+});
+document.querySelector('#tblPax tbody').addEventListener('click', function(e){ var tr = e.target.closest('tr[data-id]'); if(tr) openPax(tr.dataset.id); });
+$('paxBack').addEventListener('click', function(){ paxTab(PAX.tab); });
+$('bulkBtn').addEventListener('click', function(){ $('bulkForm').classList.toggle('hidden'); fmsg($('bulkForm'), '', true); });
+$('bulkCancel').addEventListener('click', function(){ $('bulkForm').classList.add('hidden'); });
+$('bulkForm').addEventListener('submit', async function(e){
+  e.preventDefault(); var f = e.target;
+  if(!confirm('Bildirim tüm aktif üyelere gönderilsin mi?')) return;
+  try{ var r = await apost('/api/admin/passenger/notify', { all: true, title: f.title.value, body: f.body.value }); f.reset(); fmsg(f, num(r.sent) + ' üyeye gönderildi', true); }
+  catch(err){ fmsg(f, err.message); }
+});
+
+async function openPax(id, tab){
+  PAX.cur = id;
+  $('paxListWrap').classList.add('hidden'); $('cmpWrap').classList.add('hidden'); $('paxDetail').classList.remove('hidden');
+  ['fPaxStatus','fPaxNotify','fPaxEdit'].forEach(function(x){ $(x).classList.add('hidden'); });
+  pTab(tab || 'yolculuk');
+  await refreshPax();
+}
+async function refreshPax(){
+  try{ PAX.data = await aget('/api/admin/passenger?id=' + encodeURIComponent(PAX.cur)); }catch(e){ return; }
+  var p = PAX.data.passenger, s = PAX.data.summary || {}, st = PST[p.status] || [p.status, ''];
+  PAX.reasons = PAX.data.complaintReasons || {};
+  $('pAva').textContent = inits(p.name);
+  $('pName').innerHTML = esc(p.name || 'İsimsiz üye') + ' <span class="pill ' + st[1] + '" style="vertical-align:middle;margin-left:6px">' + st[0] + '</span>';
+  $('pSub').innerHTML = esc(p.email) + (p.phone ? ' · ' + esc(p.phone) + (p.phone_verified ? ' ✓' : '') : ' · telefon yok') + '<br>Üyelik: ' + fdate(p.created) + (p.updated && p.updated !== p.created ? ' · son değişiklik ' + fdate(p.updated) : '');
+  var open = (PAX.data.complaints || []).filter(function(c){ return c.status !== 'kapandi'; }).length;
+  $('pKpis').innerHTML =
+      '<div class="kpi"><div class="lbl">Tamamlanan</div><div class="val" style="font-size:22px">' + num(s.done) + '</div><div class="delta">' + num(s.rides) + ' çağrı</div></div>'
+    + '<div class="kpi"><div class="lbl">İptal</div><div class="val" style="font-size:22px">' + num(s.cancelled) + '</div></div>'
+    + '<div class="kpi"><div class="lbl">Harcama</div><div class="val" style="font-size:22px">' + money(s.spent) + '</div></div>'
+    + '<div class="kpi"><div class="lbl">Şikâyet</div><div class="val" style="font-size:22px;' + (open ? 'color:var(--danger)' : '') + '">' + num((PAX.data.complaints || []).length) + '</div><div class="delta">' + (open ? open + ' bekleyen' : 'bekleyen yok') + '</div></div>';
+  var box = $('pStatusBox');
+  if(p.status === 'active'){
+    box.innerHTML = '<b style="color:var(--ok)">Hesap aktif</b> · yolcu giriş yapıp taksi çağırabilir.' + (p.note ? '<br><small style="color:var(--muted)">Not: ' + esc(p.note) + '</small>' : '');
+  } else {
+    box.innerHTML = '<b style="color:' + (p.status === 'blocked' ? 'var(--danger)' : '#ffb020') + '">' + (p.status === 'blocked' ? 'Hesap engelli' : 'Hesap pasif') + '</b>'
+      + (p.status_at ? ' · ' + fdate(p.status_at) : '') + ' · yolcu giriş yapamaz ve taksi çağıramaz.'
+      + '<br>Gerekçe: <b>' + esc(p.status_reason || '—') + '</b>' + (p.note ? '<br><small style="color:var(--muted)">Not: ' + esc(p.note) + '</small>' : '');
+  }
+  document.querySelectorAll('#pActs [data-pa]').forEach(function(b){
+    var a = b.dataset.pa;
+    if(a === 'active' || a === 'passive' || a === 'blocked') b.classList.toggle('hidden', p.status === a);
+  });
+  var e = $('fPaxEdit');
+  e.name.value = p.name || ''; e.email.value = p.email; e.phone.value = p.phone || ''; e.password.value = ''; e.note.value = p.note || '';
+  var nf = $('fPaxNotify');
+  nf.email.disabled = !PAX.data.mailReady;
+  $('pMailNote').textContent = PAX.data.mailReady ? '(' + p.email + ')' : '· e-posta servisi bağlı değil';
+  renderPTrips(); renderPCmps(); renderPNotes();
+}
+function pTab(t){
+  document.querySelectorAll('#pTabs button').forEach(function(b){ b.classList.toggle('on', b.dataset.t === t); });
+  document.querySelectorAll('.ppane').forEach(function(x){ x.classList.toggle('hidden', x.dataset.p !== t); });
+}
+$('pTabs').addEventListener('click', function(e){ var b = e.target.closest('button[data-t]'); if(b) pTab(b.dataset.t); });
+function renderPTrips(){
+  var list = PAX.data.rides || [], tb = document.querySelector('#tblPTrips tbody');
+  if(!list.length){ tb.innerHTML = '<tr><td colspan="8" style="color:var(--muted)">Henüz yolculuk yok.</td></tr>'; return; }
+  tb.innerHTML = list.map(function(r){
+    var cls = r.status === 'done' ? 'ok' : r.status === 'cancelled' ? 'off' : 'warn';
+    return '<tr><td>#' + esc(r.code) + '</td><td>' + fdate(r.created) + '</td><td>' + esc(r.pickup || '—') + ' → ' + esc(r.dest_label || '—') + '</td>'
+      + '<td>' + (r.driver_name ? esc(r.driver_name) + '<br><small style="color:var(--muted)">' + esc(r.driver_plate || '') + '</small>' : '—') + '</td>'
+      + '<td>' + (r.status === 'done' ? money((r.fare || 0) + (r.tip || 0)) : '—') + '</td><td>' + (PAYL[r.payment] || '—') + '</td>'
+      + '<td>' + (r.stars ? '★ ' + r.stars : '—') + '</td><td><span class="pill ' + cls + '">' + (RIDEL[r.status] || r.status) + '</span></td></tr>';
+  }).join('');
+}
+function cmpItem(c, withPax){
+  var st = CMPST[c.status] || [c.status, ''];
+  return '<div class="nbox" data-id="' + esc(c.id) + '"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">'
+    + '<b>' + esc(PAX.reasons[c.reason] || c.reason) + '</b><span class="pill ' + st[1] + '">' + st[0] + '</span></div>'
+    + '<div class="cmp-text">' + esc(c.text) + '</div>'
+    + '<small>Sürücü: <b style="color:var(--text)">' + esc(c.driver_name || '—') + '</b> · Yolculuk #' + esc(c.ride_code || '—')
+    + (c.pickup ? ' · ' + esc(c.pickup) + ' → ' + esc(c.dest_label || '') : '') + ' · Şikâyet: ' + fdate(c.created) + '</small>'
+    + (withPax ? '<small>Yolcu: <b style="color:var(--text)">' + esc(c.passenger_name || 'İsimsiz üye') + '</b> (' + esc(c.passenger_email || '—') + ')'
+        + (c.passenger_status && c.passenger_status !== 'active' ? ' · <span style="color:var(--danger)">' + (PST[c.passenger_status] || [''])[0] + '</span>' : '')
+        + ' · <button class="linkbtn" type="button" data-a="pax" data-pid="' + esc(c.passenger_id) + '" style="color:var(--lime)">Yolcuyu aç →</button></small>' : '')
+    + '<div class="item" style="border:0;padding:10px 0 0"><div class="acts" style="flex:1">'
+    + '<select>' + Object.keys(CMPST).map(function(k){ return '<option value="' + k + '"' + (k === c.status ? ' selected' : '') + '>' + CMPST[k][0] + '</option>'; }).join('') + '</select>'
+    + '<input placeholder="Yönetici notu" value="' + esc(c.admin_note || '') + '" maxlength="1000" style="flex:1;min-width:160px">'
+    + '<button class="btn ghost" type="button" data-a="save" style="padding:7px 12px;font-size:13px">Kaydet</button></div></div></div>';
+}
+function renderPCmps(){
+  var list = PAX.data.complaints || [];
+  $('pCmpList').innerHTML = list.length ? list.map(function(c){ return cmpItem(c, false); }).join('') : '<div style="color:var(--muted);font-size:14px">Bu yolcu hakkında sürücü şikâyeti yok.</div>';
+}
+function renderPNotes(){
+  var list = PAX.data.notifications || [];
+  $('pNoteList').innerHTML = list.length ? list.map(function(n){
+    return '<div class="nbox"><b>' + esc(n.title) + '</b><div class="cmp-text">' + esc(n.body) + '</div>'
+      + '<small>' + (n.sender === 'driver' ? 'Sürücü ' + esc(n.sender_name) : n.reason === 'toplu' ? 'Yönetim · toplu bildirim' : 'Yönetim') + ' · ' + fdate(n.created)
+      + ' · ' + (n.read_at ? '<span style="color:var(--ok)">okundu ' + fdate(n.read_at) + '</span>' : 'okunmadı') + '</small></div>';
+  }).join('') : '<div style="color:var(--muted);font-size:14px">Bu yolcuya henüz bildirim gönderilmedi.</div>';
+}
+async function saveCmp(b, after){
+  var it = b.closest('.nbox');
+  try{
+    await apost('/api/admin/complaint/update', { id: it.dataset.id, status: it.querySelector('select').value, note: it.querySelector('input').value });
+    b.textContent = 'Kaydedildi'; setTimeout(function(){ b.textContent = 'Kaydet'; }, 1500);
+    load().catch(function(){}); if(after) after();
+  }catch(err){ alert(err.message); }
+}
+$('pCmpList').addEventListener('click', function(e){ var b = e.target.closest('button[data-a=save]'); if(b) saveCmp(b, refreshPax); });
+$('pActs').addEventListener('click', function(e){
+  var b = e.target.closest('button[data-pa]'); if(!b) return;
+  var a = b.dataset.pa, p = PAX.data.passenger;
+  ['fPaxStatus','fPaxNotify','fPaxEdit'].forEach(function(x){ $(x).classList.add('hidden'); });
+  if(a === 'active'){
+    if(!confirm((p.name || p.email) + ' yeniden aktif edilsin mi? Giriş yapıp taksi çağırabilir.')) return;
+    apost('/api/admin/passenger/update', { id: PAX.cur, fields: { status: 'active' } }).then(refreshPax).catch(function(err){ alert(err.message); });
+    return;
+  }
+  if(a === 'passive' || a === 'blocked'){
+    var f = $('fPaxStatus');
+    f.status.value = a; f.reason.value = ''; fmsg(f, '', true);
+    $('fPaxStatusInfo').innerHTML = a === 'blocked'
+      ? '<b style="color:var(--danger)">Engelle:</b> yolcu kalıcı olarak giriş yapamaz, taksi çağıramaz ve aynı e-postayla yeniden üye olamaz. Bekleyen çağrısı iptal edilir.'
+      : '<b style="color:#ffb020">Pasif al:</b> hesap geçici olarak kapanır; yolcu giriş yapamaz ve taksi çağıramaz. İstediğin zaman yeniden aktif alabilirsin. Bekleyen çağrısı iptal edilir.';
+    f.classList.remove('hidden'); f.reason.focus(); return;
+  }
+  var map = { notify: 'fPaxNotify', edit: 'fPaxEdit' };
+  $(map[a]).classList.remove('hidden'); fmsg($(map[a]), '', true);
+  var first = $(map[a]).querySelector('input:not([type=hidden]):not([type=checkbox])'); if(first) first.focus();
+});
+document.querySelectorAll('[data-cancel]').forEach(function(b){ b.addEventListener('click', function(){ $(b.dataset.cancel).classList.add('hidden'); }); });
+$('fPaxStatus').addEventListener('submit', async function(e){
+  e.preventDefault(); var f = e.target;
+  if(f.reason.value.trim().length < 3) return fmsg(f, 'Gerekçeyi yaz');
+  try{
+    var r = await apost('/api/admin/passenger/update', { id: PAX.cur, fields: { status: f.status.value, reason: f.reason.value } });
+    f.classList.add('hidden'); await refreshPax();
+    if(r.cancelled) alert('Yolcunun bekleyen ' + r.cancelled + ' çağrısı iptal edildi.');
+  }catch(err){ fmsg(f, err.message); }
+});
+$('fPaxNotify').addEventListener('submit', async function(e){
+  e.preventDefault(); var f = e.target;
+  try{
+    var r = await apost('/api/admin/passenger/notify', { id: PAX.cur, title: f.title.value, body: f.body.value, email: f.email.checked });
+    f.reset(); fmsg(f, 'Gönderildi' + (r.mailed ? ' · e-posta da gitti' : ''), true); await refreshPax(); pTab('bildirim');
+  }catch(err){ fmsg(f, err.message); }
+});
+$('fPaxEdit').addEventListener('submit', async function(e){
+  e.preventDefault(); var f = e.target;
+  var fields = { name: f.name.value, email: f.email.value, phone: f.phone.value, note: f.note.value };
+  if(f.password.value) fields.password = f.password.value;
+  try{ await apost('/api/admin/passenger/update', { id: PAX.cur, fields: fields }); fmsg(f, 'Kaydedildi' + (fields.password ? ' · yolcunun açık oturumları kapandı' : ''), true); await refreshPax(); }
+  catch(err){ fmsg(f, err.message); }
+});
+
+async function loadCmps(){
+  try{ var d = await aget('/api/admin/complaints'); PAX.cmps = d.complaints || []; PAX.reasons = d.reasons || PAX.reasons; renderCmps(); }catch(e){}
+}
+function renderCmps(){
+  var f = PAX.cf;
+  var list = PAX.cmps.filter(function(c){ return f === 'hepsi' || (f === 'acik' ? c.status !== 'kapandi' : c.status === f); });
+  $('cmpList').innerHTML = list.length ? list.map(function(c){ return cmpItem(c, true); }).join('') : '<div style="color:var(--muted);font-size:14px">Bu listede şikâyet yok.</div>';
+}
+$('cmpFilter').addEventListener('click', function(e){
+  var b = e.target.closest('button[data-f]'); if(!b) return;
+  PAX.cf = b.dataset.f;
+  document.querySelectorAll('#cmpFilter button').forEach(function(x){ x.classList.toggle('on', x === b); });
+  renderCmps();
+});
+$('cmpList').addEventListener('click', function(e){
+  var b = e.target.closest('button[data-a]'); if(!b) return;
+  if(b.dataset.a === 'pax') return openPax(b.dataset.pid, 'sikayet');
+  saveCmp(b, loadCmps);
+});
+
 /* ===================== Başvurular ===================== */
 var APPS = { list: [], f: 'acik', cur: null, data: null };
 var APPST = { yeni:['Yeni','warn'], inceleniyor:['İnceleniyor','warn'], onaylandi:['Onaylandı','ok'], reddedildi:['Reddedildi','off'] };
@@ -866,11 +1190,12 @@ document.querySelectorAll('.sidebar nav a').forEach(function(a){
     e.preventDefault();
     document.querySelectorAll('.sidebar nav a').forEach(function(x){ x.classList.remove('active'); });
     a.classList.add('active');
-    ['genel','soforler','basvurular','yolculuklar','ayarlar'].forEach(function(s){
+    ['genel','yolcular','soforler','basvurular','yolculuklar','ayarlar'].forEach(function(s){
       $('sec-' + s).classList.toggle('hidden', s !== a.dataset.sec);
     });
     if(a.dataset.sec === 'ayarlar') loadCfg();
     if(a.dataset.sec === 'soforler') loadDrivers();
+    if(a.dataset.sec === 'yolcular'){ $('paxDetail').classList.add('hidden'); paxTab(PAX.tab); }
     if(a.dataset.sec === 'basvurular'){ $('appDetail').classList.add('hidden'); $('appList').classList.remove('hidden'); loadApps(); }
   });
 });
