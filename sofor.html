@@ -531,6 +531,17 @@ function acceptRide(){
     setTimeout(function(){ if(S.ride && S.ride.id === ride.id && S.ride.status === 'searching') acceptRide(); else tick(); }, 1500);
   });
 }
+function dropRide(){
+  if(!S.ride || S.busy) return;
+  if(!confirm('Bu yolculuğu iptal etmek istiyor musun? Yolcuya iptal bildirilir.')) return;
+  S.busy = true;
+  api('/driver/ride/cancel', { method:'POST', body:{ id:S.ride.id }}).then(function(r){
+    S.busy = false;
+    if(r && r.__status === 401){ needLogin(); return; }
+    if(r && r.ok){ S.ride = null; S.verify = null; render(); toast('Yolculuk iptal edildi · yeni çağrılar geliyor'); tick(); }
+    else toast((r && r.error) || 'İptal edilemedi');
+  }).catch(function(){ S.busy = false; toast('Bağlantı hatası'); });
+}
 function rejectRide(){
   stopRing();
   var id = S.ride && S.ride.id;
@@ -596,6 +607,7 @@ document.addEventListener('click', function(e){
   else if(act === 'tab'){ S.tab = v; render(); if(S.tab==='earn'){ loadStats(); loadTrips(); } }
   else if(act === 'accept'){ acceptRide(); }
   else if(act === 'reject'){ rejectRide(); }
+  else if(act === 'dropride'){ dropRide(); }
   else if(act === 'next'){ advance(); }
   else if(act === 'cont'){ S.summary = null; render(); tick(); }
   else if(act === 'call'){ toast('Yolcu telefon numarası paylaşmamış'); }
@@ -831,6 +843,7 @@ function viewRide(){
     + '<button class="btn ghost" data-act="msg">Mesaj</button></div>'
     + '<button class="btn lime" data-act="next"' + (S.busy || (ridingNow && !meterOk) ? ' disabled' : '') + '>'
       + esc(ridingNow ? 'Yolculuğu bitir · tutarı gönder' : step.label) + '</button>'
+    + (ridingNow ? '' : '<button class="btn ghost" data-act="dropride" style="margin-top:8px">Yolculuğu iptal et</button>')
     + '<div class="center muted sm" style="margin-top:10px">Yolcu bu ekranı canlı takip ediyor</div>';
 }
 

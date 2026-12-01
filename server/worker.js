@@ -683,6 +683,18 @@ function fareBounds(row) {
   };
 }
 
+// Sürücünün süren yolculuğu. 3 saattir hiç ilerlemeyen yolculuk takılı sayılır ve kapatılır.
+const STALE_MS = 3 * 3600000;
+async function driverActiveRide(env, driverId) {
+  const cut = Date.now() - STALE_MS;
+  await env.DB.prepare(
+    `UPDATE rides SET status = 'cancelled', updated = ? WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding') AND updated < ?`
+  ).bind(Date.now(), driverId, cut).run();
+  return env.DB.prepare(
+    `SELECT * FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding') ORDER BY updated DESC LIMIT 1`
+  ).bind(driverId).first();
+}
+
 function publicRide(r, forDriver, windowMs) {
   if (!r) return null;
   const win = windowMs == null ? DEFAULT_ACCEPT_SEC * 1000 : windowMs;
@@ -1759,9 +1771,7 @@ async function api(request, env, url) {
     const fdrv = await checkDriver(env, driverTokenOf(request, {}));
     if (!fdrv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
     // Sürücünün süren bir yolculuğu varsa (uygulama kapanıp açıldıysa) onu geri ver; yeni çağrı gösterme.
-    const act = await env.DB.prepare(
-      `SELECT * FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding') ORDER BY updated DESC LIMIT 1`
-    ).bind(fdrv.id).first();
+    const act = await driverActiveRide(env, fdrv.id);
     if (act) return json({ ok: true, located: true, rides: [], active: publicRide(act, true, windowMs) });
     const veh = await activeVehicle(env, fdrv.id);
     if (!veh) return json({ ok: true, rides: [], note: 'arac-yok' });
@@ -1803,13 +1813,8 @@ async function api(request, env, url) {
     if (Date.now() - row.updated > windowMs) {
       return json({ ok: false, error: 'Çağrının süresi doldu, başka sürücüye yönlendirildi' }, 409);
     }
-    const busy = await env.DB.prepare(
-      `SELECT id FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding') LIMIT 1`
-    ).bind(drv.id).first();
-    if (busy) {
-      const cur = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(busy.id).first();
-      return json({ ok: false, error: 'Devam eden bir yolculuğun var', active: publicRide(cur, true, windowMs) }, 409);
-    }
+    const cur = await driverActiveRide(env, drv.id);
+    if (cur) return json({ ok: false, error: 'Devam eden bir yolculuğun var', active: publicRide(cur, true, windowMs) }, 409);
     const sum = await driverSummary(env, drv);
     const verify = String(Math.floor(1000 + Math.random() * 9000));
     const res = await env.DB.prepare(
@@ -1822,6 +1827,17 @@ async function api(request, env, url) {
     ).run();
     if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu çağrı artık müsait değil' }, 409);
     return json({ ok: true, verify, nav: drv.nav });
+  }
+
+  // --- sürücü: yolcu binmeden yolculuğu bırak (takılı ya da gelmeyen yolcu) ---
+  if (path === '/api/driver/ride/cancel' && method === 'POST') {
+    const cdrv = await checkDriver(env, driverTokenOf(request, body));
+    if (!cdrv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const res = await env.DB.prepare(
+      `UPDATE rides SET status = 'cancelled', updated = ? WHERE id = ? AND driver_id = ? AND status IN ('accepted', 'arriving', 'arrived')`
+    ).bind(Date.now(), str(body.id, 60), cdrv.id).run();
+    if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu yolculuk iptal edilemez' }, 409);
+    return json({ ok: true });
   }
 
   // --- tarife (İBB) ---
