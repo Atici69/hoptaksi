@@ -641,13 +641,17 @@
         </form>
       </div>
       <form class="panel fgrid" id="fFees" style="max-width:520px;margin-top:16px" autocomplete="off">
-        <h3 class="full" style="margin:0">İptal ücreti · yolcu gelmedi</h3>
+        <h3 class="full" style="margin:0">İptal ücreti</h3>
         <p class="full hint" style="margin:0">Sürücü binme noktasına geldiğini bildirdikten sonra bekleme süresi dolar ve yolcu gelmezse "Yolcu gelmedi" ile iptal eder. Ücret yolcunun kayıtlı kartından otomatik çekilir; kartı yoksa ya da çekilemezse cari hesabına borç yazılır ve sonraki yolculuğuna eklenir.</p>
-        <label class="full" style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--text)"><input type="checkbox" name="enabled" style="width:auto"> İptal ücreti uygulansın</label>
+        <label class="full" style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--text)"><input type="checkbox" name="enabled" style="width:auto"> Yolcu gelmezse (sürücü iptali) ücret uygulansın</label>
         <label>İptal ücreti (₺)<input name="cancel_fee" type="number" min="0" step="1"></label>
         <label>En az bekleme (dakika)<input name="wait_min" type="number" min="0" max="60"></label>
         <label>Binme noktasına en fazla (m)<input name="max_dist" type="number" min="50" max="5000" step="10"></label>
         <label>Sürücünün payı (%)<input name="driver_share" type="number" min="0" max="100" step="1"></label>
+        <div class="full" style="border-top:1px solid var(--line);padding-top:12px;font-weight:700">Yolcu kendisi iptal ederse</div>
+        <label class="full" style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--text)"><input type="checkbox" name="pax_enabled" style="width:auto"> Yolcunun iptaline de aynı ücret uygulansın</label>
+        <label>Sürücünün gittiği yol (%)<input name="pax_progress" type="number" min="10" max="100" step="5"></label>
+        <p class="hint" style="margin:0;align-self:end">Sürücü "geldim" dediyse ya da kabul ettiği yerden binme noktasına olan yolun bu kadarını gittiyse yolcu iptali ücretli olur. Yolcu iptal düğmesinde tutarı görür.</p>
         <div class="full hint" id="feeSum"></div>
         <div class="factions"><button class="btn primary" type="submit">Kaydet</button><span class="fmsg"></span></div>
       </form>
@@ -789,14 +793,14 @@ function renderRides(){
 async function loadFees(){
   try{
     var d = await aget('/api/admin/fees'), f = $('fFees'), c = d.config;
-    f.enabled.checked = !!c.enabled; f.cancel_fee.value = c.cancel_fee; f.wait_min.value = c.wait_min; f.max_dist.value = c.max_dist; f.driver_share.value = c.driver_share;
+    f.enabled.checked = !!c.enabled; f.pax_enabled.checked = !!c.pax_enabled; f.pax_progress.value = c.pax_progress; f.cancel_fee.value = c.cancel_fee; f.wait_min.value = c.wait_min; f.max_dist.value = c.max_dist; f.driver_share.value = c.driver_share;
     $('feeSum').textContent = 'Yolculardaki açık iptal ücreti borcu: ' + money(d.summary.open) + ' (' + d.summary.openN + ' kalem) · bugüne kadar tahsil edilen: ' + money(d.summary.paid);
   }catch(e){}
 }
 $('fFees').addEventListener('submit', async function(e){
   e.preventDefault(); var f = e.target;
   try{
-    await apost('/api/admin/fees', { enabled: f.enabled.checked, cancel_fee: f.cancel_fee.value, wait_min: f.wait_min.value, max_dist: f.max_dist.value, driver_share: f.driver_share.value });
+    await apost('/api/admin/fees', { enabled: f.enabled.checked, pax_enabled: f.pax_enabled.checked, pax_progress: f.pax_progress.value, cancel_fee: f.cancel_fee.value, wait_min: f.wait_min.value, max_dist: f.max_dist.value, driver_share: f.driver_share.value });
     fmsg(f, 'Kaydedildi', true); loadFees();
   }catch(err){ fmsg(f, err.message); }
 });
