@@ -437,9 +437,9 @@ function startRidePoll(){
   ridePoll = setInterval(checkRide, 2000);
 }
 function stopRidePoll(){ if(ridePoll){ clearInterval(ridePoll); ridePoll=null; } }
-/* Yük azaltma: sekme gizliyken 10 sn'de, yolculuk sürerken 5 sn'de bir sorulur (aksi hâlde 2 sn) */
+/* Yük azaltma: sekme/uygulama gizliyken 10 sn'de bir sorulur (aksi hâlde 2 sn); Android'de arka planı yerel izleyici üstlenir */
 var lastRideCheck = 0;
-function rideGap(){ return document.hidden ? 10000 : (S.rideStatus==='riding' ? 5000 : 0); }
+function rideGap(){ return document.hidden ? 10000 : 0; }
 document.addEventListener('visibilitychange', function(){ if(!document.hidden && S.rideId){ lastRideCheck = 0; checkRide(); } });
 function checkRide(){
   if(!S.rideId) return;
