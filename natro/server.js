@@ -98,7 +98,7 @@ export function makeHandler(env) {
       for (const [k, v] of Object.entries(req.headers)) {
         if (v != null) headers.set(k, Array.isArray(v) ? v.join(', ') : v);
       }
-      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim(); // son giriş: önündeki vekil sunucunun gördüğü gerçek adres (ilk girişi istemci uydurabilir)
       if (ip) headers.set('cf-connecting-ip', ip);
       let body;
       if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -125,7 +125,7 @@ export function makeHandler(env) {
 
 export function start(port) {
   const E = process.env;
-  const env = { DB: d1(openDb(DB_PATH)), ASSETS: assets, ADMIN_PASSWORD: E.ADMIN_PASSWORD, RIDE_IP_LIMIT: E.RIDE_IP_LIMIT, REG_IP_LIMIT: E.REG_IP_LIMIT, APPLY_IP_LIMIT: E.APPLY_IP_LIMIT,
+  const env = { DB: d1(openDb(DB_PATH)), ASSETS: assets, ADMIN_PASSWORD: E.ADMIN_PASSWORD, ADMIN_FACTORY_TEST: E.TRIP_TEST === '1' ? E.ADMIN_FACTORY_TEST : undefined, RIDE_IP_LIMIT: E.RIDE_IP_LIMIT, REG_IP_LIMIT: E.REG_IP_LIMIT, APPLY_IP_LIMIT: E.APPLY_IP_LIMIT,
     ADMIN_EMAIL: E.ADMIN_EMAIL, APP_URL: E.APP_URL, RESEND_API_KEY: E.RESEND_API_KEY, MAIL_FROM: E.MAIL_FROM,
     NETGSM_USER: E.NETGSM_USER, NETGSM_PASS: E.NETGSM_PASS, NETGSM_HEADER: E.NETGSM_HEADER,
     SIPAY_APP_ID: E.SIPAY_APP_ID, SIPAY_APP_SECRET: E.SIPAY_APP_SECRET, SIPAY_MERCHANT_KEY: E.SIPAY_MERCHANT_KEY, SIPAY_BASE_URL: E.SIPAY_BASE_URL };

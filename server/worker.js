@@ -346,12 +346,14 @@ async function ensure(env) {
     // yöneticinin elle verdiği farklı haklar korunur.
     await env.DB.prepare('UPDATE drivers SET free_rides = 10 WHERE free_rides = 50').run();
   }
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS rate_hits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL)').run();
   schemaReady = true;
 }
 
 // ---- yönetim paneli: şifre, oturum, CORS ----
 const ADMIN_SALT = 'hoptaksi-admin-v1';
-// İlk giriş şifresinin SHA-256 özeti. Düz şifre kodda tutulmaz; panelden değiştirilebilir.
+// Fabrika şifresinin (eski) SHA-256 özeti. Yalnızca hiç şifre belirlenmemiş kurulumda kabul edilir ve
+// bu şifreyle açılan oturum panele giremez: önce yeni şifre belirlenmesi zorunludur.
 const DEFAULT_ADMIN_HASH = '3f476a663e228b4fa5c13cf923c81faec23dc30448fbfae69eba3c1f926d3ea6';
 const ADMIN_ORIGINS = [
   'https://herotaksi.com.tr',
@@ -398,7 +400,49 @@ async function adminHash(env) {
   if (row && row.hash) return row.hash;
   // İlk kurulum: şifre ortam değişkeniyle (ADMIN_PASSWORD) verildiyse o geçerli; panelden değiştirilince veritabanındaki kullanılır
   if (env.ADMIN_PASSWORD) return sha256hex(ADMIN_SALT + ':' + String(env.ADMIN_PASSWORD));
-  return DEFAULT_ADMIN_HASH;
+  return factoryHash(env);
+}
+
+// Testlerde fabrika şifresi ADMIN_FACTORY_TEST ile verilir (canlıda tanımlanmaz)
+async function factoryHash(env) {
+  return env.ADMIN_FACTORY_TEST ? sha256hex(ADMIN_SALT + ':' + String(env.ADMIN_FACTORY_TEST)) : DEFAULT_ADMIN_HASH;
+}
+
+function sameStr(a, b) {
+  a = String(a); b = String(b);
+  if (a.length !== b.length) return false;
+  let x = 0;
+  for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return x === 0;
+}
+
+async function saveAdminPassword(env, pw) {
+  await env.DB.prepare(
+    `INSERT INTO admin (id, hash, updated) VALUES (1, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET hash = excluded.hash, updated = excluded.updated`
+  ).bind(await hashPassword(pw), Date.now()).run();
+}
+
+// Yönetici şifresini doğrular. Dönüş: 'ok' | 'default' (fabrika şifresi: önce değiştirilmeli) | ''
+// Eski SHA-256 özetleri doğru girişte PBKDF2'ye çevrilir.
+async function adminVerify(env, pw) {
+  pw = String(pw == null ? '' : pw).slice(0, 200);
+  if (!pw) return '';
+  const row = await env.DB.prepare('SELECT hash FROM admin WHERE id = 1').first();
+  const stored = row && row.hash;
+  if (stored && stored.startsWith('pbkdf2$')) return (await verifyPassword(pw, stored)) ? 'ok' : '';
+  const legacy = await sha256hex(ADMIN_SALT + ':' + pw);
+  if (stored) {
+    if (!sameStr(legacy, stored)) return '';
+    await saveAdminPassword(env, pw);
+    return 'ok';
+  }
+  if (env.ADMIN_PASSWORD) {
+    if (!sameStr(pw, String(env.ADMIN_PASSWORD))) return '';
+    await saveAdminPassword(env, pw);
+    return 'ok';
+  }
+  return sameStr(legacy, await factoryHash(env)) ? 'default' : '';
 }
 
 async function hmacKey(env) {
@@ -406,56 +450,49 @@ async function hmacKey(env) {
     { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
 }
 
-async function makeToken(env) {
-  const exp = Date.now() + 12 * 3600 * 1000;
+// scope 'admin': tam yetki · 'setup': yalnızca şifre belirleme (fabrika şifresiyle girişte, 15 dk)
+async function makeToken(env, scope) {
+  scope = scope === 'setup' ? 'setup' : 'admin';
+  const exp = Date.now() + (scope === 'setup' ? 15 * 60 * 1000 : 12 * 3600 * 1000);
   const key = await hmacKey(env);
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('admin|' + exp));
-  return exp + '.' + b64url(sig);
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(scope + '|' + exp));
+  return (scope === 'setup' ? 's' : '') + exp + '.' + b64url(sig);
 }
 
-async function checkToken(env, token) {
+async function checkToken(env, token, allowSetup) {
   const parts = String(token || '').split('.');
   if (parts.length !== 2) return false;
-  const exp = Number(parts[0]);
-  if (!Number.isFinite(exp) || exp < Date.now()) return false;
+  let scope = 'admin', e = parts[0];
+  if (e[0] === 's') { if (!allowSetup) return false; scope = 'setup'; e = e.slice(1); }
+  const exp = Number(e);
+  if (!/^\d+$/.test(e) || exp < Date.now()) return false;
   const key = await hmacKey(env);
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('admin|' + exp));
-  return b64url(sig) === parts[1];
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(scope + '|' + exp));
+  return sameStr(b64url(sig), parts[1]);
 }
 
-// ---- sürücü girişi: tek ortak erişim kodu, cihazda 60 gün geçerli imzalı anahtar ----
-const DRIVER_SALT = 'hoptaksi-driver-v1';
-// Fabrika giriş kodu: HOPT-4821 (panelden değiştirilebilir, kod düz metin tutulmaz)
-const DEFAULT_DRIVER_HASH = '7b6947c5538120f9b5ac888255b518590a3b2fb24f01ddc1b1d499a1b01033fe';
-
-const loginFails = new Map();
-
-function tooManyFails(ip) {
-  const rec = loginFails.get(ip);
-  if (!rec) return false;
-  if (Date.now() - rec.at > 10 * 60 * 1000) return false;
-  return rec.n >= 8;
+// ---- hız sınırı ve hatalı giriş sayacı: D1'de tutulur (Worker örnekleri arasında ortak) ----
+const FAIL_WINDOW = 10 * 60 * 1000, FAIL_MAX = 8;
+async function bump(env, k, windowMs) {
+  const now = Date.now();
+  const r = await env.DB.prepare(
+    `INSERT INTO rate_hits (k, n, at) VALUES (?, 1, ?)
+     ON CONFLICT(k) DO UPDATE SET
+       n = CASE WHEN rate_hits.at < ? THEN 1 ELSE rate_hits.n + 1 END,
+       at = CASE WHEN rate_hits.at < ? THEN excluded.at ELSE rate_hits.at END
+     RETURNING n`
+  ).bind(k, now, now - windowMs, now - windowMs).first();
+  if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM rate_hits WHERE at < ?').bind(now - 86400000).run();
+  return (r && r.n) || 1;
 }
-
-function noteFail(ip) {
-  const rec = loginFails.get(ip);
-  if (!rec || Date.now() - rec.at > 10 * 60 * 1000) loginFails.set(ip, { n: 1, at: Date.now() });
-  else { rec.n += 1; rec.at = Date.now(); }
+// max: IP için 8; hesap (e-posta) için 20 — başkasının hesabını kilitlemeyi zorlaştırmak için daha yüksek
+async function tooManyFails(env, key, max) {
+  const r = await env.DB.prepare('SELECT n FROM rate_hits WHERE k = ? AND at >= ?').bind('f:' + key, Date.now() - FAIL_WINDOW).first();
+  return !!(r && r.n >= (max || FAIL_MAX));
 }
+async function noteFail(env, key) { await bump(env, 'f:' + key, FAIL_WINDOW); }
+async function clearFails(env, key) { await env.DB.prepare('DELETE FROM rate_hits WHERE k = ?').bind('f:' + key).run(); }
 
-async function driverHash(env) {
-  let row = null;
-  try {
-    row = await env.DB.prepare('SELECT driver_hash FROM settings WHERE id = 1').first();
-  } catch (e) {
-    row = null;
-  }
-  return (row && row.driver_hash) || DEFAULT_DRIVER_HASH;
-}
-
-function normCode(v) {
-  return String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g, '').slice(0, 40);
-}
 
 // ---- sürücü hesapları: şifre, oturum ----
 const PBKDF2_ITER = 10000;
@@ -596,14 +633,9 @@ function resetMail(kind, name, link) {
     '<p style="color:#667;font-size:13px">Bu isteği sen yapmadıysan bu e-postayı yok say; şifren değişmez.</p></div>';
   return { subject: 'Şifre yenileme · ' + KIND_LABEL[kind], text, html };
 }
-// Basit hız sınırı (bellekte; Worker örneği başına)
-const hits = new Map();
-function limited(key, max, windowMs) {
-  const now = Date.now();
-  const rec = hits.get(key);
-  if (!rec || now - rec.at > windowMs) { hits.set(key, { n: 1, at: now }); return false; }
-  rec.n += 1;
-  return rec.n > max;
+// Basit hız sınırı: pencere içinde en fazla `max` istek (D1'de, tüm Worker örnekleri için ortak)
+async function limited(env, key, max, windowMs) {
+  return (await bump(env, 'l:' + key, windowMs)) > max;
 }
 
 // ---- SMS (Netgsm) · şimdilik KAPALI ----
@@ -814,15 +846,6 @@ function publicDriver(d) {
 
 function driverTokenOf(request, body) {
   return request.headers.get('x-driver-token') || (body && body.driver_token) || '';
-}
-
-async function saveDriverCode(env, code) {
-  const hash = await sha256hex(DRIVER_SALT + ':' + normCode(code));
-  await env.DB.prepare(
-    `INSERT INTO settings (id, driver_hash, updated) VALUES (1, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET driver_hash = excluded.driver_hash, updated = excluded.updated`
-  ).bind(hash, Date.now()).run();
-  cfgCache = { value: null, at: 0 };
 }
 
 // Türkiye saatiyle günün başlangıcı (UTC+3)
@@ -1102,21 +1125,26 @@ async function api(request, env, url) {
 
   // --- yönetim paneli: giriş ---
   if (path === '/api/admin/login' && method === 'POST') {
-    const h = await sha256hex(ADMIN_SALT + ':' + String(body.password == null ? '' : body.password).slice(0, 200));
-    if (h !== (await adminHash(env))) return jsonC({ ok: false, error: 'Şifre hatalı' }, 401, origin);
+    const fk = 'admin:' + (request.headers.get('cf-connecting-ip') || 'x');
+    if (await tooManyFails(env, fk)) return jsonC({ ok: false, error: 'Çok fazla hatalı deneme. 10 dakika sonra tekrar dene.' }, 429, origin);
+    const v = await adminVerify(env, body.password);
+    if (!v) { await noteFail(env, fk); return jsonC({ ok: false, error: 'Şifre hatalı' }, 401, origin); }
+    await clearFails(env, fk);
+    if (v === 'default') {
+      return jsonC({ ok: true, must_change: true, token: await makeToken(env, 'setup'),
+        message: 'Fabrika şifresiyle giriş yaptın. Devam etmek için yeni bir şifre belirle.' }, 200, origin);
+    }
     return jsonC({ ok: true, token: await makeToken(env) }, 200, origin);
   }
 
   // --- yönetim paneli: şifre değiştir ---
   if (path === '/api/admin/password' && method === 'POST') {
-    if (!(await checkToken(env, body.token))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+    if (!(await checkToken(env, body.token || request.headers.get('x-admin-token'), true))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
     const pw = String(body.password == null ? '' : body.password);
-    if (pw.length < 8) return jsonC({ ok: false, error: 'Şifre en az 8 karakter olmalı' }, 400, origin);
-    const h = await sha256hex(ADMIN_SALT + ':' + pw);
-    await env.DB.prepare(
-      `INSERT INTO admin (id, hash, updated) VALUES (1, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET hash = excluded.hash, updated = excluded.updated`
-    ).bind(h, Date.now()).run();
+    if (pw.length < 10 || pw.length > 200) return jsonC({ ok: false, error: 'Şifre en az 10 karakter olmalı' }, 400, origin);
+    if (/^(.)\1+$/.test(pw) || /^(0123456789|1234567890|qwertyuiop|herotaksi)/i.test(pw)) return jsonC({ ok: false, error: 'Bu şifre çok kolay tahmin edilir' }, 400, origin);
+    if (sameStr(await sha256hex(ADMIN_SALT + ':' + pw), await factoryHash(env))) return jsonC({ ok: false, error: 'Fabrika şifresi kullanılamaz' }, 400, origin);
+    await saveAdminPassword(env, pw);
     return jsonC({ ok: true }, 200, origin);
   }
 
@@ -1218,19 +1246,20 @@ async function api(request, env, url) {
   // --- sürücü girişi (e-posta + şifre) ---
   if (path === '/api/driver/login' && method === 'POST') {
     const ip = request.headers.get('cf-connecting-ip') || 'x';
-    if (tooManyFails(ip)) {
+    if (await tooManyFails(env, 'd:' + ip)) {
       return jsonC({ ok: false, error: 'Çok fazla hatalı deneme. 10 dakika sonra tekrar dene.' }, 429, origin);
     }
     const email = normEmail(body.email);
     const pw = String(body.password == null ? '' : body.password).slice(0, 200);
     if (!email || !pw) return jsonC({ ok: false, error: 'E-posta ve şifre gerekli' }, 400, origin);
+    if (await tooManyFails(env, 'de:' + email, 20)) return jsonC({ ok: false, error: 'Bu hesap için çok fazla hatalı deneme. 10 dakika sonra tekrar dene.' }, 429, origin);
     const d = await env.DB.prepare('SELECT * FROM drivers WHERE email = ?').bind(email).first();
     if (!d || !(await verifyPassword(pw, d.pw))) {
-      noteFail(ip);
+      await noteFail(env, 'd:' + ip); await noteFail(env, 'de:' + email);
       return jsonC({ ok: false, error: 'E-posta ya da şifre hatalı' }, 401, origin);
     }
     if (d.status !== 'active') return jsonC({ ok: false, error: 'Hesabın pasif. Yöneticinle görüş.' }, 403, origin);
-    loginFails.delete(ip);
+    await clearFails(env, 'd:' + ip); await clearFails(env, 'de:' + email);
     return jsonC({ ok: true, token: await makeDriverToken(env, d.id, d.tok_ver) }, 200, origin);
   }
 
@@ -1243,7 +1272,7 @@ async function api(request, env, url) {
   }
 
   if (path === '/api/p/register' && method === 'POST') {
-    if (limited('reg:' + ipAddr, Number(env.REG_IP_LIMIT) || 10, 3600000)) return json({ ok: false, error: 'Çok fazla kayıt denemesi. Biraz sonra tekrar dene.' }, 429);
+    if (await limited(env, 'reg:' + ipAddr, Number(env.REG_IP_LIMIT) || 10, 3600000)) return json({ ok: false, error: 'Çok fazla kayıt denemesi. Biraz sonra tekrar dene.' }, 429);
     // Üyelik yalnızca e-posta + şifreyle açılır; ad ve telefon isteğe bağlıdır (Hesap ekranından eklenebilir)
     const name = str(body.name, 40), email = normEmail(body.email), phone = normPhone(body.phone);
     const pw = String(body.password == null ? '' : body.password);
@@ -1268,13 +1297,14 @@ async function api(request, env, url) {
 
   if (path === '/api/p/login' && method === 'POST') {
     const key = 'p:' + ipAddr;
-    if (tooManyFails(key)) return json({ ok: false, error: 'Çok fazla hatalı deneme. 10 dakika sonra tekrar dene.' }, 429);
+    if (await tooManyFails(env, key)) return json({ ok: false, error: 'Çok fazla hatalı deneme. 10 dakika sonra tekrar dene.' }, 429);
     const email = normEmail(body.email), pw = String(body.password == null ? '' : body.password).slice(0, 200);
     if (!email || !pw) return json({ ok: false, error: 'E-posta ve şifre gerekli' }, 400);
+    if (await tooManyFails(env, 'pe:' + email, 20)) return json({ ok: false, error: 'Bu hesap için çok fazla hatalı deneme. 10 dakika sonra tekrar dene.' }, 429);
     const u = await env.DB.prepare('SELECT * FROM passengers WHERE email = ?').bind(email).first();
-    if (!u || !(await verifyPassword(pw, u.pw))) { noteFail(key); return json({ ok: false, error: 'E-posta ya da şifre hatalı' }, 401); }
+    if (!u || !(await verifyPassword(pw, u.pw))) { await noteFail(env, key); await noteFail(env, 'pe:' + email); return json({ ok: false, error: 'E-posta ya da şifre hatalı' }, 401); }
     if (u.status !== 'active') return json({ ok: false, blocked: true, account: u.status, error: inactiveMessage(u) }, 403);
-    loginFails.delete(key);
+    await clearFails(env, key); await clearFails(env, 'pe:' + email);
     return json({ ok: true, token: await makePassengerToken(env, u.id, u.tok_ver), passenger: publicPassenger(u) });
   }
 
@@ -1362,7 +1392,7 @@ async function api(request, env, url) {
     const phone = normPhone(body.phone);
     if (!phone) return json({ ok: false, error: 'Geçerli bir cep telefonu yaz' }, 400);
     if (path === '/api/p/sms/send') {
-      if (limited('sms:' + phone, 3, 3600000) || limited('smsip:' + ipAddr, 10, 3600000)) {
+      if (await limited(env, 'sms:' + phone, 3, 3600000) || await limited(env, 'smsip:' + ipAddr, 10, 3600000)) {
         return json({ ok: false, error: 'Çok fazla kod istendi. Biraz sonra tekrar dene.' }, 429);
       }
       const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
@@ -1400,7 +1430,7 @@ async function api(request, env, url) {
     const generic = { ok: true, message: 'Bu e-posta kayıtlıysa şifre yenileme bağlantısı gönderildi. Gelen kutunu ve gereksiz klasörünü kontrol et.' };
     if (!kind) return jsonC({ ok: false, error: 'Geçersiz istek' }, 400, origin);
     if (!validEmail(email)) return jsonC({ ok: false, error: 'Geçerli bir e-posta yaz' }, 400, origin);
-    if (limited('fip:' + ipAddr, 8, 900000)) return jsonC({ ok: false, error: 'Çok fazla istek. 15 dakika sonra tekrar dene.' }, 429, origin);
+    if (await limited(env, 'fip:' + ipAddr, 8, 900000)) return jsonC({ ok: false, error: 'Çok fazla istek. 15 dakika sonra tekrar dene.' }, 429, origin);
     let uid = '', name = '';
     if (kind === 'p') {
       const u = await env.DB.prepare("SELECT id, name FROM passengers WHERE email = ? AND status = 'active'").bind(email).first();
@@ -1437,6 +1467,7 @@ async function api(request, env, url) {
     if (method !== 'POST') return jsonC({ ok: false, error: 'bilinmeyen uç' }, 404, origin);
     const pw = String(body.password == null ? '' : body.password);
     if (pw.length < 8 || pw.length > 200) return jsonC({ ok: false, error: 'Şifre en az 8 karakter olmalı' }, 400, origin);
+    if (r.kind === 'a' && pw.length < 10) return jsonC({ ok: false, error: 'Yönetici şifresi en az 10 karakter olmalı' }, 400, origin);
     const done = await env.DB.prepare('UPDATE resets SET used = 1 WHERE id = ? AND used = 0').bind(r.id).run();
     if (!done.meta || !done.meta.changes) return jsonC({ ok: false, error: 'Bu bağlantı zaten kullanıldı' }, 410, origin);
     const now = Date.now();
@@ -1448,10 +1479,7 @@ async function api(request, env, url) {
         .bind(await hashPassword(pw), now, r.uid).run();
     } else {
       // yönetici oturum anahtarı şifre özetinden türetildiği için eski oturumlar kendiliğinden düşer
-      await env.DB.prepare(
-        `INSERT INTO admin (id, hash, updated) VALUES (1, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET hash = excluded.hash, updated = excluded.updated`
-      ).bind(await sha256hex(ADMIN_SALT + ':' + pw), now).run();
+      await saveAdminPassword(env, pw);
     }
     // aynı hesabın açıktaki diğer bağlantıları da geçersiz olur
     await env.DB.prepare('UPDATE resets SET used = 1 WHERE kind = ? AND uid = ?').bind(r.kind, r.uid).run();
@@ -1609,7 +1637,7 @@ async function api(request, env, url) {
   // 2) /api/apply/doc her belgeyi ayrı yükler (istek boyutu küçük kalsın diye)
   // 3) /api/apply/submit zorunlu belgeleri kontrol edip başvuruyu yöneticiye düşürür
   if (path === '/api/apply' && method === 'POST') {
-    if (limited('apply:' + ipAddr, Number(env.APPLY_IP_LIMIT) || 8, 3600000)) {
+    if (await limited(env, 'apply:' + ipAddr, Number(env.APPLY_IP_LIMIT) || 8, 3600000)) {
       return jsonC({ ok: false, error: 'Çok fazla başvuru denemesi. Biraz sonra tekrar dene.' }, 429, origin);
     }
     const nowYear = new Date().getUTCFullYear();
@@ -2431,7 +2459,7 @@ async function api(request, env, url) {
     if (msg.length < 3) return json({ ok: false, error: 'Yolcuya iletilecek mesajı yaz' }, 400);
     if (age > NOTIFY_WINDOW) return json({ ok: false, error: 'Yolcuya bildirim yolculuktan sonraki 24 saat içinde gönderilebilir' }, 409);
     if (sentN >= NOTIFY_PER_RIDE) return json({ ok: false, error: 'Bu yolculuk için en fazla ' + NOTIFY_PER_RIDE + ' bildirim gönderilebilir' }, 429);
-    if (limited('dnotify:' + rd.id, 20, 3600000)) return json({ ok: false, error: 'Çok fazla bildirim gönderdin. Biraz sonra tekrar dene.' }, 429);
+    if (await limited(env, 'dnotify:' + rd.id, 20, 3600000)) return json({ ok: false, error: 'Çok fazla bildirim gönderdin. Biraz sonra tekrar dene.' }, 429);
     const first = String(rd.name || 'Sürücün').split(' ')[0];
     await env.DB.prepare(
       `INSERT INTO notifications (id, uid, sender, sender_id, sender_name, ride_id, reason, title, body, created)

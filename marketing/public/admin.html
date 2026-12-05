@@ -62,6 +62,15 @@
     <div class="err" id="err"></div>
     <button class="btn primary" type="submit" id="loginBtn">Giriş yap</button>
     <button class="linkbtn" type="button" id="forgotLink" style="display:block;margin:16px auto 0">Şifremi unuttum</button>
+    <div id="setupBox" class="hidden" style="margin-top:16px;border-top:1px solid var(--line);padding-top:16px">
+      <p style="margin:0 0 12px"><b>Fabrika şifresiyle giriş yaptın.</b> Güvenlik için devam etmeden önce yeni bir şifre belirle (en az 10 karakter).</p>
+      <label for="spw">Yeni şifre</label>
+      <input id="spw" type="password" autocomplete="new-password">
+      <label for="spw2">Yeni şifre (tekrar)</label>
+      <input id="spw2" type="password" autocomplete="new-password">
+      <div class="err" id="smsg"></div>
+      <button class="btn primary" type="button" id="setupBtn" style="width:100%">Şifreyi kaydet</button>
+    </div>
     <div id="forgotBox" class="hidden" style="margin-top:16px;border-top:1px solid var(--line);padding-top:16px">
       <p style="margin:0 0 12px">Kurtarma e-postanı yaz. Panelde tanımlı adresle eşleşirse şifre yenileme bağlantısı gönderilir.</p>
       <label for="femail">Kurtarma e-postası</label>
@@ -418,7 +427,7 @@
     <section id="sec-ayarlar" class="hidden">
       <div class="panel" style="max-width:520px">
         <h3>Şifre değiştir</h3>
-        <p style="color:var(--muted);font-size:13px;margin:0 0 14px">Yeni şifre en az 8 karakter olmalı. Değişiklikten sonra tekrar giriş yapman gerekir.</p>
+        <p style="color:var(--muted);font-size:13px;margin:0 0 14px">Yeni şifre en az 10 karakter olmalı. Değişiklikten sonra tekrar giriş yapman gerekir.</p>
         <div class="filters" style="flex-direction:column">
           <input type="password" id="npw" placeholder="Yeni şifre" style="width:100%">
           <input type="password" id="npw2" placeholder="Yeni şifre (tekrar)" style="width:100%">
@@ -479,6 +488,7 @@ async function login(pw){
   });
   var d = await r.json().catch(function(){ return {}; });
   if(!r.ok || !d.token) throw new Error(d.error || 'Giriş başarısız');
+  if(d.must_change){ SETUP_TOKEN = d.token; return null; }
   sessionStorage.setItem(TOKEN_KEY, d.token);
   return d.token;
 }
@@ -1184,7 +1194,11 @@ $('loginForm').addEventListener('submit', async function(e){
   e.preventDefault();
   $('err').textContent = '';
   $('loginBtn').disabled = true;
-  try{ await login($('pw').value); await load(); }
+  try{
+    var t = await login($('pw').value);
+    if(!t){ $('setupBox').classList.remove('hidden'); $('spw').focus(); return; }
+    await load();
+  }
   catch(err){ $('err').textContent = err.message || 'Giriş başarısız'; }
   finally { $('loginBtn').disabled = false; }
 });
@@ -1275,9 +1289,25 @@ $('forgotBtn').addEventListener('click', async function(){
 
 
 
+var SETUP_TOKEN = '';
+$('setupBtn').addEventListener('click', async function(){
+  var a = $('spw').value, b = $('spw2').value, m = $('smsg');
+  if(a.length < 10) return (m.textContent = 'Şifre en az 10 karakter olmalı.');
+  if(a !== b) return (m.textContent = 'Şifreler aynı değil.');
+  $('setupBtn').disabled = true;
+  try{
+    var r = await fetch(API + '/api/admin/password', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({token: SETUP_TOKEN, password: a}) });
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok) throw new Error(d.error || 'Kaydedilemedi');
+    SETUP_TOKEN = ''; $('setupBox').classList.add('hidden'); $('pw').value = '';
+    showLogin('Yeni şifre kaydedildi. Şimdi yeni şifrenle giriş yap.');
+  }catch(err){ m.textContent = err.message; }
+  finally{ $('setupBtn').disabled = false; }
+});
+
 $('savepw').addEventListener('click', async function(){
   var a = $('npw').value, b = $('npw2').value;
-  if(a.length < 8) return ($('pwmsg').textContent = 'Şifre en az 8 karakter olmalı.', $('pwmsg').style.color = 'var(--danger)');
+  if(a.length < 10) return ($('pwmsg').textContent = 'Şifre en az 10 karakter olmalı.', $('pwmsg').style.color = 'var(--danger)');
   if(a !== b) return ($('pwmsg').textContent = 'Şifreler aynı değil.', $('pwmsg').style.color = 'var(--danger)');
   var r = await fetch(API + '/api/admin/password', {
     method: 'POST', headers: {'content-type':'application/json'},
