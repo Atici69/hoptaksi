@@ -189,7 +189,7 @@ public class Main extends Activity {
         if (Build.VERSION.SDK_INT >= 26) {
             s.setSafeBrowsingEnabled(true);
         }
-        s.setUserAgentString(s.getUserAgentString() + " HopTaksiApp/1.1");
+        s.setUserAgentString(s.getUserAgentString() + " HeroTaksiApp/2.2");
 
         web.addJavascriptInterface(new Bridge(), "HopTaksi");
         web.addJavascriptInterface(new LocBridge(), "HeroLoc");

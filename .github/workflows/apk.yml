@@ -1,10 +1,13 @@
 name: APK derle (yolcu + sürücü)
 
-# main dalına android/ veya android-sofor/ değişikliği gelince ya da
+# main dalına android/ veya android-sofor/ değişikliği gelince (PR'da yalnızca derleme denetimi) ya da
 # Actions sekmesinden "Run workflow" ile elle çalışır.
 on:
   push:
     branches: [main]
+    paths: ['android/**', 'android-sofor/**', '.github/workflows/apk.yml']
+  # PR'da yalnızca derlenir (Java hatası yakalanır); depoya APK yazılmaz
+  pull_request:
     paths: ['android/**', 'android-sofor/**', '.github/workflows/apk.yml']
   workflow_dispatch:
 
@@ -51,6 +54,7 @@ jobs:
           APK_KEYSTORE_B64: ${{ secrets.APK_KEYSTORE_SURUCU_B64 }}
 
       - name: APK'ları depoya koy
+        if: github.event_name != 'pull_request'
         run: |
           cp android/herotaksi.apk herotaksi.apk
           cp android-sofor/herotaksi-surucu.apk herotaksi-surucu.apk
