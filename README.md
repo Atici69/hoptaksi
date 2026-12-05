@@ -41,6 +41,9 @@ Yolcular e-posta + şifreyle üye olur; sürücü, yolcu ve yönetici "Şifremi 
   tutarın altındaki hakediş sonraki döneme devreder. Aylık stopaj / komisyon KDV dökümü muhasebeye CSV olarak alınır.
   Sürücü vergi bilgileri (basit / gerçek usul / şirket / muaf, VKN-TCKN, vergi dairesi) sürücü kartında. Sürücü uygulamasında
   *Kazanç › Sıradaki ödeme* ve *Hakedişlerim*. Ayrıntı: `docs/hakedis.md`.
+- **Yolcu gelmedi iptal ücreti:** sürücü "geldim" dedikten 5 dk sonra, binme noktasına 250 m yakınken "Yolcu gelmedi" ile iptal eder;
+  yolcuya 90 ₺ yansır. Kayıtlı kart varsa (iyzico kart saklama) otomatik çekilir, yoksa yolcunun cari hesabına borç yazılır; borç Ödeme
+  ekranından ya da sonraki yolculukta ödenir. Tahsil edilen ücret bekleyen sürücünün hakedişine eklenir. Ayrıntı: `docs/iptal-ucreti.md`.
 - **Sürücü hesaplaşması:** Yönetim › Sürücü › *Ödeme ve hesap*. Bakiye = kartla tahsil − komisyon − vergi kesintisi ± düzeltme − sürücüye ödenen + sürücüden alınan.
 - **APK imza anahtarı:** `docs/apk-imza.md`.
 

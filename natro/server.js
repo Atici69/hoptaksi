@@ -137,6 +137,14 @@ export function start(port) {
     env.IYZICO_HOOK = async (uri, body, keys) => {
       if (keys && /^yanlis/.test(keys.secret || '')) return { status: 'failure', errorCode: '1001', errorMessage: 'api bilgileri bulunamadı' };
       if (uri === '/payment/iyzipos/installment') return { status: 'success', installmentDetails: [] };
+      // kart saklama: kayıtlı karttan 3D'siz çekim; 13 ₺ tutar ya da "red" ile başlayan kart reddedilir
+      if (uri === '/payment/auth') {
+        const pc = body.paymentCard || {};
+        if (!pc.cardUserKey || !pc.cardToken) return { status: 'failure', errorMessage: 'Kart bilgisi eksik' };
+        if (Number(body.paidPrice) === 13 || /^red/.test(pc.cardToken)) return { status: 'failure', errorCode: '10051', errorMessage: 'Kart limiti yetersiz' };
+        return { status: 'success', paymentStatus: 'SUCCESS', fraudStatus: 1, paymentId: 'PA' + Date.now(), paidPrice: Number(body.paidPrice), basketId: body.basketId };
+      }
+      if (uri === '/cardstorage/card') return { status: 'success' };
       if (uri.endsWith('/initialize/auth/ecom')) {
         const token = 'tok-' + body.conversationId + '-' + forms.size;
         forms.set(token, body);
@@ -145,7 +153,10 @@ export function start(port) {
       const f = forms.get(body.token);
       if (!f) return { status: 'failure', errorMessage: 'Geçersiz token' };
       if (f.basketItems.some(x => x.id === 'bahsis' && Number(x.price) === 13)) return { status: 'success', paymentStatus: 'FAILURE', errorMessage: 'Kart reddedildi', basketId: f.basketId };
-      return { status: 'success', paymentStatus: 'SUCCESS', fraudStatus: 1, paymentId: 'P' + Date.now(), paidPrice: Number(f.paidPrice), basketId: f.basketId };
+      // e-postasında "kartkaydet" geçen yolcu ödeme formunda "kartımı kaydet"i işaretlemiş sayılır
+      const save = /kartkaydet/.test((f.buyer && f.buyer.email) || '');
+      return { status: 'success', paymentStatus: 'SUCCESS', fraudStatus: 1, paymentId: 'P' + Date.now(), paidPrice: Number(f.paidPrice), basketId: f.basketId,
+        ...(save ? { cardUserKey: 'cuk-' + f.buyer.id, cardToken: 'ctk-' + f.buyer.id, lastFourDigits: '0008', cardAssociation: 'MASTER_CARD' } : {}) };
     };
   }
   // Testlerde Sipay taklidi (yalnızca TRIP_TEST=1 ve SIPAY_TEST=1): ödeme bağlantısı açılır ve ödeme başarılı sayılır;

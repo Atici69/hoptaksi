@@ -236,6 +236,7 @@
           <button data-t="yolculuk" class="on" type="button">Yolculuklar</button>
           <button data-t="sikayet" type="button">Sürücü şikâyetleri</button>
           <button data-t="bildirim" type="button">Gönderilen bildirimler</button>
+          <button data-t="cari" type="button">Cari hesap <span id="pDebtBadge" class="hidden" style="color:var(--danger)"></span></button>
         </div>
         <div class="ppane" data-p="yolculuk"><div class="panel">
           <table class="table" id="tblPTrips">
@@ -245,6 +246,13 @@
         </div></div>
         <div class="ppane hidden" data-p="sikayet"><div class="panel"><div id="pCmpList"></div></div></div>
         <div class="ppane hidden" data-p="bildirim"><div class="panel"><div id="pNoteList"></div></div></div>
+        <div class="ppane hidden" data-p="cari"><div class="panel">
+          <div id="pDebtHead" style="font-size:14px;margin-bottom:12px"></div>
+          <div class="hscroll"><table class="table" id="tblPCharges">
+            <thead><tr><th>Tarih</th><th>Kalem</th><th>Bekleyen sürücü</th><th class="num">Tutar</th><th>Durum</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table></div>
+        </div></div>
       </div>
 
       <div id="cmpWrap" class="hidden">
@@ -632,6 +640,17 @@
           </div>
         </form>
       </div>
+      <form class="panel fgrid" id="fFees" style="max-width:520px;margin-top:16px" autocomplete="off">
+        <h3 class="full" style="margin:0">İptal ücreti · yolcu gelmedi</h3>
+        <p class="full hint" style="margin:0">Sürücü binme noktasına geldiğini bildirdikten sonra bekleme süresi dolar ve yolcu gelmezse "Yolcu gelmedi" ile iptal eder. Ücret yolcunun kayıtlı kartından otomatik çekilir; kartı yoksa ya da çekilemezse cari hesabına borç yazılır ve sonraki yolculuğuna eklenir.</p>
+        <label class="full" style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--text)"><input type="checkbox" name="enabled" style="width:auto"> İptal ücreti uygulansın</label>
+        <label>İptal ücreti (₺)<input name="cancel_fee" type="number" min="0" step="1"></label>
+        <label>En az bekleme (dakika)<input name="wait_min" type="number" min="0" max="60"></label>
+        <label>Binme noktasına en fazla (m)<input name="max_dist" type="number" min="50" max="5000" step="10"></label>
+        <label>Sürücünün payı (%)<input name="driver_share" type="number" min="0" max="100" step="1"></label>
+        <div class="full hint" id="feeSum"></div>
+        <div class="factions"><button class="btn primary" type="submit">Kaydet</button><span class="fmsg"></span></div>
+      </form>
       <div class="panel" style="max-width:520px;margin-top:16px">
         <h3>SMS ile giriş</h3>
         <p style="color:var(--muted);font-size:13px;margin:0 0 14px">Yolcular telefonlarına gelen kodla giriş yapar. SMS ücretli olduğu için şimdilik kapalı; yolcular e-posta ve şifreyle üye olur.</p>
@@ -766,6 +785,21 @@ function renderRides(){
   });
   if(!(STATE.recent || []).length) tb.innerHTML = '<tr><td colspan="6" style="color:var(--muted)">Kayıt yok.</td></tr>';
 }
+
+async function loadFees(){
+  try{
+    var d = await aget('/api/admin/fees'), f = $('fFees'), c = d.config;
+    f.enabled.checked = !!c.enabled; f.cancel_fee.value = c.cancel_fee; f.wait_min.value = c.wait_min; f.max_dist.value = c.max_dist; f.driver_share.value = c.driver_share;
+    $('feeSum').textContent = 'Yolculardaki açık iptal ücreti borcu: ' + money(d.summary.open) + ' (' + d.summary.openN + ' kalem) · bugüne kadar tahsil edilen: ' + money(d.summary.paid);
+  }catch(e){}
+}
+$('fFees').addEventListener('submit', async function(e){
+  e.preventDefault(); var f = e.target;
+  try{
+    await apost('/api/admin/fees', { enabled: f.enabled.checked, cancel_fee: f.cancel_fee.value, wait_min: f.wait_min.value, max_dist: f.max_dist.value, driver_share: f.driver_share.value });
+    fmsg(f, 'Kaydedildi', true); loadFees();
+  }catch(err){ fmsg(f, err.message); }
+});
 
 /* ===================== Sürücü ödemeleri (hakediş) ===================== */
 var PAY = { list: [], periods: [], cfg: null, cur: null, data: null };
@@ -930,6 +964,8 @@ function renderPayout(){
     + stmtRow('Komisyon (%' + p.comm_rate + ' · ' + (p.trips - p.free_trips) + ' yolculuk, ' + p.free_trips + ' komisyonsuz)', -p.commission)
     + (p.comm_kdv_mode === 'haric' ? stmtRow(kdvLbl, -p.comm_kdv) : stmtRow(kdvLbl + ' ' + tl(p.comm_kdv), 0, 'sub', true))
     + stmtRow('Gelir vergisi stopajı (%' + p.stopaj_rate + ' · matrah ' + tl(p.stopaj_base) + (p.tax_type === 'gercek' || p.tax_type === 'sirket' ? ', KDV %' + p.fare_kdv + ' hariç' : '') + ')', -p.stopaj)
+    + (p.fees ? stmtRow('Yolcu gelmedi iptal ücretleri · ' + p.fees_n + ' adet (sürücü payı)', p.fees) : '')
+    + (p.fees_held ? stmtRow('Yolcudan HeroTaksi adına nakit alınan önceki iptal ücretleri', -p.fees_held) : '')
     + (p.carry_in ? stmtRow('Önceki dönemden devir' + D.carried.map(function(c){ return ' · ' + esc(c.no); }).join(''), p.carry_in) : '')
     + (p.adjust ? stmtRow('Düzeltme · ' + esc(p.adjust_note), p.adjust) : '')
     + stmtRow(p.net < 0 ? 'Sürücünün borcu' : 'Net hakediş', p.net, 'tot');
@@ -1447,8 +1483,37 @@ async function refreshPax(){
   var nf = $('fPaxNotify');
   nf.email.disabled = !PAX.data.mailReady;
   $('pMailNote').textContent = PAX.data.mailReady ? '(' + p.email + ')' : '· e-posta servisi bağlı değil';
-  renderPTrips(); renderPCmps(); renderPNotes();
+  renderPTrips(); renderPCmps(); renderPNotes(); renderPCharges();
 }
+var CHMETH = { kart_oto:'Kayıtlı karttan otomatik', kart:'Ödeme ekranından kartla', sonraki_kart:'Sonraki yolculukta kartla', sonraki_nakit:'Sonraki yolculukta nakit', yonetici_nakit:'Elden (yönetici)' };
+function renderPCharges(){
+  var rows = PAX.data.charges || [], p = PAX.data.passenger;
+  var open = rows.filter(function(c){ return c.status === 'acik'; }), debt = open.reduce(function(a, c){ return a + Number(c.amount || 0); }, 0);
+  $('pDebtBadge').textContent = open.length ? '· ' + money(debt) : ''; $('pDebtBadge').classList.toggle('hidden', !open.length);
+  $('pDebtHead').innerHTML = (debt ? 'Açık borç <b style="color:var(--danger)">' + money(debt) + '</b>' : '<b style="color:var(--ok)">Açık borç yok</b>')
+    + ' · kayıtlı kart: ' + (p.card ? '<b>' + esc(p.card.brand || 'Kart') + ' •••• ' + esc(p.card.last4) + '</b>' : 'yok')
+    + '<br><small style="color:var(--muted)">Açık borç yolcunun bir sonraki yolculuğunun ödemesine eklenir. Tahsil edilen iptal ücretinin sürücü payı bekleyen sürücünün hakedişine girer.</small>';
+  var tb = document.querySelector('#tblPCharges tbody');
+  tb.innerHTML = rows.length ? rows.map(function(c){
+    var st = c.status === 'acik' ? '<span class="pill off">Açık</span>' + (c.error ? '<br><small style="color:var(--muted)">Kart: ' + esc(c.error) + '</small>' : '')
+      : c.status === 'odendi' ? '<span class="pill ok">Ödendi</span><br><small style="color:var(--muted)">' + esc(CHMETH[c.method] || c.method) + (c.collector_name ? ' · ' + esc(c.collector_name) + ' aldı' : '') + ' · ' + fdate(c.paid_at) + '</small>'
+      : '<span class="pill warn">Silindi</span>';
+    var acts = c.status === 'acik' ? '<button class="linkbtn" data-ch="nakit" data-id="' + esc(c.id) + '">Elden alındı</button> · '
+        + (p.card ? '<button class="linkbtn" data-ch="kart" data-id="' + esc(c.id) + '">Karttan çek</button> · ' : '')
+        + '<button class="linkbtn" data-ch="sil" data-id="' + esc(c.id) + '" style="color:var(--danger)">Sil</button>' : '';
+    return '<tr><td style="white-space:nowrap">' + fdate(c.created) + '</td><td>' + esc(c.title) + (c.note ? '<br><small style="color:var(--muted)">' + esc(c.note) + '</small>' : '') + '</td>'
+      + '<td>' + esc(c.driver_name || '—') + (c.driver_share ? '<br><small style="color:var(--muted)">payı ' + money(c.driver_share) + '</small>' : '') + '</td>'
+      + '<td class="num">' + money(c.amount) + '</td><td>' + st + '</td><td style="white-space:nowrap">' + acts + '</td></tr>';
+  }).join('') : '<tr><td colspan="6" style="color:var(--muted)">Kayıt yok.</td></tr>';
+}
+document.querySelector('#tblPCharges tbody').addEventListener('click', async function(e){
+  var b = e.target.closest('[data-ch]'); if(!b) return;
+  var a = b.dataset.ch, body = { id: b.dataset.id, action: a };
+  if(a === 'sil'){ var why = prompt('Borç silinsin mi? Sürücü bu ücreti alamaz. Gerekçe:'); if(!why) return; body.note = why; }
+  if(a === 'nakit' && !confirm('Yolcu bu iptal ücretini elden ödedi mi? Borç kapanır ve sürücü payı hakedişe eklenir.')) return;
+  if(a === 'kart' && !confirm('Yolcunun kayıtlı kartından çekilsin mi?')) return;
+  try{ await apost('/api/admin/charge', body); await refreshPax(); pTab('cari'); }catch(err){ alert(err.message); }
+});
 function pTab(t){
   document.querySelectorAll('#pTabs button').forEach(function(b){ b.classList.toggle('on', b.dataset.t === t); });
   document.querySelectorAll('.ppane').forEach(function(x){ x.classList.toggle('hidden', x.dataset.p !== t); });
@@ -1706,7 +1771,7 @@ async function loadCfg(){
     $('recmsg').textContent = !d.mailReady
       ? 'E-posta gönderim servisi (Resend) henüz bağlı değil; bağlanana kadar yenileme e-postaları gitmez.'
       : (d.recoveryEmail ? 'Yenileme bağlantıları bu adrese gider.' : (d.recoveryFromEnv ? 'Sunucu ayarındaki adres kullanılıyor.' : 'Henüz adres tanımlı değil.'));
-    loadPayCfg();
+    loadPayCfg(); loadFees();
     $('smsOn').checked = !!d.smsEnabled;
     $('smsOn').disabled = !d.smsConfigured;
     $('smsmsg').style.color = 'var(--muted)';

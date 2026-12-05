@@ -350,7 +350,9 @@ var S = {
   /* üyelik: giriş anahtarı ve hesap bilgisi */
   ptok: store.get('ptok', ''), user: store.get('puser', null),
   authMode:'login', authMsg:'', authOk:false, smsOn:false, smsSent:false, afterAuth:false,
-  notes:[], unread:0
+  notes:[], unread:0,
+  /* cari hesap: iptal ücreti borcu, kayıtlı kart */
+  debt:0, card:null, acct:null, acctBusy:false, noshowInfo:null, arrivedAt:null, noshowCfg:null
 };
 if(S.user){ S.me = {name:S.user.name, phone:S.user.phone}; }
 function initials(n){ n=String(n||'').trim(); if(!n) return '🙂'; var p=n.split(/\s+/); return ((p[0]||'')[0]+((p[1]||'')[0]||'')).toLocaleUpperCase('tr-TR'); }
@@ -511,7 +513,10 @@ function applyRide(ride){
     return;
   }
   if(ride.status==='arrived'){
+    var hadNs = !!S.noshowCfg;
+    S.arrivedAt = ride.arrived_at || S.arrivedAt; if(ride.noshow) S.noshowCfg = ride.noshow;
     if(S.phase!=='arrived'){ stopAnim(); S.phase='arrived'; render(); }
+    else if(!hadNs && S.noshowCfg) render();
     return;
   }
   if(ride.status==='riding'){
@@ -521,11 +526,17 @@ function applyRide(ride){
   if(ride.status==='done'){
     S.fare = ride.fare || 0;   /* sürücünün taksimetre tutarı */
     if(ride.tip) S.tip = ride.tip;
-    if(S.phase!=='done'){ stopAnim(); S.phase='done'; S.star=0; S.tip=0; render(); }
+    if(S.phase!=='done'){ stopAnim(); S.phase='done'; S.star=0; S.tip=0; render(); refreshDebt(); }
     return;
   }
   if(ride.status==='cancelled'){
-    stopRidePoll(); toast('Sürücü çağrıyı kapattı'); reset();
+    stopRidePoll();
+    if(ride.no_show && ride.fee){
+      S.noshowInfo = { amount: ride.fee.amount, paid: !!ride.fee.paid };
+      if(!ride.fee.paid) S.debt = (S.debt || 0) + ride.fee.amount;
+      toast(ride.fee.paid ? 'Gelmediğin için iptal edildi · '+tl(ride.fee.amount)+' kartından çekildi' : 'Gelmediğin için iptal edildi · '+tl(ride.fee.amount)+' cari hesabına yazıldı');
+    } else toast('Sürücü çağrıyı kapattı');
+    reset();
   }
 }
 
@@ -720,6 +731,7 @@ function viewIdle(){
     + '<button class="iconbtn" data-act="locate" title="Konumumu bul" style="margin-right:8px">◎</button>'
     + '<div class="avatar">'+esc(initials(S.me.name))+'</div></div>'
     + locHelpHtml()
+    + noshowCard()
     + '<button class="searchbox" data-act="search">'+ic('search')+'<span>Nereye gitmek istersin?</span></button>'
     + '<div class="row2">'
     + '<button class="pill" data-act="quick" data-id="ist">'+ic('plane')+'İstanbul Havalimanı</button>'
@@ -740,6 +752,19 @@ function viewIdle(){
 
   h += '<div class="sheetnote">Çağrın yakındaki HeroTaksi sürücülerine iletilir · ücret yolculuk sonunda taksimetreye göre ödenir</div>';
   return h;
+}
+
+function noshowCard(){
+  var n = S.noshowInfo;
+  if(n) return '<div class="card" style="border-color:'+(n.paid?'var(--line)':'var(--red)')+';font-size:13px;line-height:1.55">'
+    + '<b>Yolculuğun iptal edildi</b><br>Sürücün binme noktasında bekledi, gelmediğin için çağrıyı iptal etti. '
+    + (n.paid ? '<b>'+tl(n.amount)+'</b> iptal ücreti kayıtlı kartından çekildi.' : '<b>'+tl(n.amount)+'</b> iptal ücreti cari hesabına yazıldı; şimdi ya da bir sonraki yolculuğunda ödeyebilirsin.')
+    + '<div style="display:flex;gap:8px;margin-top:10px">'
+    + (n.paid ? '' : '<button class="btn" style="flex:1;padding:10px" data-act="gopay">Ödeme ekranı</button>')
+    + '<button class="btn ghost" style="flex:1;padding:10px" data-act="nsok">Tamam</button></div></div>';
+  if(S.debt > 0) return '<button class="card" data-act="gopay" style="display:block;width:100%;text-align:left;border-color:var(--red);font-size:13px">'
+    + '<b style="color:var(--red)">Ödenmemiş iptal ücreti: '+tl(S.debt)+'</b><br><span class="muted">Ödeme ekranından öde ya da bir sonraki yolculuğunun ücretine eklensin ›</span></button>';
+  return '';
 }
 
 function viewSearch(){
@@ -885,8 +910,19 @@ function viewArrived(){
     + driverCard(d)
     + '<div class="codebox"><div><small>Doğrulama kodu</small><b>'+d.code+'</b></div>'
     + '<span style="font-size:26px">🚕</span></div>'
+    + noshowNote()
     + '<button class="btn" data-act="start">Yolculuğa başla</button>'
     + '<button class="btn ghost" style="margin-top:9px" data-act="cancel">İptal et</button>';
+}
+/* sürücü geldikten sonra bekleme süresi: dolunca sürücü "yolcu gelmedi" ile iptal edebilir */
+function noshowNote(){
+  var c = S.noshowCfg;
+  if(!c || !c.fee) return '';
+  var until = S.arrivedAt ? new Date(S.arrivedAt + c.wait_min*60000) : null;
+  return '<div class="card" style="border-color:rgba(255,210,31,.35);font-size:13px;line-height:1.55;padding:12px 14px">⏱️ Sürücün seni bekliyor. '
+    + (until ? '<b>'+until.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+'</b>\'e kadar ' : c.wait_min+' dakika içinde ')
+    + 'araca binmezsen sürücü çağrıyı iptal edebilir ve <b>'+tl(c.fee)+' iptal ücreti</b> yansır'
+    + (S.card ? ' (kayıtlı kartından çekilir).' : ' (cari hesabına yazılır).') + '</div>';
 }
 
 function tripText(t){ return String(t.km).replace('.', ',')+' km · '+t.waitMin+' dk bekleme'; }
@@ -922,7 +958,8 @@ function promoDisc(base){ return (S.pay==='kart' && S.cardOn && S.promo) ? Math.
 function viewDone(){
   var base = S.fare || 0;
   var disc = promoDisc(base);
-  var total = base - disc + S.tip;
+  var debt = S.debt || 0;
+  var total = base - disc + S.tip + debt;
   if(!base){
     return '<div class="grab"></div><div class="center" style="padding:26px 8px">'
       + '<div class="big">Yolculuk tamamlandı</div>'
@@ -938,6 +975,7 @@ function viewDone(){
     + '<div class="krow"><span>Taksimetre tutarı</span><span>'+tl(base)+'</span></div>'
     + (disc?'<div class="krow" style="color:var(--lime)"><span>İlk yolculuk indirimi (%'+S.promo.pct+')</span><span>−'+tl(disc)+'</span></div>':'')
     + (S.tip?'<div class="krow"><span>Bahşiş</span><span>'+tl(S.tip)+'</span></div>':'')
+    + (debt?'<div class="krow" style="color:var(--red)"><span>Önceki iptal ücreti (cari hesap)</span><span>+'+tl(debt)+'</span></div>':'')
     + '<div class="krow total"><span>'+(S.pay==='kart'?'Karttan çekilecek':'Toplam')+'</span><span>'+tl(total)+'</span></div></div>'
     + (S.payErr ? '<div class="card" style="border-color:var(--red);color:var(--red);font-size:13px;font-weight:700;margin-bottom:10px">Kart ödemesi tamamlanmadı: '+esc(S.payErr)+'<br><span class="muted" style="font-weight:600">Tekrar deneyebilir ya da nakit seçebilirsin.</span></div>' : '')
     + '<div class="center muted sm" style="margin:2px 0 6px">Ödeme yöntemi</div>'
@@ -958,7 +996,7 @@ function viewDone(){
     + '<div class="sheetnote">Tutarı sürücü taksimetreden girdi. '
     + (S.pay==='kart' ? 'Kart bilgini lisanslı ödeme kuruluşunun güvenli sayfasında, 3D Secure ile girersin; HeroTaksi kart bilgini görmez ve saklamaz. Ödeyerek <a href="mesafeli-sozlesme.html" style="color:var(--lime)">ön bilgilendirme formunu</a> ve <a href="iptal-iade.html" style="color:var(--lime)">iptal/iade koşullarını</a> kabul etmiş olursun.'
         + (disc ? ' İndirim farkını HeroTaksi karşılar, sürücünün kazancı azalmaz.' : '')
-       : 'Onayladığında sürücüye “nakit” bilgisi düşer; ücreti sürücüye elden ödersin.') + '</div>';
+       : 'Onayladığında sürücüye “nakit” bilgisi düşer; ücreti sürücüye elden ödersin.'+(debt ? ' Önceki iptal ücreti de sürücüye elden ödenir ve cari hesabın kapanır.' : '')) + '</div>';
 }
 function payWord(){ return S.pay==='nakit' ? 'nakit öde' : 'kartla öde'; }
 function setPay(p){
@@ -1081,8 +1119,62 @@ function viewTrips(){
   return h;
 }
 
+/* ---------- cari hesap (iptal ücretleri) ---------- */
+function loadAccount(){
+  if(!S.ptok) return;
+  api('/p/account').then(function(r){
+    if(r && r.ok){ S.acct = r; S.debt = r.debt || 0; S.card = r.card || null; if(S.tab==='pay' || S.tab==='home') render(); }
+  }).catch(function(){});
+}
+function refreshDebt(){
+  if(!S.ptok) return;
+  api('/p/me').then(function(r){ if(r && r.ok){ var d = r.debt || 0; if(d !== S.debt){ S.debt = d; render(); } S.card = r.card || null; } }).catch(function(){});
+}
+function payDebt(saved){
+  if(S.acctBusy) return;
+  S.acctBusy = true; S.acctErr = ''; render();
+  api('/p/debt/pay',{method:'POST', body:{saved:!!saved}}).then(function(r){
+    if(r && r.ok && r.url){ location.href = r.url; return; }   /* ödeme sayfası; sonuç /?odeme=ok|hata&borc=1 ile döner */
+    S.acctBusy = false;
+    if(r && r.ok){ S.debt = 0; toast('İptal ücreti ödendi · cari hesabın kapandı'); loadAccount(); return; }
+    S.acctErr = (r && r.error) || 'Ödeme başlatılamadı'; render();
+  }).catch(function(){ S.acctBusy = false; S.acctErr = 'Sunucuya ulaşılamadı'; render(); });
+}
+var CHM = { kart_oto:'Kayıtlı karttan çekildi', kart:'Kartla ödendi', sonraki_kart:'Sonraki yolculukta kartla ödendi', sonraki_nakit:'Sonraki yolculukta nakit ödendi', yonetici_nakit:'Elden ödendi' };
+function acctHtml(){
+  if(!S.ptok || !S.user) return '';
+  var a = S.acct, debt = S.debt || 0, card = S.card, fee = a && a.fee;
+  var h = '<div class="section-title">Cari hesabım</div>';
+  if(debt > 0){
+    h += '<div class="card" style="border-color:var(--red)">'
+      + '<div class="krow" style="padding:0"><span style="font-size:14px;color:inherit"><b>Ödenmemiş iptal ücreti</b></span><span style="font-size:22px;font-weight:900;color:var(--red)">'+tl(debt)+'</span></div>'
+      + (a && a.open ? a.open.map(function(x){ return '<div class="krow"><span>'+esc(x.title || 'İptal ücreti')+'<br><small class="muted">'+new Date(x.created).toLocaleString('tr-TR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})
+          + (x.error ? ' · karttan çekilemedi' : '')+'</small></span><span>'+tl(x.amount)+'</span></div>'; }).join('') : '')
+      + (S.acctErr ? '<div class="sm" style="color:var(--red);font-weight:700;margin:8px 0 0">'+esc(S.acctErr)+'</div>' : '')
+      + (card && a && a.autoCharge ? '<button class="btn" style="margin-top:12px" data-act="debtpay" data-v="saved"'+(S.acctBusy?' disabled':'')+'>'+(S.acctBusy?'İşleniyor…':'Kayıtlı kartla öde · '+esc(cardName(card)))+'</button>' : '')
+      + (S.cardOn ? '<button class="btn'+(card?' ghost':'')+'" style="margin-top:9px" data-act="debtpay" data-v="new"'+(S.acctBusy?' disabled':'')+'>'+(S.acctBusy && !card?'Ödeme sayfası açılıyor…':'Kartla öde · '+tl(debt))+'</button>' : '')
+      + '<div class="muted sm" style="margin-top:10px;line-height:1.5">Şimdi ödemezsen bir sonraki yolculuğunun ücretine eklenir; nakit ödersen sürücüye elden verirsin.</div></div>';
+  } else {
+    h += '<div class="card"><div class="krow" style="padding:0"><span style="font-size:14px;color:inherit"><b>Borcun yok</b></span><span style="color:var(--lime);font-weight:900">'+tl(0)+'</span></div></div>';
+  }
+  h += '<div class="card"><div class="payrow" style="margin:0;border:0;background:none;padding:0"><span class="pi">'+ic('card')+'</span><span style="flex:1"><b>Kayıtlı kart</b><small>'
+    + (card ? esc(cardName(card))+' · iptal ücretleri bu karttan otomatik çekilir' : 'Yok · kartla ödediğin bir yolculukta ödeme sayfasında “kartımı kaydet”i seçersen kaydedilir')
+    + '</small></span>' + (card ? '<button data-act="carddel" style="color:var(--red);font-size:12px;font-weight:800">Kaldır</button>' : '') + '</div></div>';
+  if(fee && fee.enabled && fee.amount){
+    h += '<div class="sheetnote" style="margin:-2px 0 10px">İptal ücreti: sürücü binme noktasına geldikten sonra '+fee.wait_min+' dakika içinde araca binmezsen sürücü çağrıyı iptal edebilir; '+tl(fee.amount)+' iptal ücreti yansır.</div>';
+  }
+  var hist = (a && a.history || []).filter(function(x){ return x.status==='odendi'; }).slice(0, 5);
+  if(hist.length){
+    h += '<div class="card" style="padding-top:8px;padding-bottom:8px"><div class="muted sm" style="margin-bottom:2px">Geçmiş</div>'
+      + hist.map(function(x){ return '<div class="krow"><span>'+esc(x.title || 'İptal ücreti')+'<br><small class="muted">'+esc(CHM[x.method] || 'Ödendi')+' · '+new Date(x.paid_at || x.created).toLocaleDateString('tr-TR')+'</small></span><span>'+tl(x.amount)+'</span></div>'; }).join('')
+      + '</div>';
+  }
+  return h;
+}
+function cardName(c){ var b = {MASTER_CARD:'Mastercard', VISA:'Visa', TROY:'Troy', AMERICAN_EXPRESS:'Amex'}[c.brand] || 'Kart'; return b + ' •••• ' + (c.last4 || '----'); }
 function viewPay(){
   var h = '<div class="grab"></div><div class="big" style="margin-top:0">Ödeme</div>'
+    + acctHtml()
     + '<div class="section-title">Ödeme yöntemin</div>'
     + PAYS.map(function(p){
         var off = p.id==='kart' && !S.cardOn;
@@ -1097,7 +1189,7 @@ function viewPay(){
     + '<span class="pi" style="color:var(--lime)">'+ic('star')+'</span>'
     + '<span style="flex:1"><b>İlk yolculuğa %20</b><small>En fazla 100 ₺ · ilk yolculuğunu kredi kartıyla ödediğinde kendiliğinden uygulanır'
     + (S.ptok && S.user ? (S.promo ? ' · <span style="color:var(--lime)">hakkın var</span>' : ' · kullanıldı') : '') + '</small></span></div></div>'
-    + '<div class="sheetnote">Kart bilgin HeroTaksi uygulamasına girilmez ve saklanmaz; ödeme TCMB lisanslı ödeme kuruluşunun (iyzico ya da Sipay) sayfasında yapılır. Ücret taksimetreye göre yolculuk sonunda alınır.</div>';
+    + '<div class="sheetnote">Kart bilgin HeroTaksi uygulamasına girilmez; ödeme TCMB lisanslı ödeme kuruluşunun (iyzico ya da Sipay) sayfasında yapılır. Kartını kaydetmeyi seçersen kart ödeme kuruluşunda saklanır, HeroTaksi yalnız kartın türünü ve son 4 hanesini görür. Ücret taksimetreye göre yolculuk sonunda alınır.</div>';
   return h;
 }
 
@@ -1269,7 +1361,8 @@ function loadAuth(){
   if(!S.ptok) return;
   api('/p/me').then(function(r){
     if(r && r.__status===401){ setUser('', null); if(S.tab==='acc') render(); return; }
-    if(r && r.ok){ setUser(S.ptok, r.passenger); S.promo = r.promo || null; if(S.tab==='acc') render(); restoreRide(); startNotePoll(); }
+    if(r && r.ok){ setUser(S.ptok, r.passenger); S.promo = r.promo || null; S.debt = r.debt || 0; S.card = r.card || null;
+      if(S.tab==='acc' || S.tab==='pay' || S.debt) render(); restoreRide(); startNotePoll(); }
   }).catch(function(){});
 }
 /* Uygulama kapanıp açıldıysa süren yolculuğu sunucudan geri yükle */
@@ -1454,7 +1547,7 @@ var TABS = [
 function renderTabs(){
   var el = document.getElementById('tabbar');
   el.innerHTML = TABS.map(function(t){
-    var nb = (t.id==='acc' && S.unread) ? '<i class="nb">'+(S.unread>9?'9+':S.unread)+'</i>' : '';
+    var nb = (t.id==='acc' && S.unread) ? '<i class="nb">'+(S.unread>9?'9+':S.unread)+'</i>' : (t.id==='pay' && S.debt > 0) ? '<i class="nb">!</i>' : '';
     return '<button class="'+(S.tab===t.id?'on':'')+'" data-act="tab" data-tab="'+t.id+'">'+ic(t.ico)+'<span style="position:relative">'+t.label+nb+'</span></button>';
   }).join('');
 }
@@ -1839,13 +1932,14 @@ function finishTrip(){
     }).catch(function(){ S.paying = false; S.payErr = 'Sunucuya ulaşılamadı'; render(); });
     return;
   }
-  var total = base + S.tip;
+  var debt = S.debt || 0;
+  var total = base + S.tip + debt;
   if(S.rideId){
-    api('/ride/pay',{method:'POST', body:{id:S.rideId, tip:S.tip, stars:S.star||5, payment:'nakit'}}).catch(function(){});
+    api('/ride/pay',{method:'POST', body:{id:S.rideId, tip:S.tip, stars:S.star||5, payment:'nakit'}}).then(function(r){ if(r && r.ok) S.debt = 0; }).catch(function(){});
   }
   addTrip(tripEntry(total));
   S.promo = null;
-  toast('Nakit ödeme onaylandı · ücreti sürücüye öde');
+  toast(debt ? 'Nakit onaylandı · sürücüye '+tl(total)+' öde (önceki iptal ücreti dahil)' : 'Nakit ödeme onaylandı · ücreti sürücüye öde');
   reset();
 }
 
@@ -1855,6 +1949,13 @@ function payReturn(){
   if(!st) return;
   try{ history.replaceState(null, '', location.pathname); }catch(e){}
   var pend = store.get('payPending', null);
+  if(q.get('borc')){
+    S.tab = 'pay';
+    if(st==='ok'){ S.debt = 0; setTimeout(function(){ toast('İptal ücreti ödendi · cari hesabın kapandı'); }, 600); }
+    else { S.acctErr = q.get('m') || 'Ödeme onaylanmadı'; setTimeout(function(){ toast('Ödeme tamamlanmadı'); }, 600); }
+    setTimeout(loadAccount, 900);
+    return;
+  }
   if(st==='ok'){
     if(pend && (!q.get('ride') || pend.rideId===q.get('ride'))){ addTrip(pend); }
     store.set('payPending', null);
@@ -1895,7 +1996,12 @@ document.addEventListener('click', function(e){
   var v = el.getAttribute('data-v');
 
   if(act==='tab'){ S.tab = el.getAttribute('data-tab'); if(S.phase==='pickmap') endMapPick();
-    if(S.midStop){ S.phase = S.midStop.ret; S.midStop = null; S.midPick = null; S.searchFor = 'dest'; } if(S.tab!=='home' && !S.rideId) S.phase='idle'; render(); }
+    if(S.midStop){ S.phase = S.midStop.ret; S.midStop = null; S.midPick = null; S.searchFor = 'dest'; } if(S.tab!=='home' && !S.rideId) S.phase='idle'; render();
+    if(S.tab==='pay') loadAccount(); }
+  else if(act==='gopay'){ S.noshowInfo = null; S.tab = 'pay'; if(!S.rideId) S.phase='idle'; render(); loadAccount(); }
+  else if(act==='nsok'){ S.noshowInfo = null; render(); }
+  else if(act==='debtpay'){ payDebt(v==='saved'); }
+  else if(act==='carddel'){ if(confirm('Kayıtlı kartın silinsin mi? Sonraki iptal ücretleri cari hesabına yazılır.')) api('/p/card/delete',{method:'POST', body:{}}).then(function(){ S.card = null; toast('Kayıtlı kart silindi'); loadAccount(); }); }
   else if(act==='search'){ S.searchFor='dest'; S.phase='search'; render(); }
   else if(act==='setpickup'){ S.searchFor='pickup'; S.phase='search'; render(); }
   else if(act==='locate'){ locate(false); }
