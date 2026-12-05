@@ -49,6 +49,8 @@ public class CallWatcherService extends Service {
             return START_NOT_STICKY;
         }
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String driverToken = p.getString("driverToken", "");
+        if (driverToken == null || driverToken.trim().isEmpty()) return;
         if (!p.getBoolean("online", false) || !p.getBoolean("bgListen", true)) {
             stopSelf();
             return START_NOT_STICKY;
@@ -123,6 +125,8 @@ public class CallWatcherService extends Service {
             c = (HttpURLConnection) u.openConnection();
             c.setRequestMethod("GET");
             c.setRequestProperty("User-Agent", "HopTaksiSofor/1.2 (bg)");
+            c.setRequestProperty("x-driver-token", driverToken.trim());
+            c.setRequestProperty("Cache-Control", "no-cache");
             c.setConnectTimeout(8000);
             c.setReadTimeout(8000);
             if (c.getResponseCode() != 200) return;
