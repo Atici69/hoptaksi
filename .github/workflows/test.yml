@@ -3,7 +3,7 @@ name: Testler
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'fix/driver-location-feed-20261205']
   workflow_dispatch:
 
 jobs:
