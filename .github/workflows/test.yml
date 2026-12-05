@@ -42,6 +42,8 @@ jobs:
         run: node tests/iyzico.mjs
       - name: Yolcu gelmedi iptal ücreti ve cari hesap
         run: node tests/noshow.mjs
+      - name: Yolcu iptal ücreti (sürücü geldi / yolun %75'i)
+        run: node tests/paxcancel.mjs
       - name: E-posta gönderimi (SMTP · Natro)
         run: SMTP_TEST_PORT=2525 node tests/mail.mjs
       - name: Üyelik ve şifre sıfırlama

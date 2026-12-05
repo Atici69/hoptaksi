@@ -389,6 +389,9 @@ async function ensure(env) {
     'extra_due REAL DEFAULT 0', "debt_ids TEXT DEFAULT ''"]) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
+  for (const col of ['accept_lat REAL', 'accept_lon REAL', 'accept_dist REAL']) {
+    try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
   for (const col of ["card_user_key TEXT DEFAULT ''", "card_token TEXT DEFAULT ''", "card_last4 TEXT DEFAULT ''", "card_brand TEXT DEFAULT ''", 'card_saved_at INTEGER']) {
     try { await env.DB.prepare('ALTER TABLE passengers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
@@ -401,6 +404,9 @@ async function ensure(env) {
       driver_share REAL DEFAULT 100, enabled INTEGER DEFAULT 1, updated INTEGER
     )`
   ).run();
+  for (const col of ['pax_enabled INTEGER DEFAULT 1', 'pax_progress INTEGER DEFAULT 75']) {
+    try { await env.DB.prepare('ALTER TABLE fee_config ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
   await env.DB.prepare(
     `CREATE TABLE IF NOT EXISTS pax_charges (
       id TEXT PRIMARY KEY, passenger_id TEXT NOT NULL, ride_id TEXT DEFAULT '', ride_code TEXT DEFAULT '', driver_id TEXT DEFAULT '',
@@ -1023,8 +1029,42 @@ async function feeCfg(env) {
     wait_min: c.wait_min != null ? clampInt(c.wait_min, 0, 60, 5) : 5,
     max_dist: c.max_dist != null ? clampInt(c.max_dist, 50, 5000, 250) : 250,
     driver_share: c.driver_share != null ? num(c.driver_share, 100) : 100,
-    enabled: c.enabled == null ? true : !!c.enabled
+    enabled: c.enabled == null ? true : !!c.enabled,
+    // yolcu kendi iptal ederse: sürücü gelmiş ya da kabul ettiği yerden binme noktasına olan yolun pax_progress %'ini gitmişse
+    pax_enabled: c.pax_enabled == null ? true : !!c.pax_enabled,
+    pax_progress: c.pax_progress != null ? clampInt(c.pax_progress, 10, 100, 75) : 75
   };
+}
+const PAX_FEE_MIN_DIST = 100;    // kabul anında 100 m'den yakın sürücüde yüzde kuralı uygulanmaz (yalnız "geldim")
+const DRV_POS_FRESH = 3 * 60000; // sürücü konumu bundan eskiyse yüzde ölçülmez, yolcu lehine ücretsiz sayılır
+// Yolcu şimdi iptal ederse iptal ücreti yansır mı?
+function paxCancelFee(row, fc, now) {
+  const off = { fee: 0, reason: '', progress: null, threshold: fc.pax_progress };
+  if (!fc.pax_enabled || !(fc.cancel_fee > 0) || !row.passenger_id || !row.driver_id) return off;
+  if (row.status === 'arrived') return { fee: r2(fc.cancel_fee), reason: 'arrived', progress: 100, threshold: fc.pax_progress };
+  if (!['accepted', 'arriving'].includes(row.status)) return off;
+  const d0 = num(row.accept_dist, 0);
+  if (!(d0 >= PAX_FEE_MIN_DIST) || row.drv_lat == null || row.pickup_lat == null || !(now - num(row.drv_at) <= DRV_POS_FRESH)) return off;
+  const left = haversineKm(row.drv_lat, row.drv_lon, row.pickup_lat, row.pickup_lon) * 1000;
+  const progress = Math.max(0, Math.min(100, Math.round((1 - left / d0) * 100)));
+  return progress >= fc.pax_progress ? { fee: r2(fc.cancel_fee), reason: 'progress', progress, threshold: fc.pax_progress }
+    : { ...off, progress };
+}
+// İptal ücreti kalemi açar; kayıtlı kart varsa çeker, yoksa / reddedilirse cari hesapta bırakır
+async function createFeeCharge(env, row, pax, fc, title, ipAddr) {
+  const ch = { id: crypto.randomUUID(), amount: r2(fc.cancel_fee), title };
+  const share = r2(fc.cancel_fee * Math.min(100, Math.max(0, fc.driver_share)) / 100);
+  await env.DB.prepare(
+    `INSERT INTO pax_charges (id, passenger_id, ride_id, ride_code, driver_id, kind, title, amount, driver_share, status, created, updated)
+     VALUES (?, ?, ?, ?, ?, 'iptal', ?, ?, ?, 'acik', ?, ?)`
+  ).bind(ch.id, pax.id, row.id, row.code, row.driver_id || '', ch.title, ch.amount, share, Date.now(), Date.now()).run();
+  let charged = 'cari', err = '';
+  if (savedCard(pax)) {
+    const c = await chargeSavedCard(env, pax, ch, row.pickup, ipAddr || '');
+    if (c.ok) { await settleCharges(env, [ch.id], 'kart_oto', { provider: 'iyzico', pay_id: c.pay_id }); charged = 'kart'; }
+    else { err = c.error; await env.DB.prepare('UPDATE pax_charges SET error = ? WHERE id = ?').bind(err, ch.id).run(); }
+  }
+  return { fee: ch.amount, charged, driver_share: share, error: err };
 }
 async function paxDebt(env, paxId) {
   const rows = (await env.DB.prepare(
@@ -2326,6 +2366,12 @@ async function api(request, env, url) {
       `UPDATE rides SET drv_lat = ?, drv_lon = ?, drv_at = ?
        WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding')`
     ).bind(lat, lon, now, d.id).run();
+    // kabulde konum yoksa ilk konum başlangıç sayılır (yolcu iptal ücreti yüzdesi için)
+    const ar = await env.DB.prepare("SELECT id, pickup_lat, pickup_lon FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving') AND accept_dist IS NULL LIMIT 1").bind(d.id).first();
+    if (ar && ar.pickup_lat != null) {
+      await env.DB.prepare('UPDATE rides SET accept_lat = ?, accept_lon = ?, accept_dist = ? WHERE id = ? AND accept_dist IS NULL')
+        .bind(lat, lon, Math.round(haversineKm(lat, lon, ar.pickup_lat, ar.pickup_lon) * 1000), ar.id).run();
+    }
     const acc = num(body.acc, 0);
     if (!(acc > 80)) { // 80 m'den kötü doğruluktaki konum ölçüme katılmaz
       const tr = await env.DB.prepare(`SELECT * FROM rides WHERE driver_id = ? AND status = 'riding' LIMIT 1`).bind(d.id).first();
@@ -2630,13 +2676,16 @@ async function api(request, env, url) {
       const next = {
         cancel_fee: n(body.cancel_fee, 0, 5000, c.cancel_fee), wait_min: Math.round(n(body.wait_min, 0, 60, c.wait_min)),
         max_dist: Math.round(n(body.max_dist, 50, 5000, c.max_dist)), driver_share: n(body.driver_share, 0, 100, c.driver_share),
-        enabled: body.enabled == null ? c.enabled : !!body.enabled
+        enabled: body.enabled == null ? c.enabled : !!body.enabled,
+        pax_enabled: body.pax_enabled == null ? c.pax_enabled : !!body.pax_enabled,
+        pax_progress: Math.round(n(body.pax_progress, 10, 100, c.pax_progress))
       };
       await env.DB.prepare(
-        `INSERT INTO fee_config (id, cancel_fee, wait_min, max_dist, driver_share, enabled, updated) VALUES (1, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO fee_config (id, cancel_fee, wait_min, max_dist, driver_share, enabled, pax_enabled, pax_progress, updated) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET cancel_fee = excluded.cancel_fee, wait_min = excluded.wait_min, max_dist = excluded.max_dist,
-           driver_share = excluded.driver_share, enabled = excluded.enabled, updated = excluded.updated`
-      ).bind(next.cancel_fee, next.wait_min, next.max_dist, next.driver_share, next.enabled ? 1 : 0, Date.now()).run();
+           driver_share = excluded.driver_share, enabled = excluded.enabled, pax_enabled = excluded.pax_enabled,
+           pax_progress = excluded.pax_progress, updated = excluded.updated`
+      ).bind(next.cancel_fee, next.wait_min, next.max_dist, next.driver_share, next.enabled ? 1 : 0, next.pax_enabled ? 1 : 0, next.pax_progress, Date.now()).run();
       return jsonC({ ok: true, config: next }, 200, origin);
     }
     // borç kalemi: sil (vazgeç) · elden tahsil edildi · kayıtlı karttan tekrar dene
@@ -3399,11 +3448,15 @@ async function api(request, env, url) {
     }
     const out = publicRide(row, false, windowMs);
     out.rebroadcast = rebroadcast;
-    if (row.no_show) {
+    if (row.no_show || row.cancel_reason === 'yolcu_iptal_ucretli') {
       const fch = await env.DB.prepare('SELECT amount, status, method FROM pax_charges WHERE ride_id = ? ORDER BY created DESC LIMIT 1').bind(row.id).first();
       if (fch) out.fee = { amount: fch.amount, paid: fch.status === 'odendi', method: fch.method };
     }
-    if (row.status === 'arrived') { const fc = await feeCfg(env); out.noshow = { fee: fc.enabled ? fc.cancel_fee : 0, wait_min: fc.wait_min }; }
+    if (['accepted', 'arriving', 'arrived'].includes(row.status)) {
+      const fc = await feeCfg(env);
+      if (row.status === 'arrived') out.noshow = { fee: fc.enabled ? fc.cancel_fee : 0, wait_min: fc.wait_min };
+      out.cancel = paxCancelFee(row, fc, Date.now());
+    }
     return json({ ok: true, ride: out });
   }
 
@@ -3467,6 +3520,11 @@ async function api(request, env, url) {
       Date.now(), id
     ).run();
     if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu çağrı artık müsait değil' }, 409);
+    // yolcu iptal ücreti için: kabul anında sürücünün binme noktasına uzaklığı (konum tazeyse)
+    if (drv.last_lat != null && row.pickup_lat != null && Date.now() - num(drv.last_at) <= DRV_POS_FRESH) {
+      await env.DB.prepare('UPDATE rides SET accept_lat = ?, accept_lon = ?, accept_dist = ? WHERE id = ?')
+        .bind(drv.last_lat, drv.last_lon, Math.round(haversineKm(drv.last_lat, drv.last_lon, row.pickup_lat, row.pickup_lon) * 1000), id).run();
+    }
     return json({ ok: true, verify, nav: drv.nav });
   }
 
@@ -3822,11 +3880,27 @@ async function api(request, env, url) {
   // --- iptal ---
   if (path === '/api/ride/cancel' && method === 'POST') {
     const id = str(body.id, 60);
+    const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
+    if (!row || !['searching', 'accepted', 'arriving', 'arrived'].includes(row.status)) return json({ ok: false, error: 'Bu yolculuk artık iptal edilemez' }, 409);
+    const fc = await feeCfg(env);
+    const cf = paxCancelFee(row, fc, Date.now());
+    let pax = null;
+    if (cf.fee) {
+      // ücretli iptali yalnız yolculuğun sahibi yapabilir; gördüğü tutarı onaylamış olmalı
+      pax = await checkPassenger(env, passengerTokenOf(request, body));
+      if (!pax || pax.id !== row.passenger_id) return json({ ok: false, error: 'İptal için üye girişi gerekli', login: true }, 401);
+      if (!(num(body.accept_fee) >= cf.fee)) {
+        return json({ ok: false, needConfirm: true, fee: cf.fee, reason: cf.reason, progress: cf.progress,
+          error: 'Sürücün ' + (cf.reason === 'arrived' ? 'binme noktana geldi' : 'yolun %' + cf.progress + "'ini gitti") + '; iptal edersen ' + cf.fee + ' ₺ iptal ücreti yansır.' }, 409);
+      }
+    }
     const res = await env.DB.prepare(
-      `UPDATE rides SET status = 'cancelled', updated = ? WHERE id = ? AND status IN ('searching', 'accepted', 'arriving', 'arrived')`
-    ).bind(Date.now(), id).run();
+      `UPDATE rides SET status = 'cancelled', cancel_by = 'passenger', cancel_reason = ?, updated = ? WHERE id = ? AND status = ?`
+    ).bind(cf.fee ? 'yolcu_iptal_ucretli' : 'yolcu_iptal', Date.now(), id, row.status).run();
     if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu yolculuk artık iptal edilemez' }, 409);
-    return json({ ok: true });
+    if (!cf.fee) return json({ ok: true, fee: 0 });
+    const r = await createFeeCharge(env, row, pax, fc, 'İptal ücreti · yolcu iptal etti #' + row.code, ipAddr);
+    return json({ ok: true, fee: r.fee, charged: r.charged, error: r.error || undefined });
   }
 
   // --- sürücü kazanç özeti ---
