@@ -292,10 +292,10 @@ var VEHICLES = [
   {id:'luks',     name:'Lüks taksi',    desc:'4 kişilik · siyah taksi', mult:1.70, eta:'', ico:'🚘'}
 ];
 
-/* ödeme: nakit (sürücüye elden) ya da kredi kartı (uygulamadan, Sipay 3D Secure ödeme sayfası) */
+/* ödeme: nakit (sürücüye elden) ya da kredi kartı (uygulamadan, iyzico / Sipay 3D Secure ödeme sayfası) */
 var PAYS = [
   {id:'nakit',  name:'Nakit',        sub:'Yolculuk sonunda sürücüye elden', ico:'cash'},
-  {id:'kart',   name:'Kredi kartı',  sub:'Uygulamadan · Sipay 3D Secure', ico:'card'}
+  {id:'kart',   name:'Kredi kartı',  sub:'Uygulamadan · 3D Secure güvenli ödeme', ico:'card'}
 ];
 
 /* ---------- çağrı ayarları ----------
@@ -956,7 +956,7 @@ function viewDone(){
     + '</div>'
     + '<button class="btn" data-act="finish"'+(S.paying?' disabled':'')+'>'+(S.paying?'Ödeme sayfası açılıyor…':(S.pay==='kart'?'Kartla öde · '+tl(total):'Onayla · '+tl(total)+' nakit öde'))+'</button>'
     + '<div class="sheetnote">Tutarı sürücü taksimetreden girdi. '
-    + (S.pay==='kart' ? 'Kart bilgini Sipay’in güvenli ödeme sayfasında, 3D Secure ile girersin; HeroTaksi kart bilgini görmez ve saklamaz. Ödeyerek <a href="mesafeli-sozlesme.html" style="color:var(--lime)">ön bilgilendirme formunu</a> ve <a href="iptal-iade.html" style="color:var(--lime)">iptal/iade koşullarını</a> kabul etmiş olursun.'
+    + (S.pay==='kart' ? 'Kart bilgini lisanslı ödeme kuruluşunun güvenli sayfasında, 3D Secure ile girersin; HeroTaksi kart bilgini görmez ve saklamaz. Ödeyerek <a href="mesafeli-sozlesme.html" style="color:var(--lime)">ön bilgilendirme formunu</a> ve <a href="iptal-iade.html" style="color:var(--lime)">iptal/iade koşullarını</a> kabul etmiş olursun.'
         + (disc ? ' İndirim farkını HeroTaksi karşılar, sürücünün kazancı azalmaz.' : '')
        : 'Onayladığında sürücüye “nakit” bilgisi düşer; ücreti sürücüye elden ödersin.') + '</div>';
 }
@@ -1089,7 +1089,7 @@ function viewPay(){
         return '<button class="card" data-act="paym" data-v="'+p.id+'" style="display:block;width:100%;text-align:left;margin-top:4px;'
           + (S.pay===p.id?'border-color:var(--lime);':'') + (off?'opacity:.55;':'') + '"><div class="payrow" style="margin:0;border:0;background:none;padding:0">'
           + '<span class="pi">'+ic(p.ico)+'</span><span style="flex:1"><b>'+p.name+'</b><small>'
-          + (off ? 'Yakında · kartla ödeme altyapısı hazırlanıyor' : p.id==='kart' ? 'Yolculuk sonunda uygulamadan · Sipay güvenli ödeme sayfası, 3D Secure' : 'Yolculuk sonunda taksimetre tutarını sürücüye elden')
+          + (off ? 'Yakında · kartla ödeme altyapısı hazırlanıyor' : p.id==='kart' ? 'Yolculuk sonunda uygulamadan · güvenli ödeme sayfası, 3D Secure' : 'Yolculuk sonunda taksimetre tutarını sürücüye elden')
           + '</small></span>' + (S.pay===p.id ? '<span style="color:var(--lime);font-weight:900">✓</span>' : '') + '</div></button>';
       }).join('')
     + '<div class="section-title">Kampanya</div>'
@@ -1097,7 +1097,7 @@ function viewPay(){
     + '<span class="pi" style="color:var(--lime)">'+ic('star')+'</span>'
     + '<span style="flex:1"><b>İlk yolculuğa %20</b><small>En fazla 100 ₺ · ilk yolculuğunu kredi kartıyla ödediğinde kendiliğinden uygulanır'
     + (S.ptok && S.user ? (S.promo ? ' · <span style="color:var(--lime)">hakkın var</span>' : ' · kullanıldı') : '') + '</small></span></div></div>'
-    + '<div class="sheetnote">Kart bilgin HeroTaksi uygulamasına girilmez ve saklanmaz; ödeme Sipay’in (TCMB lisanslı ödeme ve elektronik para kuruluşu) sayfasında yapılır. Ücret taksimetreye göre yolculuk sonunda alınır.</div>';
+    + '<div class="sheetnote">Kart bilgin HeroTaksi uygulamasına girilmez ve saklanmaz; ödeme TCMB lisanslı ödeme kuruluşunun (iyzico ya da Sipay) sayfasında yapılır. Ücret taksimetreye göre yolculuk sonunda alınır.</div>';
   return h;
 }
 
@@ -1829,7 +1829,7 @@ function finishTrip(){
       if(r && r.already){ S.paying = false; addTrip(tripEntry(base + S.tip)); toast('Bu yolculuk zaten ödendi'); reset(); return; }
       if(r && r.ok && r.url){
         store.set('payPending', tripEntry(r.charged || (base + S.tip)));
-        location.href = r.url;   /* Sipay ödeme sayfası; sonuç /?odeme=ok|hata ile döner */
+        location.href = r.url;   /* iyzico / Sipay ödeme sayfası; sonuç /?odeme=ok|hata ile döner */
         return;
       }
       S.paying = false;
@@ -1849,7 +1849,7 @@ function finishTrip(){
   reset();
 }
 
-/* Sipay ödeme sayfasından dönüş: /?odeme=ok|hata&ride=…&m=… */
+/* Ödeme sayfasından dönüş: /?odeme=ok|hata&ride=…&m=… */
 function payReturn(){
   var q = new URLSearchParams(location.search), st = q.get('odeme');
   if(!st) return;

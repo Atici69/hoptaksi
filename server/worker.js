@@ -353,6 +353,13 @@ async function ensure(env) {
     )`
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_settle_drv ON settlements(driver_id)').run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS pay_config (
+      id INTEGER PRIMARY KEY, provider TEXT DEFAULT '', iyzico_key TEXT DEFAULT '', iyzico_secret TEXT DEFAULT '',
+      iyzico_live INTEGER DEFAULT 0, updated INTEGER
+    )`
+  ).run();
+  try { await env.DB.prepare("ALTER TABLE rides ADD COLUMN pay_provider TEXT DEFAULT ''").run(); } catch (e) { /* var */ }
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS rate_hits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL)').run();
   schemaReady = true;
 }
@@ -721,6 +728,94 @@ async function sipay(env, uri, body) {
   if (r.status === 401) sipayTok = { v: '', at: 0 };
   return r.json().catch(() => ({ status: false, success_message: 'Ödeme sağlayıcısının yanıtı okunamadı (' + r.status + ')' }));
 }
+// ---- kartla ödeme: iyzico Ödeme Formu (Checkout Form, 3D Secure) ----
+// Anahtarlar yönetim panelinden girilir (pay_config tablosu); girilmemişse IYZICO_API_KEY / IYZICO_SECRET_KEY
+// gizli değişkenleri kullanılır. Kart bilgisi HeroTaksi'ye hiç gelmez: yolcu iyzico'nun ödeme sayfasında kartını girer,
+// iyzico sonucu /api/pay/iyzico/callback adresine "token" olarak döndürür, sunucu sonucu iyzico'dan sorgulayıp doğrular.
+const IYZICO_SANDBOX = 'https://sandbox-api.iyzipay.com', IYZICO_LIVE = 'https://api.iyzipay.com';
+let payCache = { v: null, at: 0 };
+async function payCfg(env) {
+  if (payCache.v && Date.now() - payCache.at < 5000) return payCache.v;
+  let row = null;
+  try { row = await env.DB.prepare('SELECT * FROM pay_config WHERE id = 1').first(); } catch (e) { row = null; }
+  const fromDb = !!(row && row.iyzico_key && row.iyzico_secret);
+  const key = fromDb ? row.iyzico_key : String(env.IYZICO_API_KEY || '');
+  const secret = fromDb ? row.iyzico_secret : String(env.IYZICO_SECRET_KEY || '');
+  const base = fromDb ? (row.iyzico_live ? IYZICO_LIVE : IYZICO_SANDBOX)
+    : String(env.IYZICO_BASE_URL || IYZICO_SANDBOX).replace(/\/+$/, '');
+  const iyz = { key, secret, base, live: base === IYZICO_LIVE, fromDb, fromEnv: !fromDb && !!(key && secret),
+    ready: typeof env.IYZICO_HOOK === 'function' || !!(key && secret) };
+  const sip = { ready: sipayReady(env), live: sipayLive(env) };
+  const want = (row && row.provider) || '';
+  // Seçilen sağlayıcı hazırsa o; seçilmemişse önce iyzico, sonra Sipay
+  let provider = '';
+  if (want === 'iyzico' && iyz.ready) provider = 'iyzico';
+  else if (want === 'sipay' && sip.ready) provider = 'sipay';
+  else if (want !== 'kapali') provider = iyz.ready ? 'iyzico' : sip.ready ? 'sipay' : '';
+  const v = { provider, want, iyzico: iyz, sipay: sip };
+  payCache = { v, at: Date.now() };
+  return v;
+}
+async function cardReady(env) { return !!(await payCfg(env)).provider; }
+async function cardStatus(env) {
+  const c = await payCfg(env);
+  return { ready: !!c.provider, provider: c.provider, live: c.provider === 'iyzico' ? c.iyzico.live : c.provider === 'sipay' ? c.sipay.live : false };
+}
+async function iyzicoCall(env, iyz, uri, body) {
+  if (typeof env.IYZICO_HOOK === 'function') return env.IYZICO_HOOK(uri, body, { key: iyz.key, secret: iyz.secret });
+  const raw = JSON.stringify(body);
+  const rnd = String(Date.now()) + randHex(4);
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(iyz.secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = hex(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(rnd + uri + raw)));
+  const auth = btoa('apiKey:' + iyz.key + '&randomKey:' + rnd + '&signature:' + sig);
+  const r = await fetch(iyz.base + uri, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json', authorization: 'IYZWSv2 ' + auth, 'x-iyzi-rnd': rnd },
+    body: raw
+  });
+  return r.json().catch(() => ({ status: 'failure', errorMessage: 'Ödeme sağlayıcısının yanıtı okunamadı (' + r.status + ')' }));
+}
+// iyzico'nun dönüşü: sonucu iyzico'dan sorgula, tutar ve sepet eşleşirse yolculuğu ödendi say, uygulamaya yönlendir
+async function iyzicoCallback(request, env, url) {
+  let token = url.searchParams.get('token') || '';
+  if (request.method === 'POST') {
+    try {
+      const ct = request.headers.get('content-type') || '';
+      if (/json/.test(ct)) token = (await request.json()).token || token;
+      else token = String((await request.formData()).get('token') || token);
+    } catch (e) { /* boş */ }
+  }
+  token = String(token).trim().slice(0, 200);
+  const back = (ok, id, msg) => Response.redirect(appUrl(env) + '/?odeme=' + (ok ? 'ok' : 'hata') + (id ? '&ride=' + encodeURIComponent(id) : '') +
+    (msg ? '&m=' + encodeURIComponent(String(msg).slice(0, 160)) : ''), 303);
+  if (!token) return back(false, '', 'Ödeme sonucu alınamadı');
+  const row = await env.DB.prepare("SELECT * FROM rides WHERE pay_ref = ? AND payment = 'kart' AND pay_provider = 'iyzico'").bind(token).first();
+  if (!row) return back(false, '', 'Ödeme kaydı bulunamadı');
+  if (row.paid) return back(true, row.id);
+  const cfg = await payCfg(env);
+  let d;
+  try { d = await iyzicoCall(env, cfg.iyzico, '/payment/iyzipos/checkoutform/auth/ecom/detail', { locale: 'tr', conversationId: row.id, token }); }
+  catch (e) { d = { status: 'failure', errorMessage: 'Ödeme sağlayıcısına ulaşılamadı' }; }
+  const paidOk = d && d.status === 'success' && d.paymentStatus === 'SUCCESS' && String(d.fraudStatus) !== '-1' &&
+    (!d.basketId || d.basketId === row.id) && Math.abs(Number(d.paidPrice) - num(row.charged)) < 0.01;
+  const now = Date.now();
+  if (!paidOk) {
+    const why = (d && (d.errorMessage || (d.paymentStatus && d.paymentStatus !== 'SUCCESS' ? 'Ödeme onaylanmadı' : ''))) || 'Ödeme doğrulanamadı';
+    await env.DB.prepare("UPDATE rides SET pay_status = 'failed', pay_error = ?, updated = ? WHERE id = ? AND paid = 0").bind(String(why).slice(0, 300), now, row.id).run();
+    return back(false, row.id, why);
+  }
+  await env.DB.prepare("UPDATE rides SET paid = 1, pay_status = 'success', pay_id = ?, pay_at = ?, pay_error = '', updated = ? WHERE id = ? AND paid = 0")
+    .bind(String(d.paymentId || ''), now, now, row.id).run();
+  return back(true, row.id);
+}
+// Anahtarları dener: iyzico'nun taksit sorgusu imzalı istek ister; yanlış anahtarda hata döner, ücret çıkmaz
+async function iyzicoTest(env, iyz) {
+  try {
+    const r = await iyzicoCall(env, iyz, '/payment/iyzipos/installment', { locale: 'tr', conversationId: 'baglanti-testi', binNumber: '554960', price: '100.00' });
+    if (r && r.status === 'success') return { ok: true };
+    return { ok: false, error: (r && (r.errorMessage || r.errorCode)) || 'iyzico yanıt vermedi' };
+  } catch (e) { return { ok: false, error: 'iyzico\'ya ulaşılamadı' }; }
+}
 const money2 = n => (Math.round(Number(n) * 100) / 100).toFixed(2);
 // Yolcunun daha önce ödenmiş yolculuğu yoksa ilk yolculuk indirimi uygulanır
 async function promoFor(env, passengerId, rideId) {
@@ -744,7 +839,7 @@ async function sipayReturn(request, env, url) {
   const back = (ok, id, msg) => Response.redirect(appUrl(env) + '/?odeme=' + (ok ? 'ok' : 'hata') + (id ? '&ride=' + encodeURIComponent(id) : '') +
     (msg ? '&m=' + encodeURIComponent(String(msg).slice(0, 160)) : ''), 303);
   if (!invoice) return back(false, '', 'Ödeme sonucu alınamadı');
-  const row = await env.DB.prepare("SELECT * FROM rides WHERE pay_ref = ? AND payment = 'kart'").bind(invoice).first();
+  const row = await env.DB.prepare("SELECT * FROM rides WHERE pay_ref = ? AND payment = 'kart' AND COALESCE(pay_provider, 'sipay') IN ('sipay', '')").bind(invoice).first();
   if (!row) return back(false, '', 'Ödeme kaydı bulunamadı');
   if (row.paid) return back(true, row.id);
   // Kesin sonuç her zaman sunucudan sunucuya sorgulanır; adres çubuğundaki "status" tek başına güvenilmez
@@ -1123,6 +1218,7 @@ export default {
         }
         await ensure(env);
         if (path === '/api/pay/sipay/return') return await sipayReturn(request, env, url);
+        if (path === '/api/pay/iyzico/callback') return await iyzicoCallback(request, env, url);
         return await api(request, env, url);
       }
       return env.ASSETS.fetch(request);
@@ -1297,7 +1393,7 @@ async function api(request, env, url) {
 
   // Hangi giriş yolları açık (uygulama SMS düğmesini buna göre gösterir)
   if (path === '/api/auth/options' && method === 'GET') {
-    return jsonC({ ok: true, email: true, sms: await smsEnabled(env), mail: mailReady(env), card: sipayReady(env) }, 200, origin);
+    return jsonC({ ok: true, email: true, sms: await smsEnabled(env), mail: mailReady(env), card: await cardReady(env) }, 200, origin);
   }
 
   if (path === '/api/p/register' && method === 'POST') {
@@ -1344,7 +1440,7 @@ async function api(request, env, url) {
 
     if (path === '/api/p/me' && method === 'GET') {
       const first = await promoFor(env, u.id, '');
-      return json({ ok: true, passenger: publicPassenger(u), promo: first ? { pct: PROMO_PCT, max: PROMO_MAX, card: sipayReady(env) } : null });
+      return json({ ok: true, passenger: publicPassenger(u), promo: first ? { pct: PROMO_PCT, max: PROMO_MAX, card: await cardReady(env) } : null });
     }
 
     // Uygulama içi bildirimler (yönetici ve sürücüden gelenler)
@@ -1798,7 +1894,7 @@ async function api(request, env, url) {
       const trips = await env.DB.prepare(
         `SELECT id, code, status, pickup, dest_label, vehicle, fare, tip, stars, dist, dur, payment, paid,
                 driver_plate, client, created, updated, trip_km, trip_wait, trip_gps, trip_gap, meter_max, early,
-                board_lat, board_lon, board_at, drop_lat, drop_lon, drop_at, discount, charged, pay_status, pay_id, pay_ref
+                board_lat, board_lon, board_at, drop_lat, drop_lon, drop_at, discount, charged, pay_status, pay_id, pay_ref, pay_provider
          FROM rides WHERE driver_id = ? ORDER BY created DESC LIMIT 200`
       ).bind(id).all();
       const lost = await env.DB.prepare(
@@ -1811,6 +1907,52 @@ async function api(request, env, url) {
         settlements: settle.results || [],
         trips: trips.results || [], lost: lost.results || [], summary: await driverSummary(env, d)
       }, 200, origin);
+    }
+
+    // --- ödeme sağlayıcısı ayarları (iyzico anahtarları panelden; gizli anahtar asla geri gönderilmez) ---
+    if (path === '/api/admin/payment' && method === 'GET') {
+      const c = await payCfg(env);
+      const k = c.iyzico.key;
+      return jsonC({ ok: true, provider: c.provider, want: c.want || '',
+        iyzico: { ready: c.iyzico.ready, live: c.iyzico.live, fromDb: c.iyzico.fromDb, fromEnv: c.iyzico.fromEnv,
+          keyHint: k ? k.slice(0, 8) + '…' + k.slice(-4) : '' },
+        sipay: c.sipay, callbackUrl: appUrl(env) + '/api/pay/iyzico/callback' }, 200, origin);
+    }
+    if (path === '/api/admin/payment' && method === 'POST') {
+      const prov = ['iyzico', 'sipay', 'kapali', ''].includes(body.provider) ? body.provider : null;
+      if (prov === null) return jsonC({ ok: false, error: 'Geçersiz sağlayıcı' }, 400, origin);
+      const cur = await env.DB.prepare('SELECT * FROM pay_config WHERE id = 1').first() || {};
+      let key = cur.iyzico_key || '', secret = cur.iyzico_secret || '';
+      const nk = str(body.iyzico_key, 200).trim(), ns = str(body.iyzico_secret, 200).trim();
+      if (body.clear_iyzico) { key = ''; secret = ''; }
+      if (nk || ns) {
+        if (!nk || !ns) return jsonC({ ok: false, error: 'API anahtarı ile gizli anahtarı birlikte gir' }, 400, origin);
+        if (!/^[\x21-\x7e]{10,200}$/.test(nk) || !/^[\x21-\x7e]{10,200}$/.test(ns)) return jsonC({ ok: false, error: 'Anahtarlar boşluk içermemeli ve en az 10 karakter olmalı' }, 400, origin);
+        key = nk; secret = ns;
+      }
+      const live = body.iyzico_live == null ? (cur.iyzico_live ? 1 : 0) : (body.iyzico_live ? 1 : 0);
+      // yeni anahtar girildiyse kaydetmeden önce iyzico'da denenir
+      if (nk && ns) {
+        const t = await iyzicoTest(env, { key, secret, base: live ? IYZICO_LIVE : IYZICO_SANDBOX });
+        if (!t.ok) return jsonC({ ok: false, error: 'iyzico anahtarları doğrulanamadı: ' + t.error + ' (test/canlı seçimini kontrol et)' }, 400, origin);
+      }
+      await env.DB.prepare(
+        `INSERT INTO pay_config (id, provider, iyzico_key, iyzico_secret, iyzico_live, updated) VALUES (1, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET provider = excluded.provider, iyzico_key = excluded.iyzico_key,
+           iyzico_secret = excluded.iyzico_secret, iyzico_live = excluded.iyzico_live, updated = excluded.updated`
+      ).bind(prov, key, secret, live, Date.now()).run();
+      payCache = { v: null, at: 0 };
+      const c = await payCfg(env);
+      if (prov && prov !== 'kapali' && c.provider !== prov) {
+        return jsonC({ ok: true, provider: c.provider, warning: (prov === 'iyzico' ? 'iyzico' : 'Sipay') + ' anahtarları eksik; kart ödemesi ' + (c.provider ? c.provider + ' ile' : 'kapalı') + ' sürüyor.' }, 200, origin);
+      }
+      return jsonC({ ok: true, provider: c.provider }, 200, origin);
+    }
+    if (path === '/api/admin/payment/test' && method === 'POST') {
+      const c = await payCfg(env);
+      if (!c.iyzico.ready) return jsonC({ ok: false, error: 'Kayıtlı iyzico anahtarı yok' }, 400, origin);
+      const t = await iyzicoTest(env, c.iyzico);
+      return jsonC(t.ok ? { ok: true, live: c.iyzico.live } : { ok: false, error: t.error }, t.ok ? 200 : 502, origin);
     }
 
     // --- hesaplaşma: sürücüye yapılan ödeme (out) ya da sürücüden alınan komisyon (in) ---
@@ -2200,7 +2342,7 @@ async function api(request, env, url) {
       minSec: MIN_ACCEPT_SEC, maxSec: MAX_ACCEPT_SEC, minRounds: MIN_ROUNDS, maxRounds: MAX_ROUNDS_LIMIT,
       driverCodeDefault, recoveryEmail: (arow && arow.email) || '', recoveryFromEnv: !(arow && arow.email) && !!env.ADMIN_EMAIL,
       mailReady: mailReady(env), smsConfigured: smsConfigured(env), smsEnabled: await smsEnabled(env),
-      card: { ready: sipayReady(env), live: sipayLive(env), provider: 'sipay' } }, 200, origin);
+      card: await cardStatus(env) }, 200, origin);
   }
   if (path === '/api/admin/settings' && method === 'POST') {
     const token = request.headers.get('x-admin-token') || body.token;
@@ -2619,7 +2761,7 @@ async function api(request, env, url) {
     if (payment === 'nakit') {
       // bekleyen bir kart ödemesi varsa bağlantısı kesilir (sonradan gelen kart sonucu bu yolculuğu ödenmiş saymaz)
       await env.DB.prepare(
-        `UPDATE rides SET tip = ?, stars = ?, payment = 'nakit', paid = 1, discount = 0, charged = ?, pay_ref = NULL, pay_status = '', updated = ? WHERE id = ? AND paid = 0`
+        `UPDATE rides SET tip = ?, stars = ?, payment = 'nakit', paid = 1, discount = 0, charged = ?, pay_ref = NULL, pay_provider = '', pay_status = '', updated = ? WHERE id = ? AND paid = 0`
       ).bind(tip, stars, num(row.fare) + tip, Date.now(), id).run();
       return json({ ok: true, payment });
     }
@@ -2628,12 +2770,42 @@ async function api(request, env, url) {
     if (pg.res) return pg.res;
     const pax = pg.u;
     if (row.passenger_id !== pax.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
-    if (!sipayReady(env)) return json({ ok: false, card: false, error: 'Kartla ödeme şu an kapalı. Nakit seçebilirsin.' }, 503);
+    const pcfg = await payCfg(env);
+    if (!pcfg.provider) return json({ ok: false, card: false, error: 'Kartla ödeme şu an kapalı. Nakit seçebilirsin.' }, 503);
     const discount = (await promoFor(env, pax.id, row.id)) ? promoAmount(row.fare) : 0;
     const fare = num(row.fare);
     const nameParts = String(pax.name || '').trim().split(/\s+/).filter(Boolean);
     const first = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : (nameParts[0] || 'HeroTaksi');
     const last = nameParts.length > 1 ? nameParts[nameParts.length - 1] : 'Yolcu';
+    if (pcfg.provider === 'iyzico') {
+      const city = 'Istanbul', addr = str(row.pickup, 100) || 'İstanbul';
+      const fmt = ms => new Date(ms || Date.now()).toISOString().slice(0, 19).replace('T', ' ');
+      // sepet: taksimetre (indirim düşülmüş) + bahşiş; iyzico sepet toplamının price'a eşit olmasını ister
+      const bItems = [{ id: 'taksi', name: 'Taksi yolculuğu #' + row.code, category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(Math.max(1, fare - discount)) }];
+      if (tip > 0) bItems.push({ id: 'bahsis', name: 'Sürücü bahşişi', category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(tip) });
+      const iTotal = bItems.reduce((a, x) => a + Number(x.price), 0);
+      const reqI = {
+        locale: 'tr', conversationId: row.id, price: money2(iTotal), paidPrice: money2(iTotal), currency: 'TRY',
+        basketId: row.id, paymentGroup: 'PRODUCT', callbackUrl: appUrl(env) + '/api/pay/iyzico/callback', enabledInstallments: [1],
+        buyer: {
+          id: pax.id, name: first, surname: last, gsmNumber: pax.phone ? '+90' + String(pax.phone).replace(/^0/, '') : '+905000000000',
+          email: pax.email, identityNumber: '11111111111', lastLoginDate: fmt(Date.now()), registrationDate: fmt(pax.created),
+          registrationAddress: addr, ip: ipAddr === 'x' ? '85.34.78.112' : ipAddr, city, country: 'Turkey'
+        },
+        billingAddress: { contactName: (first + ' ' + last).trim(), city, country: 'Turkey', address: addr },
+        basketItems: bItems
+      };
+      let ri;
+      try { ri = await iyzicoCall(env, pcfg.iyzico, '/payment/iyzipos/checkoutform/initialize/auth/ecom', reqI); }
+      catch (e) { ri = { status: 'failure', errorMessage: 'Ödeme sağlayıcısına ulaşılamadı' }; }
+      if (!ri || ri.status !== 'success' || !ri.token || !ri.paymentPageUrl) {
+        return json({ ok: false, error: 'Kart ödemesi başlatılamadı: ' + ((ri && ri.errorMessage) || 'bilinmeyen hata') + '. Nakit seçebilirsin.' }, 502);
+      }
+      await env.DB.prepare(
+        `UPDATE rides SET tip = ?, stars = ?, payment = 'kart', pay_provider = 'iyzico', discount = ?, charged = ?, pay_ref = ?, pay_id = '', pay_status = 'pending', pay_error = '', updated = ? WHERE id = ? AND paid = 0`
+      ).bind(tip, stars, discount, Math.round(iTotal), ri.token, Date.now(), id).run();
+      return json({ ok: true, payment: 'kart', provider: 'iyzico', url: ri.paymentPageUrl, discount, charged: Math.round(iTotal) });
+    }
     // kalemler: taksimetre (indirim düşülmüş) + bahşiş; toplam kalemlerin toplamıdır
     const items = [{ name: 'Taksi yolculuğu #' + row.code, price: money2(Math.max(1, fare - discount)), quantity: 1, description: str(row.pickup, 60) + ' → ' + str(row.dest_label, 60) }];
     if (tip > 0) items.push({ name: 'Sürücü bahşişi', price: money2(tip), quantity: 1, description: 'Bahşiş' });
@@ -2659,9 +2831,9 @@ async function api(request, env, url) {
       return json({ ok: false, error: 'Kart ödemesi başlatılamadı: ' + ((r && r.success_message) || 'bilinmeyen hata') + '. Nakit seçebilirsin.' }, 502);
     }
     await env.DB.prepare(
-      `UPDATE rides SET tip = ?, stars = ?, payment = 'kart', discount = ?, charged = ?, pay_ref = ?, pay_id = ?, pay_status = 'pending', pay_error = '', updated = ? WHERE id = ? AND paid = 0`
+      `UPDATE rides SET tip = ?, stars = ?, payment = 'kart', pay_provider = 'sipay', discount = ?, charged = ?, pay_ref = ?, pay_id = ?, pay_status = 'pending', pay_error = '', updated = ? WHERE id = ? AND paid = 0`
     ).bind(tip, stars, discount, Math.round(total), invoiceId, String(r.order_id || ''), Date.now(), id).run();
-    return json({ ok: true, payment: 'kart', url: r.link, discount, charged: Math.round(total) });
+    return json({ ok: true, payment: 'kart', provider: 'sipay', url: r.link, discount, charged: Math.round(total) });
   }
 
   // --- iptal ---

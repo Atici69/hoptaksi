@@ -33,6 +33,8 @@ async function callback(invoice, r = 'ok') {
 }
 
 const D = await driver();
+// iyzico da tanımlıysa (IYZICO_TEST) bu dosya Sipay'i sınar
+await post('/api/admin/payment', { provider: 'sipay' }, D.A);
 console.log('— Seçenekler');
 const opt = await get('/api/auth/options');
 check('kartla ödeme açık görünür', opt.card === true, JSON.stringify(opt));
