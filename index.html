@@ -1316,8 +1316,9 @@ function driverHtml(){
     + '<div id="reqArea">'+reqAreaHtml()+'</div>'
     + (DTOK
         ? '<button class="btn '+(S.driverMode?'red':'')+'" data-act="dmode">'+(S.driverMode?'Modu kapat':'Modu aç')+'</button>'
-        : '<div class="card"><b style="font-size:14px">Sürücü girişi gerekli</b><div class="muted sm" style="margin:4px 0 10px;line-height:1.5">Çağrı almak için sürücü giriş kodunu gir. Bu cihazda bir kez girmen yeterli.</div>'
-          + '<input id="dcode" class="inp" placeholder="Giriş kodu" autocomplete="off" autocapitalize="characters">'
+        : '<div class="card"><b style="font-size:14px">Sürücü girişi gerekli</b><div class="muted sm" style="margin:4px 0 10px;line-height:1.5">Çağrı almak için sürücü e-posta adresini ve şifreni gir.</div>'
+          + '<input id="demail" class="inp" type="email" placeholder="E-posta" autocomplete="username" autocapitalize="off">'
+          + '<input id="dpassword" class="inp" type="password" placeholder="Şifre" autocomplete="current-password">'
           + '<button class="btn" style="margin-top:10px" data-act="dlogin">Giriş yap</button></div>')
     + '<div class="card"><div class="muted sm" style="margin-bottom:2px">Sürücü bilgisi</div>'
     + '<input id="dpname" class="inp" maxlength="40" value="'+esc(ME.name)+'" placeholder="Ad Soyad">'
@@ -1329,8 +1330,14 @@ function driverHtml(){
 function reqAreaHtml(){
   if(!S.driverMode) return '<div class="center muted sm" style="padding:16px">Modu aç; çağrılar burada görünecek.</div>';
   var r=dState.ride;
-  if(!r) return '<div class="card center" style="padding:20px"><div class="spinner" style="width:32px;height:32px;margin:0 auto 10px"></div>'
-    + '<div class="muted sm">Yeni çağrı bekleniyor…</div></div>';
+  if(!r){
+    var note = dState.note==='arac-yok' ? 'Hesabına aktif araç tanımlı değil. Yönetici araç kaydını kontrol etmeli.'
+      : dState.note==='arac-sinifi-eslesmiyor' ? 'Açık çağrı var ancak araç sınıfınla eşleşmiyor.'
+      : dState.note==='konum-yaricapi-disinda' ? 'Açık çağrılar mevcut konum yarıçapının dışında.'
+      : 'Yeni çağrı bekleniyor…';
+    return '<div class="card center" style="padding:20px"><div class="spinner" style="width:32px;height:32px;margin:0 auto 10px"></div>'
+      + '<div class="muted sm">' + note + '</div></div>';
+  }
   if(r.status==='searching'){
     return '<div class="card" style="border-color:#FFD21F">'
       + '<div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>Yeni çağrı</b><span class="muted sm">Kod '+r.code+'</span></div>'
@@ -1361,22 +1368,31 @@ function tickDriver(){
   if(!S.driverMode) return;
   if(dState.ride){
     api('/ride?id='+encodeURIComponent(dState.ride.id)).then(function(r){
-      if(r && r.ok && r.ride && r.ride.status==='cancelled'){
-        dState.ride=null; dState.verify=null; toast('Yolcu çağrıyı iptal etti'); renderDriverPanel();
+      if(r && r.ok && r.ride && ['cancelled','expired','done'].indexOf(r.ride.status)>-1){
+        dState.ride=null; dState.verify=null;
+        toast(r.ride.status==='expired' ? 'Çağrının süresi doldu' : r.ride.status==='done' ? 'Yolculuk tamamlandı' : 'Yolcu çağrıyı iptal etti');
+        renderDriverPanel();
       }
     }).catch(function(){});
     return;
   }
   api('/driver/feed').then(function(r){
-    if(!r || !r.ok || !r.rides || !r.rides.length) return;
-    dState.ride=r.rides[0]; dState.verify=null; renderDriverPanel();
+    if(r && r.__status===401){
+      DTOK=''; store.set('dtok',''); dState.ride=null; dState.verify=null;
+      toast('Sürücü oturumunu yenilemen gerekiyor'); renderDriverPanel(); return;
+    }
+    if(!r || !r.ok) return;
+    if(!r.rides || !r.rides.length){ dState.note=r.note||''; return; }
+    dState.note=''; dState.ride=r.rides[0]; dState.verify=null; renderDriverPanel();
   }).catch(function(){});
 }
 function driverLogin(){
-  var box = document.getElementById('dcode');
-  var code = box ? box.value.trim() : '';
-  if(!code){ toast('Giriş kodunu yaz'); return; }
-  api('/driver/login',{method:'POST', body:{code:code}}).then(function(r){
+  var emailEl = document.getElementById('demail');
+  var pwEl = document.getElementById('dpassword');
+  var email = emailEl ? emailEl.value.trim() : '';
+  var password = pwEl ? pwEl.value : '';
+  if(!email || !password){ toast('E-posta ve şifre gerekli'); return; }
+  api('/driver/login',{method:'POST', body:{email:email, password:password}}).then(function(r){
     if(!r || !r.ok || !r.token){ toast((r&&r.error)||'Giriş yapılamadı'); return; }
     DTOK = r.token; store.set('dtok', r.token);
     toast('Sürücü girişi yapıldı');
