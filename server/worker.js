@@ -786,6 +786,19 @@ const APP_DOC_KINDS = ['fotograf', 'ehliyet', 'sofor_karti', 'adli_sicil', 'ruhs
 const APP_REQUIRED = ['fotograf', 'ehliyet', 'sofor_karti', 'adli_sicil'];
 const APP_VEHICLE = ['kendi', 'calisiyor', 'yok'];
 const APP_STATUS = ['yeni', 'inceleniyor', 'onaylandi', 'reddedildi'];
+// Gizlilik politikası: reddedilen başvuruların belgeleri 6 ay sonra silinir (yönetim paneli açıldıkça, günde bir kez)
+let lastPurge = 0;
+async function purgeOldApplications(env) {
+  if (Date.now() - lastPurge < 86400000) return;
+  lastPurge = Date.now();
+  const cut = Date.now() - 183 * 86400000;
+  await env.DB.prepare(
+    "DELETE FROM app_docs WHERE app_id IN (SELECT id FROM applications WHERE status = 'reddedildi' AND updated < ?)"
+  ).bind(cut).run();
+  await env.DB.prepare(
+    "UPDATE applications SET phone = '', email = '', message = '', ip = '' WHERE status = 'reddedildi' AND updated < ? AND email != ''"
+  ).bind(cut).run();
+}
 function publicApplication(a) {
   if (!a) return null;
   const { akey, ip, ...rest } = a;
@@ -1153,6 +1166,7 @@ async function api(request, env, url) {
     const token = request.headers.get('x-admin-token') || url.searchParams.get('token');
     if (!(await checkToken(env, token))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
 
+    await purgeOldApplications(env);
     const dayStart = istanbulDayStart();
     const totals = await env.DB.prepare(
       `SELECT COUNT(*) AS total,
