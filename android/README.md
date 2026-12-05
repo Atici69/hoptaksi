@@ -1,29 +1,22 @@
-# HeroTaksi Android APK
+# HeroTaksi Android uygulamaları
 
-Aynı Android WebView kabuğundan iki ayrı APK üretilebilir. Paket kimlikleri farklıdır; yolcu ve sürücü uygulamaları aynı telefona birlikte kurulabilir.
+Android tarafında iki ayrı APK projesi bulunur:
 
-## Yolcu APK
+- `android/`: Yolcu uygulaması. `https://app.herotaksi.com.tr/` adresini açar.
+- `android-sofor/`: Sürücü uygulaması. `https://app.herotaksi.com.tr/sofor` adresini açar ve arka plan çağrı izleme servisini içerir.
 
-```bash
-bash build.sh
-```
+## Derleme
 
-Çıktı: `herotaksi.apk` — `https://app.herotaksi.com.tr/` adresini açar.
+Her iki APK, GitHub Actions içindeki `.github/workflows/apk.yml` iş akışında JDK 17 ve Android SDK build-tools 34.0.0 ile derlenir. Yerel derleme için ilgili klasördeki `build.sh` kullanılır.
 
-## Sürücü APK
+Gerekli ortam değişkenleri:
 
-```bash
-APP_ROLE=driver bash build.sh
-```
+- `ANDROID_HOME`: Android SDK dizini
+- `APK_KEYSTORE_PASSWORD`: imzalama anahtarı parolası
 
-Çıktı: `herotaksi-driver.apk` — `https://app.herotaksi.com.tr/sofor.html` sürücü ekranını açar.
+## Önemli
 
-Her iki derleme için JDK 17, Android SDK (build-tools 34.0.0, platforms;android-34) ve `APK_KEYSTORE_PASSWORD` ortam değişkeni gerekir. Yolcu ve sürücü APK'ları ayrı paket kimliği ve ayrı imzalama anahtarı kullanır.
-
-## Konum ve çağrı davranışı
-
-- APK, web uygulamasını Android WebView içinde açar; sürücü ekranı konumu HTTPS Geolocation API ile alır.
-- Android tarafında konum izni ve WebView geolocation izni gerekir.
-- Çağrıların uygulama açıkken gelmesi için sürücünün giriş yapmış ve çevrimiçi olması gerekir.
-- Bu WebView kabuğunda henüz gerçek bir Android foreground service / push bildirim servisi bulunmaz. Bu nedenle uygulama kapalıyken veya işletim sistemi tarafından durdurulduğunda çağrı garantisi verilmez.
-- Play Store yayını için üretim imzalama anahtarı ve mağaza hazırlığı ayrıca yapılmalıdır.
+- Sürücü uygulamasında konum izni, GPS ve internet bağlantısı açık olmalıdır.
+- Arka plan çağrı bildirimi için sürücü hesabı giriş yapmış ve çevrimiçi olmalıdır.
+- Android pil tasarrufu ve bildirim izinleri arka plan davranışını etkileyebilir.
+- Gerçek cihaz testi yapılmadan arka plan çağrılarının her telefonda kesintisiz çalıştığı kabul edilmemelidir.
