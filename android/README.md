@@ -1,36 +1,29 @@
 # HeroTaksi Android APK
 
-Bu klasör, HeroTaksi'nin telefona kurulabilen Android sürümünü üretir.
+Aynı Android WebView kabuğundan iki ayrı APK üretilebilir. Paket kimlikleri farklıdır; yolcu ve sürücü uygulamaları aynı telefona birlikte kurulabilir.
 
-## Ne bu?
-
-Android tarafında küçük bir yerel kabuk (native shell): uygulama açılınca tam ekran bir WebView içinde
-yayındaki HeroTaksi arayüzünü (`https://app.herotaksi.com.tr/`) yükler. Yani buton, harita, akış ve
-tasarım web sürümüyle birebir aynıdır; APK sadece onu telefonda bağımsız bir uygulama gibi açar
-(kendi ikonu, tam ekran, adres çubuğu yok, çevrimdışıyken uyarı ekranı).
-
-Tamamen yerel (Kotlin/Compose, harita kütüphanesi, Room veritabanı) bir sürüm isteniyorsa iş ayrı bir
-projedir; bu klasördeki kabuk hızlı ve kurulabilir bir başlangıçtır.
-
-## Derleme
-
-Gereksinimler: JDK 17 ve Android SDK (build-tools 34.0.0, platforms;android-34).
+## Yolcu APK
 
 ```bash
-export ANDROID_HOME=/yol/android-sdk
-export JAVA_HOME=/yol/jdk-17
 bash build.sh
 ```
 
-Çıktı: `herotaksi.apk` (imzalı, debug benzeri kendi anahtarıyla).
+Çıktı: `herotaksi.apk` — `https://app.herotaksi.com.tr/` adresini açar.
 
-## Kurulum
+## Sürücü APK
 
-APK'yı telefona indir, aç, Android'in istediği "bilinmeyen uygulamaları yükle" iznini ver.
-Play Protect "bilinmeyen geliştirici" uyarısı gösterirse "Yine de yükle"yi seç.
+```bash
+APP_ROLE=driver bash build.sh
+```
 
-## Notlar
+Çıktı: `herotaksi-driver.apk` — `https://app.herotaksi.com.tr/sofor.html` sürücü ekranını açar.
 
-- Uygulama internet ister (harita ve arayüz sunucudan gelir).
-- İçinde gerçek ödeme, gerçek çağrı ve gerçek konum paylaşımı yok; hepsi simülasyon.
-- Play Store'a yüklemek için ayrı bir geliştirici hesabı ve imzalama anahtarı gerekir.
+Her iki derleme için JDK 17, Android SDK (build-tools 34.0.0, platforms;android-34) ve `APK_KEYSTORE_PASSWORD` ortam değişkeni gerekir. Yolcu ve sürücü APK'ları ayrı paket kimliği ve ayrı imzalama anahtarı kullanır.
+
+## Konum ve çağrı davranışı
+
+- APK, web uygulamasını Android WebView içinde açar; sürücü ekranı konumu HTTPS Geolocation API ile alır.
+- Android tarafında konum izni ve WebView geolocation izni gerekir.
+- Çağrıların uygulama açıkken gelmesi için sürücünün giriş yapmış ve çevrimiçi olması gerekir.
+- Bu WebView kabuğunda henüz gerçek bir Android foreground service / push bildirim servisi bulunmaz. Bu nedenle uygulama kapalıyken veya işletim sistemi tarafından durdurulduğunda çağrı garantisi verilmez.
+- Play Store yayını için üretim imzalama anahtarı ve mağaza hazırlığı ayrıca yapılmalıdır.
