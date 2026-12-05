@@ -266,7 +266,7 @@
           <button data-t="kayip" type="button">Kayıp eşya</button>
           <button data-t="nav" type="button">Navigasyon</button>
           <button data-t="arac" type="button">Araçlar ve belgeler</button>
-          <button data-t="odeme" type="button">Ödeme yöntemi</button>
+          <button data-t="odeme" type="button">Ödeme ve hesap</button>
         </div>
 
         <div class="dpane" data-p="genel">
@@ -363,6 +363,18 @@
             <div class="factions"><button class="btn primary" type="submit">Kaydet</button><span class="fmsg"></span></div>
             <div class="full" id="payoutSummary" style="border-top:1px solid var(--line);padding-top:14px;font-size:14px"></div>
           </form>
+          <div class="panel" style="margin-top:16px">
+            <h3 style="margin:0 0 6px">Hesaplaşma</h3>
+            <div id="balanceBox" style="font-size:14px;margin-bottom:12px"></div>
+            <form id="fSettle" class="fgrid" autocomplete="off">
+              <label>İşlem<select name="dir"><option value="out">Sürücüye ödeme yaptım</option><option value="in">Sürücüden komisyon aldım</option></select></label>
+              <label>Tutar (₺)<input name="amount" type="number" min="0.01" step="0.01" required></label>
+              <label>Yol<select name="method"><option value="iban">Havale / EFT</option><option value="papara">Papara</option><option value="nakit">Elden nakit</option><option value="mahsup">Mahsup</option></select></label>
+              <label>Not<input name="note" maxlength="200" placeholder="Örn. 1–7 Aralık hakedişi"></label>
+              <div class="factions"><button class="btn primary" type="submit">Kaydet</button><span class="fmsg"></span></div>
+            </form>
+            <div class="tbl" style="margin-top:12px"><table><thead><tr><th>Tarih</th><th>İşlem</th><th>Tutar</th><th>Yol</th><th>Not</th><th></th></tr></thead><tbody id="settleRows"></tbody></table></div>
+          </div>
         </div>
       </div>
     </section>
@@ -673,8 +685,34 @@ async function refreshDriver(){
   $('payoutSummary').innerHTML = 'Toplam ciro <b>' + money(s.fares + s.tips) + '</b> · komisyon <b>' + money(s.commission) + '</b> · sürücünün payı <b style="color:var(--lime)">' + money(s.net) + '</b>'
     + '<br>Kartla tahsil edilen (HeroTaksi hesabında, sürücüye aktarılacak): <b>' + money(s.card || 0) + '</b>'
     + '<br><small style="color:var(--muted)">İlk ' + d.free_rides + ' yolculuk komisyonsuz, sonrası ücret üzerinden %' + s.rate + '. Bahşişten komisyon alınmaz. Ücreti yolcudan sürücü tahsil ediyor; bu tutar komisyon alacağını gösterir.</small>';
-  renderTrips(); renderLost(); renderVehicles(); renderDocs();
+  renderTrips(); renderLost(); renderVehicles(); renderDocs(); renderSettle();
 }
+
+function renderSettle(){
+  var s = DRV.data.summary, rows = DRV.data.settlements || [], b = s.balance || 0;
+  var txt = b > 0 ? 'HeroTaksi sürücüye <b style="color:var(--lime)">' + money(b) + '</b> borçlu'
+          : b < 0 ? 'Sürücü HeroTaksi\'ye <b style="color:var(--danger)">' + money(-b) + '</b> borçlu' : 'Hesap kapalı, borç yok';
+  $('balanceBox').innerHTML = txt
+    + '<br><small style="color:var(--muted)">Kartla tahsil ' + money(s.card || 0) + ' − komisyon ' + money(s.commission) + ' − sürücüye ödenen ' + money(s.paidOut || 0) + ' + sürücüden alınan ' + money(s.paidIn || 0) + '</small>';
+  var f = $('fSettle'); f.dir.value = b < 0 ? 'in' : 'out'; f.amount.value = b ? Math.abs(b) : '';
+  var lbl = {out:'Sürücüye ödendi', 'in':'Sürücüden alındı'};
+  $('settleRows').innerHTML = rows.length ? rows.map(function(r){
+    return '<tr><td>' + fdate(r.created) + '</td><td>' + lbl[r.dir] + '</td><td>' + money(r.amount) + '</td><td>' + esc(r.method || '') + '</td><td>' + esc(r.note || '') + '</td>'
+      + '<td><button class="linkbtn" type="button" data-sdel="' + esc(r.id) + '">Sil</button></td></tr>';
+  }).join('') : '<tr><td colspan="6" style="color:var(--muted)">Henüz kayıt yok</td></tr>';
+}
+$('fSettle').addEventListener('submit', async function(e){
+  e.preventDefault(); var f = e.target;
+  try{
+    await apost('/api/admin/settlement', { driver_id: DRV.cur, dir: f.dir.value, amount: Number(f.amount.value), method: f.method.value, note: f.note.value });
+    f.note.value = ''; fmsg(f, 'Kaydedildi', true); await refreshDriver(); showTab('odeme');
+  }catch(err){ fmsg(f, err.message, false); }
+});
+$('settleRows').addEventListener('click', async function(e){
+  var id = e.target.getAttribute('data-sdel'); if(!id) return;
+  if(!confirm('Bu hesaplaşma kaydı silinsin mi?')) return;
+  try{ await apost('/api/admin/settlement/delete', { id: id }); await refreshDriver(); showTab('odeme'); }catch(err){ alert(err.message); }
+});
 
 function renderTrips(){
   var labels = {searching:'Aranıyor', accepted:'Kabul', arriving:'Geliyor', arrived:'Geldi', riding:'Yolda', done:'Tamamlandı', cancelled:'İptal', expired:'Süresi doldu'};

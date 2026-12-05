@@ -346,6 +346,13 @@ async function ensure(env) {
     // yöneticinin elle verdiği farklı haklar korunur.
     await env.DB.prepare('UPDATE drivers SET free_rides = 10 WHERE free_rides = 50').run();
   }
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS settlements (
+      id TEXT PRIMARY KEY, driver_id TEXT NOT NULL, dir TEXT NOT NULL, amount REAL NOT NULL,
+      method TEXT DEFAULT '', note TEXT DEFAULT '', created INTEGER
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_settle_drv ON settlements(driver_id)').run();
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS rate_hits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL)').run();
   schemaReady = true;
 }
@@ -843,11 +850,19 @@ async function driverSummary(env, d) {
        SELECT fare FROM rides WHERE status = 'done' AND driver_id = ? ORDER BY updated ASC LIMIT -1 OFFSET ?)`
   ).bind(d.id, free).first();
   const commission = Math.round(num(paidRides && paidRides.f) * COMMISSION_RATE / 100);
+  // Hesap: kartla tahsil edilen HeroTaksi'de, nakit sürücüde. Bakiye > 0 → HeroTaksi sürücüye borçlu; < 0 → sürücü HeroTaksi'ye borçlu.
+  const st = await env.DB.prepare(
+    `SELECT COALESCE(SUM(CASE WHEN dir = 'out' THEN amount ELSE 0 END), 0) AS paidOut,
+            COALESCE(SUM(CASE WHEN dir = 'in' THEN amount ELSE 0 END), 0) AS paidIn
+     FROM settlements WHERE driver_id = ?`
+  ).bind(d.id).first();
+  const card = all.card || 0, paidOut = num(st && st.paidOut), paidIn = num(st && st.paidIn);
   return {
     trips: all.trips || 0, fares: all.fares || 0, tips: all.tips || 0,
     rating: Math.round((all.rating || 0) * 100) / 100,
-    freeLeft: Math.max(0, free - (all.trips || 0)), rate: COMMISSION_RATE, commission, card: all.card || 0,
-    net: (all.fares || 0) + (all.tips || 0) - commission
+    freeLeft: Math.max(0, free - (all.trips || 0)), rate: COMMISSION_RATE, commission, card,
+    net: (all.fares || 0) + (all.tips || 0) - commission,
+    paidOut, paidIn, balance: Math.round((card - commission - paidOut + paidIn) * 100) / 100
   };
 }
 function publicDriver(d) {
@@ -1738,13 +1753,8 @@ async function api(request, env, url) {
   // ===================== yönetim paneli: sürücüler =====================
   if (path.startsWith('/api/admin/')) {
     const atoken = request.headers.get('x-admin-token') || body.token || url.searchParams.get('token');
-    const needAdmin = ['/api/admin/drivers', '/api/admin/driver', '/api/admin/driver/update', '/api/admin/vehicle',
-      '/api/admin/vehicle/delete', '/api/admin/document', '/api/admin/document/delete', '/api/admin/lost/update',
-      '/api/admin/driver/photo', '/api/admin/applications', '/api/admin/application', '/api/admin/application/doc',
-      '/api/admin/application/update', '/api/admin/application/approve',
-      '/api/admin/passengers', '/api/admin/passenger', '/api/admin/passenger/update', '/api/admin/passenger/notify',
-      '/api/admin/complaints', '/api/admin/complaint/update'];
-    if (needAdmin.includes(path) && !(await checkToken(env, atoken))) {
+    // Varsayılan: buraya ulaşan her yönetim ucu tam yetkili oturum ister (giriş/şifre uçları yukarıda ayrıca ele alınır)
+    if (!['/api/admin/login', '/api/admin/password'].includes(path) && !(await checkToken(env, atoken))) {
       return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
     }
 
@@ -1795,10 +1805,41 @@ async function api(request, env, url) {
         `SELECT l.*, r.code AS ride_code, r.dest_label, r.created AS ride_created
          FROM lost_items l LEFT JOIN rides r ON r.id = l.ride_id WHERE l.driver_id = ? ORDER BY l.created DESC`
       ).bind(id).all();
+      const settle = await env.DB.prepare('SELECT * FROM settlements WHERE driver_id = ? ORDER BY created DESC LIMIT 100').bind(id).all();
       return jsonC({
         ok: true, driver: publicDriver(d), vehicles: vehicles.results || [], documents: docs.results || [],
+        settlements: settle.results || [],
         trips: trips.results || [], lost: lost.results || [], summary: await driverSummary(env, d)
       }, 200, origin);
+    }
+
+    // --- hesaplaşma: sürücüye yapılan ödeme (out) ya da sürücüden alınan komisyon (in) ---
+    if (path === '/api/admin/settlement' && method === 'POST') {
+      const d = await env.DB.prepare('SELECT id FROM drivers WHERE id = ?').bind(str(body.driver_id, 60)).first();
+      if (!d) return jsonC({ ok: false, error: 'Sürücü bulunamadı' }, 404, origin);
+      const dir = body.dir === 'in' ? 'in' : body.dir === 'out' ? 'out' : '';
+      const amount = Math.round(Number(body.amount) * 100) / 100;
+      if (!dir) return jsonC({ ok: false, error: 'Yön seç: sürücüye ödendi ya da sürücüden alındı' }, 400, origin);
+      if (!(amount > 0 && amount <= 1000000)) return jsonC({ ok: false, error: 'Geçerli bir tutar yaz' }, 400, origin);
+      const id = crypto.randomUUID();
+      await env.DB.prepare('INSERT INTO settlements (id, driver_id, dir, amount, method, note, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, d.id, dir, amount, str(body.method, 20), str(body.note, 200), Date.now()).run();
+      return jsonC({ ok: true, id }, 200, origin);
+    }
+    if (path === '/api/admin/settlement/delete' && method === 'POST') {
+      await env.DB.prepare('DELETE FROM settlements WHERE id = ?').bind(str(body.id, 60)).run();
+      return jsonC({ ok: true }, 200, origin);
+    }
+    // --- tüm sürücülerin hesap bakiyesi ---
+    if (path === '/api/admin/balances' && method === 'GET') {
+      const rows = await env.DB.prepare('SELECT * FROM drivers ORDER BY name ASC').all();
+      const out = [];
+      for (const d of rows.results || []) {
+        const sm = await driverSummary(env, d);
+        out.push({ id: d.id, name: d.name, payout_method: d.payout_method || '', card: sm.card, commission: sm.commission,
+          paidOut: sm.paidOut, paidIn: sm.paidIn, balance: sm.balance });
+      }
+      return jsonC({ ok: true, drivers: out }, 200, origin);
     }
 
     if (path === '/api/admin/driver/update' && method === 'POST') {
@@ -2664,6 +2705,7 @@ async function api(request, env, url) {
     return json({
       ok: true,
       trips: sum.trips, earnings: sum.fares + sum.tips, rating: sum.rating,
+      balance: sum.balance, paidOut: sum.paidOut, paidIn: sum.paidIn,
       todayTrips: today.trips || 0, todayEarnings: today.earnings || 0,
       week: {
         start: weekStart, rides: list.length, gross: fares + tips, fares, tips,
