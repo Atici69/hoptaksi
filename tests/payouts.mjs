@@ -38,7 +38,29 @@ console.log('— Yetki ve ayarlar');
 check('oturumsuz hakediş listesi reddedilir', (await get('/api/admin/payouts')).status === 401);
 check('oturumsuz sürücü hakedişi reddedilir', (await get('/api/driver/payouts')).status === 401);
 const cfg0 = (await get('/api/admin/payouts/config', A)).config;
-check('varsayılanlar: haftalık, çarşamba, %1 stopaj, KDV dahil', cfg0.period === 'haftalik' && cfg0.pay_weekday === 2 && cfg0.stopaj_rate === 1 && cfg0.comm_kdv_mode === 'dahil', JSON.stringify(cfg0));
+check('varsayılanlar: günlük, %1 stopaj, KDV dahil', cfg0.period === 'gunluk' && cfg0.stopaj_rate === 1 && cfg0.comm_kdv_mode === 'dahil', JSON.stringify(cfg0));
+
+console.log('— Günlük ödeme planı (03:00–03:00, ertesi gün; cuma–pazar pazartesi)');
+const H = 3600000, DY = 86400000;
+const ist = ms => new Date(ms + 3 * H); // İstanbul saati (UTC+3)
+const LD = await get('/api/admin/payouts', A);
+check('15 günlük dilim listelenir, ilki açık', LD.periods.length === 15 && LD.periods[0].open && !LD.periods[1].open);
+check('her dilim 24 saat ve 03:00\'te başlar', LD.periods.every(p => p.end - p.start === DY && ist(p.start).getUTCHours() === 3 && ist(p.start).getUTCMinutes() === 0));
+check('içinde bulunulan dilim şu anı kapsar', LD.periods[0].start <= Date.now() && Date.now() < LD.periods[0].end);
+const DOW = ['pazar', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi'];
+let dueOk = true, dueInfo = '';
+for (const p of LD.periods) {
+  const day = ist(p.start).getUTCDay(), payDay = ist(p.due).getUTCDay();
+  const want = day === 5 || day === 6 || day === 0 ? 1 : (day + 1) % 7; // cuma/cumartesi/pazar → pazartesi, diğerleri ertesi gün
+  const gap = Math.round((p.due - (p.start - 3 * H)) / DY);              // dilimin gününden ödeme gününe gün farkı
+  if (payDay !== want || ist(p.due).getUTCHours() !== 0 || gap !== (day === 5 ? 3 : day === 6 ? 2 : 1)) { dueOk = false; dueInfo += DOW[day] + '→' + DOW[payDay] + ' '; }
+}
+check('ödeme günü: pazartesi–perşembe ertesi gün, cuma–cumartesi–pazar pazartesi', dueOk, dueInfo);
+check('dilim etiketi saatli', / 03:00 – .* 03:00$/.test(LD.periods[1].label), LD.periods[1].label);
+check('bitmemiş günlük dilim erken seçeneği olmadan kesilmez', (await post('/api/admin/payouts/generate', { period_start: LD.periods[0].start }, A)).status === 400);
+
+// Aşağıdaki hesap testleri haftalık dönemle yazıldı
+await post('/api/admin/payouts/config', { period: 'haftalik', pay_weekday: 2 }, A);
 await post('/api/admin/payouts/config', { min_payout: 100, stopaj_rate: 1, fare_kdv: 20, comm_kdv: 20, comm_kdv_mode: 'dahil' }, A);
 const L0 = await get('/api/admin/payouts', A);
 check('12 dönem listelenir, ilki açık', L0.periods.length === 12 && L0.periods[0].open && !L0.periods[1].open);

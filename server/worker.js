@@ -361,7 +361,7 @@ async function ensure(env) {
   }
   await env.DB.prepare(
     `CREATE TABLE IF NOT EXISTS payout_config (
-      id INTEGER PRIMARY KEY, period TEXT DEFAULT 'haftalik', pay_weekday INTEGER DEFAULT 2, pay_day INTEGER DEFAULT 5,
+      id INTEGER PRIMARY KEY, period TEXT DEFAULT 'gunluk', pay_weekday INTEGER DEFAULT 2, pay_day INTEGER DEFAULT 5,
       min_payout REAL DEFAULT 100, stopaj_rate REAL DEFAULT 1, fare_kdv REAL DEFAULT 20, comm_kdv REAL DEFAULT 20,
       comm_kdv_mode TEXT DEFAULT 'dahil', updated INTEGER
     )`
@@ -431,6 +431,11 @@ async function ensure(env) {
   const migP = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('hakedis-baslangic', Date.now()).run();
   if (migP.meta && migP.meta.changes) {
     await env.DB.prepare("UPDATE rides SET payout_id = 'eski' WHERE status = 'done' AND (payout_id IS NULL OR payout_id = '')").run();
+  }
+  // Ödeme planı haftalıktan günlüğe geçti (03:00–03:00 dilimi, ertesi gün ödeme; cuma–pazar pazartesi)
+  const migD = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('hakedis-gunluk', Date.now()).run();
+  if (migD.meta && migD.meta.changes) {
+    await env.DB.prepare("UPDATE payout_config SET period = 'gunluk' WHERE id = 1").run();
   }
   await env.DB.prepare(
     `CREATE TABLE IF NOT EXISTS pay_config (
@@ -1321,7 +1326,10 @@ function publicDriver(d) {
 // altındaysa bir sonraki döneme devreder.
 // Stopaj: 7524 s. Kanun · 9284 s. CB Kararı · 330 s. GV Genel Tebliği — aracı hizmet sağlayıcıların
 // hizmet sağlayıcılara yaptığı ödemelerden 1.1.2025'ten itibaren %1, matrah KDV hariç tutar.
-const PAYOUT_PERIODS = ['haftalik', 'iki_haftalik', 'aylik'];
+// Varsayılan günlük: İstanbul saatiyle 03:00'ten ertesi gün 03:00'e 24 saatlik dilim. Dilimin kazancı ertesi gün
+// bankaya gönderilir; cuma, cumartesi ve pazar dilimlerinin ödemesi pazartesiye kalır (hafta sonu banka ödemesi yok).
+const PAYOUT_PERIODS = ['gunluk', 'haftalik', 'iki_haftalik', 'aylik'];
+const DAY_CUTOFF_H = 3; // günlük dilimin kesim saati (03:00)
 const PAYOUT_STATUS = ['taslak', 'onaylandi', 'devredildi', 'odendi', 'tahsil_edildi', 'iptal'];
 const TAX_TYPES = ['basit', 'gercek', 'sirket', 'muaf'];
 const IST = 3 * 3600 * 1000; // Türkiye saati (UTC+3, yaz saati yok)
@@ -1332,7 +1340,7 @@ const r2 = v => Math.round(num(v) * 100) / 100;
 async function payoutCfg(env) {
   const c = await env.DB.prepare('SELECT * FROM payout_config WHERE id = 1').first() || {};
   return {
-    period: PAYOUT_PERIODS.includes(c.period) ? c.period : 'haftalik',
+    period: PAYOUT_PERIODS.includes(c.period) ? c.period : 'gunluk',
     pay_weekday: clampInt(c.pay_weekday, 0, 6, 2),   // 0 = pazartesi … 6 = pazar
     pay_day: clampInt(c.pay_day, 1, 28, 5),          // aylık dönemde ayın kaçı
     min_payout: c.min_payout != null ? num(c.min_payout, 100) : 100,
@@ -1343,8 +1351,13 @@ async function payoutCfg(env) {
   };
 }
 
-// ts anının içinde bulunduğu dönem: { start, end } (İstanbul gece yarıları)
+// ts anının içinde bulunduğu dönem: { start, end } (İstanbul gece yarıları; günlükte 03:00'ler)
 function periodOf(cfg, ts) {
+  if (cfg.period === 'gunluk') {
+    const off = IST - DAY_CUTOFF_H * 3600000; // 03:00 İstanbul = "gün başı"
+    const start = Math.floor((ts + off) / DAY) * DAY - off;
+    return { start, end: start + DAY };
+  }
   const d = new Date(ts + IST);
   if (cfg.period === 'aylik') {
     const start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - IST;
@@ -1362,6 +1375,13 @@ function periodOf(cfg, ts) {
 }
 function prevPeriod(cfg, p) { return periodOf(cfg, p.start - 1); }
 function dueDateOf(cfg, p) {
+  if (cfg.period === 'gunluk') {
+    // ödeme günü (İstanbul gece yarısı): dilimin ertesi günü; cuma ve cumartesi dilimleri pazartesiye kayar
+    const d = new Date(p.start + IST);
+    const midnight = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - IST;
+    const dow = (d.getUTCDay() + 6) % 7; // pazartesi = 0 … pazar = 6
+    return midnight + (dow === 4 ? 3 : dow === 5 ? 2 : 1) * DAY;
+  }
   if (cfg.period === 'aylik') return p.end + (cfg.pay_day - 1) * DAY;
   // dönem pazartesi biter; ödeme o haftanın seçilen gününde
   return p.end + cfg.pay_weekday * DAY;
@@ -1370,7 +1390,31 @@ function trDate(ms) {
   const d = new Date(ms + IST);
   return String(d.getUTCDate()).padStart(2, '0') + '.' + String(d.getUTCMonth() + 1).padStart(2, '0') + '.' + d.getUTCFullYear();
 }
-function periodLabel(p) { return trDate(p.start) + ' – ' + trDate(p.end - 1); }
+function trTime(ms) {
+  const d = new Date(ms + IST);
+  return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+}
+function periodLabel(p) {
+  if (p.end - p.start === DAY && trTime(p.start) !== '00:00') return trDate(p.start) + ' ' + trTime(p.start) + ' – ' + trDate(p.end) + ' ' + trTime(p.end);
+  return trDate(p.start) + ' – ' + trDate(p.end - 1);
+}
+
+// Kapanan son dönem için tüm sürücülere taslak hakediş keser (zamanlayıcı her çalıştığında; aynı dönem bir kez)
+async function autoPayoutDrafts(env) {
+  const cfg = await payoutCfg(env);
+  if (cfg.period !== 'gunluk') return { skipped: 'dönem günlük değil' };
+  const period = prevPeriod(cfg, periodOf(cfg, Date.now()));
+  const mark = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('oto-hakedis-' + period.start, Date.now()).run();
+  if (!(mark.meta && mark.meta.changes)) return { skipped: 'zaten kesildi' };
+  const drivers = (await env.DB.prepare('SELECT * FROM drivers ORDER BY name ASC').all()).results || [];
+  let created = 0;
+  for (const d of drivers) {
+    const draft = await env.DB.prepare("SELECT id FROM payouts WHERE driver_id = ? AND status = 'taslak'").bind(d.id).first();
+    if (draft) continue; // onay bekleyen taslak var; yolculuklar bir sonraki hakedişe girer
+    if (await buildPayout(env, d, cfg, period, { cutoff: period.end })) created++;
+  }
+  return { period: periodLabel(period), created };
+}
 
 const RIDE_TS = 'CASE WHEN drop_at > 0 THEN drop_at ELSE updated END';
 // Hakedişe girecek yolculuklar: tamamlanmış, henüz bir hakedişe bağlanmamış, kesim anından önce bitmiş;
@@ -1786,6 +1830,13 @@ export default {
     } catch (err) {
       return json({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
     }
+  },
+  // Zamanlayıcı (Cloudflare cron, Natro'da sunucu içi saat): günlük dilim 03:00'te kapanınca taslak hakedişleri keser
+  async scheduled(event, env, ctx) {
+    await ensure(env);
+    const job = autoPayoutDrafts(env);
+    if (ctx && ctx.waitUntil) ctx.waitUntil(job);
+    return job;
   }
 };
 
@@ -2757,7 +2808,7 @@ async function api(request, env, url) {
       const rows = await env.DB.prepare(sql + ' ORDER BY period_start DESC, seq DESC LIMIT 500').bind(...args).all();
       const now = Date.now(), cur = periodOf(cfg, now);
       const periods = [];
-      for (let p = cur, i = 0; i < 12; i++, p = prevPeriod(cfg, p)) {
+      for (let p = cur, i = 0; i < (cfg.period === 'gunluk' ? 15 : 12); i++, p = prevPeriod(cfg, p)) {
         periods.push({ start: p.start, end: p.end, label: periodLabel(p), due: dueDateOf(cfg, p), open: p.end > now });
       }
       const monthStart = Date.UTC(new Date(now + IST).getUTCFullYear(), new Date(now + IST).getUTCMonth(), 1) - IST;

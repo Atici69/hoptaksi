@@ -396,7 +396,7 @@
             <label>Hesap sahibi<input name="payout_name" maxlength="80"></label>
             <label class="pm-iban">IBAN<input name="iban" maxlength="40" placeholder="TR00 0000 0000 0000 0000 0000 00"></label>
             <label class="pm-papara">Papara numarası<input name="papara" maxlength="40" placeholder="Papara no ya da telefon"></label>
-            <label class="full">Ödeme notu<input name="payout_note" maxlength="200" placeholder="Örn. haftalık, pazartesi günleri"></label>
+            <label class="full">Ödeme notu<input name="payout_note" maxlength="200" placeholder="Örn. ödeme ertesi gün, hafta sonu pazartesi"></label>
             <div class="full" style="border-top:1px solid var(--line);padding-top:12px;font-weight:700">Vergi bilgileri</div>
             <label>Vergi durumu<select name="tax_type"><option value="basit">Basit usul (KDV yok)</option><option value="gercek">Gerçek usul · şahıs (KDV mükellefi)</option><option value="sirket">Şirket</option><option value="muaf">Stopajdan muaf</option></select></label>
             <label>VKN / TCKN<input name="tax_no" inputmode="numeric" maxlength="11" placeholder="10 ya da 11 hane"></label>
@@ -485,9 +485,10 @@
           </div>
           <form class="panel fgrid" id="fPayout" autocomplete="off">
             <h3 class="full" style="margin:0">Ödeme ve vergi ayarları</h3>
-            <label>Ödeme dönemi<select name="period"><option value="haftalik">Haftalık (pazartesi–pazar)</option><option value="iki_haftalik">İki haftada bir</option><option value="aylik">Aylık</option></select></label>
+            <label>Ödeme dönemi<select name="period"><option value="gunluk">Günlük (03:00–03:00, ertesi gün ödeme)</option><option value="haftalik">Haftalık (pazartesi–pazar)</option><option value="iki_haftalik">İki haftada bir</option><option value="aylik">Aylık</option></select></label>
             <label class="pw-week">Ödeme günü (dönem bitince)<select name="pay_weekday"><option value="0">Pazartesi</option><option value="1">Salı</option><option value="2">Çarşamba</option><option value="3">Perşembe</option><option value="4">Cuma</option><option value="5">Cumartesi</option><option value="6">Pazar</option></select></label>
             <label class="pw-month">Ödeme günü (sonraki ayın)<input name="pay_day" type="number" min="1" max="28"></label>
+            <div class="full hint pw-day">Günlük: İstanbul saatiyle 03:00'ten ertesi gün 03:00'e kadar tamamlanan yolculuklar bir hakediş olur. Ödeme ertesi gün bankaya gönderilir; cuma, cumartesi ve pazar günlerinin ödemesi pazartesi yapılır. Taslaklar her gün 03:05'te otomatik kesilir, onayı sen verirsin.</div>
             <label>En düşük ödeme tutarı (₺)<input name="min_payout" type="number" min="0" step="1"></label>
             <label>Gelir vergisi stopajı (%)<input name="stopaj_rate" type="number" min="0" max="50" step="0.01"></label>
             <label>Ücretlere dahil KDV (%) <small style="font-weight:400">· gerçek usul / şirket matrahı için</small><input name="fare_kdv" type="number" min="0" max="50" step="0.01"></label>
@@ -825,7 +826,11 @@ var TAXL = { basit:'Basit usul', gercek:'Gerçek usul (şahıs)', sirket:'Şirke
 var WDAY = ['pazartesi','salı','çarşamba','perşembe','cuma','cumartesi','pazar'];
 function tl(n){ n = Number(n || 0); return (n < 0 ? '−' : '') + '₺' + Math.abs(n).toLocaleString('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2}); }
 function pDate(ms){ return ms ? new Date(ms).toLocaleDateString('tr-TR', {day:'2-digit', month:'2-digit', year:'numeric', timeZone:'Europe/Istanbul'}) : '—'; }
-function pPeriod(p){ return pDate(p.period_start) + ' – ' + pDate(p.period_end - 1); }
+function pTime(ms){ return new Date(ms).toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit', timeZone:'Europe/Istanbul'}); }
+function pPeriod(p){
+  if(p.period === 'gunluk') return pDate(p.period_start) + ' ' + pTime(p.period_start) + ' – ' + pDate(p.period_end) + ' ' + pTime(p.period_end);
+  return pDate(p.period_start) + ' – ' + pDate(p.period_end - 1);
+}
 function pStatus(p){
   var s = HKST[p.status] || [p.status, 'off'];
   var late = p.status === 'onaylandi' && p.due_date && p.due_date < Date.now() - 86400000;
@@ -839,6 +844,7 @@ function downloadCsv(name, csv){
 }
 function cycleText(c){
   if(!c) return '';
+  if(c.period === 'gunluk') return 'Günlük dönem (03:00–03:00) · ödeme ertesi gün, cuma–pazar kazancı pazartesi';
   return c.period === 'aylik' ? 'Aylık dönem · ödeme sonraki ayın ' + c.pay_day + '. günü'
     : (c.period === 'iki_haftalik' ? 'İki haftalık dönem' : 'Haftalık dönem (pazartesi–pazar)') + ' · ödeme dönem bitince ' + WDAY[c.pay_weekday];
 }
@@ -939,8 +945,9 @@ function fillPayCfg(c){
   togglePayCfg();
 }
 function togglePayCfg(){
-  var m = $('fPayout').period.value === 'aylik';
-  document.querySelector('#fPayout .pw-week').classList.toggle('hidden', m);
+  var v = $('fPayout').period.value, m = v === 'aylik', g = v === 'gunluk';
+  document.querySelector('#fPayout .pw-week').classList.toggle('hidden', m || g);
+  document.querySelector('#fPayout .pw-day').classList.toggle('hidden', !g);
   document.querySelector('#fPayout .pw-month').classList.toggle('hidden', !m);
 }
 $('fPayout').addEventListener('input', function(e){ e.currentTarget.dataset.dirty = '1'; if(e.target.name === 'period') togglePayCfg(); });
