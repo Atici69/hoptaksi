@@ -1571,18 +1571,20 @@ async function api(request, env, url) {
     if (!d) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
     const lat = num(body.lat, NaN), lon = num(body.lon, NaN);
     if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return json({ ok: false, error: 'konum geçersiz' }, 400);
+    const acc = num(body.acc, 9999);
+    if (!Number.isFinite(acc) || acc > 80) {
+      // Düşük doğruluklu GPS'i son konum olarak kaydetme; yanlış konum çağrıları elemesin.
+      return json({ ok: true, located: false, ignored: true, reason: 'accuracy-too-low' });
+    }
     const now = Date.now();
     await env.DB.prepare('UPDATE drivers SET last_lat = ?, last_lon = ?, last_at = ? WHERE id = ?').bind(lat, lon, now, d.id).run();
     await env.DB.prepare(
       `UPDATE rides SET drv_lat = ?, drv_lon = ?, drv_at = ?
        WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding')`
     ).bind(lat, lon, now, d.id).run();
-    const acc = num(body.acc, 0);
-    if (!(acc > 80)) { // 80 m'den kötü doğruluktaki konum ölçüme katılmaz
-      const tr = await env.DB.prepare(`SELECT * FROM rides WHERE driver_id = ? AND status = 'riding' LIMIT 1`).bind(d.id).first();
-      if (tr && tr.board_at) await saveTripStep(env, tr, lat, lon, clockOf(env, body), true);
-    }
-    return json({ ok: true });
+    const tr = await env.DB.prepare(`SELECT * FROM rides WHERE driver_id = ? AND status = 'riding' LIMIT 1`).bind(d.id).first();
+    if (tr && tr.board_at) await saveTripStep(env, tr, lat, lon, clockOf(env, body), true);
+    return json({ ok: true, located: true, accuracy: Math.round(acc) });
   }
 
   // --- yolcu: kayıp eşya bildirimi ---
@@ -2273,15 +2275,19 @@ async function api(request, env, url) {
     if (!fdrv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
     // Sürücünün süren bir yolculuğu varsa (uygulama kapanıp açıldıysa) onu geri ver; yeni çağrı gösterme.
     const act = await driverActiveRide(env, fdrv.id);
-    if (act) return json({ ok: true, located: true, rides: [], active: publicRide(act, true, windowMs) });
+    const known = fdrv.last_lat != null && fdrv.last_at && Date.now() - fdrv.last_at < 10 * 60000;
+    if (act) return json({ ok: true, located: !!known, rides: [], active: publicRide(act, true, windowMs) });
     const veh = await activeVehicle(env, fdrv.id);
-    if (!veh) return json({ ok: true, rides: [], note: 'arac-yok' });
+    if (!veh) return json({ ok: true, located: !!known, rides: [], note: 'arac-yok' });
+    const now = Date.now();
+    const all = await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM rides WHERE status = 'searching' AND updated > ?`
+    ).bind(now - windowMs).first();
     const rows = await env.DB.prepare(
       `SELECT * FROM rides WHERE status = 'searching' AND updated > ? AND vehicle = ? ORDER BY created DESC LIMIT 60`
-    ).bind(Date.now() - windowMs, veh.class).all();
+    ).bind(now - windowMs, veh.class).all();
     // Yakındaki sürücüye öncelik: çağrı her turda daha geniş bir alana açılır (3 → 6 → 10 → 20 km)
     const RADIUS = [3, 6, 10, 20];
-    const known = fdrv.last_lat != null && fdrv.last_at && Date.now() - fdrv.last_at < 10 * 60000;
     let list = (rows.results || []).map(r => {
       const km = known && r.pickup_lat != null ? haversineKm(fdrv.last_lat, fdrv.last_lon, r.pickup_lat, r.pickup_lon) : null;
       return { r, km };
@@ -2290,9 +2296,18 @@ async function api(request, env, url) {
       list = list.filter(x => x.km == null || x.km <= RADIUS[Math.min(x.r.rounds || 0, RADIUS.length - 1)]);
       list.sort((a, b) => (a.km == null ? 99 : a.km) - (b.km == null ? 99 : b.km));
     }
+    const matchingCount = (rows.results || []).length;
+    let note = '';
+    if (!matchingCount && all && all.n) note = 'arac-sinifi-eslesmiyor';
+    else if (known && matchingCount && !list.length) note = 'konum-yaricapi-disinda';
     return json({
       ok: true,
       located: !!known,
+      note,
+      vehicleClass: veh.class,
+      availableCount: (all && all.n) || 0,
+      matchingCount,
+      nearbyCount: list.length,
       rides: list.slice(0, 10).map(x => Object.assign(publicRide(x.r, true, windowMs), { pickupKm: x.km == null ? null : Math.round(x.km * 10) / 10 }))
     });
   }
