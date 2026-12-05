@@ -125,7 +125,7 @@ body.riding #tabbar{display:none}
 .veh .vm{flex:1}
 .veh .vm b{font-size:14.5px}
 .veh .vm small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
-.veh .vp{font-weight:800;font-size:15px}
+.veh .vp{font-weight:800;font-size:14px;white-space:nowrap;text-align:right}
 .veh .vp small{display:block;font-size:10.5px;color:var(--muted);font-weight:600;text-align:right;margin-top:2px}
 
 .payrow{display:flex;align-items:center;gap:12px;width:100%;background:#131b24;border:1px solid var(--line);
@@ -599,6 +599,19 @@ function fareEstimate(km,min,vehicle){
            est:Math.max(t.min, Math.round(raw)) };
 }
 function fareFor(km,min,vehicle){ return fareEstimate(km,min,vehicle).est; }
+/* Yolcuya gösterilen fiyat aralığı: akıcı trafik (sürenin %10'u yavaş) ile yoğun trafik (%50 yavaş, rota %5 uzun) arası.
+   Alt sınır 10 ₺ aşağı, üst sınır 10 ₺ yukarı yuvarlanır; tarife minimumunun altına inmez. */
+function fareRange(km,min,vehicle){
+  var t = tariffOf(vehicle), k = Math.max(0,km||0), m = Math.max(0,min||0);
+  var lo = t.open + k * t.km + Math.round(m * 0.1) * t.perMin;
+  var hi = t.open + k * 1.05 * t.km + Math.round(m * 0.5) * t.perMin;
+  lo = Math.max(t.min, Math.floor(lo / 10) * 10);
+  hi = Math.max(lo, t.min, Math.ceil(hi / 10) * 10);
+  if(hi - lo < 20) hi = lo + 20;   /* kısa yolda da gerçek bir aralık */
+  return { lo:lo, hi:hi, waitLo:Math.round(m*0.1), waitHi:Math.round(m*0.5) };
+}
+function tlr(r){ return r.lo.toLocaleString('tr-TR') + ' – ' + r.hi.toLocaleString('tr-TR') + ' ₺'; }
+function fareRangeText(km,min,vehicle){ return tlr(fareRange(km,min,vehicle)); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function tl(n){ return n.toLocaleString('tr-TR') + ' ₺'; }
 
@@ -776,21 +789,21 @@ function viewConfirm(){
     + '<span class="tag">'+ic('clock')+'~'+Math.round(S.dur)+' dk</span>'
     + '<span class="tag">'+ic('shield')+'Sigortalı yolculuk</span></div>';
 
-  var est = fareEstimate(S.dist,S.dur,S.vehicle);
+  var est = fareEstimate(S.dist,S.dur,S.vehicle), rng = fareRange(S.dist,S.dur,S.vehicle);
   h += '<div class="card" style="text-align:left;padding:12px 14px">'
     + '<div class="krow"><span>Açılış ücreti</span><span>'+tl(est.open)+'</span></div>'
     + '<div class="krow"><span>Mesafe ('+S.dist.toFixed(1)+' km × '+tl(est.t.km)+')</span><span>'+tl(est.kmCost)+'</span></div>'
-    + '<div class="krow"><span>Trafik bekleme (~'+est.waitMin+' dk)</span><span>'+tl(est.waitCost)+'</span></div>'
+    + '<div class="krow"><span>Trafikte bekleme (~'+rng.waitLo+'–'+rng.waitHi+' dk × '+tl(est.t.perMin)+')</span><span>'+tl(Math.round(rng.waitLo*est.t.perMin))+' – '+tl(Math.round(rng.waitHi*est.t.perMin))+'</span></div>'
     + '<div class="krow"><span>Minimum tutar</span><span>'+tl(est.t.min)+'</span></div>'
-    + '<div class="krow total"><span>Tahmini tutar</span><span>'+tl(est.est)+'</span></div>'
+    + '<div class="krow total"><span>Tahmini tutar</span><span>'+tlr(rng)+'</span></div>'
     + '<div class="muted sm" style="margin-top:6px">'+est.t.name+' · İBB tarifesi '+TARIFF.updated+'</div></div>';
 
   VEHICLES.forEach(function(v){
-    var f = fareFor(S.dist,S.dur,v.id);
+    var f = fareRange(S.dist,S.dur,v.id);
     h += '<button class="veh '+(S.vehicle===v.id?'on':'')+'" data-act="veh" data-id="'+v.id+'">'
       + '<span class="vi">'+v.ico+'</span>'
       + '<span class="vm"><b>'+v.name+'</b><small>'+v.desc+'</small></span>'
-      + '<span class="vp">'+tl(f)+'<small>'+(S.pay==='nakit'?'nakit':'kredi kartı')+'</small></span>'
+      + '<span class="vp">'+tlr(f)+'<small>'+(S.pay==='nakit'?'nakit':'kredi kartı')+'</small></span>'
       + '</button>';
   });
 
@@ -801,7 +814,7 @@ function viewConfirm(){
     + '<span style="flex:1"><b>'+pay.name+'</b><small>'+sub+'</small></span>'
     + '<span class="ch">Değiştir</span></button>'
     + '<button class="btn" data-act="order">HeroTaksi Çağır · tahmini '+tl(fareFor(S.dist,S.dur,S.vehicle))+'</button>'
-    + '<div class="sheetnote">Tahmini tutar İBB taksimetre tarifesine göre hesaplanır; trafik ve gerçek taksimetreye göre küçük farklar olabilir.</div>';
+    + '<div class="sheetnote">Fiyat aralığı İBB taksimetre tarifesine göre hesaplanır; alt sınır akıcı, üst sınır yoğun trafik içindir. Ödeyeceğin tutar taksimetrede yazan tutardır.</div>';
   return h;
 }
 
@@ -819,7 +832,7 @@ function viewMatching(){
         + '<div style="font-size:30px;font-weight:900;letter-spacing:7px;color:var(--lime)">'+S.rideCode+'</div>' : '')
     + '<div class="meta" style="justify-content:center;margin-top:16px">'
     + '<span class="tag">'+ic('road')+S.dist.toFixed(1)+' km</span>'
-    + '<span class="tag">'+tl(S.fare || fareFor(S.dist,S.dur,S.vehicle))+'</span></div>'
+    + '<span class="tag">'+fareRangeText(S.dist,S.dur,S.vehicle)+'</span></div>'
     + '<button class="btn ghost" data-act="cancel" style="margin-top:10px">İptal</button>'
     + '<div class="card" style="margin-top:14px;border-color:#2b3b26;text-align:left">'
     + '<div class="krow"><span>Kabul için kalan</span><span style="color:var(--lime)"><b id="cd">'+ACCEPT_SEC+'</b> sn</span></div>'
