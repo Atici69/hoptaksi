@@ -97,6 +97,8 @@ try {
   ok('sürücü çağrıyı kabul eder', (await D.ev('S.ride && S.ride.status')) === 'accepted');
   ok('yol tarifi seçilen navigasyonla (Yandex)', (await D.text()).includes('Yandex Navigasyon'));
   await sleep(3000);
+  // Yolcu uygulaması gizli sekmede seyrek sorar; ekrana gelince hemen yeniler (gerçek kullanımdaki gibi öne getirilir)
+  await P.send('Page.bringToFront'); await sleep(1500);
   const pt = await P.text();
   ok('yolcu sürücüyü ve plakayı görür', pt.includes('34 EE 299') && pt.includes('Deneme Sürücü'), pt.slice(0, 200));
   ok('yolcu sürücünün fotoğrafını görür', await P.ev(`(function(){var i=document.querySelector('.dava img'); return !!(i && i.complete && i.naturalWidth > 0);})()`), await P.ev(`(document.querySelector('.dava')||{}).outerHTML`));
@@ -105,7 +107,7 @@ try {
   await P.shot('/tmp/e2e-5-yolcu-surucu-yolda.png');
   for (const want of ['arriving', 'arrived', 'riding']) { await D.click('[data-act="next"]'); await sleep(1200); }
   ok('sürücü yolculuğu başlatır', (await D.ev('S.ride && S.ride.status')) === 'riding');
-  await sleep(2500);
+  await P.send('Page.bringToFront'); await sleep(2500);
   ok('yolcu ekranı yolculuk sürüyor gösterir', (await P.text()).includes('YOLCULUK SÜRÜYOR'));
   ok('yolculuk sırasında sürücü adı ve plakası görünür', (await P.text()).includes('Deneme Sürücü') && (await P.text()).includes('34 EE 299'));
   // araç yol alıyor; sürücü uygulaması ön planda (ayrıntılı ölçüm testi: tests/meter.mjs)
@@ -125,7 +127,7 @@ try {
   await meterType(est);
   await D.click('[data-act="next"]'); await sleep(1500);
   ok('sürücü taksimetre tutarını girip bitirir', !!(await D.ev('S.summary')));
-  await sleep(3000);
+  await P.send('Page.bringToFront'); await sleep(3000);
   ok('yolcu tutarı görür', (await P.text()).includes('Taksimetre tutarı'));
   await P.shot('/tmp/e2e-6-yolcu-odeme.png');
   await P.click('[data-act="tip"][data-v="20"]'); await P.click('[data-act="star"][data-v="5"]'); await P.click('[data-act="paym"][data-v="nakit"]');
