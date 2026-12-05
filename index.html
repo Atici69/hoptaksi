@@ -1382,7 +1382,11 @@ function tickDriver(){
       toast('Sürücü oturumunu yenilemen gerekiyor'); renderDriverPanel(); return;
     }
     if(!r || !r.ok) return;
-    if(!r.rides || !r.rides.length){ dState.note=r.note||''; return; }
+    if(!r.rides || !r.rides.length){
+      var note = r.note || '';
+      if(dState.note !== note){ dState.note = note; renderDriverPanel(); }
+      return;
+    }
     dState.note=''; dState.ride=r.rides[0]; dState.verify=null; renderDriverPanel();
   }).catch(function(){});
 }
