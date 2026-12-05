@@ -49,8 +49,6 @@ public class CallWatcherService extends Service {
             return START_NOT_STICKY;
         }
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-        String driverToken = p.getString("driverToken", "");
-        if (driverToken == null || driverToken.trim().isEmpty()) return;
         if (!p.getBoolean("online", false) || !p.getBoolean("bgListen", true)) {
             stopSelf();
             return START_NOT_STICKY;
@@ -115,6 +113,11 @@ public class CallWatcherService extends Service {
 
     private void poll() {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String driverToken = p.getString("driverToken", "");
+        if (driverToken == null || driverToken.trim().isEmpty()) {
+            stopSelf();
+            return;
+        }
         if (!p.getBoolean("online", false) || !p.getBoolean("bgListen", true)) {
             stopSelf();
             return;
