@@ -29,3 +29,12 @@ verir, ödeme sunucuya işlenir. Ayrıntı: `docs/iki-tarafli-akis.md`.
 
 Yolcular e-posta + şifreyle üye olur; sürücü, yolcu ve yönetici "Şifremi unuttum" ile e-postadan şifre yeniler
 (ayrıntı: `docs/uyelik.md`). SMS ile giriş hazır ama kapalı. Ödeme nakit ya da uygulamadan kredi kartıyla (Sipay); kart ödemesi Sipay bilgileri eklenince açılır (ayrıntı: `docs/odeme.md`).
+
+## Güvenlik ve hesap notları
+
+- **Yönetici şifresi** PBKDF2 ile saklanır. Hiç şifre belirlenmemiş kurulumda fabrika şifresiyle girilirse panel açılmaz; önce yeni şifre (en az 10 karakter) belirlenir.
+- **Hatalı giriş kilidi ve hız sınırları** veritabanında (D1 `rate_hits`) tutulur: aynı adresten 8, aynı hesaba 20 hatalı denemede 10 dakika kilit.
+- **Yasal sayfalar:** `kullanim-kosullari.html`, `mesafeli-sozlesme.html`, `iptal-iade.html`, `gizlilik.html`. Şirket bilgileri sarı `[… EKLENECEK]` alanlarına yazılmalı.
+- **Sürücü hesaplaşması:** Yönetim › Sürücü › *Ödeme ve hesap*. Bakiye = kartla tahsil − komisyon − sürücüye ödenen + sürücüden alınan.
+- **APK imza anahtarı:** `docs/apk-imza.md`.
+
