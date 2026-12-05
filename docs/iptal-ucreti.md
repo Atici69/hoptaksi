@@ -16,6 +16,23 @@
 
 Sürücünün normal "Yolculuğu iptal et" düğmesi ücretsizdir.
 
+## Yolcunun kendi iptali
+
+Yolcu iptal ettiğinde aynı ücret, şu durumlardan biri varsa yansır:
+
+- sürücü **"geldim"** dedi, ya da
+- sürücü çağrıyı kabul ettiği yerden binme noktasına olan **kuş uçuşu yolun %75'ini** gitti
+  (kabul anındaki uzaklık `rides.accept_dist`; kabulde konum yoksa ilk gelen konum başlangıç sayılır).
+
+Yolcu lehine kurallar: kabul anında sürücü 100 m'den yakınsa yüzde kuralı uygulanmaz (yalnız "geldim");
+sürücü konumu 3 dakikadan eskiyse yüzde ölçülmez, ücretsiz sayılır. Arama sırasında iptal her zaman ücretsizdir.
+
+Yolcu ekranı ilerlemeyi gösterir ("yolun %75'ini gidene kadar ücretsiz · şu an %40"); ücretli olunca düğme
+"Yolculuğu iptal et · 90 ₺ ücretli" olur ve onay ister. Sunucu, yolcunun gördüğü tutarı (`accept_fee`) onaylamadan
+ücretli iptal yapmaz; arada ücret değiştiyse `needConfirm` döner. Ücretli iptali yalnız yolculuğun sahibi yapabilir.
+Tahsilat, cari hesap ve hakediş akışı "yolcu gelmedi" ile aynıdır. Ayar: Ayarlar › İptal ücreti › *Yolcu kendisi iptal ederse*
+(aç / kapat, yüzde). Test: `node tests/paxcancel.mjs`.
+
 ## Borcun kapanması
 
 | Yol | Nasıl | `method` |

@@ -498,7 +498,9 @@ function syncRide(){
     if(!rd) return;
     if(rd.status === 'done'){ finishLocal(rd); return; }
     if(rd.status === 'cancelled' || rd.status === 'expired'){
-      toast(rd.status === 'cancelled' ? 'Yolcu çağrıyı iptal etti' : 'Çağrı başka sürücüye geçti');
+      toast(rd.status !== 'cancelled' ? 'Çağrı başka sürücüye geçti'
+        : rd.fee && !rd.no_show ? 'Yolcu iptal etti · ' + tl(rd.fee.amount) + ' iptal ücreti yansıdı, tahsil edilince payın hakedişine eklenir'
+        : 'Yolcu çağrıyı iptal etti');
       S.ride = null; S.verify = null; render(); return;
     }
     if(rd.status !== S.ride.status){ S.ride = rd; render(); return; }

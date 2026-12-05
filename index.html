@@ -352,7 +352,7 @@ var S = {
   authMode:'login', authMsg:'', authOk:false, smsOn:false, smsSent:false, afterAuth:false,
   notes:[], unread:0,
   /* cari hesap: iptal ücreti borcu, kayıtlı kart */
-  debt:0, card:null, acct:null, acctBusy:false, noshowInfo:null, arrivedAt:null, noshowCfg:null
+  debt:0, card:null, acct:null, acctBusy:false, noshowInfo:null, arrivedAt:null, noshowCfg:null, cancelInfo:null, cancelling:false
 };
 if(S.user){ S.me = {name:S.user.name, phone:S.user.phone}; }
 function initials(n){ n=String(n||'').trim(); if(!n) return '🙂'; var p=n.split(/\s+/); return ((p[0]||'')[0]+((p[1]||'')[0]||'')).toLocaleUpperCase('tr-TR'); }
@@ -497,6 +497,10 @@ function applyRide(ride){
       stopAnim(); setCar(S.drvPos); liveEta();
     }
   }
+  /* iptal ücreti durumu: sürücü geldiyse ya da yolun belirli yüzdesini gittiyse ücretli */
+  var prevFee = S.cancelInfo ? S.cancelInfo.fee : 0, prevPr = S.cancelInfo ? S.cancelInfo.progress : null;
+  S.cancelInfo = ride.cancel || null;
+  if(S.cancelInfo && (S.cancelInfo.fee !== prevFee || (!S.cancelInfo.fee && S.cancelInfo.progress !== prevPr)) && (S.phase==='pickup' || S.phase==='arrived')) render();
   if(ride.status==='expired'){
     stopRidePoll(); stopCountdown();
     S.phase='nodriver'; S.rideExpiresIn=null; render();
@@ -531,6 +535,7 @@ function applyRide(ride){
   }
   if(ride.status==='cancelled'){
     stopRidePoll();
+    if(S.cancelling) return;   /* yolcunun kendi iptali; sonucu cancelRide gösterir */
     if(ride.no_show && ride.fee){
       S.noshowInfo = { amount: ride.fee.amount, paid: !!ride.fee.paid };
       if(!ride.fee.paid) S.debt = (S.debt || 0) + ride.fee.amount;
@@ -899,7 +904,8 @@ function viewPickup(){
     + '<div class="btnrow"><button class="btn ghost" data-act="msg">Mesaj</button>'
     + '<button class="btn ghost" data-act="call">Ara</button></div>'
     + '<button class="btn ghost" style="margin-top:9px" data-act="midstop">+ Durak ekle</button>'
-    + '<button class="btn red" style="margin-top:9px" data-act="cancel">Yolculuğu iptal et</button>'
+    + '<button class="btn red" style="margin-top:9px" data-act="cancel">'+cancelLabel('Yolculuğu iptal et')+'</button>'
+    + cancelFeeNote()
     + '<div class="sheetnote">Araca bindiğinde sürücüye 4 haneli kodu söyle.</div>';
 }
 
@@ -912,7 +918,44 @@ function viewArrived(){
     + '<span style="font-size:26px">🚕</span></div>'
     + noshowNote()
     + '<button class="btn" data-act="start">Yolculuğa başla</button>'
-    + '<button class="btn ghost" style="margin-top:9px" data-act="cancel">İptal et</button>';
+    + '<button class="btn ghost" style="margin-top:9px" data-act="cancel">'+cancelLabel('İptal et')+'</button>';
+}
+/* yolcu iptali: sürücü geldiyse ya da yolun büyük kısmını gittiyse iptal ücreti yansır */
+function cancelFeeNote(){
+  var c = S.cancelInfo;
+  if(!c) return '';
+  if(c.fee) return '<div class="card" style="border-color:var(--red);font-size:13px;line-height:1.55;padding:12px 14px">Sürücün '
+    + (c.reason==='arrived' ? 'binme noktana geldi' : 'yolun %'+c.progress+"'ini gitti") + '. Şimdi iptal edersen <b>'+tl(c.fee)+' iptal ücreti</b> yansır'
+    + (S.card ? ' (kayıtlı kartından çekilir).' : ' (cari hesabına yazılır).') + '</div>';
+  if(c.progress!=null) return '<div class="sheetnote" style="margin:6px 0 0">Sürücü yolun %'+c.threshold+"'ini gidene ya da gelene kadar iptal ücretsiz · şu an %"+c.progress+'</div>';
+  return '';
+}
+function cancelLabel(base){ var c = S.cancelInfo; return c && c.fee ? base+' · '+tl(c.fee)+' ücretli' : base; }
+function cancelRide(){
+  var active = S.rideId && (S.phase==='pickup' || S.phase==='arrived');
+  if(!active){
+    if(S.rideId){ api('/ride/cancel',{method:'POST', body:{id:S.rideId}}).catch(function(){}); }
+    toast('Yolculuk iptal edildi'); reset(); return;
+  }
+  if(S.cancelling) return;
+  var c = S.cancelInfo, fee = c && c.fee || 0;
+  var msg = fee ? 'Sürücün '+(c.reason==='arrived' ? 'binme noktana geldi' : 'yolun %'+c.progress+"'ini gitti")+'.\n\nŞimdi iptal edersen '+tl(fee)+' iptal ücreti yansır ('+(S.card ? 'kayıtlı kartından çekilir' : 'cari hesabına yazılır')+').\n\nYine de iptal edilsin mi?'
+    : 'Yolculuk iptal edilsin mi? Şu an iptal ücretsiz.';
+  if(!confirm(msg)) return;
+  S.cancelling = true;
+  api('/ride/cancel',{method:'POST', body:{id:S.rideId, accept_fee:fee}}).then(function(r){
+    S.cancelling = false;
+    if(r && r.needConfirm){ S.cancelInfo = {fee:r.fee, reason:r.reason, progress:r.progress, threshold:(c&&c.threshold)||75}; render(); toast('İptal ücreti uygulanıyor · tutarı görüp tekrar onayla'); return; }
+    if(r && r.ok){
+      if(r.fee){
+        if(r.charged!=='kart') S.debt = (S.debt||0) + r.fee;
+        S.noshowInfo = null;
+        toast(r.charged==='kart' ? 'Yolculuk iptal edildi · '+tl(r.fee)+' kartından çekildi' : 'Yolculuk iptal edildi · '+tl(r.fee)+' cari hesabına yazıldı');
+      } else toast('Yolculuk iptal edildi');
+      reset(); return;
+    }
+    toast((r && r.error) || 'İptal edilemedi');
+  }).catch(function(){ S.cancelling = false; toast('Bağlantı hatası · tekrar dene'); });
 }
 /* sürücü geldikten sonra bekleme süresi: dolunca sürücü "yolcu gelmedi" ile iptal edebilir */
 function noshowNote(){
@@ -1972,7 +2015,7 @@ function reset(){
   stopRidePoll();
   nativeStop();
   stopCountdown();
-  S.phase='idle'; S.dest=null; S.driver=null; S.tip=0; S.star=0; S.paying=false; S.payErr='';
+  S.phase='idle'; S.dest=null; S.driver=null; S.tip=0; S.star=0; S.paying=false; S.payErr=''; S.cancelInfo=null; S.cancelling=false;
   S.rideId=null; S.rideCode=null; S.rideStatus=null; S.rideExpiresIn=null; S.drvPos=null; S.routePts=null;
   S.trip=null; S.stops=[]; S.stopIdx=0; S.rideStops=null; S.estPts=null; S.rideStopsKey=null; S.endReq=false; S.midStop=null; S.midPick=null;
   clearRoute();
@@ -2044,10 +2087,7 @@ document.addEventListener('click', function(e){
   else if(act==='pay'){ setPay(S.pay==='kart'?'nakit':'kart'); }
   else if(act==='order'){ orderRide(); }
   else if(act==='retry'){ orderRide(); }
-  else if(act==='cancel'){
-    if(S.rideId){ api('/ride/cancel',{method:'POST', body:{id:S.rideId}}).catch(function(){}); }
-    toast('Yolculuk iptal edildi'); reset();
-  }
+  else if(act==='cancel'){ cancelRide(); }
   else if(act==='start'){ startTrip(); }
   else if(act==='star'){ S.star = parseInt(v,10); render(); }
   else if(act==='tip'){ S.tip = parseInt(v,10); render(); }
