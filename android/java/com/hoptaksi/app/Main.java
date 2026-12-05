@@ -35,6 +35,26 @@ import android.widget.TextView;
 
 public class Main extends Activity {
 
+    /** Uygulama ön plandayken arka plan izleyicisi bildirim göstermez */
+    static volatile boolean visible = false;
+
+    /** Web sayfasının yolculuk izleyicisini başlatıp durdurduğu köprü (window.HopNative) */
+    private class NativeBridge {
+        @JavascriptInterface
+        public void watchRide(final String id) {
+            runOnUiThread(new Runnable() { public void run() {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 3001);
+                }
+                RideWatcherService.start(Main.this, id);
+            }});
+        }
+        @JavascriptInterface
+        public void stopRide() { RideWatcherService.stop(Main.this); }
+    }
+
+
     private static final String HOME = "https://app.herotaksi.com.tr/";
     private static final int BG = Color.rgb(11, 15, 20);
     private static final int MUTED = Color.rgb(139, 153, 168);
@@ -173,6 +193,7 @@ public class Main extends Activity {
 
         web.addJavascriptInterface(new Bridge(), "HopTaksi");
         web.addJavascriptInterface(new LocBridge(), "HeroLoc");
+        web.addJavascriptInterface(new NativeBridge(), "HopNative");
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -323,6 +344,12 @@ public class Main extends Activity {
         }
         return super.onKeyDown(keyCode, event);
     }
+
+    @Override
+    protected void onResume() { super.onResume(); visible = true; }
+
+    @Override
+    protected void onPause() { visible = false; super.onPause(); }
 
     @Override
     protected void onDestroy() {

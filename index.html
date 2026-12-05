@@ -427,8 +427,12 @@ function notesHtml(){
 }
 
 var ridePoll=null;
+/* Android uygulamasında süren yolculuk arka planda da izlenir (bildirim için) */
+function nativeWatch(){ try{ if(window.HopNative && HopNative.watchRide && S.rideId) HopNative.watchRide(String(S.rideId)); }catch(e){} }
+function nativeStop(){ try{ if(window.HopNative && HopNative.stopRide) HopNative.stopRide(); }catch(e){} }
 function startRidePoll(){
   stopRidePoll();
+  nativeWatch();
   checkRide();
   ridePoll = setInterval(checkRide, 2000);
 }
@@ -1845,6 +1849,7 @@ function payReturn(){
 function reset(){
   stopAnim();
   stopRidePoll();
+  nativeStop();
   stopCountdown();
   S.phase='idle'; S.dest=null; S.driver=null; S.tip=0; S.star=0; S.paying=false; S.payErr='';
   S.rideId=null; S.rideCode=null; S.rideStatus=null; S.rideExpiresIn=null; S.drvPos=null; S.routePts=null;
