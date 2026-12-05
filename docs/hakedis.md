@@ -1,0 +1,66 @@
+# Sürücü ödemeleri (hakediş)
+
+Yönetim paneli › **Sürücü ödemeleri**. BiTaksi gibi platformlardaki dönemlik ödeme düzeni esas alındı: sürücü kartla ödenen
+yolculukların parasını her yolculukta değil, dönem kapanınca tek seferde alır.
+
+## Akış
+
+1. **Dönem kapanır.** Varsayılan haftalık (pazartesi 00:00 – pazar 23:59, İstanbul saati). İki haftalık ve aylık da seçilebilir.
+2. **Taslak kesilir.** "Tüm sürücüler için taslak oluştur" ile her sürücüye bir hakediş açılır. Hakedişe o ana kadar tamamlanmış
+   ve henüz bir hakedişe girmemiş yolculuklar girer. Kart ödemesi onay bekleyen yolculuklar bir sonraki hakedişe kalır.
+   Sürücü ayrılıyorsa sürücü kartından ya da "dönem bitmeden kes" seçeneğiyle erken kesilebilir.
+3. **Kontrol ve düzeltme.** Taslakta düzeltme (eksi olabilir, gerekçe zorunlu) girilebilir; sürücünün vergi ya da IBAN bilgisi
+   değiştiyse "Yeniden hesapla" kullanılır.
+4. **Onay.** Tutar kesinleşir. Stopaj (ve KDV hariç modda komisyon KDV'si) ve düzeltme sürücünün hesap bakiyesine işlenir.
+   Net tutar eksi ya da en düşük ödeme tutarının (varsayılan 100 ₺) altındaysa hakediş **devreder** ve bir sonraki hakedişe eklenir.
+5. **Ödeme.** "Banka ödeme listesi (CSV)" ile onaylı hakedişlerin alıcı adı, IBAN / Papara, tutar ve açıklaması alınır.
+   Ödeme yapılınca hakedişe ödeme tarihi, yolu ve dekont no girilir. Sürücü bunları uygulamada görür.
+6. **Muhasebe.** "Stopaj ve komisyon dökümü" ay içinde onaylanan / ödenen hakedişleri VKN/TCKN, matrah, stopaj ve
+   komisyon KDV'siyle verir (muhtasar beyanname ve komisyon faturaları için).
+
+## Hesap
+
+```
+Net = kartla tahsil (ücret + bahşiş)
+    − komisyon (%8, yalnız ücretten; ilk 10 yolculuk komisyonsuz)
+    − komisyon KDV'si (yalnız "eklenir" modunda; "dahil" modunda %8'in içindedir)
+    − gelir vergisi stopajı
+    ± önceki dönemden devir ± düzeltme
+```
+
+- Nakit yolculukta para sürücüdedir; yalnız komisyonu hakedişten düşülür. Yalnız nakit çalışan sürücünün hakedişi eksi çıkar
+  (sürücü borçludur), devreder ya da "tahsil edildi" ile kapatılır.
+- İlk yolculuk kampanya indirimini HeroTaksi karşılar; sürücüye tam ücret yazılır.
+- **Stopaj:** 7524 sayılı Kanun, 9284 sayılı Cumhurbaşkanı Kararı ve 330 seri no.lu GV Genel Tebliği uyarınca aracı hizmet
+  sağlayıcılar 1 Ocak 2025'ten itibaren hizmet sağlayıcılara yaptıkları ödemelerden %1 keser; matrah KDV hariç tutardır.
+  Yalnız HeroTaksi'nin sürücüye aktardığı kart tahsilatına uygulanır. Matrah, sürücünün vergi durumuna göre:
+  - basit usul → kartla tahsil edilen brüt tutar
+  - gerçek usul / şirket → kartla tahsil ÷ (1 + ücret KDV oranı)
+  - muaf → stopaj yok
+- Oranlar, KDV modu ve ödeme günü **Ödeme ve vergi ayarları** panelinden değişir; yeni ayar bundan sonra kesilen ve yeniden
+  hesaplanan taslaklara uygulanır. **Oranları muhasebecinle teyit et.**
+
+## Kurallar
+
+- Bir sürücünün aynı anda tek taslağı olur.
+- Onaylanmış hakediş değiştirilemez; iptal edilip yeniden kesilir. Ödenmiş / tahsil edilmiş hakediş iptal edilemez.
+- İptalde yolculuklar ve devirler serbest kalır, işlenmiş vergi kaydı silinir.
+- Hakedişe bağlı hesap kayıtları *Ödeme ve hesap › Hesaplaşma* listesinden elle silinemez.
+- Hakediş sistemi devreye girdiği an tamamlanmış eski yolculuklar (elle hesaplaşılmış olanlar) hakedişe girmez
+  (`hakedis-baslangic` geçişi); bakiyeleri sürücünün hesap bakiyesinde kalır.
+
+## Uçlar
+
+| Uç | İş |
+| --- | --- |
+| `GET/POST /api/admin/payouts/config` | dönem, ödeme günü, en düşük tutar, stopaj, KDV ayarları |
+| `GET /api/admin/payouts` | liste, özet, son 12 dönem |
+| `POST /api/admin/payouts/generate` | taslak kes (`period_start`, `driver_id`, `early`) |
+| `GET /api/admin/payout?id=` | hakediş + yolculuk satırları |
+| `POST /api/admin/payout/adjust` · `/recalc` | taslak düzeltme / yeniden hesap |
+| `POST /api/admin/payout/approve` | onay (`ids` ile toplu) |
+| `POST /api/admin/payout/paid` · `/collected` · `/cancel` | ödendi · tahsil edildi · iptal |
+| `GET /api/admin/payouts/bank.csv` · `/tax.csv?month=YYYY-AA` | banka listesi · stopaj dökümü |
+| `GET /api/driver/payouts` | sürücü: açık dönem tahmini + hakedişlerim |
+
+Test: `node tests/payouts.mjs`.

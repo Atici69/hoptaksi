@@ -353,6 +353,43 @@ async function ensure(env) {
     )`
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_settle_drv ON settlements(driver_id)').run();
+  // ---- sürücü hakedişleri (dönemlik ödeme, vergi kesintileri) ----
+  try { await env.DB.prepare("ALTER TABLE settlements ADD COLUMN payout_id TEXT DEFAULT ''").run(); } catch (e) { /* var */ }
+  try { await env.DB.prepare("ALTER TABLE rides ADD COLUMN payout_id TEXT DEFAULT ''").run(); } catch (e) { /* var */ }
+  for (const col of ["tax_type TEXT DEFAULT 'basit'", "tax_no TEXT DEFAULT ''", "tax_office TEXT DEFAULT ''", "tax_title TEXT DEFAULT ''"]) {
+    try { await env.DB.prepare('ALTER TABLE drivers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS payout_config (
+      id INTEGER PRIMARY KEY, period TEXT DEFAULT 'haftalik', pay_weekday INTEGER DEFAULT 2, pay_day INTEGER DEFAULT 5,
+      min_payout REAL DEFAULT 100, stopaj_rate REAL DEFAULT 1, fare_kdv REAL DEFAULT 20, comm_kdv REAL DEFAULT 20,
+      comm_kdv_mode TEXT DEFAULT 'dahil', updated INTEGER
+    )`
+  ).run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS payouts (
+      id TEXT PRIMARY KEY, seq INTEGER, no TEXT, driver_id TEXT NOT NULL, driver_name TEXT DEFAULT '',
+      period TEXT DEFAULT '', period_start INTEGER, period_end INTEGER, cutoff INTEGER, due_date INTEGER,
+      trips INTEGER DEFAULT 0, card_trips INTEGER DEFAULT 0, cash_trips INTEGER DEFAULT 0, free_trips INTEGER DEFAULT 0,
+      fares REAL DEFAULT 0, tips REAL DEFAULT 0, gross REAL DEFAULT 0, card REAL DEFAULT 0, cash REAL DEFAULT 0, discount REAL DEFAULT 0,
+      commission REAL DEFAULT 0, comm_rate REAL DEFAULT 0, comm_kdv REAL DEFAULT 0, comm_kdv_rate REAL DEFAULT 0, comm_kdv_mode TEXT DEFAULT 'dahil',
+      tax_type TEXT DEFAULT '', tax_no TEXT DEFAULT '', tax_office TEXT DEFAULT '', tax_title TEXT DEFAULT '',
+      stopaj_base REAL DEFAULT 0, stopaj_rate REAL DEFAULT 0, stopaj REAL DEFAULT 0, fare_kdv REAL DEFAULT 0,
+      carry_in REAL DEFAULT 0, adjust REAL DEFAULT 0, adjust_note TEXT DEFAULT '', net REAL DEFAULT 0,
+      status TEXT DEFAULT 'taslak', carried_to TEXT DEFAULT '',
+      pay_to_method TEXT DEFAULT '', pay_to_name TEXT DEFAULT '', pay_to_account TEXT DEFAULT '',
+      pay_method TEXT DEFAULT '', pay_ref TEXT DEFAULT '', paid_at INTEGER, approved_at INTEGER,
+      note TEXT DEFAULT '', created INTEGER, updated INTEGER
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_payouts_drv ON payouts(driver_id)').run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_payout ON rides(payout_id)').run();
+  // Hakediş sistemi öncesi yolculuklar elle hesaplaşılmıştı (Ödeme ve hesap › Hesaplaşma); ikinci kez ödenmesin diye
+  // hakedişe girmezler. Bakiyeleri sürücünün hesap bakiyesinde görünmeye devam eder.
+  const migP = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('hakedis-baslangic', Date.now()).run();
+  if (migP.meta && migP.meta.changes) {
+    await env.DB.prepare("UPDATE rides SET payout_id = 'eski' WHERE status = 'done' AND (payout_id IS NULL OR payout_id = '')").run();
+  }
   await env.DB.prepare(
     `CREATE TABLE IF NOT EXISTS pay_config (
       id INTEGER PRIMARY KEY, provider TEXT DEFAULT '', iyzico_key TEXT DEFAULT '', iyzico_secret TEXT DEFAULT '',
@@ -948,16 +985,19 @@ async function driverSummary(env, d) {
   // Hesap: kartla tahsil edilen HeroTaksi'de, nakit sürücüde. Bakiye > 0 → HeroTaksi sürücüye borçlu; < 0 → sürücü HeroTaksi'ye borçlu.
   const st = await env.DB.prepare(
     `SELECT COALESCE(SUM(CASE WHEN dir = 'out' THEN amount ELSE 0 END), 0) AS paidOut,
-            COALESCE(SUM(CASE WHEN dir = 'in' THEN amount ELSE 0 END), 0) AS paidIn
+            COALESCE(SUM(CASE WHEN dir = 'in' THEN amount ELSE 0 END), 0) AS paidIn,
+            COALESCE(SUM(CASE WHEN dir = 'tax' THEN amount ELSE 0 END), 0) AS taxes,
+            COALESCE(SUM(CASE WHEN dir = 'adj' THEN amount ELSE 0 END), 0) AS adjust
      FROM settlements WHERE driver_id = ?`
   ).bind(d.id).first();
-  const card = all.card || 0, paidOut = num(st && st.paidOut), paidIn = num(st && st.paidIn);
+  const card = all.card || 0, paidOut = num(st && st.paidOut), paidIn = num(st && st.paidIn), taxes = num(st && st.taxes);
+  const adjust = num(st && st.adjust); // hakediş düzeltmeleri (+ sürücü lehine, − aleyhine)
   return {
     trips: all.trips || 0, fares: all.fares || 0, tips: all.tips || 0,
     rating: Math.round((all.rating || 0) * 100) / 100,
     freeLeft: Math.max(0, free - (all.trips || 0)), rate: COMMISSION_RATE, commission, card,
     net: (all.fares || 0) + (all.tips || 0) - commission,
-    paidOut, paidIn, balance: Math.round((card - commission - paidOut + paidIn) * 100) / 100
+    paidOut, paidIn, taxes, adjust, balance: Math.round((card - commission - taxes + adjust - paidOut + paidIn) * 100) / 100
   };
 }
 function publicDriver(d) {
@@ -966,6 +1006,187 @@ function publicDriver(d) {
   rest.photo = photo ? 'data:image/jpeg;base64,' + photo : '';
   return rest;
 }
+
+// ===================== sürücü hakedişleri =====================
+// Sürücüye ödeme dönemlik yapılır (BiTaksi vb. gibi): dönem kapanınca hakediş belgesi kesilir,
+// kartla tahsil edilen tutardan komisyon (+ KDV'si) ve %1 gelir vergisi stopajı düşülür, kalan
+// belirlenen ödeme gününde IBAN / Papara ile gönderilir. Nakit yolculukta para zaten sürücüdedir;
+// bu yolculukların komisyonu da hakedişten düşülür. Sonuç eksi ya da en düşük ödeme tutarının
+// altındaysa bir sonraki döneme devreder.
+// Stopaj: 7524 s. Kanun · 9284 s. CB Kararı · 330 s. GV Genel Tebliği — aracı hizmet sağlayıcıların
+// hizmet sağlayıcılara yaptığı ödemelerden 1.1.2025'ten itibaren %1, matrah KDV hariç tutar.
+const PAYOUT_PERIODS = ['haftalik', 'iki_haftalik', 'aylik'];
+const PAYOUT_STATUS = ['taslak', 'onaylandi', 'devredildi', 'odendi', 'tahsil_edildi', 'iptal'];
+const TAX_TYPES = ['basit', 'gercek', 'sirket', 'muaf'];
+const IST = 3 * 3600 * 1000; // Türkiye saati (UTC+3, yaz saati yok)
+const DAY = 86400000;
+const BIWEEK_ANCHOR = Date.UTC(2026, 0, 5) - IST; // 5 Ocak 2026 pazartesi 00:00 İstanbul
+const r2 = v => Math.round(num(v) * 100) / 100;
+
+async function payoutCfg(env) {
+  const c = await env.DB.prepare('SELECT * FROM payout_config WHERE id = 1').first() || {};
+  return {
+    period: PAYOUT_PERIODS.includes(c.period) ? c.period : 'haftalik',
+    pay_weekday: clampInt(c.pay_weekday, 0, 6, 2),   // 0 = pazartesi … 6 = pazar
+    pay_day: clampInt(c.pay_day, 1, 28, 5),          // aylık dönemde ayın kaçı
+    min_payout: c.min_payout != null ? num(c.min_payout, 100) : 100,
+    stopaj_rate: c.stopaj_rate != null ? num(c.stopaj_rate, 1) : 1,
+    fare_kdv: c.fare_kdv != null ? num(c.fare_kdv, 20) : 20,
+    comm_kdv: c.comm_kdv != null ? num(c.comm_kdv, 20) : 20,
+    comm_kdv_mode: c.comm_kdv_mode === 'haric' ? 'haric' : 'dahil'
+  };
+}
+
+// ts anının içinde bulunduğu dönem: { start, end } (İstanbul gece yarıları)
+function periodOf(cfg, ts) {
+  const d = new Date(ts + IST);
+  if (cfg.period === 'aylik') {
+    const start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - IST;
+    const end = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - IST;
+    return { start, end };
+  }
+  const midnight = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - IST;
+  if (cfg.period === 'iki_haftalik') {
+    const start = BIWEEK_ANCHOR + Math.floor((midnight - BIWEEK_ANCHOR) / (14 * DAY)) * 14 * DAY;
+    return { start, end: start + 14 * DAY };
+  }
+  const dow = (d.getUTCDay() + 6) % 7; // pazartesi = 0
+  const start = midnight - dow * DAY;
+  return { start, end: start + 7 * DAY };
+}
+function prevPeriod(cfg, p) { return periodOf(cfg, p.start - 1); }
+function dueDateOf(cfg, p) {
+  if (cfg.period === 'aylik') return p.end + (cfg.pay_day - 1) * DAY;
+  // dönem pazartesi biter; ödeme o haftanın seçilen gününde
+  return p.end + cfg.pay_weekday * DAY;
+}
+function trDate(ms) {
+  const d = new Date(ms + IST);
+  return String(d.getUTCDate()).padStart(2, '0') + '.' + String(d.getUTCMonth() + 1).padStart(2, '0') + '.' + d.getUTCFullYear();
+}
+function periodLabel(p) { return trDate(p.start) + ' – ' + trDate(p.end - 1); }
+
+const RIDE_TS = 'CASE WHEN drop_at > 0 THEN drop_at ELSE updated END';
+// Hakedişe girecek yolculuklar: tamamlanmış, henüz bir hakedişe bağlanmamış, kesim anından önce bitmiş;
+// kart ödemesi henüz onaylanmamış olanlar sonraki döneme kalır.
+async function payoutRides(env, driverId, cutoff, payoutId) {
+  const where = payoutId
+    ? 'payout_id = ?'
+    : `(payout_id IS NULL OR payout_id = '') AND ${RIDE_TS} < ? AND NOT (payment = 'kart' AND paid = 0)`;
+  const r = await env.DB.prepare(
+    `SELECT id, code, fare, tip, payment, paid, discount, charged, pickup, dest_label, ${RIDE_TS} AS ts
+     FROM rides WHERE status = 'done' AND driver_id = ? AND ${where} ORDER BY ts ASC`
+  ).bind(driverId, payoutId || cutoff).all();
+  return r.results || [];
+}
+
+// Hakediş tutarlarını hesaplar (veritabanına yazmaz)
+async function calcPayout(env, d, cfg, rides, carryIn, adjust) {
+  // komisyonsuz hak: sürücünün tüm yolculukları içindeki sırası (driverSummary ile aynı sıralama)
+  const order = await env.DB.prepare(
+    "SELECT id FROM rides WHERE status = 'done' AND driver_id = ? ORDER BY updated ASC"
+  ).bind(d.id).all();
+  const idx = new Map((order.results || []).map((x, i) => [x.id, i]));
+  const free = num(d.free_rides, FREE_RIDES);
+  let fares = 0, tips = 0, card = 0, cash = 0, discount = 0, commRaw = 0, cardTrips = 0, freeTrips = 0;
+  const lines = [];
+  for (const r of rides) {
+    const f = num(r.fare), t = num(r.tip), isCard = r.payment === 'kart' && r.paid;
+    const isFree = (idx.has(r.id) ? idx.get(r.id) : 0) < free;
+    const c = isFree ? 0 : f * COMMISSION_RATE / 100;
+    fares += f; tips += t; commRaw += c;
+    if (isFree) freeTrips++;
+    if (isCard) { card += f + t; cardTrips++; discount += num(r.discount); } else cash += f + t;
+    lines.push({ id: r.id, code: r.code, ts: r.ts, route: [r.pickup, r.dest_label].filter(Boolean).join(' → '),
+      fare: f, tip: t, payment: isCard ? 'kart' : 'nakit', discount: isCard ? num(r.discount) : 0, commission: r2(c), free: isFree });
+  }
+  const commission = Math.round(commRaw);
+  const kr = cfg.comm_kdv / 100;
+  const commKdv = cfg.comm_kdv_mode === 'haric' ? r2(commission * kr) : r2(commission - commission / (1 + kr));
+  const commDeduct = cfg.comm_kdv_mode === 'haric' ? commission + commKdv : commission;
+  const taxType = TAX_TYPES.includes(d.tax_type) ? d.tax_type : 'basit';
+  // matrah: sürücüye aracılık edilen (kartla tahsil edilen) tutarın KDV hariç kısmı; basit usul KDV'den muaf
+  const stopajBase = taxType === 'muaf' ? 0
+    : (taxType === 'gercek' || taxType === 'sirket') ? r2(card / (1 + cfg.fare_kdv / 100)) : r2(card);
+  const stopaj = r2(stopajBase * cfg.stopaj_rate / 100);
+  const net = r2(card - commDeduct - stopaj + num(carryIn) + num(adjust));
+  return {
+    trips: rides.length, card_trips: cardTrips, cash_trips: rides.length - cardTrips, free_trips: freeTrips,
+    fares: r2(fares), tips: r2(tips), gross: r2(fares + tips), card: r2(card), cash: r2(cash), discount: r2(discount),
+    commission, comm_rate: COMMISSION_RATE, comm_kdv: commKdv, comm_kdv_rate: cfg.comm_kdv, comm_kdv_mode: cfg.comm_kdv_mode,
+    tax_type: taxType, stopaj_base: stopajBase, stopaj_rate: cfg.stopaj_rate, stopaj, fare_kdv: cfg.fare_kdv,
+    carry_in: r2(carryIn), adjust: r2(adjust), net, lines
+  };
+}
+// Hakedişin devlete / HeroTaksi'ye kesilen vergi kısmı (hesap bakiyesinden düşülür)
+function payoutTaxAmount(p) { return r2(num(p.stopaj) + (p.comm_kdv_mode === 'haric' ? num(p.comm_kdv) : 0)); }
+
+function payTo(d) {
+  const m = d.payout_method || 'iban';
+  return { method: m, name: d.payout_name || d.name || '', account: m === 'iban' ? (d.iban || '') : m === 'papara' ? (d.papara || '') : '' };
+}
+
+// Bir sürücü için taslak hakediş oluşturur ya da (id verilirse) taslağı yeniden hesaplar
+async function buildPayout(env, d, cfg, period, opts = {}) {
+  const now = Date.now();
+  const cutoff = Math.min(period.end, opts.cutoff || period.end, now);
+  const id = opts.id || crypto.randomUUID();
+  if (opts.id) {
+    // yeniden hesap: önce bağlı yolculuk ve devirleri serbest bırak
+    await env.DB.prepare("UPDATE rides SET payout_id = '' WHERE payout_id = ?").bind(id).run();
+    await env.DB.prepare("UPDATE payouts SET carried_to = '' WHERE carried_to = ?").bind(id).run();
+  }
+  const rides = await payoutRides(env, d.id, cutoff);
+  const carries = (await env.DB.prepare(
+    "SELECT id, net FROM payouts WHERE driver_id = ? AND status = 'devredildi' AND (carried_to IS NULL OR carried_to = '') AND id != ?"
+  ).bind(d.id, id).all()).results || [];
+  if (!opts.id && !rides.length && !carries.length) return null;
+  const carryIn = carries.reduce((a, c) => a + num(c.net), 0);
+  const c = await calcPayout(env, d, cfg, rides, carryIn, opts.adjust || 0);
+  const to = payTo(d);
+  if (opts.id) {
+    await env.DB.prepare(
+      `UPDATE payouts SET driver_name = ?, cutoff = ?, trips = ?, card_trips = ?, cash_trips = ?, free_trips = ?, fares = ?, tips = ?, gross = ?,
+         card = ?, cash = ?, discount = ?, commission = ?, comm_rate = ?, comm_kdv = ?, comm_kdv_rate = ?, comm_kdv_mode = ?, tax_type = ?,
+         tax_no = ?, tax_office = ?, tax_title = ?, stopaj_base = ?, stopaj_rate = ?, stopaj = ?, fare_kdv = ?, carry_in = ?, adjust = ?, net = ?,
+         pay_to_method = ?, pay_to_name = ?, pay_to_account = ?, updated = ? WHERE id = ?`
+    ).bind(d.name, cutoff, c.trips, c.card_trips, c.cash_trips, c.free_trips, c.fares, c.tips, c.gross, c.card, c.cash, c.discount,
+      c.commission, c.comm_rate, c.comm_kdv, c.comm_kdv_rate, c.comm_kdv_mode, c.tax_type, d.tax_no || '', d.tax_office || '', d.tax_title || '',
+      c.stopaj_base, c.stopaj_rate, c.stopaj, c.fare_kdv, c.carry_in, c.adjust, c.net, to.method, to.name, to.account, now, id).run();
+  } else {
+    const seqRow = await env.DB.prepare('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM payouts').first();
+    const seq = num(seqRow && seqRow.n, 1);
+    const no = 'HK-' + new Date(period.start + IST).getUTCFullYear() + '-' + String(seq).padStart(6, '0');
+    await env.DB.prepare(
+      `INSERT INTO payouts (id, seq, no, driver_id, driver_name, period, period_start, period_end, cutoff, due_date, trips, card_trips, cash_trips,
+         free_trips, fares, tips, gross, card, cash, discount, commission, comm_rate, comm_kdv, comm_kdv_rate, comm_kdv_mode, tax_type, tax_no,
+         tax_office, tax_title, stopaj_base, stopaj_rate, stopaj, fare_kdv, carry_in, adjust, adjust_note, net, status, pay_to_method, pay_to_name,
+         pay_to_account, created, updated)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'taslak', ?, ?, ?, ?, ?)`
+    ).bind(id, seq, no, d.id, d.name, cfg.period, period.start, period.end, cutoff, dueDateOf(cfg, period), c.trips, c.card_trips, c.cash_trips,
+      c.free_trips, c.fares, c.tips, c.gross, c.card, c.cash, c.discount, c.commission, c.comm_rate, c.comm_kdv, c.comm_kdv_rate, c.comm_kdv_mode,
+      c.tax_type, d.tax_no || '', d.tax_office || '', d.tax_title || '', c.stopaj_base, c.stopaj_rate, c.stopaj, c.fare_kdv, c.carry_in, c.adjust,
+      str(opts.adjust_note, 200), c.net, to.method, to.name, to.account, now, now).run();
+  }
+  for (const r of rides) await env.DB.prepare('UPDATE rides SET payout_id = ? WHERE id = ?').bind(id, r.id).run();
+  for (const k of carries) await env.DB.prepare('UPDATE payouts SET carried_to = ? WHERE id = ?').bind(id, k.id).run();
+  return id;
+}
+// Hakediş iptali: yolculuklar ve devirler serbest kalır, kesilen vergi kaydı silinir
+async function releasePayout(env, id) {
+  await env.DB.prepare("UPDATE rides SET payout_id = '' WHERE payout_id = ?").bind(id).run();
+  await env.DB.prepare("UPDATE payouts SET carried_to = '' WHERE carried_to = ?").bind(id).run();
+  await env.DB.prepare('DELETE FROM settlements WHERE payout_id = ?').bind(id).run();
+}
+function csvCell(v) {
+  const s = String(v == null ? '' : v);
+  // Excel formül enjeksiyonuna karşı
+  const safe = /^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s) ? "'" + s : s;
+  return /[;"\n\r]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe;
+}
+function toCsv(rows) { return '﻿' + rows.map(r => r.map(csvCell).join(';')).join('\r\n'); }
+function trNum(v) { return r2(v).toFixed(2).replace('.', ','); }
+const TAX_LABEL = { basit: 'Basit usul', gercek: 'Gerçek usul (şahıs)', sirket: 'Şirket', muaf: 'Stopajdan muaf' };
 
 function driverTokenOf(request, body) {
   return request.headers.get('x-driver-token') || (body && body.driver_token) || '';
@@ -1334,6 +1555,7 @@ async function api(request, env, url) {
 
     const apps = await env.DB.prepare("SELECT COUNT(*) AS n FROM applications WHERE status IN ('yeni', 'inceleniyor')").first();
     const compl = await env.DB.prepare("SELECT COUNT(*) AS n FROM complaints WHERE status IN ('yeni', 'inceleniyor')").first();
+    const pdraft = await env.DB.prepare("SELECT COUNT(*) AS n FROM payouts WHERE status = 'taslak'").first();
     const members = await env.DB.prepare(
       'SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN created >= ? THEN 1 ELSE 0 END), 0) AS today FROM passengers'
     ).bind(dayStart).first();
@@ -1350,6 +1572,7 @@ async function api(request, env, url) {
       members: { total: (members && members.n) || 0, today: (members && members.today) || 0 },
       applications: { open: (apps && apps.n) || 0 },
       complaints: { open: (compl && compl.n) || 0 },
+      payouts: { drafts: (pdraft && pdraft.n) || 0 },
       drivers: v.d,
       rides: {
         total: totals.total || 0,
@@ -1902,9 +2125,12 @@ async function api(request, env, url) {
          FROM lost_items l LEFT JOIN rides r ON r.id = l.ride_id WHERE l.driver_id = ? ORDER BY l.created DESC`
       ).bind(id).all();
       const settle = await env.DB.prepare('SELECT * FROM settlements WHERE driver_id = ? ORDER BY created DESC LIMIT 100').bind(id).all();
+      const pays = await env.DB.prepare(
+        "SELECT id, no, period_start, period_end, due_date, trips, card, commission, stopaj, net, status, paid_at FROM payouts WHERE driver_id = ? AND status != 'iptal' ORDER BY period_start DESC, seq DESC LIMIT 50"
+      ).bind(id).all();
       return jsonC({
         ok: true, driver: publicDriver(d), vehicles: vehicles.results || [], documents: docs.results || [],
-        settlements: settle.results || [],
+        settlements: settle.results || [], payouts: pays.results || [],
         trips: trips.results || [], lost: lost.results || [], summary: await driverSummary(env, d)
       }, 200, origin);
     }
@@ -1969,9 +2195,213 @@ async function api(request, env, url) {
       return jsonC({ ok: true, id }, 200, origin);
     }
     if (path === '/api/admin/settlement/delete' && method === 'POST') {
+      const row = await env.DB.prepare('SELECT payout_id FROM settlements WHERE id = ?').bind(str(body.id, 60)).first();
+      if (row && row.payout_id) return jsonC({ ok: false, error: 'Bu kayıt bir hakedişe bağlı; Sürücü ödemeleri bölümünden hakedişi iptal et' }, 409, origin);
       await env.DB.prepare('DELETE FROM settlements WHERE id = ?').bind(str(body.id, 60)).run();
       return jsonC({ ok: true }, 200, origin);
     }
+    // ===================== sürücü hakedişleri =====================
+    if (path === '/api/admin/payouts/config' && method === 'GET') {
+      return jsonC({ ok: true, config: await payoutCfg(env) }, 200, origin);
+    }
+    if (path === '/api/admin/payouts/config' && method === 'POST') {
+      const cur = await payoutCfg(env);
+      const n = (v, lo, hi, def) => { const x = Number(v); return v == null || v === '' || !Number.isFinite(x) ? def : Math.min(hi, Math.max(lo, x)); };
+      const c = {
+        period: PAYOUT_PERIODS.includes(body.period) ? body.period : cur.period,
+        pay_weekday: body.pay_weekday != null ? clampInt(body.pay_weekday, 0, 6, cur.pay_weekday) : cur.pay_weekday,
+        pay_day: body.pay_day != null ? clampInt(body.pay_day, 1, 28, cur.pay_day) : cur.pay_day,
+        min_payout: n(body.min_payout, 0, 100000, cur.min_payout),
+        stopaj_rate: n(body.stopaj_rate, 0, 50, cur.stopaj_rate),
+        fare_kdv: n(body.fare_kdv, 0, 50, cur.fare_kdv),
+        comm_kdv: n(body.comm_kdv, 0, 50, cur.comm_kdv),
+        comm_kdv_mode: body.comm_kdv_mode === 'haric' ? 'haric' : body.comm_kdv_mode === 'dahil' ? 'dahil' : cur.comm_kdv_mode
+      };
+      await env.DB.prepare(
+        `INSERT INTO payout_config (id, period, pay_weekday, pay_day, min_payout, stopaj_rate, fare_kdv, comm_kdv, comm_kdv_mode, updated)
+         VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET period = excluded.period, pay_weekday = excluded.pay_weekday, pay_day = excluded.pay_day,
+           min_payout = excluded.min_payout, stopaj_rate = excluded.stopaj_rate, fare_kdv = excluded.fare_kdv, comm_kdv = excluded.comm_kdv,
+           comm_kdv_mode = excluded.comm_kdv_mode, updated = excluded.updated`
+      ).bind(c.period, c.pay_weekday, c.pay_day, c.min_payout, c.stopaj_rate, c.fare_kdv, c.comm_kdv, c.comm_kdv_mode, Date.now()).run();
+      return jsonC({ ok: true, config: c }, 200, origin);
+    }
+    // liste + özet + seçilebilir dönemler
+    if (path === '/api/admin/payouts' && method === 'GET') {
+      const cfg = await payoutCfg(env);
+      const st = url.searchParams.get('status') || '';
+      const drv = str(url.searchParams.get('driver'), 60);
+      const ps = num(url.searchParams.get('period_start'), 0);
+      let sql = 'SELECT * FROM payouts WHERE 1 = 1', args = [];
+      if (PAYOUT_STATUS.includes(st)) { sql += ' AND status = ?'; args.push(st); }
+      else if (st !== 'hepsi') sql += " AND status != 'iptal'";
+      if (drv) { sql += ' AND driver_id = ?'; args.push(drv); }
+      if (ps) { sql += ' AND period_start = ?'; args.push(ps); }
+      const rows = await env.DB.prepare(sql + ' ORDER BY period_start DESC, seq DESC LIMIT 500').bind(...args).all();
+      const now = Date.now(), cur = periodOf(cfg, now);
+      const periods = [];
+      for (let p = cur, i = 0; i < 12; i++, p = prevPeriod(cfg, p)) {
+        periods.push({ start: p.start, end: p.end, label: periodLabel(p), due: dueDateOf(cfg, p), open: p.end > now });
+      }
+      const monthStart = Date.UTC(new Date(now + IST).getUTCFullYear(), new Date(now + IST).getUTCMonth(), 1) - IST;
+      const k = await env.DB.prepare(
+        `SELECT
+           COALESCE(SUM(CASE WHEN status = 'onaylandi' THEN net END), 0) AS toPay,
+           COUNT(CASE WHEN status = 'onaylandi' THEN 1 END) AS toPayN,
+           COUNT(CASE WHEN status = 'taslak' THEN 1 END) AS drafts,
+           COUNT(CASE WHEN status = 'onaylandi' AND due_date < ? THEN 1 END) AS overdue,
+           COALESCE(SUM(CASE WHEN status = 'odendi' AND paid_at >= ? THEN net END), 0) AS paidMonth,
+           COALESCE(SUM(CASE WHEN status IN ('onaylandi','odendi','devredildi','tahsil_edildi') AND COALESCE(paid_at, approved_at) >= ? THEN stopaj END), 0) AS stopajMonth
+         FROM payouts`
+      ).bind(now - DAY, monthStart, monthStart).first();
+      return jsonC({ ok: true, config: cfg, periods, current: { start: cur.start, end: cur.end, label: periodLabel(cur), due: dueDateOf(cfg, cur) },
+        payouts: rows.results || [], kpi: k }, 200, origin);
+    }
+    if (path === '/api/admin/payout' && method === 'GET') {
+      const p = await env.DB.prepare('SELECT * FROM payouts WHERE id = ?').bind(str(url.searchParams.get('id'), 60)).first();
+      if (!p) return jsonC({ ok: false, error: 'Hakediş bulunamadı' }, 404, origin);
+      const d = await env.DB.prepare('SELECT * FROM drivers WHERE id = ?').bind(p.driver_id).first() || { id: p.driver_id, free_rides: FREE_RIDES };
+      const rides = await payoutRides(env, p.driver_id, 0, p.id);
+      const c = await calcPayout(env, d, await payoutCfg(env), rides, 0, 0);
+      const carried = await env.DB.prepare('SELECT id, no, net, period_start, period_end FROM payouts WHERE carried_to = ?').bind(p.id).all();
+      const to = p.carried_to ? await env.DB.prepare('SELECT id, no FROM payouts WHERE id = ?').bind(p.carried_to).first() : null;
+      return jsonC({ ok: true, payout: p, lines: c.lines, carried: carried.results || [], carriedTo: to,
+        driver: { id: d.id, name: d.name, email: d.email || '', phone: d.phone || '' } }, 200, origin);
+    }
+    // dönem için taslak hakedişler (tüm sürücüler ya da tek sürücü)
+    if (path === '/api/admin/payouts/generate' && method === 'POST') {
+      const cfg = await payoutCfg(env), now = Date.now();
+      const period = body.period_start ? periodOf(cfg, num(body.period_start)) : prevPeriod(cfg, periodOf(cfg, now));
+      const early = !!body.early;
+      if (period.end > now && !early) {
+        return jsonC({ ok: false, error: 'Bu dönem henüz bitmedi (' + periodLabel(period) + '). Bitmeden kesmek için "dönem bitmeden kes" seçeneğini işaretle.' }, 400, origin);
+      }
+      let drivers;
+      if (body.driver_id) {
+        const d = await env.DB.prepare('SELECT * FROM drivers WHERE id = ?').bind(str(body.driver_id, 60)).first();
+        if (!d) return jsonC({ ok: false, error: 'Sürücü bulunamadı' }, 404, origin);
+        drivers = [d];
+      } else {
+        drivers = (await env.DB.prepare('SELECT * FROM drivers ORDER BY name ASC').all()).results || [];
+      }
+      const created = [], skipped = [];
+      for (const d of drivers) {
+        const draft = await env.DB.prepare("SELECT no FROM payouts WHERE driver_id = ? AND status = 'taslak'").bind(d.id).first();
+        if (draft) { skipped.push({ driver: d.name, reason: 'Onaylanmamış taslak var (' + draft.no + ')' }); continue; }
+        const id = await buildPayout(env, d, cfg, period, { cutoff: early ? now : period.end });
+        if (id) created.push(id);
+      }
+      return jsonC({ ok: true, period: { start: period.start, end: period.end, label: periodLabel(period) }, created: created.length, ids: created, skipped }, 200, origin);
+    }
+    const payoutById = async id => env.DB.prepare('SELECT * FROM payouts WHERE id = ?').bind(str(id, 60)).first();
+    // taslağı yeniden hesapla (sürücü bilgisi, vergi ayarı ya da yeni ödenen kart yolculuğu sonrası) · düzeltme tutarı
+    if ((path === '/api/admin/payout/recalc' || path === '/api/admin/payout/adjust') && method === 'POST') {
+      const p = await payoutById(body.id);
+      if (!p) return jsonC({ ok: false, error: 'Hakediş bulunamadı' }, 404, origin);
+      if (p.status !== 'taslak') return jsonC({ ok: false, error: 'Yalnız taslak hakediş değiştirilebilir. Önce iptal edip yeniden oluştur.' }, 409, origin);
+      const d = await env.DB.prepare('SELECT * FROM drivers WHERE id = ?').bind(p.driver_id).first();
+      if (!d) return jsonC({ ok: false, error: 'Sürücü bulunamadı' }, 404, origin);
+      let adjust = num(p.adjust), note = p.adjust_note || '';
+      if (path === '/api/admin/payout/adjust') {
+        adjust = Math.round(Number(body.amount) * 100) / 100;
+        if (!Number.isFinite(adjust) || Math.abs(adjust) > 1000000) return jsonC({ ok: false, error: 'Geçerli bir düzeltme tutarı yaz (eksi olabilir)' }, 400, origin);
+        note = str(body.note, 200);
+        if (adjust && note.length < 3) return jsonC({ ok: false, error: 'Düzeltmenin gerekçesini yaz' }, 400, origin);
+      }
+      const cfg = await payoutCfg(env);
+      await buildPayout(env, d, cfg, { start: p.period_start, end: p.period_end }, { id: p.id, cutoff: p.cutoff, adjust });
+      await env.DB.prepare('UPDATE payouts SET adjust_note = ?, note = ? WHERE id = ?').bind(note, body.memo != null ? str(body.memo, 300) : (p.note || ''), p.id).run();
+      return jsonC({ ok: true, payout: await payoutById(p.id) }, 200, origin);
+    }
+    // onay: tutar kesinleşir, vergi kesintisi hesaba işlenir; en düşük tutarın altı ya da eksi ise devreder
+    if (path === '/api/admin/payout/approve' && method === 'POST') {
+      const ids = (Array.isArray(body.ids) ? body.ids : [body.id]).map(x => str(x, 60)).filter(Boolean).slice(0, 500);
+      const cfg = await payoutCfg(env), now = Date.now(), out = [];
+      for (const id of ids) {
+        const p = await payoutById(id);
+        if (!p || p.status !== 'taslak') continue;
+        const status = num(p.net) > 0 && num(p.net) >= cfg.min_payout ? 'onaylandi' : 'devredildi';
+        const d = await env.DB.prepare('SELECT * FROM drivers WHERE id = ?').bind(p.driver_id).first();
+        const to = d ? payTo(d) : { method: p.pay_to_method, name: p.pay_to_name, account: p.pay_to_account };
+        await env.DB.prepare('UPDATE payouts SET status = ?, approved_at = ?, pay_to_method = ?, pay_to_name = ?, pay_to_account = ?, updated = ? WHERE id = ?')
+          .bind(status, now, to.method, to.name, to.account, now, id).run();
+        const tax = payoutTaxAmount(p);
+        if (tax > 0) {
+          await env.DB.prepare("INSERT INTO settlements (id, driver_id, dir, amount, method, note, created, payout_id) VALUES (?, ?, 'tax', ?, 'kesinti', ?, ?, ?)")
+            .bind(crypto.randomUUID(), p.driver_id, tax, p.no + ' vergi kesintisi (stopaj' + (p.comm_kdv_mode === 'haric' ? ' + komisyon KDV' : '') + ')', now, id).run();
+        }
+        if (num(p.adjust)) {
+          await env.DB.prepare("INSERT INTO settlements (id, driver_id, dir, amount, method, note, created, payout_id) VALUES (?, ?, 'adj', ?, 'duzeltme', ?, ?, ?)")
+            .bind(crypto.randomUUID(), p.driver_id, r2(p.adjust), p.no + ' düzeltme · ' + (p.adjust_note || ''), now, id).run();
+        }
+        out.push({ id, no: p.no, status });
+      }
+      if (!out.length) return jsonC({ ok: false, error: 'Onaylanacak taslak hakediş yok' }, 400, origin);
+      return jsonC({ ok: true, approved: out }, 200, origin);
+    }
+    // ödendi (onaylanmış hakediş) · tahsil edildi (sürücünün borçlu kaldığı, devretmiş hakediş)
+    if ((path === '/api/admin/payout/paid' || path === '/api/admin/payout/collected') && method === 'POST') {
+      const paid = path === '/api/admin/payout/paid';
+      const p = await payoutById(body.id);
+      if (!p) return jsonC({ ok: false, error: 'Hakediş bulunamadı' }, 404, origin);
+      if (paid && p.status !== 'onaylandi') return jsonC({ ok: false, error: 'Yalnız onaylanmış hakediş ödendi olarak işaretlenir' }, 409, origin);
+      if (!paid && !(p.status === 'devredildi' && num(p.net) < 0 && !p.carried_to)) {
+        return jsonC({ ok: false, error: 'Yalnız sürücünün borçlu kaldığı ve henüz devretmemiş hakediş tahsil edilebilir' }, 409, origin);
+      }
+      const at = body.paid_at ? num(body.paid_at) : Date.now();
+      if (!(at > 1.6e12 && at < Date.now() + 2 * DAY)) return jsonC({ ok: false, error: 'Geçerli bir ödeme tarihi seç' }, 400, origin);
+      const m = ['iban', 'papara', 'nakit', 'mahsup'].includes(body.method) ? body.method : (p.pay_to_method || 'iban');
+      const ref = str(body.ref, 80);
+      await env.DB.prepare('UPDATE payouts SET status = ?, paid_at = ?, pay_method = ?, pay_ref = ?, updated = ? WHERE id = ?')
+        .bind(paid ? 'odendi' : 'tahsil_edildi', at, m, ref, Date.now(), p.id).run();
+      await env.DB.prepare('INSERT INTO settlements (id, driver_id, dir, amount, method, note, created, payout_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(crypto.randomUUID(), p.driver_id, paid ? 'out' : 'in', Math.abs(num(p.net)), m, p.no + (paid ? ' hakediş ödemesi' : ' sürücüden tahsilat') + (ref ? ' · ' + ref : ''), at, p.id).run();
+      return jsonC({ ok: true }, 200, origin);
+    }
+    if (path === '/api/admin/payout/cancel' && method === 'POST') {
+      const p = await payoutById(body.id);
+      if (!p) return jsonC({ ok: false, error: 'Hakediş bulunamadı' }, 404, origin);
+      if (['odendi', 'tahsil_edildi', 'iptal'].includes(p.status)) return jsonC({ ok: false, error: 'Ödenmiş / tahsil edilmiş hakediş iptal edilemez' }, 409, origin);
+      if (p.carried_to) {
+        const t = await payoutById(p.carried_to);
+        if (t && t.status !== 'iptal') return jsonC({ ok: false, error: 'Bu hakediş ' + t.no + ' içine devretti; önce onu iptal et' }, 409, origin);
+      }
+      await releasePayout(env, p.id);
+      await env.DB.prepare("UPDATE payouts SET status = 'iptal', note = ?, updated = ? WHERE id = ?")
+        .bind(str(body.reason, 300) || p.note || '', Date.now(), p.id).run();
+      return jsonC({ ok: true }, 200, origin);
+    }
+    // banka toplu ödeme listesi: onaylanmış, ödenmemiş hakedişler
+    if (path === '/api/admin/payouts/bank.csv' && method === 'GET') {
+      const rows = (await env.DB.prepare("SELECT * FROM payouts WHERE status = 'onaylandi' ORDER BY due_date ASC, driver_name ASC").all()).results || [];
+      const csv = toCsv([['Hakediş no', 'Sürücü', 'Alıcı adı', 'Yöntem', 'IBAN / Papara', 'Tutar (TL)', 'Açıklama', 'Ödeme tarihi'],
+        ...rows.map(p => [p.no, p.driver_name, p.pay_to_name, p.pay_to_method, p.pay_to_method === 'iban' ? String(p.pay_to_account).replace(/(.{4})/g, '$1 ').trim() : p.pay_to_account,
+          trNum(p.net), 'HeroTaksi hakedis ' + p.no + ' ' + trDate(p.period_start) + '-' + trDate(p.period_end - 1), trDate(p.due_date)])]);
+      const missing = rows.filter(p => p.pay_to_method !== 'nakit' && !p.pay_to_account).map(p => p.driver_name);
+      return jsonC({ ok: true, csv, count: rows.length, total: r2(rows.reduce((a, p) => a + num(p.net), 0)), missing,
+        filename: 'herotaksi-odeme-listesi-' + trDate(Date.now()).split('.').reverse().join('-') + '.csv' }, 200, origin);
+    }
+    // aylık stopaj (muhtasar) ve komisyon faturası dökümü
+    if (path === '/api/admin/payouts/tax.csv' && method === 'GET') {
+      const m = String(url.searchParams.get('month') || '').match(/^(\d{4})-(\d{2})$/);
+      if (!m) return jsonC({ ok: false, error: 'Ay seç (YYYY-AA)' }, 400, origin);
+      const from = Date.UTC(+m[1], +m[2] - 1, 1) - IST, to = Date.UTC(+m[1], +m[2], 1) - IST;
+      const rows = (await env.DB.prepare(
+        `SELECT * FROM payouts WHERE status IN ('onaylandi','odendi','devredildi','tahsil_edildi')
+           AND COALESCE(paid_at, approved_at) >= ? AND COALESCE(paid_at, approved_at) < ? ORDER BY driver_name ASC, seq ASC`
+      ).bind(from, to).all()).results || [];
+      const sum = k => r2(rows.reduce((a, p) => a + num(p[k]), 0));
+      const csv = toCsv([['Hakediş no', 'Dönem', 'Sürücü', 'Unvan', 'VKN / TCKN', 'Vergi dairesi', 'Vergi durumu', 'Kartla tahsil (TL)',
+        'Stopaj matrahı (TL)', 'Stopaj oranı (%)', 'Stopaj (TL)', 'Komisyon (TL)', 'Komisyon KDV (TL)', 'KDV', 'Net hakediş (TL)', 'Durum', 'Ödeme tarihi'],
+        ...rows.map(p => [p.no, trDate(p.period_start) + '-' + trDate(p.period_end - 1), p.driver_name, p.tax_title, p.tax_no, p.tax_office,
+          TAX_LABEL[p.tax_type] || p.tax_type, trNum(p.card), trNum(p.stopaj_base), trNum(p.stopaj_rate), trNum(p.stopaj), trNum(p.commission),
+          trNum(p.comm_kdv), p.comm_kdv_mode === 'haric' ? 'hariç' : 'dahil', trNum(p.net), p.status, p.paid_at ? trDate(p.paid_at) : '']),
+        ['TOPLAM', '', '', '', '', '', '', trNum(sum('card')), trNum(sum('stopaj_base')), '', trNum(sum('stopaj')), trNum(sum('commission')), trNum(sum('comm_kdv')), '', trNum(sum('net')), '', '']]);
+      const noTaxNo = [...new Set(rows.filter(p => p.stopaj > 0 && !p.tax_no).map(p => p.driver_name))];
+      return jsonC({ ok: true, csv, count: rows.length, stopaj: sum('stopaj'), commKdv: sum('comm_kdv'), noTaxNo,
+        filename: 'herotaksi-stopaj-' + m[1] + '-' + m[2] + '.csv' }, 200, origin);
+    }
+
     // --- tüm sürücülerin hesap bakiyesi ---
     if (path === '/api/admin/balances' && method === 'GET') {
       const rows = await env.DB.prepare('SELECT * FROM drivers ORDER BY name ASC').all();
@@ -2001,8 +2431,13 @@ async function api(request, env, url) {
         papara: f.papara != null ? str(f.papara, 40) : d.papara,
         payout_note: f.payout_note != null ? str(f.payout_note, 200) : d.payout_note,
         note: f.note != null ? str(f.note, 1000) : d.note,
-        free_rides: f.free_rides != null ? clampInt(f.free_rides, 0, 10000, FREE_RIDES) : d.free_rides
+        free_rides: f.free_rides != null ? clampInt(f.free_rides, 0, 10000, FREE_RIDES) : d.free_rides,
+        tax_type: f.tax_type != null ? (TAX_TYPES.includes(f.tax_type) ? f.tax_type : 'basit') : (d.tax_type || 'basit'),
+        tax_no: f.tax_no != null ? String(f.tax_no).replace(/\D/g, '').slice(0, 11) : (d.tax_no || ''),
+        tax_office: f.tax_office != null ? str(f.tax_office, 60) : (d.tax_office || ''),
+        tax_title: f.tax_title != null ? str(f.tax_title, 120) : (d.tax_title || '')
       };
+      if (next.tax_no && !/^(\d{10}|\d{11})$/.test(next.tax_no)) return jsonC({ ok: false, error: 'Vergi no 10 haneli (VKN) ya da 11 haneli (TCKN) olmalı' }, 400, origin);
       if (next.name.length < 2) return jsonC({ ok: false, error: 'Ad soyad gerekli' }, 400, origin);
       if (!validEmail(next.email)) return jsonC({ ok: false, error: 'Geçerli bir e-posta yaz' }, 400, origin);
       if (next.iban && !/^TR\d{24}$/.test(next.iban)) return jsonC({ ok: false, error: 'IBAN TR ile başlayan 26 karakter olmalı' }, 400, origin);
@@ -2017,9 +2452,11 @@ async function api(request, env, url) {
       }
       await env.DB.prepare(
         `UPDATE drivers SET name = ?, email = ?, phone = ?, status = ?, nav = ?, payout_method = ?, payout_name = ?,
-           iban = ?, papara = ?, payout_note = ?, note = ?, free_rides = ?, updated = ?${pwSql} WHERE id = ?`
+           iban = ?, papara = ?, payout_note = ?, note = ?, free_rides = ?, tax_type = ?, tax_no = ?, tax_office = ?, tax_title = ?,
+           updated = ?${pwSql} WHERE id = ?`
       ).bind(next.name, next.email, next.phone, next.status, next.nav, next.payout_method, next.payout_name,
-        next.iban, next.papara, next.payout_note, next.note, next.free_rides, Date.now(), ...pwArgs, id).run();
+        next.iban, next.papara, next.payout_note, next.note, next.free_rides, next.tax_type, next.tax_no, next.tax_office, next.tax_title,
+        Date.now(), ...pwArgs, id).run();
       return jsonC({ ok: true }, 200, origin);
     }
 
@@ -2885,6 +3322,28 @@ async function api(request, env, url) {
         net: fares + tips - commission
       }
     });
+  }
+
+  // --- sürücü: hakedişlerim (kesilmiş hakedişler + açık dönemde biriken) ---
+  if (path === '/api/driver/payouts' && method === 'GET') {
+    const drv = await checkDriver(env, driverTokenOf(request, {}));
+    if (!drv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const cfg = await payoutCfg(env), now = Date.now(), cur = periodOf(cfg, now);
+    const rows = await env.DB.prepare(
+      `SELECT no, period_start, period_end, due_date, trips, card_trips, cash_trips, gross, card, cash, commission, comm_kdv, comm_kdv_mode,
+              stopaj_rate, stopaj, carry_in, adjust, adjust_note, net, status, pay_to_method, pay_to_account, pay_method, pay_ref, paid_at
+       FROM payouts WHERE driver_id = ? AND status NOT IN ('taslak', 'iptal') ORDER BY period_start DESC, seq DESC LIMIT 30`
+    ).bind(drv.id).all();
+    const list = (rows.results || []).map(p => ({ ...p, pay_to_account: p.pay_to_account ? '•••• ' + String(p.pay_to_account).slice(-4) : '' }));
+    // açık dönem: henüz hakedişe bağlanmamış yolculuklar (tahmini; vergi ve devir kesinleşince değişebilir)
+    const rides = await payoutRides(env, drv.id, now);
+    const carry = await env.DB.prepare(
+      "SELECT COALESCE(SUM(net), 0) AS n FROM payouts WHERE driver_id = ? AND status = 'devredildi' AND (carried_to IS NULL OR carried_to = '')"
+    ).bind(drv.id).first();
+    const c = await calcPayout(env, drv, cfg, rides, num(carry && carry.n), 0);
+    delete c.lines;
+    return json({ ok: true, period: cfg.period, min_payout: cfg.min_payout,
+      current: { start: cur.start, end: cur.end, due: dueDateOf(cfg, cur), ...c }, payouts: list });
   }
 
   // --- sürücü: son yolculuklar ---

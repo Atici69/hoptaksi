@@ -28,6 +28,8 @@
 .fgrid input,.fgrid select,.fgrid textarea{background:var(--bg);border:1px solid var(--line);color:var(--text);padding:10px 12px;border-radius:10px;font:inherit;font-size:14px}
 .fgrid input:focus,.fgrid select:focus,.fgrid textarea:focus{outline:none;border-color:var(--lime)}
 .fgrid .full,.fgrid .factions{grid-column:1/-1}
+.fgrid>*{min-width:0}
+.fgrid input,.fgrid select,.fgrid textarea{min-width:0;width:100%;box-sizing:border-box}
 .factions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .fmsg{font-size:13px;color:var(--muted)}
 .dtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
@@ -46,7 +48,33 @@
 .nbox{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:14px}
 .nbox small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
 .cmp-text{white-space:pre-line;margin:6px 0 2px;color:var(--text)}
-@media (max-width:700px){.fgrid,.navopts{grid-template-columns:1fr}}
+.main{min-width:0}
+#sec-odemeler .panel,#sec-odemeler .grid2>*{min-width:0}
+.hscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.pbar select{max-width:100%;text-overflow:ellipsis}
+.hscroll .table{min-width:760px}
+#tblPay tbody tr{cursor:pointer}
+.table th.num,.table td.num,.stmt td.num{text-align:right;white-space:nowrap}
+#tblPay th,#tblPay td{padding:10px 7px;font-size:13px}
+#tblPay th{font-size:11px;letter-spacing:.03em}
+#tblPay td:nth-child(2){white-space:nowrap}
+.stmt{width:100%;border-collapse:collapse;font-size:14px}
+.stmt td{padding:9px 4px;border-bottom:1px solid var(--line)}
+.stmt tr.sub td{color:var(--muted);font-size:13px;padding-left:18px}
+.stmt tr.tot td{border-top:2px solid var(--line);border-bottom:0;font-weight:800;font-size:16px;padding-top:12px}
+.stmt .neg{color:var(--danger)}
+.pbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.pbar select,.pbar input{background:var(--bg);border:1px solid var(--line);color:var(--text);padding:9px 12px;border-radius:10px;font:inherit;font-size:14px}
+.btn.sm{padding:8px 14px;font-size:13px}
+.hint{color:var(--muted);font-size:12px;line-height:1.5}
+@media print{
+  .sidebar,.topbar,#payBack,.noprint,#loadErr{display:none!important}
+  .admin{display:block}.main{padding:0}
+  body{background:#fff;color:#000}
+  .panel{border:1px solid #ccc;background:#fff;color:#000}
+  .stmt td,.table td,.table th{color:#000!important;border-color:#ccc}
+}
+@media (max-width:700px){.fgrid,.navopts{grid-template-columns:1fr}.pbar>*{flex:1 1 100%}}
 </style>
 </head>
 <body>
@@ -89,6 +117,7 @@
       <a class="active" href="#genel" data-sec="genel">📊 Genel bakış</a>
       <a href="#yolcular" data-sec="yolcular">👥 Yolcular <span id="cmpBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px" title="Bekleyen şikâyet"></span></a>
       <a href="#soforler" data-sec="soforler">🚗 Sürücüler</a>
+      <a href="#odemeler" data-sec="odemeler">💸 Sürücü ödemeleri <span id="payBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px" title="Onay bekleyen taslak"></span></a>
       <a href="#basvurular" data-sec="basvurular">📝 Başvurular <span id="appBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px"></span></a>
       <a href="#yolculuklar" data-sec="yolculuklar">🚕 Yolculuklar</a>
       <a href="#ayarlar" data-sec="ayarlar">⚙️ Ayarlar</a>
@@ -360,9 +389,22 @@
             <label class="pm-iban">IBAN<input name="iban" maxlength="40" placeholder="TR00 0000 0000 0000 0000 0000 00"></label>
             <label class="pm-papara">Papara numarası<input name="papara" maxlength="40" placeholder="Papara no ya da telefon"></label>
             <label class="full">Ödeme notu<input name="payout_note" maxlength="200" placeholder="Örn. haftalık, pazartesi günleri"></label>
+            <div class="full" style="border-top:1px solid var(--line);padding-top:12px;font-weight:700">Vergi bilgileri</div>
+            <label>Vergi durumu<select name="tax_type"><option value="basit">Basit usul (KDV yok)</option><option value="gercek">Gerçek usul · şahıs (KDV mükellefi)</option><option value="sirket">Şirket</option><option value="muaf">Stopajdan muaf</option></select></label>
+            <label>VKN / TCKN<input name="tax_no" inputmode="numeric" maxlength="11" placeholder="10 ya da 11 hane"></label>
+            <label>Vergi dairesi<input name="tax_office" maxlength="60"></label>
+            <label>Unvan (fatura / beyanname)<input name="tax_title" maxlength="120"></label>
+            <div class="full hint">Stopaj dökümünde ve hakediş belgesinde kullanılır. Gerçek usul ve şirkette stopaj matrahından ücret KDV'si ayrılır.</div>
             <div class="factions"><button class="btn primary" type="submit">Kaydet</button><span class="fmsg"></span></div>
             <div class="full" id="payoutSummary" style="border-top:1px solid var(--line);padding-top:14px;font-size:14px"></div>
           </form>
+          <div class="panel" style="margin-top:16px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+              <h3 style="margin:0">Hakedişler</h3>
+              <button class="btn ghost sm" type="button" id="dPayGen">Bugüne kadar hakediş kes</button>
+            </div>
+            <div class="hscroll"><table class="table"><thead><tr><th>No</th><th>Dönem</th><th class="num">Net</th><th>Ödeme tarihi</th><th>Durum</th></tr></thead><tbody id="dPayRows"></tbody></table></div>
+          </div>
           <div class="panel" style="margin-top:16px">
             <h3 style="margin:0 0 6px">Hesaplaşma</h3>
             <div id="balanceBox" style="font-size:14px;margin-bottom:12px"></div>
@@ -374,6 +416,117 @@
               <div class="factions"><button class="btn primary" type="submit">Kaydet</button><span class="fmsg"></span></div>
             </form>
             <div class="tbl" style="margin-top:12px"><table><thead><tr><th>Tarih</th><th>İşlem</th><th>Tutar</th><th>Yol</th><th>Not</th><th></th></tr></thead><tbody id="settleRows"></tbody></table></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <section id="sec-odemeler" class="hidden">
+      <div id="payList">
+        <div class="kpis">
+          <div class="kpi"><div class="lbl">Ödenecek (onaylı)</div><div class="val" id="pk-pay">—</div><div class="delta" id="pk-pay-d"></div></div>
+          <div class="kpi"><div class="lbl">Onay bekleyen taslak</div><div class="val" id="pk-draft">—</div><div class="delta">kontrol edip onayla</div></div>
+          <div class="kpi"><div class="lbl">Bu ay ödenen</div><div class="val" id="pk-paid">—</div><div class="delta">sürücülere aktarılan</div></div>
+          <div class="kpi"><div class="lbl">Bu ay kesilen stopaj</div><div class="val" id="pk-tax">—</div><div class="delta">muhtasar beyannamesine</div></div>
+        </div>
+
+        <div class="panel">
+          <h3>Hakediş kes</h3>
+          <p class="hint" style="margin:-8px 0 14px" id="payCycle">—</p>
+          <div class="pbar">
+            <select id="genPeriod" aria-label="Dönem"></select>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)"><input type="checkbox" id="genEarly"> Dönem bitmeden kes (bugüne kadarki yolculuklar)</label>
+            <button class="btn primary sm" type="button" id="genBtn">Tüm sürücüler için taslak oluştur</button>
+            <span class="fmsg" id="genMsg"></span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+            <h3 style="margin:0">Hakedişler</h3>
+            <div class="pbar">
+              <button class="btn sm" type="button" id="payApproveSel" disabled>Seçilenleri onayla</button>
+              <button class="btn ghost sm" type="button" id="payBank">Banka ödeme listesi (CSV)</button>
+            </div>
+          </div>
+          <div class="filters">
+            <select id="pfStatus" aria-label="Durum">
+              <option value="">Tümü (iptal hariç)</option><option value="taslak">Taslak</option><option value="onaylandi">Ödeme bekliyor</option>
+              <option value="devredildi">Devretti</option><option value="odendi">Ödendi</option><option value="tahsil_edildi">Tahsil edildi</option>
+              <option value="iptal">İptal</option><option value="hepsi">Hepsi</option>
+            </select>
+            <select id="pfPeriod" aria-label="Dönem"><option value="">Tüm dönemler</option></select>
+            <input type="text" id="pfQ" placeholder="Sürücü ya da hakediş no ara…">
+          </div>
+          <div class="hscroll">
+            <table class="table" id="tblPay">
+              <thead><tr><th style="width:28px"><input type="checkbox" id="paySelAll" aria-label="Taslakların hepsini seç"></th><th>No</th><th>Sürücü</th><th>Dönem</th><th class="num">Yolculuk</th>
+                <th class="num">Kartla tahsil</th><th class="num">Komisyon</th><th class="num">Stopaj</th><th class="num">Net</th><th>Ödeme tarihi</th><th>Durum</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="panel">
+            <h3>Stopaj ve komisyon dökümü</h3>
+            <p class="hint" style="margin:-8px 0 12px">Ay içinde onaylanan / ödenen hakedişlerin vergi no, stopaj matrahı, stopaj ve komisyon KDV'si. Muhasebecine muhtasar ve komisyon faturaları için gönder.</p>
+            <div class="pbar"><input type="month" id="taxMonth" aria-label="Ay"><button class="btn ghost sm" type="button" id="taxCsv">Dökümü indir (CSV)</button></div>
+            <div class="fmsg" id="taxMsg" style="margin-top:10px"></div>
+          </div>
+          <form class="panel fgrid" id="fPayout" autocomplete="off">
+            <h3 class="full" style="margin:0">Ödeme ve vergi ayarları</h3>
+            <label>Ödeme dönemi<select name="period"><option value="haftalik">Haftalık (pazartesi–pazar)</option><option value="iki_haftalik">İki haftada bir</option><option value="aylik">Aylık</option></select></label>
+            <label class="pw-week">Ödeme günü (dönem bitince)<select name="pay_weekday"><option value="0">Pazartesi</option><option value="1">Salı</option><option value="2">Çarşamba</option><option value="3">Perşembe</option><option value="4">Cuma</option><option value="5">Cumartesi</option><option value="6">Pazar</option></select></label>
+            <label class="pw-month">Ödeme günü (sonraki ayın)<input name="pay_day" type="number" min="1" max="28"></label>
+            <label>En düşük ödeme tutarı (₺)<input name="min_payout" type="number" min="0" step="1"></label>
+            <label>Gelir vergisi stopajı (%)<input name="stopaj_rate" type="number" min="0" max="50" step="0.01"></label>
+            <label>Ücretlere dahil KDV (%) <small style="font-weight:400">· gerçek usul / şirket matrahı için</small><input name="fare_kdv" type="number" min="0" max="50" step="0.01"></label>
+            <label>Komisyon KDV oranı (%)<input name="comm_kdv" type="number" min="0" max="50" step="0.01"></label>
+            <label>Komisyon KDV'si<select name="comm_kdv_mode"><option value="dahil">Dahil · %8'in içinde</option><option value="haric">Hariç · %8'e eklenir</option></select></label>
+            <div class="full hint">Stopaj: 7524 sayılı Kanun ve 9284 sayılı Cumhurbaşkanı Kararı ile aracı hizmet sağlayıcılar, 1 Ocak 2025'ten bu yana hizmet sağlayıcılara yaptıkları ödemelerden %1 gelir / kurumlar vergisi keser; matrah KDV hariç tutardır. Yalnız HeroTaksi'nin sürücüye aktardığı kart tahsilatına uygulanır; nakit sürücüdedir. En düşük tutarın altındaki ya da eksi hakediş bir sonraki döneme devreder. Oranları muhasebecinle teyit et.</div>
+            <div class="factions"><button class="btn primary" type="submit">Ayarları kaydet</button><span class="fmsg"></span></div>
+          </form>
+        </div>
+      </div>
+
+      <div id="payDetail" class="hidden">
+        <button class="linkbtn" id="payBack" type="button" style="margin-bottom:12px">← Hakediş listesine dön</button>
+        <div class="panel" style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start">
+          <div>
+            <div style="color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.06em">HAKEDİŞ BELGESİ</div>
+            <h3 style="margin:4px 0" id="pdNo">—</h3>
+            <div style="font-size:14px" id="pdWho"></div>
+            <div style="color:var(--muted);font-size:13px;margin-top:4px" id="pdMeta"></div>
+          </div>
+          <div style="text-align:right">
+            <div id="pdStatus"></div>
+            <div style="font-size:28px;font-weight:900;margin-top:8px" id="pdNet">—</div>
+            <div class="hint" id="pdNetLbl"></div>
+            <button class="btn ghost sm noprint" type="button" id="pdPrint" style="margin-top:10px">Yazdır / PDF</button>
+          </div>
+        </div>
+        <div class="grid2">
+          <div class="panel">
+            <h3>Hesap dökümü</h3>
+            <table class="stmt" id="pdStmt"></table>
+          </div>
+          <div>
+            <div class="panel">
+              <h3>Ödeme bilgisi</h3>
+              <div id="pdPayTo" style="font-size:14px;line-height:1.7"></div>
+            </div>
+            <div class="panel noprint" id="pdActions"></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Yolculuklar</h3>
+          <div class="hscroll">
+            <table class="table" id="tblPdRides">
+              <thead><tr><th>Kod</th><th>Tarih</th><th>Güzergâh</th><th>Ödeme</th><th class="num">Ücret</th><th class="num">Bahşiş</th><th class="num">İndirim</th><th class="num">Komisyon</th></tr></thead>
+              <tbody></tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -561,6 +714,8 @@ function render(d){
   $('cmpBadge2').textContent = '· ' + openCmp; $('cmpBadge2').classList.toggle('hidden', !openCmp);
   var openApps = (d.applications && d.applications.open) || 0;
   $('appBadge').textContent = openApps; $('appBadge').classList.toggle('hidden', !openApps);
+  var drafts = (d.payouts && d.payouts.drafts) || 0;
+  $('payBadge').textContent = drafts; $('payBadge').classList.toggle('hidden', !drafts);
   $('k-active').textContent = num(d.rides.active);
   $('k-todayrev').textContent = money(d.rides.todayRevenue);
   $('k-todayrides').textContent = 'bugün ' + num(d.rides.today) + ' çağrı';
@@ -611,6 +766,239 @@ function renderRides(){
   });
   if(!(STATE.recent || []).length) tb.innerHTML = '<tr><td colspan="6" style="color:var(--muted)">Kayıt yok.</td></tr>';
 }
+
+/* ===================== Sürücü ödemeleri (hakediş) ===================== */
+var PAY = { list: [], periods: [], cfg: null, cur: null, data: null };
+var HKST = { taslak:['Taslak','warn'], onaylandi:['Ödeme bekliyor','warn'], devredildi:['Devretti','off'], odendi:['Ödendi','ok'], tahsil_edildi:['Tahsil edildi','ok'], iptal:['İptal','off'] };
+var PMETH = { iban:'Havale / EFT', papara:'Papara', nakit:'Elden nakit', mahsup:'Mahsup' };
+var TAXL = { basit:'Basit usul', gercek:'Gerçek usul (şahıs)', sirket:'Şirket', muaf:'Stopajdan muaf' };
+var WDAY = ['pazartesi','salı','çarşamba','perşembe','cuma','cumartesi','pazar'];
+function tl(n){ n = Number(n || 0); return (n < 0 ? '−' : '') + '₺' + Math.abs(n).toLocaleString('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function pDate(ms){ return ms ? new Date(ms).toLocaleDateString('tr-TR', {day:'2-digit', month:'2-digit', year:'numeric', timeZone:'Europe/Istanbul'}) : '—'; }
+function pPeriod(p){ return pDate(p.period_start) + ' – ' + pDate(p.period_end - 1); }
+function pStatus(p){
+  var s = HKST[p.status] || [p.status, 'off'];
+  var late = p.status === 'onaylandi' && p.due_date && p.due_date < Date.now() - 86400000;
+  return '<span class="pill ' + (late ? 'off' : s[1]) + '">' + (late ? 'Ödeme gecikti' : s[0]) + '</span>';
+}
+function downloadCsv(name, csv){
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+function cycleText(c){
+  if(!c) return '';
+  return c.period === 'aylik' ? 'Aylık dönem · ödeme sonraki ayın ' + c.pay_day + '. günü'
+    : (c.period === 'iki_haftalik' ? 'İki haftalık dönem' : 'Haftalık dönem (pazartesi–pazar)') + ' · ödeme dönem bitince ' + WDAY[c.pay_weekday];
+}
+
+async function loadPayouts(){
+  var q = [];
+  if($('pfStatus').value) q.push('status=' + $('pfStatus').value);
+  if($('pfPeriod').value) q.push('period_start=' + $('pfPeriod').value);
+  try{ var d = await aget('/api/admin/payouts' + (q.length ? '?' + q.join('&') : '')); }catch(e){ return; }
+  PAY.list = d.payouts || []; PAY.periods = d.periods || []; PAY.cfg = d.config;
+  var k = d.kpi || {};
+  $('pk-pay').textContent = tl(k.toPay);
+  $('pk-pay-d').textContent = num(k.toPayN) + ' hakediş' + (k.overdue ? ' · ' + k.overdue + ' gecikmiş' : '');
+  $('pk-pay-d').className = 'delta' + (k.overdue ? ' down' : '');
+  $('pk-draft').textContent = num(k.drafts);
+  $('pk-paid').textContent = tl(k.paidMonth);
+  $('pk-tax').textContent = tl(k.stopajMonth);
+  $('payBadge').textContent = k.drafts || ''; $('payBadge').classList.toggle('hidden', !k.drafts);
+  $('payCycle').textContent = cycleText(d.config) + ' · içinde bulunulan dönem ' + d.current.label + ', ödemesi ' + pDate(d.current.due) + '.';
+  var gp = $('genPeriod'), keep = gp.value;
+  gp.innerHTML = PAY.periods.map(function(p, i){
+    return '<option value="' + p.start + '">' + p.label + (p.open ? ' (açık dönem)' : i === 1 ? ' (son kapanan)' : '') + ' · ödeme ' + pDate(p.due) + '</option>';
+  }).join('');
+  gp.value = keep || (PAY.periods[1] && PAY.periods[1].start);
+  var pf = $('pfPeriod'), pk = pf.value;
+  pf.innerHTML = '<option value="">Tüm dönemler</option>' + PAY.periods.map(function(p){ return '<option value="' + p.start + '">' + p.label + '</option>'; }).join('');
+  pf.value = pk;
+  if(!$('taxMonth').value){ var t = new Date(); $('taxMonth').value = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); }
+  fillPayCfg(d.config);
+  renderPayList();
+}
+function renderPayList(){
+  var q = ($('pfQ').value || '').toLowerCase();
+  var rows = PAY.list.filter(function(p){ return !q || (p.driver_name + ' ' + p.no).toLowerCase().indexOf(q) !== -1; });
+  var tb = document.querySelector('#tblPay tbody');
+  $('paySelAll').checked = false; updSel();
+  if(!rows.length){ tb.innerHTML = '<tr><td colspan="11" style="color:var(--muted)">' + (PAY.list.length ? 'Aramaya uyan hakediş yok.' : 'Hakediş yok. Dönem kapanınca yukarıdan "taslak oluştur" ile kes.') + '</td></tr>'; return; }
+  tb.innerHTML = rows.map(function(p){
+    return '<tr data-id="' + esc(p.id) + '"><td>' + (p.status === 'taslak' ? '<input type="checkbox" class="psel" value="' + esc(p.id) + '" aria-label="Seç">' : '') + '</td>'
+      + '<td><b>' + esc(p.no) + '</b></td><td>' + esc(p.driver_name) + '</td><td>' + pPeriod(p) + '</td>'
+      + '<td class="num">' + num(p.trips) + '</td><td class="num">' + tl(p.card) + '</td><td class="num">' + tl(p.commission) + '</td><td class="num">' + tl(p.stopaj) + '</td>'
+      + '<td class="num"><b' + (p.net < 0 ? ' style="color:var(--danger)"' : '') + '>' + tl(p.net) + '</b></td>'
+      + '<td style="white-space:nowrap">' + (p.paid_at ? pDate(p.paid_at) + ' <small style="color:var(--ok)">✓</small>' : pDate(p.due_date)) + '</td><td>' + pStatus(p) + '</td></tr>';
+  }).join('');
+}
+function selIds(){ return Array.prototype.map.call(document.querySelectorAll('#tblPay .psel:checked'), function(x){ return x.value; }); }
+function updSel(){ var n = selIds().length; $('payApproveSel').disabled = !n; $('payApproveSel').textContent = n ? n + ' taslağı onayla' : 'Seçilenleri onayla'; }
+['pfStatus','pfPeriod'].forEach(function(id){ $(id).addEventListener('change', loadPayouts); });
+$('pfQ').addEventListener('input', renderPayList);
+$('paySelAll').addEventListener('change', function(e){ document.querySelectorAll('#tblPay .psel').forEach(function(x){ x.checked = e.target.checked; }); updSel(); });
+document.querySelector('#tblPay tbody').addEventListener('click', function(e){
+  if(e.target.classList.contains('psel')){ updSel(); return; }
+  var tr = e.target.closest('tr[data-id]'); if(tr) openPayout(tr.dataset.id);
+});
+$('payApproveSel').addEventListener('click', async function(){
+  var ids = selIds(); if(!ids.length) return;
+  if(!confirm(ids.length + ' taslak hakediş onaylansın mı? Onaydan sonra tutar değişmez; stopaj kesintisi sürücü hesabına işlenir.')) return;
+  try{
+    var r = await apost('/api/admin/payout/approve', { ids: ids });
+    var dv = r.approved.filter(function(x){ return x.status === 'devredildi'; }).length;
+    if(dv) alert(dv + ' hakediş en düşük ödeme tutarının altında ya da eksi olduğu için sonraki döneme devretti.');
+    loadPayouts();
+  }catch(err){ alert(err.message); }
+});
+$('genBtn').addEventListener('click', async function(){
+  var ps = Number($('genPeriod').value), early = $('genEarly').checked;
+  var lbl = $('genPeriod').selectedOptions[0] ? $('genPeriod').selectedOptions[0].textContent.split(' · ')[0] : '';
+  if(!confirm(lbl + ' dönemi için tüm sürücülere taslak hakediş kesilsin mi?' + (early ? '\n\nDönem bitmeden kesiliyor: yalnız şu ana kadar tamamlanan yolculuklar girer.' : ''))) return;
+  $('genMsg').textContent = 'Hesaplanıyor…'; $('genMsg').style.color = 'var(--muted)';
+  try{
+    var r = await apost('/api/admin/payouts/generate', { period_start: ps, early: early });
+    $('genMsg').style.color = 'var(--ok)';
+    $('genMsg').textContent = r.created + ' taslak oluşturuldu' + (r.skipped.length ? ' · ' + r.skipped.length + ' sürücüde bekleyen taslak var, atlandı' : '') + (r.created ? '. Kontrol edip onayla.' : ' (bu dönemde hakedişe girecek yolculuk yok).');
+    $('pfStatus').value = r.created ? 'taslak' : ''; loadPayouts();
+  }catch(err){ $('genMsg').style.color = 'var(--danger)'; $('genMsg').textContent = err.message; }
+});
+$('payBank').addEventListener('click', async function(){
+  try{
+    var r = await aget('/api/admin/payouts/bank.csv');
+    if(!r.count){ alert('Ödeme bekleyen onaylı hakediş yok.'); return; }
+    downloadCsv(r.filename, r.csv);
+    if(r.missing.length) alert('Dikkat: ' + r.missing.join(', ') + ' için IBAN / Papara bilgisi eksik.');
+  }catch(err){ alert(err.message); }
+});
+$('taxCsv').addEventListener('click', async function(){
+  var m = $('taxMonth').value; $('taxMsg').textContent = '';
+  try{
+    var r = await aget('/api/admin/payouts/tax.csv?month=' + encodeURIComponent(m));
+    if(!r.count){ $('taxMsg').style.color = 'var(--muted)'; $('taxMsg').textContent = 'Bu ayda onaylanan hakediş yok.'; return; }
+    downloadCsv(r.filename, r.csv);
+    $('taxMsg').style.color = r.noTaxNo.length ? 'var(--danger)' : 'var(--ok)';
+    $('taxMsg').textContent = r.count + ' hakediş · stopaj ' + tl(r.stopaj) + ' · komisyon KDV ' + tl(r.commKdv) + (r.noTaxNo.length ? ' · vergi no eksik: ' + r.noTaxNo.join(', ') : '');
+  }catch(err){ $('taxMsg').style.color = 'var(--danger)'; $('taxMsg').textContent = err.message; }
+});
+function fillPayCfg(c){
+  var f = $('fPayout'); if(!c || f.dataset.dirty) return;
+  ['period','pay_weekday','pay_day','min_payout','stopaj_rate','fare_kdv','comm_kdv','comm_kdv_mode'].forEach(function(k){ f[k].value = c[k]; });
+  togglePayCfg();
+}
+function togglePayCfg(){
+  var m = $('fPayout').period.value === 'aylik';
+  document.querySelector('#fPayout .pw-week').classList.toggle('hidden', m);
+  document.querySelector('#fPayout .pw-month').classList.toggle('hidden', !m);
+}
+$('fPayout').addEventListener('input', function(e){ e.currentTarget.dataset.dirty = '1'; if(e.target.name === 'period') togglePayCfg(); });
+$('fPayout').addEventListener('submit', async function(e){
+  e.preventDefault(); var f = e.target;
+  try{
+    await apost('/api/admin/payouts/config', { period: f.period.value, pay_weekday: Number(f.pay_weekday.value), pay_day: Number(f.pay_day.value),
+      min_payout: f.min_payout.value, stopaj_rate: f.stopaj_rate.value, fare_kdv: f.fare_kdv.value, comm_kdv: f.comm_kdv.value, comm_kdv_mode: f.comm_kdv_mode.value });
+    delete f.dataset.dirty; fmsg(f, 'Kaydedildi. Yeni oranlar bundan sonra kesilen ve yeniden hesaplanan taslaklara uygulanır.', true); loadPayouts();
+  }catch(err){ fmsg(f, err.message); }
+});
+
+async function openPayout(id){
+  PAY.cur = id;
+  try{ PAY.data = await aget('/api/admin/payout?id=' + encodeURIComponent(id)); }catch(e){ alert(e.message); return; }
+  $('payList').classList.add('hidden'); $('payDetail').classList.remove('hidden');
+  window.scrollTo(0, 0);
+  renderPayout();
+}
+function stmtRow(label, v, cls, sub){ return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + label + '</td><td class="num' + (v < 0 ? ' neg' : '') + '">' + (sub ? '' : tl(v)) + '</td></tr>'; }
+function renderPayout(){
+  var D = PAY.data, p = D.payout;
+  $('pdNo').textContent = p.no;
+  $('pdWho').innerHTML = '<b>' + esc(p.driver_name) + '</b>' + (p.tax_title && p.tax_title !== p.driver_name ? ' · ' + esc(p.tax_title) : '')
+    + (p.tax_no ? ' · VKN/TCKN ' + esc(p.tax_no) : '') + (p.tax_office ? ' · ' + esc(p.tax_office) + ' VD' : '');
+  $('pdMeta').textContent = 'Dönem ' + pPeriod(p) + (p.cutoff && p.cutoff < p.period_end ? ' (' + fdate(p.cutoff) + ' itibarıyla erken kesildi)' : '')
+    + ' · planlanan ödeme ' + pDate(p.due_date) + ' · ' + (TAXL[p.tax_type] || p.tax_type);
+  $('pdStatus').innerHTML = pStatus(p);
+  $('pdNet').textContent = tl(p.net); $('pdNet').style.color = p.net < 0 ? 'var(--danger)' : 'var(--lime)';
+  $('pdNetLbl').textContent = p.net < 0 ? 'sürücü HeroTaksi\'ye borçlu' : 'sürücüye ödenecek net tutar';
+  var kdvLbl = 'Komisyon KDV\'si (%' + p.comm_kdv_rate + (p.comm_kdv_mode === 'haric' ? ', eklenir)' : ', komisyona dahil)');
+  $('pdStmt').innerHTML =
+      stmtRow('Toplam ciro · ' + p.trips + ' yolculuk (ücret ' + tl(p.fares) + ' + bahşiş ' + tl(p.tips) + ')', p.gross)
+    + stmtRow('Nakit tahsil edilen · ' + p.cash_trips + ' yolculuk (sürücüde)', p.cash, 'sub')
+    + stmtRow('Kartla tahsil edilen · ' + p.card_trips + ' yolculuk', p.card)
+    + (p.discount ? stmtRow('↳ içinde HeroTaksi\'nin karşıladığı kampanya indirimi ' + tl(p.discount), 0, 'sub', true) : '')
+    + stmtRow('Komisyon (%' + p.comm_rate + ' · ' + (p.trips - p.free_trips) + ' yolculuk, ' + p.free_trips + ' komisyonsuz)', -p.commission)
+    + (p.comm_kdv_mode === 'haric' ? stmtRow(kdvLbl, -p.comm_kdv) : stmtRow(kdvLbl + ' ' + tl(p.comm_kdv), 0, 'sub', true))
+    + stmtRow('Gelir vergisi stopajı (%' + p.stopaj_rate + ' · matrah ' + tl(p.stopaj_base) + (p.tax_type === 'gercek' || p.tax_type === 'sirket' ? ', KDV %' + p.fare_kdv + ' hariç' : '') + ')', -p.stopaj)
+    + (p.carry_in ? stmtRow('Önceki dönemden devir' + D.carried.map(function(c){ return ' · ' + esc(c.no); }).join(''), p.carry_in) : '')
+    + (p.adjust ? stmtRow('Düzeltme · ' + esc(p.adjust_note), p.adjust) : '')
+    + stmtRow(p.net < 0 ? 'Sürücünün borcu' : 'Net hakediş', p.net, 'tot');
+  var acc = p.pay_to_method === 'iban' ? fmtIban(p.pay_to_account) : p.pay_to_account;
+  $('pdPayTo').innerHTML = '<b>' + esc(PMETH[p.pay_to_method] || p.pay_to_method) + '</b>' + (p.pay_to_name ? ' · ' + esc(p.pay_to_name) : '')
+    + (acc ? '<br><span style="font-family:monospace">' + esc(acc) + '</span>' : (p.pay_to_method !== 'nakit' ? '<br><span style="color:var(--danger)">Hesap bilgisi eksik — sürücü kartından ekle</span>' : ''))
+    + (p.paid_at ? '<br>' + (p.status === 'tahsil_edildi' ? 'Tahsil' : 'Ödeme') + ' tarihi: <b>' + pDate(p.paid_at) + '</b> · ' + esc(PMETH[p.pay_method] || p.pay_method) + (p.pay_ref ? ' · dekont ' + esc(p.pay_ref) : '') : '')
+    + (p.approved_at ? '<br><small style="color:var(--muted)">Onay: ' + fdate(p.approved_at) + '</small>' : '')
+    + (D.carriedTo ? '<br><small style="color:var(--muted)">Bu tutar ' + esc(D.carriedTo.no) + ' hakedişine devretti.</small>' : '')
+    + (p.note ? '<br><small style="color:var(--muted)">Not: ' + esc(p.note) + '</small>' : '');
+  var today = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10), a = '';
+  if(p.status === 'taslak'){
+    a = '<h3>Taslak</h3><p class="hint" style="margin:-8px 0 12px">Onaylamadan önce tutarları kontrol et. Sürücünün vergi ya da IBAN bilgisini değiştirdiysen yeniden hesapla.</p>'
+      + '<form id="fAdj" class="fgrid" autocomplete="off"><label>Düzeltme (₺, eksi olabilir)<input name="amount" type="number" step="0.01" value="' + (p.adjust || '') + '"></label>'
+      + '<label>Gerekçe<input name="note" maxlength="200" value="' + esc(p.adjust_note || '') + '" placeholder="Örn. köprü / otopark ücreti"></label>'
+      + '<div class="factions"><button class="btn sm" type="submit">Düzeltmeyi uygula</button><button class="linkbtn" type="button" id="pdRecalc">Yeniden hesapla</button><span class="fmsg"></span></div></form>'
+      + '<div class="factions" style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"><button class="btn primary" type="button" id="pdApprove">Onayla</button><button class="linkbtn" type="button" id="pdCancel" style="color:var(--danger)">İptal et</button></div>'
+      + '<p class="hint" style="margin:10px 0 0">' + (p.net > 0 && p.net >= PAY.cfg.min_payout ? 'Onaylanınca ödeme listesine girer.' : 'Net tutar ' + (p.net < 0 ? 'eksi' : 'en düşük ödeme tutarının (' + tl(PAY.cfg.min_payout) + ') altında') + '; onaylanınca sonraki döneme devreder.') + '</p>';
+  } else if(p.status === 'onaylandi'){
+    a = '<h3>Ödemeyi kaydet</h3><form id="fPaid" class="fgrid" autocomplete="off">'
+      + '<label>Ödeme tarihi<input name="date" type="date" max="' + today + '" value="' + today + '" required></label>'
+      + '<label>Yol<select name="method">' + ['iban','papara','nakit','mahsup'].map(function(m){ return '<option value="' + m + '"' + (m === p.pay_to_method ? ' selected' : '') + '>' + PMETH[m] + '</option>'; }).join('') + '</select></label>'
+      + '<label class="full">Dekont / işlem no<input name="ref" maxlength="80" placeholder="Bankadaki işlem referansı"></label>'
+      + '<div class="factions"><button class="btn primary" type="submit">' + tl(p.net) + ' ödendi olarak işaretle</button><button class="linkbtn" type="button" id="pdCancel" style="color:var(--danger)">İptal et</button><span class="fmsg"></span></div></form>';
+  } else if(p.status === 'devredildi' && !D.carriedTo){
+    a = '<h3>Devreden tutar</h3><p class="hint" style="margin:-8px 0 12px">Bu tutar bir sonraki hakedişe otomatik eklenir.' + (p.net < 0 ? ' Sürücü borcunu şimdi öderse tahsilatı kaydet.' : '') + '</p>'
+      + (p.net < 0 ? '<form id="fColl" class="fgrid" autocomplete="off"><label>Tahsil tarihi<input name="date" type="date" max="' + today + '" value="' + today + '" required></label>'
+      + '<label>Yol<select name="method"><option value="nakit">Elden nakit</option><option value="iban">Havale / EFT</option><option value="papara">Papara</option></select></label>'
+      + '<label class="full">Dekont / makbuz no<input name="ref" maxlength="80"></label>'
+      + '<div class="factions"><button class="btn primary" type="submit">' + tl(-p.net) + ' tahsil edildi</button><span class="fmsg"></span></div></form>' : '')
+      + '<div class="factions" style="margin-top:12px"><button class="linkbtn" type="button" id="pdCancel" style="color:var(--danger)">İptal et</button></div>';
+  } else {
+    a = '<h3>İşlem yok</h3><p class="hint" style="margin:0">' + (p.status === 'iptal' ? 'Bu hakediş iptal edildi; yolculukları sonraki hakedişe girer.' : D.carriedTo ? 'Tutar sonraki hakedişe devretti.' : 'Hakediş kapandı.') + '</p>';
+  }
+  $('pdActions').innerHTML = a;
+  var tb = document.querySelector('#tblPdRides tbody');
+  tb.innerHTML = D.lines.length ? D.lines.map(function(l){
+    return '<tr><td>' + esc(l.code) + '</td><td style="white-space:nowrap">' + fdate(l.ts) + '</td><td>' + esc(l.route) + '</td><td>' + (l.payment === 'kart' ? 'Kart' : 'Nakit') + '</td>'
+      + '<td class="num">' + tl(l.fare) + '</td><td class="num">' + (l.tip ? tl(l.tip) : '—') + '</td><td class="num">' + (l.discount ? tl(l.discount) : '—') + '</td>'
+      + '<td class="num">' + (l.free ? '<small style="color:var(--ok)">komisyonsuz</small>' : tl(l.commission)) + '</td></tr>';
+  }).join('') : '<tr><td colspan="8" style="color:var(--muted)">Bu hakedişte yolculuk yok (yalnız devir).</td></tr>';
+}
+function dayMs(v){ var p = String(v).split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2], 9) ; }
+$('pdActions').addEventListener('submit', async function(e){
+  e.preventDefault(); var f = e.target, p = PAY.data.payout;
+  try{
+    if(f.id === 'fAdj') await apost('/api/admin/payout/adjust', { id: p.id, amount: Number(f.amount.value || 0), note: f.note.value });
+    if(f.id === 'fPaid') await apost('/api/admin/payout/paid', { id: p.id, paid_at: dayMs(f.date.value), method: f.method.value, ref: f.ref.value });
+    if(f.id === 'fColl') await apost('/api/admin/payout/collected', { id: p.id, paid_at: dayMs(f.date.value), method: f.method.value, ref: f.ref.value });
+    await openPayout(p.id);
+  }catch(err){ fmsg(f, err.message); }
+});
+$('pdActions').addEventListener('click', async function(e){
+  var p = PAY.data.payout;
+  try{
+    if(e.target.id === 'pdRecalc'){ await apost('/api/admin/payout/recalc', { id: p.id }); await openPayout(p.id); }
+    if(e.target.id === 'pdApprove'){
+      if(!confirm(p.no + ' onaylansın mı? Net ' + tl(p.net) + '. Onaydan sonra tutar değişmez.')) return;
+      await apost('/api/admin/payout/approve', { id: p.id }); await openPayout(p.id);
+    }
+    if(e.target.id === 'pdCancel'){
+      var why = prompt(p.no + ' iptal edilsin mi? Yolculukları bir sonraki hakedişe girer. Gerekçe (isteğe bağlı):', '');
+      if(why === null) return;
+      await apost('/api/admin/payout/cancel', { id: p.id, reason: why }); await openPayout(p.id);
+    }
+  }catch(err){ alert(err.message); }
+});
+$('pdPrint').addEventListener('click', function(){ window.print(); });
+$('payBack').addEventListener('click', function(){ $('payDetail').classList.add('hidden'); $('payList').classList.remove('hidden'); loadPayouts(); });
 
 /* ===================== Sürücüler ===================== */
 var DRV = { list: [], cur: null, data: null };
@@ -701,24 +1089,47 @@ async function refreshDriver(){
   var p = $('fPay');
   p.payout_method.value = d.payout_method || 'iban'; p.payout_name.value = d.payout_name || '';
   p.iban.value = fmtIban(d.iban); p.papara.value = d.papara || ''; p.payout_note.value = d.payout_note || '';
+  p.tax_type.value = d.tax_type || 'basit'; p.tax_no.value = d.tax_no || ''; p.tax_office.value = d.tax_office || ''; p.tax_title.value = d.tax_title || '';
   togglePay();
   $('payoutSummary').innerHTML = 'Toplam ciro <b>' + money(s.fares + s.tips) + '</b> · komisyon <b>' + money(s.commission) + '</b> · sürücünün payı <b style="color:var(--lime)">' + money(s.net) + '</b>'
     + '<br>Kartla tahsil edilen (HeroTaksi hesabında, sürücüye aktarılacak): <b>' + money(s.card || 0) + '</b>'
     + '<br><small style="color:var(--muted)">İlk ' + d.free_rides + ' yolculuk komisyonsuz, sonrası ücret üzerinden %' + s.rate + '. Bahşişten komisyon alınmaz. Ücreti yolcudan sürücü tahsil ediyor; bu tutar komisyon alacağını gösterir.</small>';
-  renderTrips(); renderLost(); renderVehicles(); renderDocs(); renderSettle();
+  renderTrips(); renderLost(); renderVehicles(); renderDocs(); renderSettle(); renderDrvPayouts();
 }
+function renderDrvPayouts(){
+  var rows = DRV.data.payouts || [];
+  $('dPayRows').innerHTML = rows.length ? rows.map(function(p){
+    return '<tr data-pid="' + esc(p.id) + '" style="cursor:pointer"><td><b>' + esc(p.no) + '</b></td><td>' + pPeriod(p) + '</td><td class="num"' + (p.net < 0 ? ' style="color:var(--danger)"' : '') + '>' + tl(p.net) + '</td>'
+      + '<td>' + (p.paid_at ? pDate(p.paid_at) + ' <small style="color:var(--muted)">ödendi</small>' : pDate(p.due_date)) + '</td><td>' + pStatus(p) + '</td></tr>';
+  }).join('') : '<tr><td colspan="5" style="color:var(--muted)">Henüz hakediş yok. Dönem kapanınca Sürücü ödemeleri bölümünden kesilir.</td></tr>';
+}
+$('dPayRows').addEventListener('click', function(e){
+  var tr = e.target.closest('tr[data-pid]'); if(!tr) return;
+  document.querySelector('.sidebar nav a[data-sec=odemeler]').click();
+  openPayout(tr.dataset.pid);
+});
+$('dPayGen').addEventListener('click', async function(){
+  if(!confirm(DRV.data.driver.name + ' için bugüne kadar tamamlanan ve henüz hakedişe girmemiş yolculuklardan taslak hakediş kesilsin mi?')) return;
+  try{
+    var r = await apost('/api/admin/payouts/generate', { driver_id: DRV.cur, period_start: Date.now(), early: true });
+    if(r.skipped && r.skipped.length){ alert(r.skipped[0].reason); return; }
+    if(!r.created){ alert('Hakedişe girecek yolculuk ya da devreden tutar yok.'); return; }
+    document.querySelector('.sidebar nav a[data-sec=odemeler]').click();
+    openPayout(r.ids[0]);
+  }catch(err){ alert(err.message); }
+});
 
 function renderSettle(){
   var s = DRV.data.summary, rows = DRV.data.settlements || [], b = s.balance || 0;
   var txt = b > 0 ? 'HeroTaksi sürücüye <b style="color:var(--lime)">' + money(b) + '</b> borçlu'
           : b < 0 ? 'Sürücü HeroTaksi\'ye <b style="color:var(--danger)">' + money(-b) + '</b> borçlu' : 'Hesap kapalı, borç yok';
   $('balanceBox').innerHTML = txt
-    + '<br><small style="color:var(--muted)">Kartla tahsil ' + money(s.card || 0) + ' − komisyon ' + money(s.commission) + ' − sürücüye ödenen ' + money(s.paidOut || 0) + ' + sürücüden alınan ' + money(s.paidIn || 0) + '</small>';
+    + '<br><small style="color:var(--muted)">Kartla tahsil ' + money(s.card || 0) + ' − komisyon ' + money(s.commission) + (s.taxes ? ' − vergi kesintisi ' + money(s.taxes) : '') + (s.adjust ? ' + düzeltme ' + money(s.adjust) : '') + ' − sürücüye ödenen ' + money(s.paidOut || 0) + ' + sürücüden alınan ' + money(s.paidIn || 0) + '</small>';
   var f = $('fSettle'); f.dir.value = b < 0 ? 'in' : 'out'; f.amount.value = b ? Math.abs(b) : '';
-  var lbl = {out:'Sürücüye ödendi', 'in':'Sürücüden alındı'};
+  var lbl = {out:'Sürücüye ödendi', 'in':'Sürücüden alındı', tax:'Vergi kesintisi', adj:'Hakediş düzeltmesi'};
   $('settleRows').innerHTML = rows.length ? rows.map(function(r){
     return '<tr><td>' + fdate(r.created) + '</td><td>' + lbl[r.dir] + '</td><td>' + money(r.amount) + '</td><td>' + esc(r.method || '') + '</td><td>' + esc(r.note || '') + '</td>'
-      + '<td><button class="linkbtn" type="button" data-sdel="' + esc(r.id) + '">Sil</button></td></tr>';
+      + '<td>' + (r.payout_id ? '<small style="color:var(--muted)">hakediş</small>' : '<button class="linkbtn" type="button" data-sdel="' + esc(r.id) + '">Sil</button>') + '</td></tr>';
   }).join('') : '<tr><td colspan="6" style="color:var(--muted)">Henüz kayıt yok</td></tr>';
 }
 $('fSettle').addEventListener('submit', async function(e){
@@ -909,7 +1320,8 @@ function togglePay(){
 $('fPay').payout_method.addEventListener('change', togglePay);
 $('fPay').addEventListener('submit', function(e){
   e.preventDefault(); var f = e.target;
-  saveDrv(f, { payout_method: f.payout_method.value, payout_name: f.payout_name.value, iban: f.iban.value, papara: f.papara.value, payout_note: f.payout_note.value });
+  saveDrv(f, { payout_method: f.payout_method.value, payout_name: f.payout_name.value, iban: f.iban.value, papara: f.papara.value, payout_note: f.payout_note.value,
+    tax_type: f.tax_type.value, tax_no: f.tax_no.value, tax_office: f.tax_office.value, tax_title: f.tax_title.value });
 });
 
 /* ===================== Sürücü fotoğrafı ===================== */
@@ -1271,11 +1683,12 @@ document.querySelectorAll('.sidebar nav a').forEach(function(a){
     e.preventDefault();
     document.querySelectorAll('.sidebar nav a').forEach(function(x){ x.classList.remove('active'); });
     a.classList.add('active');
-    ['genel','yolcular','soforler','basvurular','yolculuklar','ayarlar'].forEach(function(s){
+    ['genel','yolcular','soforler','odemeler','basvurular','yolculuklar','ayarlar'].forEach(function(s){
       $('sec-' + s).classList.toggle('hidden', s !== a.dataset.sec);
     });
     if(a.dataset.sec === 'ayarlar') loadCfg();
     if(a.dataset.sec === 'soforler') loadDrivers();
+    if(a.dataset.sec === 'odemeler'){ $('payDetail').classList.add('hidden'); $('payList').classList.remove('hidden'); loadPayouts(); }
     if(a.dataset.sec === 'yolcular'){ $('paxDetail').classList.add('hidden'); paxTab(PAX.tab); }
     if(a.dataset.sec === 'basvurular'){ $('appDetail').classList.add('hidden'); $('appList').classList.remove('hidden'); loadApps(); }
   });

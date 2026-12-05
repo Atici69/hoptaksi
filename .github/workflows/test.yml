@@ -26,6 +26,8 @@ jobs:
         run: APP_DIR="$RUNNER_TEMP/ht/app" TMPDIR="$RUNNER_TEMP" node tests/security.mjs
       - name: Sürücü hesaplaşması
         run: node tests/settle.mjs
+      - name: Sürücü hakedişleri (dönem, stopaj, devir, ödeme)
+        run: node tests/payouts.mjs
       - name: Çağrı dağıtımı
         run: node tests/dispatch.mjs
       - name: Ara durak
