@@ -384,6 +384,42 @@ async function ensure(env) {
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_payouts_drv ON payouts(driver_id)').run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_payout ON rides(payout_id)').run();
+  // ---- iptal ücreti (yolcu gelmedi) ve yolcu cari hesabı ----
+  for (const col of ['arrived_at INTEGER', "cancel_by TEXT DEFAULT ''", "cancel_reason TEXT DEFAULT ''", 'no_show INTEGER DEFAULT 0',
+    'extra_due REAL DEFAULT 0', "debt_ids TEXT DEFAULT ''"]) {
+    try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  for (const col of ["card_user_key TEXT DEFAULT ''", "card_token TEXT DEFAULT ''", "card_last4 TEXT DEFAULT ''", "card_brand TEXT DEFAULT ''", 'card_saved_at INTEGER']) {
+    try { await env.DB.prepare('ALTER TABLE passengers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  for (const col of ['fees REAL DEFAULT 0', 'fees_n INTEGER DEFAULT 0', 'fees_held REAL DEFAULT 0']) {
+    try { await env.DB.prepare('ALTER TABLE payouts ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS fee_config (
+      id INTEGER PRIMARY KEY, cancel_fee REAL DEFAULT 90, wait_min INTEGER DEFAULT 5, max_dist INTEGER DEFAULT 250,
+      driver_share REAL DEFAULT 100, enabled INTEGER DEFAULT 1, updated INTEGER
+    )`
+  ).run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS pax_charges (
+      id TEXT PRIMARY KEY, passenger_id TEXT NOT NULL, ride_id TEXT DEFAULT '', ride_code TEXT DEFAULT '', driver_id TEXT DEFAULT '',
+      kind TEXT DEFAULT 'iptal', title TEXT DEFAULT '', amount REAL NOT NULL, driver_share REAL DEFAULT 0,
+      status TEXT DEFAULT 'acik', method TEXT DEFAULT '', provider TEXT DEFAULT '', pay_ref TEXT DEFAULT '', pay_id TEXT DEFAULT '',
+      error TEXT DEFAULT '', collector_driver_id TEXT DEFAULT '', collect_ride_id TEXT DEFAULT '',
+      payout_id TEXT DEFAULT '', collect_payout_id TEXT DEFAULT '', note TEXT DEFAULT '',
+      created INTEGER, paid_at INTEGER, updated INTEGER
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_pch_pax ON pax_charges(passenger_id)').run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_pch_drv ON pax_charges(driver_id)').run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS pax_payments (
+      id TEXT PRIMARY KEY, passenger_id TEXT NOT NULL, provider TEXT DEFAULT '', pay_ref TEXT DEFAULT '', amount REAL NOT NULL,
+      charge_ids TEXT DEFAULT '', status TEXT DEFAULT 'pending', pay_id TEXT DEFAULT '', error TEXT DEFAULT '', created INTEGER, updated INTEGER
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_ppay_ref ON pax_payments(pay_ref)').run();
   // Hakediş sistemi öncesi yolculuklar elle hesaplaşılmıştı (Ödeme ve hesap › Hesaplaşma); ikinci kez ödenmesin diye
   // hakedişe girmezler. Bakiyeleri sürücünün hesap bakiyesinde görünmeye devam eder.
   const migP = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('hakedis-baslangic', Date.now()).run();
@@ -798,15 +834,15 @@ async function cardStatus(env) {
   const c = await payCfg(env);
   return { ready: !!c.provider, provider: c.provider, live: c.provider === 'iyzico' ? c.iyzico.live : c.provider === 'sipay' ? c.sipay.live : false };
 }
-async function iyzicoCall(env, iyz, uri, body) {
-  if (typeof env.IYZICO_HOOK === 'function') return env.IYZICO_HOOK(uri, body, { key: iyz.key, secret: iyz.secret });
+async function iyzicoCall(env, iyz, uri, body, httpMethod) {
+  if (typeof env.IYZICO_HOOK === 'function') return env.IYZICO_HOOK(uri, body, { key: iyz.key, secret: iyz.secret, method: httpMethod || 'POST' });
   const raw = JSON.stringify(body);
   const rnd = String(Date.now()) + randHex(4);
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(iyz.secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = hex(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(rnd + uri + raw)));
   const auth = btoa('apiKey:' + iyz.key + '&randomKey:' + rnd + '&signature:' + sig);
   const r = await fetch(iyz.base + uri, {
-    method: 'POST',
+    method: httpMethod || 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json', authorization: 'IYZWSv2 ' + auth, 'x-iyzi-rnd': rnd },
     body: raw
   });
@@ -827,7 +863,21 @@ async function iyzicoCallback(request, env, url) {
     (msg ? '&m=' + encodeURIComponent(String(msg).slice(0, 160)) : ''), 303);
   if (!token) return back(false, '', 'Ödeme sonucu alınamadı');
   const row = await env.DB.prepare("SELECT * FROM rides WHERE pay_ref = ? AND payment = 'kart' AND pay_provider = 'iyzico'").bind(token).first();
-  if (!row) return back(false, '', 'Ödeme kaydı bulunamadı');
+  if (!row) {
+    // yolcunun cari hesabındaki borcu Ödeme ekranından kartla ödemesi
+    const pp = await env.DB.prepare("SELECT * FROM pax_payments WHERE pay_ref = ? AND provider = 'iyzico'").bind(token).first();
+    if (!pp) return back(false, '', 'Ödeme kaydı bulunamadı');
+    const debtBack = (ok, msg) => Response.redirect(appUrl(env) + '/?odeme=' + (ok ? 'ok' : 'hata') + '&borc=1' + (msg ? '&m=' + encodeURIComponent(String(msg).slice(0, 160)) : ''), 303);
+    if (pp.status === 'success') return debtBack(true);
+    let dd;
+    try { dd = await iyzicoCall(env, (await payCfg(env)).iyzico, '/payment/iyzipos/checkoutform/auth/ecom/detail', { locale: 'tr', conversationId: pp.id, token }); }
+    catch (e) { dd = { status: 'failure', errorMessage: 'Ödeme sağlayıcısına ulaşılamadı' }; }
+    const okD = dd && dd.status === 'success' && dd.paymentStatus === 'SUCCESS' && String(dd.fraudStatus) !== '-1' &&
+      (!dd.basketId || dd.basketId === pp.id) && Math.abs(Number(dd.paidPrice) - num(pp.amount)) < 0.01;
+    const whyD = okD ? '' : ((dd && (dd.errorMessage || (dd.paymentStatus && dd.paymentStatus !== 'SUCCESS' ? 'Ödeme onaylanmadı' : ''))) || 'Ödeme doğrulanamadı');
+    await finishDebtPayment(env, token, 'iyzico', okD, String((dd && dd.paymentId) || ''), whyD, dd);
+    return debtBack(okD, whyD);
+  }
   if (row.paid) return back(true, row.id);
   const cfg = await payCfg(env);
   let d;
@@ -843,6 +893,9 @@ async function iyzicoCallback(request, env, url) {
   }
   await env.DB.prepare("UPDATE rides SET paid = 1, pay_status = 'success', pay_id = ?, pay_at = ?, pay_error = '', updated = ? WHERE id = ? AND paid = 0")
     .bind(String(d.paymentId || ''), now, now, row.id).run();
+  // yolculuğa eklenen önceki iptal ücretleri kapanır; kart saklandıysa kaydedilir
+  if (row.debt_ids) await settleCharges(env, parseIds(row.debt_ids), 'sonraki_kart', { provider: 'iyzico', pay_id: String(d.paymentId || ''), ride: row.id });
+  await rememberCard(env, row.passenger_id, d);
   return back(true, row.id);
 }
 // Anahtarları dener: iyzico'nun taksit sorgusu imzalı istek ister; yanlış anahtarda hata döner, ücret çıkmaz
@@ -861,6 +914,104 @@ async function promoFor(env, passengerId, rideId) {
   return !(r && r.n);
 }
 function promoAmount(fare) { return Math.min(PROMO_MAX, Math.round(num(fare) * PROMO_PCT / 100)); }
+// ===================== iptal ücreti (yolcu gelmedi) · yolcu cari hesabı =====================
+// Sürücü binme noktasına gelip "geldim" dedikten sonra en az wait_min dakika bekler ve yolcu gelmezse
+// "Yolcu gelmedi" ile iptal eder. Sürücü binme noktasına max_dist metreden yakın olmalıdır.
+// Ücret yolcunun kayıtlı kartından (iyzico kart saklama) 3D'siz çekilir; kart yoksa ya da çekilemezse
+// yolcunun cari hesabına borç yazılır. Borç; Ödeme ekranından kartla, bir sonraki yolculukta (kart ya da
+// nakit) ya da yönetici tarafından elden tahsil edilerek kapanır. Tahsil edilen ücretin sürücü payı,
+// bekleyen sürücünün hakedişine eklenir.
+async function feeCfg(env) {
+  const c = await env.DB.prepare('SELECT * FROM fee_config WHERE id = 1').first() || {};
+  return {
+    cancel_fee: c.cancel_fee != null ? num(c.cancel_fee, 90) : 90,
+    wait_min: c.wait_min != null ? clampInt(c.wait_min, 0, 60, 5) : 5,
+    max_dist: c.max_dist != null ? clampInt(c.max_dist, 50, 5000, 250) : 250,
+    driver_share: c.driver_share != null ? num(c.driver_share, 100) : 100,
+    enabled: c.enabled == null ? true : !!c.enabled
+  };
+}
+async function paxDebt(env, paxId) {
+  const rows = (await env.DB.prepare(
+    "SELECT id, ride_id, ride_code, title, amount, created, error FROM pax_charges WHERE passenger_id = ? AND status = 'acik' ORDER BY created ASC"
+  ).bind(paxId).all()).results || [];
+  return { total: Math.round(rows.reduce((a, r) => a + num(r.amount), 0) * 100) / 100, items: rows };
+}
+function savedCard(u) {
+  return u && u.card_user_key && u.card_token ? { last4: u.card_last4 || '', brand: u.card_brand || '', saved_at: u.card_saved_at || null } : null;
+}
+function iyzBuyer(pax, ipAddr, addr) {
+  const fmt = ms => new Date(ms || Date.now()).toISOString().slice(0, 19).replace('T', ' ');
+  const parts = String(pax.name || '').trim().split(/\s+/).filter(Boolean);
+  const first = parts.length > 1 ? parts.slice(0, -1).join(' ') : (parts[0] || 'HeroTaksi');
+  const last = parts.length > 1 ? parts[parts.length - 1] : 'Yolcu';
+  const city = 'Istanbul', a = str(addr, 100) || 'İstanbul';
+  return {
+    buyer: { id: pax.id, name: first, surname: last, gsmNumber: pax.phone ? '+90' + String(pax.phone).replace(/^0/, '') : '+905000000000',
+      email: pax.email, identityNumber: '11111111111', lastLoginDate: fmt(Date.now()), registrationDate: fmt(pax.created),
+      registrationAddress: a, ip: !ipAddr || ipAddr === 'x' ? '85.34.78.112' : ipAddr, city, country: 'Turkey' },
+    billingAddress: { contactName: (first + ' ' + last).trim(), city, country: 'Turkey', address: a }
+  };
+}
+// iyzico ödeme formunun sonucunda kart saklandıysa (iyzico'da kart saklama açık ve yolcu "kartımı kaydet" dediyse) kaydet
+async function rememberCard(env, paxId, d) {
+  if (!paxId || !d || !d.cardUserKey || !d.cardToken) return;
+  await env.DB.prepare('UPDATE passengers SET card_user_key = ?, card_token = ?, card_last4 = ?, card_brand = ?, card_saved_at = ? WHERE id = ?')
+    .bind(str(d.cardUserKey, 100), str(d.cardToken, 100), str(d.lastFourDigits, 4), str(d.cardAssociation || d.cardFamily, 30), Date.now(), paxId).run();
+}
+// Kayıtlı karttan 3D'siz çekim (iyzico /payment/auth · paymentCard: cardUserKey + cardToken)
+async function chargeSavedCard(env, pax, ch, addr, ipAddr) {
+  const cfg = await payCfg(env);
+  if (!cfg.iyzico.ready) return { ok: false, error: 'iyzico tanımlı değil' };
+  if (!savedCard(pax)) return { ok: false, error: 'Kayıtlı kart yok' };
+  const price = money2(ch.amount);
+  const b = iyzBuyer(pax, ipAddr, addr);
+  const req = {
+    locale: 'tr', conversationId: ch.id, price, paidPrice: price, currency: 'TRY', installment: 1, basketId: ch.id,
+    paymentChannel: 'WEB', paymentGroup: 'PRODUCT', paymentCard: { cardUserKey: pax.card_user_key, cardToken: pax.card_token },
+    buyer: b.buyer, billingAddress: b.billingAddress,
+    basketItems: [{ id: 'iptal', name: ch.title || 'İptal ücreti', category1: 'Ulaşım', itemType: 'VIRTUAL', price }]
+  };
+  let d;
+  try { d = await iyzicoCall(env, cfg.iyzico, '/payment/auth', req); } catch (e) { d = { status: 'failure', errorMessage: 'Ödeme sağlayıcısına ulaşılamadı' }; }
+  const ok = d && d.status === 'success' && (!d.paymentStatus || d.paymentStatus === 'SUCCESS') && String(d.fraudStatus) !== '-1' &&
+    Math.abs(Number(d.paidPrice) - num(ch.amount)) < 0.01;
+  return ok ? { ok: true, pay_id: String(d.paymentId || '') } : { ok: false, error: String((d && (d.errorMessage || d.errorCode)) || 'Kart çekimi onaylanmadı').slice(0, 300) };
+}
+// Borç kalemlerini ödendi say. method: kart_oto · kart · sonraki_kart · sonraki_nakit · yonetici_nakit
+async function settleCharges(env, ids, method, o = {}) {
+  const now = Date.now();
+  let n = 0;
+  for (const id of ids) {
+    const r = await env.DB.prepare(
+      `UPDATE pax_charges SET status = 'odendi', method = ?, provider = ?, pay_id = ?, collector_driver_id = ?, collect_ride_id = ?,
+         note = CASE WHEN ? != '' THEN ? ELSE note END, error = '', paid_at = ?, updated = ? WHERE id = ? AND status = 'acik'`
+    ).bind(method, o.provider || '', o.pay_id || '', o.collector || '', o.ride || '', o.note || '', o.note || '', now, now, id).run();
+    if (r.meta && r.meta.changes) n++;
+    else {
+      // aynı borç iki yoldan ödendiyse yöneticinin iade edebilmesi için not düşülür
+      await env.DB.prepare("UPDATE pax_charges SET note = 'Mükerrer ödeme olabilir (' || ? || ') · iade gerekebilir', updated = ? WHERE id = ? AND status = 'odendi' AND method != ?")
+        .bind(method, now, id, method).run();
+    }
+  }
+  return n;
+}
+function parseIds(v) { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a.map(x => str(x, 60)).filter(Boolean) : []; } catch (e) { return []; } }
+// Borç ödemesi (Ödeme ekranından) tamamlandıysa kalemleri kapat
+async function finishDebtPayment(env, payRef, provider, ok, payId, err, d) {
+  const p = await env.DB.prepare('SELECT * FROM pax_payments WHERE pay_ref = ? AND provider = ?').bind(payRef, provider).first();
+  if (!p) return null;
+  if (p.status === 'success') return p;
+  const now = Date.now();
+  if (!ok) {
+    await env.DB.prepare("UPDATE pax_payments SET status = 'failed', error = ?, updated = ? WHERE id = ?").bind(String(err || '').slice(0, 300), now, p.id).run();
+    return { ...p, status: 'failed' };
+  }
+  await env.DB.prepare("UPDATE pax_payments SET status = 'success', pay_id = ?, error = '', updated = ? WHERE id = ?").bind(payId || '', now, p.id).run();
+  await settleCharges(env, parseIds(p.charge_ids), 'kart', { provider, pay_id: payId });
+  if (provider === 'iyzico') await rememberCard(env, p.passenger_id, d);
+  return { ...p, status: 'success' };
+}
 // Sipay'in geri dönüşü (return_url / cancel_url): sonucu Sipay'den sorgula, tutar eşleşirse yolculuğu ödendi say, uygulamaya yönlendir
 async function sipayReturn(request, env, url) {
   const f = {};
@@ -876,8 +1027,14 @@ async function sipayReturn(request, env, url) {
   const back = (ok, id, msg) => Response.redirect(appUrl(env) + '/?odeme=' + (ok ? 'ok' : 'hata') + (id ? '&ride=' + encodeURIComponent(id) : '') +
     (msg ? '&m=' + encodeURIComponent(String(msg).slice(0, 160)) : ''), 303);
   if (!invoice) return back(false, '', 'Ödeme sonucu alınamadı');
-  const row = await env.DB.prepare("SELECT * FROM rides WHERE pay_ref = ? AND payment = 'kart' AND COALESCE(pay_provider, 'sipay') IN ('sipay', '')").bind(invoice).first();
-  if (!row) return back(false, '', 'Ödeme kaydı bulunamadı');
+  let row = await env.DB.prepare("SELECT * FROM rides WHERE pay_ref = ? AND payment = 'kart' AND COALESCE(pay_provider, 'sipay') IN ('sipay', '')").bind(invoice).first();
+  let pp = null;
+  if (!row) {
+    pp = await env.DB.prepare("SELECT * FROM pax_payments WHERE pay_ref = ? AND provider = 'sipay'").bind(invoice).first();
+    if (!pp) return back(false, '', 'Ödeme kaydı bulunamadı');
+    if (pp.status === 'success') return Response.redirect(appUrl(env) + '/?odeme=ok&borc=1', 303);
+    row = { id: '', charged: pp.amount, paid: 0 };
+  }
   if (row.paid) return back(true, row.id);
   // Kesin sonuç her zaman sunucudan sunucuya sorgulanır; adres çubuğundaki "status" tek başına güvenilmez
   let d;
@@ -890,6 +1047,11 @@ async function sipayReturn(request, env, url) {
   const paidOk = d && Number(d.status_code) === 100 && String(d.transaction_status).toLowerCase() === 'completed' &&
     (!d.invoice_id || String(d.invoice_id) === invoice) && Math.abs(Number(d.transaction_amount) - num(row.charged)) < 0.01;
   const now = Date.now();
+  if (pp) {
+    const whyP = paidOk ? '' : (f.r === 'iptal' ? 'Ödeme iptal edildi' : (d && (d.original_bank_error_description || d.reason || d.message || d.status_description)) || 'Ödeme doğrulanamadı');
+    await finishDebtPayment(env, invoice, 'sipay', paidOk, String((d && (d.order_id || d.transaction_id)) || ''), whyP);
+    return Response.redirect(appUrl(env) + '/?odeme=' + (paidOk ? 'ok' : 'hata') + '&borc=1' + (whyP ? '&m=' + encodeURIComponent(String(whyP).slice(0, 160)) : ''), 303);
+  }
   if (!paidOk) {
     const pending = d && String(d.transaction_status).toLowerCase() === 'pending';
     const why = f.r === 'iptal' ? 'Ödeme iptal edildi'
@@ -900,6 +1062,7 @@ async function sipayReturn(request, env, url) {
   }
   await env.DB.prepare("UPDATE rides SET paid = 1, pay_status = 'success', pay_id = ?, pay_at = ?, pay_error = '', updated = ? WHERE id = ? AND paid = 0")
     .bind(String(d.order_id || d.transaction_id || ''), now, now, row.id).run();
+  if (row.debt_ids) await settleCharges(env, parseIds(row.debt_ids), 'sonraki_kart', { provider: 'sipay', pay_id: String(d.order_id || d.transaction_id || ''), ride: row.id });
   return back(true, row.id);
 }
 
@@ -992,12 +1155,20 @@ async function driverSummary(env, d) {
   ).bind(d.id).first();
   const card = all.card || 0, paidOut = num(st && st.paidOut), paidIn = num(st && st.paidIn), taxes = num(st && st.taxes);
   const adjust = num(st && st.adjust); // hakediş düzeltmeleri (+ sürücü lehine, − aleyhine)
+  // iptal ücretleri: bekleyen sürücünün payı (+) · başka sürücü adına yolcudan nakit alınan (−, HeroTaksi'ye ait)
+  const fe = await env.DB.prepare(
+    `SELECT COALESCE(SUM(CASE WHEN driver_id = ? THEN driver_share ELSE 0 END), 0) AS earned,
+            COALESCE(SUM(CASE WHEN collector_driver_id = ? THEN amount ELSE 0 END), 0) AS held
+     FROM pax_charges WHERE status = 'odendi' AND (driver_id = ? OR collector_driver_id = ?)`
+  ).bind(d.id, d.id, d.id, d.id).first();
+  const feesEarned = num(fe && fe.earned), feesHeld = num(fe && fe.held);
   return {
     trips: all.trips || 0, fares: all.fares || 0, tips: all.tips || 0,
     rating: Math.round((all.rating || 0) * 100) / 100,
     freeLeft: Math.max(0, free - (all.trips || 0)), rate: COMMISSION_RATE, commission, card,
     net: (all.fares || 0) + (all.tips || 0) - commission,
-    paidOut, paidIn, taxes, adjust, balance: Math.round((card - commission - taxes + adjust - paidOut + paidIn) * 100) / 100
+    paidOut, paidIn, taxes, adjust, feesEarned, feesHeld,
+    balance: Math.round((card + feesEarned - feesHeld - commission - taxes + adjust - paidOut + paidIn) * 100) / 100
   };
 }
 function publicDriver(d) {
@@ -1080,8 +1251,26 @@ async function payoutRides(env, driverId, cutoff, payoutId) {
   return r.results || [];
 }
 
+// Hakedişe girecek iptal ücretleri: sürücünün kazandığı (yolcu gelmedi, tahsil edilmiş) ve
+// başka sürücüler adına yolcudan nakit aldığı (HeroTaksi'ye ait, hakedişinden düşülür)
+async function payoutFees(env, driverId, cutoff, payoutId) {
+  const earned = payoutId
+    ? await env.DB.prepare('SELECT id, ride_code, amount, driver_share, method, paid_at FROM pax_charges WHERE payout_id = ?').bind(payoutId).all()
+    : await env.DB.prepare(
+      "SELECT id, ride_code, amount, driver_share, method, paid_at FROM pax_charges WHERE driver_id = ? AND status = 'odendi' AND (payout_id IS NULL OR payout_id = '') AND paid_at < ?"
+    ).bind(driverId, cutoff).all();
+  const held = payoutId
+    ? await env.DB.prepare('SELECT id, ride_code, amount, collect_ride_id, paid_at FROM pax_charges WHERE collect_payout_id = ?').bind(payoutId).all()
+    : await env.DB.prepare(
+      "SELECT id, ride_code, amount, collect_ride_id, paid_at FROM pax_charges WHERE collector_driver_id = ? AND status = 'odendi' AND (collect_payout_id IS NULL OR collect_payout_id = '') AND paid_at < ?"
+    ).bind(driverId, cutoff).all();
+  return { earned: earned.results || [], held: held.results || [] };
+}
 // Hakediş tutarlarını hesaplar (veritabanına yazmaz)
-async function calcPayout(env, d, cfg, rides, carryIn, adjust) {
+async function calcPayout(env, d, cfg, rides, carryIn, adjust, fees) {
+  fees = fees || { earned: [], held: [] };
+  const feeAmt = r2(fees.earned.reduce((a, x) => a + num(x.driver_share), 0));
+  const feeHeld = r2(fees.held.reduce((a, x) => a + num(x.amount), 0));
   // komisyonsuz hak: sürücünün tüm yolculukları içindeki sırası (driverSummary ile aynı sıralama)
   const order = await env.DB.prepare(
     "SELECT id FROM rides WHERE status = 'done' AND driver_id = ? ORDER BY updated ASC"
@@ -1106,16 +1295,20 @@ async function calcPayout(env, d, cfg, rides, carryIn, adjust) {
   const commDeduct = cfg.comm_kdv_mode === 'haric' ? commission + commKdv : commission;
   const taxType = TAX_TYPES.includes(d.tax_type) ? d.tax_type : 'basit';
   // matrah: sürücüye aracılık edilen (kartla tahsil edilen) tutarın KDV hariç kısmı; basit usul KDV'den muaf
+  // iptal ücreti payı da HeroTaksi'nin sürücüye aracılık ettiği ödemedir; stopaj matrahına girer
+  const viaPlatform = card + feeAmt;
   const stopajBase = taxType === 'muaf' ? 0
-    : (taxType === 'gercek' || taxType === 'sirket') ? r2(card / (1 + cfg.fare_kdv / 100)) : r2(card);
+    : (taxType === 'gercek' || taxType === 'sirket') ? r2(viaPlatform / (1 + cfg.fare_kdv / 100)) : r2(viaPlatform);
   const stopaj = r2(stopajBase * cfg.stopaj_rate / 100);
-  const net = r2(card - commDeduct - stopaj + num(carryIn) + num(adjust));
+  const net = r2(card + feeAmt - feeHeld - commDeduct - stopaj + num(carryIn) + num(adjust));
   return {
     trips: rides.length, card_trips: cardTrips, cash_trips: rides.length - cardTrips, free_trips: freeTrips,
     fares: r2(fares), tips: r2(tips), gross: r2(fares + tips), card: r2(card), cash: r2(cash), discount: r2(discount),
     commission, comm_rate: COMMISSION_RATE, comm_kdv: commKdv, comm_kdv_rate: cfg.comm_kdv, comm_kdv_mode: cfg.comm_kdv_mode,
     tax_type: taxType, stopaj_base: stopajBase, stopaj_rate: cfg.stopaj_rate, stopaj, fare_kdv: cfg.fare_kdv,
-    carry_in: r2(carryIn), adjust: r2(adjust), net, lines
+    carry_in: r2(carryIn), adjust: r2(adjust), fees: feeAmt, fees_n: fees.earned.length, fees_held: feeHeld, net, lines,
+    feeLines: fees.earned.map(x => ({ id: x.id, code: x.ride_code, amount: num(x.amount), share: num(x.driver_share), method: x.method, ts: x.paid_at })),
+    heldLines: fees.held.map(x => ({ id: x.id, code: x.ride_code, amount: num(x.amount), ts: x.paid_at }))
   };
 }
 // Hakedişin devlete / HeroTaksi'ye kesilen vergi kısmı (hesap bakiyesinden düşülür)
@@ -1132,27 +1325,30 @@ async function buildPayout(env, d, cfg, period, opts = {}) {
   const cutoff = Math.min(period.end, opts.cutoff || period.end, now);
   const id = opts.id || crypto.randomUUID();
   if (opts.id) {
-    // yeniden hesap: önce bağlı yolculuk ve devirleri serbest bırak
+    // yeniden hesap: önce bağlı yolculuk, devir ve iptal ücretlerini serbest bırak
     await env.DB.prepare("UPDATE rides SET payout_id = '' WHERE payout_id = ?").bind(id).run();
     await env.DB.prepare("UPDATE payouts SET carried_to = '' WHERE carried_to = ?").bind(id).run();
+    await env.DB.prepare("UPDATE pax_charges SET payout_id = '' WHERE payout_id = ?").bind(id).run();
+    await env.DB.prepare("UPDATE pax_charges SET collect_payout_id = '' WHERE collect_payout_id = ?").bind(id).run();
   }
   const rides = await payoutRides(env, d.id, cutoff);
   const carries = (await env.DB.prepare(
     "SELECT id, net FROM payouts WHERE driver_id = ? AND status = 'devredildi' AND (carried_to IS NULL OR carried_to = '') AND id != ?"
   ).bind(d.id, id).all()).results || [];
-  if (!opts.id && !rides.length && !carries.length) return null;
+  const fees = await payoutFees(env, d.id, cutoff);
+  if (!opts.id && !rides.length && !carries.length && !fees.earned.length && !fees.held.length) return null;
   const carryIn = carries.reduce((a, c) => a + num(c.net), 0);
-  const c = await calcPayout(env, d, cfg, rides, carryIn, opts.adjust || 0);
+  const c = await calcPayout(env, d, cfg, rides, carryIn, opts.adjust || 0, fees);
   const to = payTo(d);
   if (opts.id) {
     await env.DB.prepare(
       `UPDATE payouts SET driver_name = ?, cutoff = ?, trips = ?, card_trips = ?, cash_trips = ?, free_trips = ?, fares = ?, tips = ?, gross = ?,
          card = ?, cash = ?, discount = ?, commission = ?, comm_rate = ?, comm_kdv = ?, comm_kdv_rate = ?, comm_kdv_mode = ?, tax_type = ?,
          tax_no = ?, tax_office = ?, tax_title = ?, stopaj_base = ?, stopaj_rate = ?, stopaj = ?, fare_kdv = ?, carry_in = ?, adjust = ?, net = ?,
-         pay_to_method = ?, pay_to_name = ?, pay_to_account = ?, updated = ? WHERE id = ?`
+         pay_to_method = ?, pay_to_name = ?, pay_to_account = ?, fees = ?, fees_n = ?, fees_held = ?, updated = ? WHERE id = ?`
     ).bind(d.name, cutoff, c.trips, c.card_trips, c.cash_trips, c.free_trips, c.fares, c.tips, c.gross, c.card, c.cash, c.discount,
       c.commission, c.comm_rate, c.comm_kdv, c.comm_kdv_rate, c.comm_kdv_mode, c.tax_type, d.tax_no || '', d.tax_office || '', d.tax_title || '',
-      c.stopaj_base, c.stopaj_rate, c.stopaj, c.fare_kdv, c.carry_in, c.adjust, c.net, to.method, to.name, to.account, now, id).run();
+      c.stopaj_base, c.stopaj_rate, c.stopaj, c.fare_kdv, c.carry_in, c.adjust, c.net, to.method, to.name, to.account, c.fees, c.fees_n, c.fees_held, now, id).run();
   } else {
     const seqRow = await env.DB.prepare('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM payouts').first();
     const seq = num(seqRow && seqRow.n, 1);
@@ -1161,20 +1357,24 @@ async function buildPayout(env, d, cfg, period, opts = {}) {
       `INSERT INTO payouts (id, seq, no, driver_id, driver_name, period, period_start, period_end, cutoff, due_date, trips, card_trips, cash_trips,
          free_trips, fares, tips, gross, card, cash, discount, commission, comm_rate, comm_kdv, comm_kdv_rate, comm_kdv_mode, tax_type, tax_no,
          tax_office, tax_title, stopaj_base, stopaj_rate, stopaj, fare_kdv, carry_in, adjust, adjust_note, net, status, pay_to_method, pay_to_name,
-         pay_to_account, created, updated)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'taslak', ?, ?, ?, ?, ?)`
+         pay_to_account, fees, fees_n, fees_held, created, updated)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'taslak', ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(id, seq, no, d.id, d.name, cfg.period, period.start, period.end, cutoff, dueDateOf(cfg, period), c.trips, c.card_trips, c.cash_trips,
       c.free_trips, c.fares, c.tips, c.gross, c.card, c.cash, c.discount, c.commission, c.comm_rate, c.comm_kdv, c.comm_kdv_rate, c.comm_kdv_mode,
       c.tax_type, d.tax_no || '', d.tax_office || '', d.tax_title || '', c.stopaj_base, c.stopaj_rate, c.stopaj, c.fare_kdv, c.carry_in, c.adjust,
-      str(opts.adjust_note, 200), c.net, to.method, to.name, to.account, now, now).run();
+      str(opts.adjust_note, 200), c.net, to.method, to.name, to.account, c.fees, c.fees_n, c.fees_held, now, now).run();
   }
   for (const r of rides) await env.DB.prepare('UPDATE rides SET payout_id = ? WHERE id = ?').bind(id, r.id).run();
+  for (const x of fees.earned) await env.DB.prepare('UPDATE pax_charges SET payout_id = ? WHERE id = ?').bind(id, x.id).run();
+  for (const x of fees.held) await env.DB.prepare('UPDATE pax_charges SET collect_payout_id = ? WHERE id = ?').bind(id, x.id).run();
   for (const k of carries) await env.DB.prepare('UPDATE payouts SET carried_to = ? WHERE id = ?').bind(id, k.id).run();
   return id;
 }
 // Hakediş iptali: yolculuklar ve devirler serbest kalır, kesilen vergi kaydı silinir
 async function releasePayout(env, id) {
   await env.DB.prepare("UPDATE rides SET payout_id = '' WHERE payout_id = ?").bind(id).run();
+  await env.DB.prepare("UPDATE pax_charges SET payout_id = '' WHERE payout_id = ?").bind(id).run();
+  await env.DB.prepare("UPDATE pax_charges SET collect_payout_id = '' WHERE collect_payout_id = ?").bind(id).run();
   await env.DB.prepare("UPDATE payouts SET carried_to = '' WHERE carried_to = ?").bind(id).run();
   await env.DB.prepare('DELETE FROM settlements WHERE payout_id = ?').bind(id).run();
 }
@@ -1381,6 +1581,10 @@ function publicRide(r, forDriver, windowMs) {
     board: r.board_lat != null ? { lat: r.board_lat, lon: r.board_lon, at: r.board_at } : null,
     drop: r.drop_lat != null ? { lat: r.drop_lat, lon: r.drop_lon, at: r.drop_at } : null,
     end_req: r.end_req || 0,
+    arrived_at: r.arrived_at || null,
+    no_show: r.no_show || 0,
+    cancel_by: r.cancel_by || '',
+    extra_due: r.extra_due || 0,
     verify: r.verify || null,
     rounds: r.rounds || 0,
     stops: parseStops(r.stops),
@@ -1663,8 +1867,81 @@ async function api(request, env, url) {
 
     if (path === '/api/p/me' && method === 'GET') {
       const first = await promoFor(env, u.id, '');
-      return json({ ok: true, passenger: publicPassenger(u), promo: first ? { pct: PROMO_PCT, max: PROMO_MAX, card: await cardReady(env) } : null });
+      const debt = await paxDebt(env, u.id);
+      return json({ ok: true, passenger: publicPassenger(u), promo: first ? { pct: PROMO_PCT, max: PROMO_MAX, card: await cardReady(env) } : null,
+        debt: debt.total, card: savedCard(u) });
     }
+    // --- cari hesap: iptal ücretleri, açık borç, kayıtlı kart ---
+    if (path === '/api/p/account' && method === 'GET') {
+      const fc = await feeCfg(env);
+      const debt = await paxDebt(env, u.id);
+      const hist = await env.DB.prepare(
+        `SELECT id, ride_code, title, amount, status, method, error, created, paid_at FROM pax_charges
+         WHERE passenger_id = ? AND status != 'silindi' ORDER BY created DESC LIMIT 50`
+      ).bind(u.id).all();
+      const pc = await payCfg(env);
+      return json({ ok: true, debt: debt.total, open: debt.items, history: hist.results || [], card: savedCard(u),
+        cardPay: !!pc.provider, autoCharge: pc.provider === 'iyzico' || pc.iyzico.ready,
+        fee: { amount: fc.cancel_fee, wait_min: fc.wait_min, enabled: fc.enabled } });
+    }
+    if (path === '/api/p/card/delete' && method === 'POST') {
+      const pc = await payCfg(env);
+      if (u.card_user_key && u.card_token && pc.iyzico.ready) {
+        try { await iyzicoCall(env, pc.iyzico, '/cardstorage/card', { locale: 'tr', conversationId: u.id, cardUserKey: u.card_user_key, cardToken: u.card_token }, 'DELETE'); } catch (e) { /* yerelde yine silinir */ }
+      }
+      await env.DB.prepare("UPDATE passengers SET card_user_key = '', card_token = '', card_last4 = '', card_brand = '', card_saved_at = NULL WHERE id = ?").bind(u.id).run();
+      return json({ ok: true });
+    }
+    // açık borcu kartla öde: kayıtlı kart varsa doğrudan çekilir, yoksa ödeme sayfası açılır
+    if (path === '/api/p/debt/pay' && method === 'POST') {
+      const debt = await paxDebt(env, u.id);
+      if (!debt.total) return json({ ok: true, paid: true, debt: 0 });
+      const pc = await payCfg(env);
+      if (!pc.provider) return json({ ok: false, error: 'Kartla ödeme şu an kapalı. Borcun bir sonraki yolculuğunda nakit ödenebilir.' }, 503);
+      const ids = debt.items.map(x => x.id);
+      if (body.saved && savedCard(u) && pc.iyzico.ready) {
+        const pseudo = { id: 'borc-' + crypto.randomUUID().slice(0, 18), amount: debt.total, title: 'İptal ücreti' };
+        const res = await chargeSavedCard(env, u, pseudo, '', ipAddr);
+        if (!res.ok) return json({ ok: false, error: 'Kayıtlı karttan çekilemedi: ' + res.error }, 402);
+        await settleCharges(env, ids, 'kart', { provider: 'iyzico', pay_id: res.pay_id });
+        return json({ ok: true, paid: true, debt: 0 });
+      }
+      const pid = 'borc-' + crypto.randomUUID();
+      const label = debt.items.length === 1 ? 'İptal ücreti #' + (debt.items[0].ride_code || '') : debt.items.length + ' iptal ücreti';
+      let url2 = '', ref = '';
+      if (pc.provider === 'iyzico') {
+        const b = iyzBuyer(u, ipAddr, '');
+        const reqI = { locale: 'tr', conversationId: pid, price: money2(debt.total), paidPrice: money2(debt.total), currency: 'TRY', basketId: pid,
+          paymentGroup: 'PRODUCT', callbackUrl: appUrl(env) + '/api/pay/iyzico/callback', enabledInstallments: [1], buyer: b.buyer, billingAddress: b.billingAddress,
+          basketItems: [{ id: 'iptal', name: label, category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(debt.total) }] };
+        let ri;
+        try { ri = await iyzicoCall(env, pc.iyzico, '/payment/iyzipos/checkoutform/initialize/auth/ecom', reqI); } catch (e) { ri = null; }
+        if (!ri || ri.status !== 'success' || !ri.token || !ri.paymentPageUrl) return json({ ok: false, error: 'Ödeme başlatılamadı: ' + ((ri && ri.errorMessage) || 'bilinmeyen hata') }, 502);
+        url2 = ri.paymentPageUrl; ref = ri.token;
+      } else {
+        const invoiceId = 'HTB-' + Date.now().toString(36) + randHex(3);
+        const back = appUrl(env) + '/api/pay/sipay/return';
+        const invoice = { invoice_id: invoiceId, invoice_description: 'HeroTaksi ' + label, total: money2(debt.total), discount: 0, coupon: null,
+          return_url: back + '?r=ok', cancel_url: back + '?r=iptal', response_method: 'POST',
+          items: [{ name: label, price: money2(debt.total), quantity: 1, description: 'Yolcu gelmedi iptal ücreti' }],
+          bill_address1: 'İstanbul', bill_city: 'İstanbul', bill_country: 'Türkiye', bill_email: u.email, bill_phone: u.phone || '' };
+        const parts = String(u.name || '').trim().split(/\s+/).filter(Boolean);
+        let r;
+        try {
+          r = await sipay(env, '/ccpayment/purchase/link', { merchant_key: env.SIPAY_MERCHANT_KEY || '', invoice: JSON.stringify(invoice), currency_code: 'TRY',
+            name: parts.slice(0, -1).join(' ') || parts[0] || 'HeroTaksi', surname: parts.length > 1 ? parts[parts.length - 1] : 'Yolcu',
+            bill_address1: 'İstanbul', bill_city: 'İstanbul', bill_country: 'Türkiye', bill_email: u.email, bill_phone: u.phone || '',
+            max_installment: 1, order_type: 0, app_lang: 'tr' });
+        } catch (e) { r = null; }
+        if (!r || !r.status || Number(r.status_code) !== 100 || !r.link) return json({ ok: false, error: 'Ödeme başlatılamadı: ' + ((r && r.success_message) || 'bilinmeyen hata') }, 502);
+        url2 = r.link; ref = invoiceId;
+      }
+      const now = Date.now();
+      await env.DB.prepare('INSERT INTO pax_payments (id, passenger_id, provider, pay_ref, amount, charge_ids, status, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(pid, u.id, pc.provider, ref, debt.total, JSON.stringify(ids), 'pending', now, now).run();
+      return json({ ok: true, url: url2, amount: debt.total });
+    }
+
 
     // Uygulama içi bildirimler (yönetici ve sürücüden gelenler)
     if (path === '/api/p/notifications' && method === 'GET') {
@@ -2200,6 +2477,59 @@ async function api(request, env, url) {
       await env.DB.prepare('DELETE FROM settlements WHERE id = ?').bind(str(body.id, 60)).run();
       return jsonC({ ok: true }, 200, origin);
     }
+    // ===================== iptal ücreti ayarı ve yolcu cari hesabı =====================
+    if (path === '/api/admin/fees' && method === 'GET') {
+      const sum = await env.DB.prepare(
+        `SELECT COALESCE(SUM(CASE WHEN status = 'acik' THEN amount END), 0) AS open, COUNT(CASE WHEN status = 'acik' THEN 1 END) AS openN,
+                COALESCE(SUM(CASE WHEN status = 'odendi' THEN amount END), 0) AS paid
+         FROM pax_charges`
+      ).first();
+      return jsonC({ ok: true, config: await feeCfg(env), summary: sum }, 200, origin);
+    }
+    if (path === '/api/admin/fees' && method === 'POST') {
+      const c = await feeCfg(env);
+      const n = (v, lo, hi, def) => { const x = Number(v); return v == null || v === '' || !Number.isFinite(x) ? def : Math.min(hi, Math.max(lo, x)); };
+      const next = {
+        cancel_fee: n(body.cancel_fee, 0, 5000, c.cancel_fee), wait_min: Math.round(n(body.wait_min, 0, 60, c.wait_min)),
+        max_dist: Math.round(n(body.max_dist, 50, 5000, c.max_dist)), driver_share: n(body.driver_share, 0, 100, c.driver_share),
+        enabled: body.enabled == null ? c.enabled : !!body.enabled
+      };
+      await env.DB.prepare(
+        `INSERT INTO fee_config (id, cancel_fee, wait_min, max_dist, driver_share, enabled, updated) VALUES (1, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET cancel_fee = excluded.cancel_fee, wait_min = excluded.wait_min, max_dist = excluded.max_dist,
+           driver_share = excluded.driver_share, enabled = excluded.enabled, updated = excluded.updated`
+      ).bind(next.cancel_fee, next.wait_min, next.max_dist, next.driver_share, next.enabled ? 1 : 0, Date.now()).run();
+      return jsonC({ ok: true, config: next }, 200, origin);
+    }
+    // borç kalemi: sil (vazgeç) · elden tahsil edildi · kayıtlı karttan tekrar dene
+    if (path === '/api/admin/charge' && method === 'POST') {
+      const ch = await env.DB.prepare('SELECT * FROM pax_charges WHERE id = ?').bind(str(body.id, 60)).first();
+      if (!ch) return jsonC({ ok: false, error: 'Kayıt bulunamadı' }, 404, origin);
+      if (ch.status !== 'acik') return jsonC({ ok: false, error: 'Yalnız açık borç değiştirilebilir' }, 409, origin);
+      const note = str(body.note, 200);
+      if (body.action === 'sil') {
+        if (note.length < 3) return jsonC({ ok: false, error: 'Gerekçe yaz' }, 400, origin);
+        await env.DB.prepare("UPDATE pax_charges SET status = 'silindi', note = ?, updated = ? WHERE id = ?").bind(note, Date.now(), ch.id).run();
+        return jsonC({ ok: true }, 200, origin);
+      }
+      if (body.action === 'nakit') {
+        await settleCharges(env, [ch.id], 'yonetici_nakit', { note: note || 'Yönetici elden tahsil etti' });
+        return jsonC({ ok: true }, 200, origin);
+      }
+      if (body.action === 'kart') {
+        const pax = await env.DB.prepare('SELECT * FROM passengers WHERE id = ?').bind(ch.passenger_id).first();
+        if (!savedCard(pax)) return jsonC({ ok: false, error: 'Yolcunun kayıtlı kartı yok' }, 409, origin);
+        const c = await chargeSavedCard(env, pax, ch, '', '');
+        if (!c.ok) {
+          await env.DB.prepare('UPDATE pax_charges SET error = ?, updated = ? WHERE id = ?').bind(c.error, Date.now(), ch.id).run();
+          return jsonC({ ok: false, error: 'Karttan çekilemedi: ' + c.error }, 402, origin);
+        }
+        await settleCharges(env, [ch.id], 'kart_oto', { provider: 'iyzico', pay_id: c.pay_id });
+        return jsonC({ ok: true }, 200, origin);
+      }
+      return jsonC({ ok: false, error: 'Geçersiz işlem' }, 400, origin);
+    }
+
     // ===================== sürücü hakedişleri =====================
     if (path === '/api/admin/payouts/config' && method === 'GET') {
       return jsonC({ ok: true, config: await payoutCfg(env) }, 200, origin);
@@ -2262,10 +2592,10 @@ async function api(request, env, url) {
       if (!p) return jsonC({ ok: false, error: 'Hakediş bulunamadı' }, 404, origin);
       const d = await env.DB.prepare('SELECT * FROM drivers WHERE id = ?').bind(p.driver_id).first() || { id: p.driver_id, free_rides: FREE_RIDES };
       const rides = await payoutRides(env, p.driver_id, 0, p.id);
-      const c = await calcPayout(env, d, await payoutCfg(env), rides, 0, 0);
+      const c = await calcPayout(env, d, await payoutCfg(env), rides, 0, 0, await payoutFees(env, p.driver_id, 0, p.id));
       const carried = await env.DB.prepare('SELECT id, no, net, period_start, period_end FROM payouts WHERE carried_to = ?').bind(p.id).all();
       const to = p.carried_to ? await env.DB.prepare('SELECT id, no FROM payouts WHERE id = ?').bind(p.carried_to).first() : null;
-      return jsonC({ ok: true, payout: p, lines: c.lines, carried: carried.results || [], carriedTo: to,
+      return jsonC({ ok: true, payout: p, lines: c.lines, feeLines: c.feeLines, heldLines: c.heldLines, carried: carried.results || [], carriedTo: to,
         driver: { id: d.id, name: d.name, email: d.email || '', phone: d.phone || '' } }, 200, origin);
     }
     // dönem için taslak hakedişler (tüm sürücüler ya da tek sürücü)
@@ -2633,7 +2963,12 @@ async function api(request, env, url) {
       const id = str(url.searchParams.get('id'), 60);
       const p = await env.DB.prepare('SELECT * FROM passengers WHERE id = ?').bind(id).first();
       if (!p) return jsonC({ ok: false, error: 'Yolcu bulunamadı' }, 404, origin);
-      const { pw, tok_ver, ...pub } = p;
+      const { pw, tok_ver, card_user_key, card_token, ...pub } = p;
+      pub.card = savedCard(p);
+      const charges = await env.DB.prepare(
+        `SELECT c.*, d.name AS driver_name, cd.name AS collector_name FROM pax_charges c LEFT JOIN drivers d ON d.id = c.driver_id
+         LEFT JOIN drivers cd ON cd.id = c.collector_driver_id WHERE c.passenger_id = ? ORDER BY c.created DESC LIMIT 100`
+      ).bind(id).all();
       const rides = await env.DB.prepare(
         `SELECT id, code, status, pickup, dest_label, vehicle, fare, tip, stars, dist, dur, payment, paid,
                 driver_id, driver_name, driver_plate, early, created, updated
@@ -2653,7 +2988,7 @@ async function api(request, env, url) {
                 COALESCE(SUM(CASE WHEN status = 'done' THEN fare + tip ELSE 0 END), 0) AS spent
          FROM rides WHERE passenger_id = ?`
       ).bind(id).first();
-      return jsonC({ ok: true, passenger: pub, rides: rides.results || [], complaints: complaints.results || [],
+      return jsonC({ ok: true, passenger: pub, rides: rides.results || [], complaints: complaints.results || [], charges: charges.results || [],
         notifications: notes.results || [], summary: sum, mailReady: mailReady(env),
         complaintReasons: COMPLAINT_REASONS, notifyReasons: NOTIFY_REASONS }, 200, origin);
     }
@@ -2926,6 +3261,11 @@ async function api(request, env, url) {
     }
     const out = publicRide(row, false, windowMs);
     out.rebroadcast = rebroadcast;
+    if (row.no_show) {
+      const fch = await env.DB.prepare('SELECT amount, status, method FROM pax_charges WHERE ride_id = ? ORDER BY created DESC LIMIT 1').bind(row.id).first();
+      if (fch) out.fee = { amount: fch.amount, paid: fch.status === 'odendi', method: fch.method };
+    }
+    if (row.status === 'arrived') { const fc = await feeCfg(env); out.noshow = { fee: fc.enabled ? fc.cancel_fee : 0, wait_min: fc.wait_min }; }
     return json({ ok: true, ride: out });
   }
 
@@ -3054,6 +3394,64 @@ async function api(request, env, url) {
     return json({ ok: true });
   }
 
+  // --- sürücü: iptal ücreti kuralları (yolcu gelmedi düğmesi için) ---
+  if (path === '/api/driver/config' && method === 'GET') {
+    const fc = await feeCfg(env);
+    return json({ ok: true, noshow: { fee: fc.enabled ? fc.cancel_fee : 0, wait_min: fc.wait_min, max_dist: fc.max_dist,
+      driver_share: r2(fc.cancel_fee * Math.min(100, Math.max(0, fc.driver_share)) / 100) } });
+  }
+  // --- sürücü: yolcu gelmedi → iptal ücretiyle iptal ---
+  // Şartlar: sürücü "geldim" demiş, en az wait_min dakika beklemiş ve binme noktasına max_dist metreden yakın.
+  if (path === '/api/driver/ride/noshow' && method === 'POST') {
+    const ndrv = await checkDriver(env, driverTokenOf(request, body));
+    if (!ndrv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(str(body.id, 60)).first();
+    if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
+    if (row.driver_id !== ndrv.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
+    if (row.status !== 'arrived' || !row.arrived_at) return json({ ok: false, error: 'Önce binme noktasına geldiğini ("Yolcuya geldim") bildir' }, 409);
+    const fc = await feeCfg(env), now = clockOf(env, body);
+    const waited = now - num(row.arrived_at);
+    if (waited < fc.wait_min * 60000) {
+      const left = Math.ceil((fc.wait_min * 60000 - waited) / 60000);
+      return json({ ok: false, error: 'Yolcuyu en az ' + fc.wait_min + ' dakika beklemelisin (' + left + ' dk kaldı)', wait_left: left }, 409);
+    }
+    const lat = num(body.lat, NaN), lon = num(body.lon, NaN);
+    const dlat = Math.abs(lat) <= 90 ? lat : ndrv.last_lat, dlon = Math.abs(lon) <= 180 ? lon : ndrv.last_lon;
+    if (row.pickup_lat != null && row.pickup_lon != null) {
+      if (dlat == null || dlon == null) return json({ ok: false, error: 'Konumun alınamadı; konum iznini açıp tekrar dene' }, 400);
+      const m = Math.round(haversineKm(dlat, dlon, row.pickup_lat, row.pickup_lon) * 1000);
+      if (m > fc.max_dist) return json({ ok: false, error: 'Binme noktasına ' + m + ' m uzaktasın. Yolcu gelmedi iptali için en fazla ' + fc.max_dist + ' m yakında olmalısın.' }, 409);
+    }
+    const res = await env.DB.prepare(
+      "UPDATE rides SET status = 'cancelled', cancel_by = 'driver', cancel_reason = 'yolcu_gelmedi', no_show = 1, updated = ? WHERE id = ? AND status = 'arrived'"
+    ).bind(Date.now(), row.id).run();
+    if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu yolculuk iptal edilemez' }, 409);
+    const pax = row.passenger_id ? await env.DB.prepare('SELECT * FROM passengers WHERE id = ?').bind(row.passenger_id).first() : null;
+    if (!fc.enabled || !(fc.cancel_fee > 0) || !pax) return json({ ok: true, fee: 0 });
+    const ch = { id: crypto.randomUUID(), amount: r2(fc.cancel_fee), title: 'İptal ücreti · yolcu gelmedi #' + row.code };
+    const share = r2(fc.cancel_fee * Math.min(100, Math.max(0, fc.driver_share)) / 100);
+    await env.DB.prepare(
+      `INSERT INTO pax_charges (id, passenger_id, ride_id, ride_code, driver_id, kind, title, amount, driver_share, status, created, updated)
+       VALUES (?, ?, ?, ?, ?, 'iptal', ?, ?, ?, 'acik', ?, ?)`
+    ).bind(ch.id, pax.id, row.id, row.code, ndrv.id, ch.title, ch.amount, share, Date.now(), Date.now()).run();
+    let charged = 'cari', err = '';
+    if (savedCard(pax)) {
+      const c = await chargeSavedCard(env, pax, ch, row.pickup, '');
+      if (c.ok) { await settleCharges(env, [ch.id], 'kart_oto', { provider: 'iyzico', pay_id: c.pay_id }); charged = 'kart'; }
+      else { err = c.error; await env.DB.prepare('UPDATE pax_charges SET error = ? WHERE id = ?').bind(err, ch.id).run(); }
+    }
+    // yolcuya bildirim
+    try {
+      await env.DB.prepare(
+        `INSERT INTO notifications (id, uid, sender, sender_name, ride_id, reason, title, body, created) VALUES (?, ?, 'system', 'HeroTaksi', ?, 'iptal', ?, ?, ?)`
+      ).bind(crypto.randomUUID(), pax.id, row.id, 'Yolculuğun iptal edildi · iptal ücreti ' + ch.amount + ' ₺',
+        'Sürücün binme noktasında ' + Math.floor(waited / 60000) + ' dakika bekledi, gelmediğin için çağrı iptal edildi. ' +
+        (charged === 'kart' ? ch.amount + ' ₺ iptal ücreti kayıtlı kartından çekildi.' : ch.amount + ' ₺ iptal ücreti cari hesabına yazıldı; Ödeme ekranından ya da bir sonraki yolculuğunda ödeyebilirsin.'),
+        Date.now()).run();
+    } catch (e) { /* bildirim tablosu yoksa da iptal geçerli */ }
+    return json({ ok: true, fee: ch.amount, charged, driver_share: share, error: err || undefined });
+  }
+
   // --- sürücü: yolculuk bitince ya da iptal edilince yolcuyu şikâyet et / yolcuya bildirim gönder ---
   if ((path === '/api/driver/complaint' || path === '/api/driver/notify' || path === '/api/driver/ride/report') &&
       (method === 'POST' || path === '/api/driver/ride/report')) {
@@ -3163,8 +3561,9 @@ async function api(request, env, url) {
       await startTrip(env, row, Date.now());
       return json({ ok: true, status: next });
     }
-    await env.DB.prepare('UPDATE rides SET status = ?, updated = ? WHERE id = ? AND driver_id = ?')
-      .bind(next, Date.now(), id, sdrv.id).run();
+    const tNow = clockOf(env, body);
+    await env.DB.prepare('UPDATE rides SET status = ?, arrived_at = CASE WHEN ? = \'arrived\' THEN ? ELSE arrived_at END, updated = ? WHERE id = ? AND driver_id = ?')
+      .bind(next, next, tNow, Date.now(), id, sdrv.id).run();
     return json({ ok: true, status: next });
   }
 
@@ -3195,12 +3594,19 @@ async function api(request, env, url) {
     const stars = Math.round(num(body.stars));
     if (!(tip >= 0 && tip <= 1000)) return json({ ok: false, error: 'Bahşiş 0–1000 ₺ arasında olmalı' }, 400);
     if (!(stars >= 1 && stars <= 5)) return json({ ok: false, error: 'Puan 1–5 arasında olmalı' }, 400);
+    // yolcunun cari hesabında açık borç (iptal ücreti) varsa bu yolculuğun ödemesine eklenir
+    const debt = row.passenger_id ? await paxDebt(env, row.passenger_id) : { total: 0, items: [] };
+    const debtIds = JSON.stringify(debt.items.map(x => x.id));
     if (payment === 'nakit') {
       // bekleyen bir kart ödemesi varsa bağlantısı kesilir (sonradan gelen kart sonucu bu yolculuğu ödenmiş saymaz)
-      await env.DB.prepare(
-        `UPDATE rides SET tip = ?, stars = ?, payment = 'nakit', paid = 1, discount = 0, charged = ?, pay_ref = NULL, pay_provider = '', pay_status = '', updated = ? WHERE id = ? AND paid = 0`
-      ).bind(tip, stars, num(row.fare) + tip, Date.now(), id).run();
-      return json({ ok: true, payment });
+      const up = await env.DB.prepare(
+        `UPDATE rides SET tip = ?, stars = ?, payment = 'nakit', paid = 1, discount = 0, charged = ?, extra_due = ?, debt_ids = ?, pay_ref = NULL, pay_provider = '', pay_status = '', updated = ? WHERE id = ? AND paid = 0`
+      ).bind(tip, stars, num(row.fare) + tip + debt.total, debt.total, debt.total ? debtIds : '', Date.now(), id).run();
+      // nakit: önceki iptal ücretini bu yolculuğun sürücüsü elden alır (HeroTaksi adına; hakedişinden düşülür)
+      if (debt.total && up.meta && up.meta.changes) {
+        await settleCharges(env, debt.items.map(x => x.id), 'sonraki_nakit', { collector: row.driver_id || '', ride: row.id });
+      }
+      return json({ ok: true, payment, extra_due: debt.total });
     }
     // ---- kart ----
     const pg = await paxGate(env, request, body, 'Kartla ödemek için üye girişi yap');
@@ -3220,7 +3626,8 @@ async function api(request, env, url) {
       // sepet: taksimetre (indirim düşülmüş) + bahşiş; iyzico sepet toplamının price'a eşit olmasını ister
       const bItems = [{ id: 'taksi', name: 'Taksi yolculuğu #' + row.code, category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(Math.max(1, fare - discount)) }];
       if (tip > 0) bItems.push({ id: 'bahsis', name: 'Sürücü bahşişi', category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(tip) });
-      const iTotal = bItems.reduce((a, x) => a + Number(x.price), 0);
+      if (debt.total > 0) bItems.push({ id: 'iptal', name: 'Önceki iptal ücreti', category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(debt.total) });
+      const iTotal = r2(bItems.reduce((a, x) => a + Number(x.price), 0));
       const reqI = {
         locale: 'tr', conversationId: row.id, price: money2(iTotal), paidPrice: money2(iTotal), currency: 'TRY',
         basketId: row.id, paymentGroup: 'PRODUCT', callbackUrl: appUrl(env) + '/api/pay/iyzico/callback', enabledInstallments: [1],
@@ -3239,14 +3646,15 @@ async function api(request, env, url) {
         return json({ ok: false, error: 'Kart ödemesi başlatılamadı: ' + ((ri && ri.errorMessage) || 'bilinmeyen hata') + '. Nakit seçebilirsin.' }, 502);
       }
       await env.DB.prepare(
-        `UPDATE rides SET tip = ?, stars = ?, payment = 'kart', pay_provider = 'iyzico', discount = ?, charged = ?, pay_ref = ?, pay_id = '', pay_status = 'pending', pay_error = '', updated = ? WHERE id = ? AND paid = 0`
-      ).bind(tip, stars, discount, Math.round(iTotal), ri.token, Date.now(), id).run();
-      return json({ ok: true, payment: 'kart', provider: 'iyzico', url: ri.paymentPageUrl, discount, charged: Math.round(iTotal) });
+        `UPDATE rides SET tip = ?, stars = ?, payment = 'kart', pay_provider = 'iyzico', discount = ?, charged = ?, extra_due = ?, debt_ids = ?, pay_ref = ?, pay_id = '', pay_status = 'pending', pay_error = '', updated = ? WHERE id = ? AND paid = 0`
+      ).bind(tip, stars, discount, iTotal, debt.total, debt.total ? debtIds : '', ri.token, Date.now(), id).run();
+      return json({ ok: true, payment: 'kart', provider: 'iyzico', url: ri.paymentPageUrl, discount, charged: iTotal, extra_due: debt.total });
     }
     // kalemler: taksimetre (indirim düşülmüş) + bahşiş; toplam kalemlerin toplamıdır
     const items = [{ name: 'Taksi yolculuğu #' + row.code, price: money2(Math.max(1, fare - discount)), quantity: 1, description: str(row.pickup, 60) + ' → ' + str(row.dest_label, 60) }];
     if (tip > 0) items.push({ name: 'Sürücü bahşişi', price: money2(tip), quantity: 1, description: 'Bahşiş' });
-    const total = items.reduce((a, x) => a + Number(x.price), 0);
+    if (debt.total > 0) items.push({ name: 'Önceki iptal ücreti', price: money2(debt.total), quantity: 1, description: 'Yolcu gelmedi iptal ücreti' });
+    const total = r2(items.reduce((a, x) => a + Number(x.price), 0));
     // her deneme yeni fatura numarası alır (Sipay invoice_id tekil olmalı)
     const invoiceId = 'HT' + row.code + '-' + Date.now().toString(36) + randHex(2);
     const back = appUrl(env) + '/api/pay/sipay/return';
@@ -3268,9 +3676,9 @@ async function api(request, env, url) {
       return json({ ok: false, error: 'Kart ödemesi başlatılamadı: ' + ((r && r.success_message) || 'bilinmeyen hata') + '. Nakit seçebilirsin.' }, 502);
     }
     await env.DB.prepare(
-      `UPDATE rides SET tip = ?, stars = ?, payment = 'kart', pay_provider = 'sipay', discount = ?, charged = ?, pay_ref = ?, pay_id = ?, pay_status = 'pending', pay_error = '', updated = ? WHERE id = ? AND paid = 0`
-    ).bind(tip, stars, discount, Math.round(total), invoiceId, String(r.order_id || ''), Date.now(), id).run();
-    return json({ ok: true, payment: 'kart', provider: 'sipay', url: r.link, discount, charged: Math.round(total) });
+      `UPDATE rides SET tip = ?, stars = ?, payment = 'kart', pay_provider = 'sipay', discount = ?, charged = ?, extra_due = ?, debt_ids = ?, pay_ref = ?, pay_id = ?, pay_status = 'pending', pay_error = '', updated = ? WHERE id = ? AND paid = 0`
+    ).bind(tip, stars, discount, total, debt.total, debt.total ? debtIds : '', invoiceId, String(r.order_id || ''), Date.now(), id).run();
+    return json({ ok: true, payment: 'kart', provider: 'sipay', url: r.link, discount, charged: total, extra_due: debt.total });
   }
 
   // --- iptal ---
@@ -3331,7 +3739,7 @@ async function api(request, env, url) {
     const cfg = await payoutCfg(env), now = Date.now(), cur = periodOf(cfg, now);
     const rows = await env.DB.prepare(
       `SELECT no, period_start, period_end, due_date, trips, card_trips, cash_trips, gross, card, cash, commission, comm_kdv, comm_kdv_mode,
-              stopaj_rate, stopaj, carry_in, adjust, adjust_note, net, status, pay_to_method, pay_to_account, pay_method, pay_ref, paid_at
+              stopaj_rate, stopaj, carry_in, adjust, adjust_note, fees, fees_n, fees_held, net, status, pay_to_method, pay_to_account, pay_method, pay_ref, paid_at
        FROM payouts WHERE driver_id = ? AND status NOT IN ('taslak', 'iptal') ORDER BY period_start DESC, seq DESC LIMIT 30`
     ).bind(drv.id).all();
     const list = (rows.results || []).map(p => ({ ...p, pay_to_account: p.pay_to_account ? '•••• ' + String(p.pay_to_account).slice(-4) : '' }));
@@ -3340,8 +3748,8 @@ async function api(request, env, url) {
     const carry = await env.DB.prepare(
       "SELECT COALESCE(SUM(net), 0) AS n FROM payouts WHERE driver_id = ? AND status = 'devredildi' AND (carried_to IS NULL OR carried_to = '')"
     ).bind(drv.id).first();
-    const c = await calcPayout(env, drv, cfg, rides, num(carry && carry.n), 0);
-    delete c.lines;
+    const c = await calcPayout(env, drv, cfg, rides, num(carry && carry.n), 0, await payoutFees(env, drv.id, now + 1));
+    delete c.lines; delete c.heldLines;
     return json({ ok: true, period: cfg.period, min_payout: cfg.min_payout,
       current: { start: cur.start, end: cur.end, due: dueDateOf(cfg, cur), ...c }, payouts: list });
   }

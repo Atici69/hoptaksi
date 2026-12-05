@@ -40,6 +40,8 @@ jobs:
         run: node tests/payment.mjs
       - name: Ödeme (kredi kartı / iyzico, anahtarlar panelden)
         run: node tests/iyzico.mjs
+      - name: Yolcu gelmedi iptal ücreti ve cari hesap
+        run: node tests/noshow.mjs
       - name: Üyelik ve şifre sıfırlama
         run: OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/auth.mjs
       - name: Sürücü başvurusu ve fotoğraf

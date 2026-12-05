@@ -546,6 +546,7 @@ function refreshSummary(){
     if(!rd.paid){ if((rd.pay_status || '') !== (S.summary.payStatus || '')){ S.summary.payStatus = rd.pay_status || ''; render(); } return; }
     S.summary.paid = 1;
     S.summary.payment = rd.payment || '';
+    S.summary.extra = rd.extra_due || 0;
     S.summary.tip = rd.tip || 0;
     S.summary.fare = (S.summary.base||0) + S.summary.tip;
     if(rd.stars) S.summary.stars = rd.stars;
@@ -589,7 +590,7 @@ function acceptRide(){
 }
 function dropRide(){
   if(!S.ride || S.busy) return;
-  if(!confirm('Bu yolculuğu iptal etmek istiyor musun? Yolcuya iptal bildirilir.')) return;
+  if(!confirm('Bu yolculuğu iptal etmek istiyor musun? Yolcuya iptal bildirilir.' + (S.ride.status === 'arrived' && NSCFG && NSCFG.fee ? '\n\nBu iptal ücretsizdir. Yolcu gelmediyse bekleme süresi dolunca "Yolcu gelmedi" düğmesini kullan.' : ''))) return;
   S.busy = true;
   api('/driver/ride/cancel', { method:'POST', body:{ id:S.ride.id }}).then(function(r){
     S.busy = false;
@@ -684,6 +685,7 @@ document.addEventListener('click', function(e){
   else if(act === 'accept'){ acceptRide(); }
   else if(act === 'reject'){ rejectRide(); }
   else if(act === 'dropride'){ dropRide(); }
+  else if(act === 'noshow'){ noshowRide(); }
   else if(act === 'stopdone'){ stopDone(); }
   else if(act === 'early'){ S.early = !S.early; render(); }
   else if(act === 'next'){ advance(); }
@@ -1068,8 +1070,56 @@ function viewRide(){
         + (pendingStop < (r.stops||[]).length ? (pendingStop+1) + '. durağa geç' : 'varışa geç') + '</button>' : '')
     + '<button class="btn ' + (pendingStop && !early ? 'ghost' : 'lime') + '" data-act="next"' + (S.busy || (ridingNow && !(meterNum > 0)) ? ' disabled' : '') + '>'
       + esc(ridingNow ? (early ? 'Yolculuğu burada bitir · tutarı gönder' : 'Yolculuğu bitir · tutarı gönder') : step.label) + '</button>'
+    + (r.status === 'arrived' ? noshowHtml(r) : '')
     + (ridingNow ? '' : '<button class="btn ghost" data-act="dropride" style="margin-top:8px">Yolculuğu iptal et</button>')
     + '<div class="center muted sm" style="margin-top:10px">Yolcu bu ekranı canlı takip ediyor</div>';
+}
+
+/* yolcu gelmedi: "geldim"den wait_min dakika sonra açılır; yolcuya iptal ücreti yansır, sürücü payı hakedişe eklenir */
+var NSCFG = null;
+function loadNoshowCfg(){ api('/driver/config').then(function(r){ if(r && r.ok){ NSCFG = r.noshow; if(S.ride && S.ride.status === 'arrived') render(); } }).catch(function(){}); }
+function noshowLeft(r){ return NSCFG && r.arrived_at ? Math.max(0, r.arrived_at + NSCFG.wait_min * 60000 - Date.now()) : null; }
+function noshowLabel(r){
+  var left = noshowLeft(r);
+  if(left == null) return 'Yolcu gelmedi';
+  if(left > 0){ var m = Math.floor(left / 60000), sec = Math.floor(left / 1000) % 60; return 'Yolcu gelmedi · ' + m + ':' + (sec < 10 ? '0' : '') + sec + ' sonra'; }
+  return 'Yolcu gelmedi · iptal et (' + tl(NSCFG.fee) + ' iptal ücreti)';
+}
+function noshowHtml(r){
+  if(!NSCFG){ loadNoshowCfg(); return ''; }
+  if(!NSCFG.fee) return '';
+  var left = noshowLeft(r);
+  return '<button class="btn ghost" id="nsBtn" data-act="noshow" style="margin-top:8px;border-color:' + (left === 0 ? 'var(--danger)' : 'var(--line)') + '"' + (left !== 0 || S.busy ? ' disabled' : '') + '>' + esc(noshowLabel(r)) + '</button>'
+    + '<div class="muted sm" style="margin-top:6px;text-align:center">' + NSCFG.wait_min + ' dk bekledikten sonra, binme noktasına ' + NSCFG.max_dist + ' m yakınken. Yolcuya ' + tl(NSCFG.fee) + ' yansır; ' + tl(NSCFG.driver_share) + ' tahsil edilince hakedişine eklenir.</div>';
+}
+setInterval(function(){
+  var b = el('nsBtn'), r = S.ride;
+  if(!b || !r || r.status !== 'arrived') return;
+  var left = noshowLeft(r);
+  b.textContent = noshowLabel(r);
+  if(left === 0 && b.disabled && !S.busy){ b.disabled = false; b.style.borderColor = 'var(--danger)'; }
+}, 1000);
+function noshowRide(){
+  var r = S.ride;
+  if(!r || S.busy || !NSCFG) return;
+  if(!confirm('Yolcu gelmedi olarak iptal edilsin mi?\n\nYolcuya ' + tl(NSCFG.fee) + ' iptal ücreti yansır (kayıtlı kartından çekilir ya da cari hesabına yazılır).')) return;
+  S.busy = true; render();
+  var send = function(){
+    var b = { id: r.id };
+    if(LAST && Date.now() - lastFix < 120000){ b.lat = LAST.lat; b.lon = LAST.lon; }
+    api('/driver/ride/noshow', { method:'POST', body: b }).then(function(res){
+      S.busy = false;
+      if(res && res.__status === 401){ needLogin(); return; }
+      if(res && res.ok){
+        S.ride = null; S.verify = null; render(); tick();
+        toast(!res.fee ? 'Yolculuk iptal edildi' : res.charged === 'kart' ? tl(res.fee) + ' yolcunun kartından çekildi · ' + tl(res.driver_share) + ' hakedişine eklenecek'
+          : tl(res.fee) + ' yolcunun cari hesabına yazıldı · tahsil edilince hakedişine eklenir');
+      } else { render(); toast((res && res.error) || 'İptal edilemedi'); }
+    }).catch(function(){ S.busy = false; render(); toast('Bağlantı hatası'); });
+  };
+  if(LAST && Date.now() - lastFix < 20000) send();
+  else if(navigator.geolocation) navigator.geolocation.getCurrentPosition(function(p){ onFix(p); send(); }, send, { enableHighAccuracy:true, timeout:8000, maximumAge:10000 });
+  else send();
 }
 
 function viewIncoming(r){
@@ -1111,7 +1161,8 @@ function viewSummary(){
     + (s.paid ? esc(payLabel(s.payment)) + ' · ' + (s.payment === 'kart' ? 'ödendi' : 'onaylandı')
        : s.payStatus === 'pending' ? 'Yolcu kartla ödüyor…' : 'Yolcunun onayı bekleniyor…') + '</span></div>'
     + (s.paid && s.payment === 'kart' ? '<div class="card" style="border-color:var(--lime);text-align:left;font-size:13px;font-weight:700;margin:8px 0 0">💳 Ücret kartla ödendi. Yolcudan para alma; tutar hakedişine eklenir.</div>'
-       : s.paid && s.payment === 'nakit' ? '<div class="card" style="text-align:left;font-size:13px;font-weight:700;margin:8px 0 0">💵 Yolcu nakit ödeyecek: ' + tl(s.fare) + ' tahsil et.</div>' : '')
+       : s.paid && s.payment === 'nakit' ? '<div class="card" style="text-align:left;font-size:13px;font-weight:700;margin:8px 0 0">💵 Yolcu nakit ödeyecek: ' + tl(s.fare + (s.extra||0)) + ' tahsil et.'
+         + (s.extra ? '<div class="muted sm" style="font-weight:600;margin-top:4px">Taksimetre ' + tl(s.fare) + ' + yolcunun önceki iptal ücreti ' + tl(s.extra) + '. İptal ücreti HeroTaksi adına alınır, hakedişinden düşülür.</div>' : '') + '</div>' : '')
     + '<div class="krow" style="text-align:left"><span>Güzergâh</span><span class="v" style="max-width:60%;text-align:right">'
     + esc(s.pickup || '—') + ' → ' + esc(s.dest || '—') + '</span></div>'
     + '<div class="krow" style="text-align:left"><span>Yolcu puanı</span><span class="v">' + (s.stars ? '★ ' + s.stars : '—') + '</span></div>'
@@ -1175,6 +1226,8 @@ function viewPayouts(P){
     + '<div class="krow"><span>Nakit (sende)</span><span class="v">' + tl2(c.cash) + '</span></div>'
     + '<div class="krow"><span>Komisyon (%' + c.comm_rate + ')' + (c.comm_kdv_mode === 'haric' ? ' + KDV' : '') + '</span><span class="v" style="color:var(--danger)">' + neg2(c.commission + (c.comm_kdv_mode === 'haric' ? c.comm_kdv : 0)) + '</span></div>'
     + '<div class="krow"><span>Gelir vergisi stopajı (%' + c.stopaj_rate + ')</span><span class="v" style="color:var(--danger)">' + neg2(c.stopaj) + '</span></div>'
+    + (c.fees ? '<div class="krow"><span>Yolcu gelmedi iptal ücretleri (' + c.fees_n + ')</span><span class="v">+' + tl2(c.fees) + '</span></div>' : '')
+    + (c.fees_held ? '<div class="krow"><span>Yolcudan aldığın önceki iptal ücretleri</span><span class="v" style="color:var(--danger)">−' + tl2(c.fees_held) + '</span></div>' : '')
     + (c.carry_in ? '<div class="krow"><span>Önceki dönemden devir</span><span class="v">' + tl2(c.carry_in) + '</span></div>' : '')
     + '<div class="muted sm" style="margin-top:8px">' + (c.net < 0 ? 'Nakit yolculukların komisyonu kart hakedişinden fazla; fark sonraki hakedişten düşülür.' : 'Dönem kapanınca kesinleşir, ' + dmy(c.due) + ' tarihinde hesabına gönderilir.') + (P.min_payout ? ' ' + tl(P.min_payout) + ' altındaki tutar sonraki döneme devreder.' : '') + '</div></div>';
   var list = P.payouts || [];
@@ -1186,6 +1239,7 @@ function viewPayouts(P){
       return '<div style="padding:9px 0;border-top:1px solid var(--line)"><div class="krow" style="padding:0"><span><b>' + esc(p.no) + '</b></span><span class="v" style="font-weight:800;color:' + (p.net < 0 ? 'var(--danger)' : 'inherit') + '">' + tl2(p.net) + '</span></div>'
         + '<div class="muted sm">' + dmy(p.period_start) + ' – ' + dmy(p.period_end - 1) + ' · ' + p.trips + ' yolculuk · stopaj ' + tl2(p.stopaj) + '</div>'
         + '<div class="sm" style="margin-top:2px;color:' + (p.status === 'odendi' ? 'var(--ok,#3DDC97)' : 'var(--muted)') + '">' + (ST[p.status] || p.status) + (info ? ' · ' + info : '') + '</div>'
+        + (p.fees ? '<div class="muted sm">İptal ücreti +' + tl2(p.fees) + '</div>' : '')
         + (p.adjust ? '<div class="muted sm">Düzeltme ' + tl2(p.adjust) + ' · ' + esc(p.adjust_note || '') + '</div>' : '') + '</div>';
     }).join('') : '<div class="muted sm">Henüz kesilmiş hakediş yok.</div>')
     + '</div>';
