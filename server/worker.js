@@ -434,6 +434,12 @@ async function ensure(env) {
   ).run();
   try { await env.DB.prepare("ALTER TABLE rides ADD COLUMN pay_provider TEXT DEFAULT ''").run(); } catch (e) { /* var */ }
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS rate_hits (k TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL)').run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS mail_config (
+      id INTEGER PRIMARY KEY, host TEXT DEFAULT '', port INTEGER DEFAULT 465, user TEXT DEFAULT '', pass TEXT DEFAULT '',
+      from_name TEXT DEFAULT 'HeroTaksi', from_addr TEXT DEFAULT '', updated INTEGER
+    )`
+  ).run();
   schemaReady = true;
 }
 
@@ -688,18 +694,107 @@ function normPhone(v) {
   return /^05\d{9}$/.test(d) ? d : '';
 }
 
-// ---- e-posta gönderimi (Resend) ----
-// Gerekli gizli değişken: RESEND_API_KEY. Gönderen: MAIL_FROM (varsayılan noreply@herotaksi.com.tr).
-// Anahtar yoksa e-posta gönderilmez; uç yine aynı yanıtı verir (hesabın var olup olmadığı belli olmasın diye).
-function mailReady(env) { return !!(env.RESEND_API_KEY || typeof env.MAIL_HOOK === 'function'); }
+// ---- e-posta gönderimi ----
+// 1) SMTP (önerilen): yönetim panelinden girilen posta kutusu, örn. Natro Kurumsal E-posta (noreply@herotaksi.com.tr).
+//    Cloudflare Worker TCP soketiyle (cloudflare:sockets) 465/SSL ya da 587/STARTTLS üzerinden gönderir.
+// 2) Resend: RESEND_API_KEY gizli değişkeni (MAIL_FROM isteğe bağlı).
+// Hiçbiri yoksa e-posta gönderilmez; uçlar yine aynı yanıtı verir (hesabın var olup olmadığı belli olmasın diye).
+let mailCache = { v: null, at: 0 };
+async function mailCfg(env) {
+  if (mailCache.v && Date.now() - mailCache.at < 5000) return mailCache.v;
+  let row = null;
+  try { row = await env.DB.prepare('SELECT * FROM mail_config WHERE id = 1').first(); } catch (e) { row = null; }
+  const v = row && row.host && row.user && row.pass
+    ? { host: row.host, port: num(row.port, 465), user: row.user, pass: row.pass, from_name: row.from_name || 'HeroTaksi', from: row.from_addr || row.user }
+    : null;
+  mailCache = { v, at: Date.now() };
+  return v;
+}
+function mailReady(env) { return !!((mailCache.v) || env.RESEND_API_KEY || typeof env.MAIL_HOOK === 'function'); }
+function b64utf8(s) { const b = new TextEncoder().encode(String(s)); let r = ''; for (let i = 0; i < b.length; i += 0x8000) r += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(r); }
+function mimeWord(s) { return /^[\x20-\x7e]*$/.test(s) ? s : '=?UTF-8?B?' + b64utf8(s) + '?='; }
+function wrap76(s) { return s.replace(/.{1,76}/g, '$&\r\n'); }
+function buildMime(m) {
+  const bnd = 'ht' + randHex(12);
+  const from = mimeWord(m.fromName) + ' <' + m.from + '>';
+  const head = [
+    'From: ' + from, 'To: <' + m.to + '>', 'Subject: ' + mimeWord(m.subject), 'Date: ' + new Date().toUTCString().replace('GMT', '+0000'),
+    'Message-ID: <' + randHex(16) + '@' + (m.from.split('@')[1] || 'herotaksi.com.tr') + '>', 'MIME-Version: 1.0',
+    'Content-Type: multipart/alternative; boundary="' + bnd + '"'
+  ].join('\r\n');
+  const part = (type, body) => '--' + bnd + '\r\nContent-Type: ' + type + '; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n' + wrap76(b64utf8(body || ''));
+  return head + '\r\n\r\n' + part('text/plain', m.text) + part('text/html', m.html || '<pre>' + (m.text || '') + '</pre>') + '--' + bnd + '--\r\n';
+}
+// Asgari SMTP istemcisi: EHLO → (STARTTLS) → AUTH LOGIN → MAIL FROM → RCPT TO → DATA → QUIT
+async function smtpSend(env, c, m) {
+  if (typeof env.SMTP_HOOK === 'function') return env.SMTP_HOOK(c, m);
+  let connect = env.SOCKET_CONNECT;   // testlerde yerel soket taklidi
+  if (!connect) {
+    try { ({ connect } = await import('cloudflare:sockets')); } catch (e) { throw new Error('Bu sunucuda SMTP bağlantısı desteklenmiyor'); }
+  }
+  const ssl = Number(c.port) === 465;
+  let sock = connect({ hostname: c.host, port: Number(c.port) }, { secureTransport: ssl ? 'on' : 'starttls', allowHalfOpen: false });
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  let reader = sock.readable.getReader(), writer = sock.writable.getWriter(), buf = '';
+  const deadline = Date.now() + 20000;
+  const read = async () => {   // tek ya da çok satırlı yanıtın tamamını oku: "250-..." … "250 ..."
+    for (;;) {
+      const lines = buf.split('\r\n');
+      for (let i = 0; i < lines.length - 1; i++) {
+        if (/^\d{3} /.test(lines[i])) { const out = lines.slice(0, i + 1); buf = lines.slice(i + 1).join('\r\n'); return { code: Number(lines[i].slice(0, 3)), text: out.join(' ') }; }
+      }
+      if (Date.now() > deadline) throw new Error('SMTP sunucusu yanıt vermedi');
+      const { value, done } = await reader.read();
+      if (done) throw new Error('SMTP bağlantısı kapandı');
+      buf += dec.decode(value, { stream: true });
+    }
+  };
+  const cmd = async (line, ok, what) => {
+    if (line != null) await writer.write(enc.encode(line + '\r\n'));
+    const r = await read();
+    if (!ok.includes(r.code)) throw new Error((what || 'SMTP') + ': ' + r.text.slice(0, 160));
+    return r;
+  };
+  try {
+    await cmd(null, [220], 'Bağlantı');
+    const ehlo = await cmd('EHLO herotaksi.com.tr', [250], 'EHLO');
+    if (!ssl) {
+      if (!/STARTTLS/i.test(ehlo.text)) throw new Error('Sunucu STARTTLS desteklemiyor; 465 portunu dene');
+      await cmd('STARTTLS', [220], 'STARTTLS');
+      reader.releaseLock(); writer.releaseLock();
+      sock = sock.startTls();
+      reader = sock.readable.getReader(); writer = sock.writable.getWriter(); buf = '';
+      await cmd('EHLO herotaksi.com.tr', [250], 'EHLO');
+    }
+    await cmd('AUTH LOGIN', [334], 'Giriş');
+    await cmd(b64utf8(c.user), [334], 'Giriş');
+    await cmd(b64utf8(c.pass), [235], 'Kullanıcı adı ya da şifre');
+    await cmd('MAIL FROM:<' + c.from + '>', [250], 'Gönderen');
+    await cmd('RCPT TO:<' + m.to + '>', [250, 251], 'Alıcı');
+    await cmd('DATA', [354], 'DATA');
+    const data = buildMime({ ...m, from: c.from, fromName: c.from_name }).replace(/\r\n\./g, '\r\n..');
+    await cmd(data + '\r\n.', [250], 'Gönderim');
+    try { await writer.write(enc.encode('QUIT\r\n')); } catch (e) { /* önemsiz */ }
+    return true;
+  } finally {
+    try { await sock.close(); } catch (e) { /* önemsiz */ }
+  }
+}
 async function sendMail(env, to, subject, text, html) {
-  const msg = { from: env.MAIL_FROM || 'HeroTaksi <noreply@herotaksi.com.tr>', to: [to], subject, text, html };
-  if (typeof env.MAIL_HOOK === 'function') { await env.MAIL_HOOK(msg); return true; }
-  if (!env.RESEND_API_KEY) { console.log('E-posta gönderilmedi (RESEND_API_KEY yok): ' + subject); return false; }
+  const c = await mailCfg(env);
+  if (c) {
+    try { return await smtpSend(env, c, { to, subject, text, html }); }
+    catch (e) { console.log('E-posta gönderilemedi (SMTP): ' + (e && e.message)); return false; }
+  }
+  if (typeof env.MAIL_HOOK === 'function') {
+    await env.MAIL_HOOK({ from: env.MAIL_FROM || 'HeroTaksi <noreply@herotaksi.com.tr>', to: [to], subject, text, html });
+    return true;
+  }
+  if (!env.RESEND_API_KEY) { console.log('E-posta gönderilmedi (SMTP ya da RESEND_API_KEY yok): ' + subject); return false; }
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { 'authorization': 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
-    body: JSON.stringify(msg)
+    body: JSON.stringify({ from: env.MAIL_FROM || 'HeroTaksi <noreply@herotaksi.com.tr>', to: [to], subject, text, html })
   });
   if (!r.ok) console.log('E-posta gönderilemedi: ' + r.status + ' ' + (await r.text()).slice(0, 200));
   return r.ok;
@@ -1642,6 +1737,7 @@ export default {
           return new Response(null, { status: 204, headers: corsHeaders(request.headers.get('Origin')) });
         }
         await ensure(env);
+        await mailCfg(env);   // mailReady() eşzamanlı; panelden girilen SMTP ayarı önbelleğe alınır
         if (path === '/api/pay/sipay/return') return await sipayReturn(request, env, url);
         if (path === '/api/pay/iyzico/callback') return await iyzicoCallback(request, env, url);
         return await api(request, env, url);
@@ -2410,6 +2506,48 @@ async function api(request, env, url) {
         settlements: settle.results || [], payouts: pays.results || [],
         trips: trips.results || [], lost: lost.results || [], summary: await driverSummary(env, d)
       }, 200, origin);
+    }
+
+    // --- e-posta gönderimi (SMTP · örn. Natro Kurumsal E-posta); şifre panele asla geri gönderilmez ---
+    if (path === '/api/admin/mail' && method === 'GET') {
+      const row = await env.DB.prepare('SELECT host, port, user, from_name, from_addr, updated FROM mail_config WHERE id = 1').first();
+      const c = await mailCfg(env);
+      return jsonC({ ok: true, smtp: row ? { host: row.host, port: row.port, user: row.user, from_name: row.from_name, from_addr: row.from_addr, updated: row.updated } : null,
+        ready: !!c, resend: !!env.RESEND_API_KEY, mailReady: mailReady(env) }, 200, origin);
+    }
+    if (path === '/api/admin/mail' && method === 'POST') {
+      if (body.clear) {
+        await env.DB.prepare('DELETE FROM mail_config WHERE id = 1').run();
+        mailCache = { v: null, at: 0 };
+        return jsonC({ ok: true }, 200, origin);
+      }
+      const cur = await env.DB.prepare('SELECT * FROM mail_config WHERE id = 1').first() || {};
+      const host = str(body.host, 120).toLowerCase(), port = clampInt(body.port, 1, 65535, 465), user = str(body.user, 120).toLowerCase();
+      const pass = body.pass ? String(body.pass).slice(0, 200) : (cur.user === user && cur.host === host ? cur.pass : '');
+      const fromAddr = normEmail(body.from_addr || user), fromName = str(body.from_name, 60) || 'HeroTaksi';
+      if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) return jsonC({ ok: false, error: 'Geçerli bir SMTP sunucu adresi yaz (örn. mail.kurumsaleposta.com)' }, 400, origin);
+      if (port === 25) return jsonC({ ok: false, error: '25 numaralı port kullanılamaz; 465 (SSL) ya da 587 (STARTTLS) seç' }, 400, origin);
+      if (!validEmail(user)) return jsonC({ ok: false, error: 'Kullanıcı adı posta kutusunun tam adresi olmalı (örn. noreply@herotaksi.com.tr)' }, 400, origin);
+      if (!pass) return jsonC({ ok: false, error: 'Posta kutusunun şifresini yaz' }, 400, origin);
+      if (!validEmail(fromAddr)) return jsonC({ ok: false, error: 'Gönderen adresi geçersiz' }, 400, origin);
+      const adm = await env.DB.prepare('SELECT email FROM admin WHERE id = 1').first().catch(() => null);
+      const to = normEmail(body.test_to) || (adm && adm.email) || normEmail(env.ADMIN_EMAIL);
+      if (!validEmail(to)) return jsonC({ ok: false, error: 'Deneme e-postasının gideceği adresi yaz' }, 400, origin);
+      const c = { host, port, user, pass, from: fromAddr, from_name: fromName };
+      try {
+        await smtpSend(env, c, { to, subject: 'HeroTaksi · e-posta gönderimi deneme',
+          text: 'Bu e-posta HeroTaksi yönetim panelinden SMTP ayarlarını denemek için gönderildi. Ulaştıysa şifre yenileme ve bildirim e-postaları bu posta kutusundan gidecek.',
+          html: '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14">' + MAIL_LOGO + '<p>Bu e-posta HeroTaksi yönetim panelinden <b>SMTP ayarlarını denemek</b> için gönderildi.</p><p>Ulaştıysa şifre yenileme ve bildirim e-postaları <b>' + fromAddr + '</b> adresinden gidecek.</p></div>' });
+      } catch (e) {
+        return jsonC({ ok: false, error: 'Deneme e-postası gönderilemedi: ' + String((e && e.message) || e).slice(0, 200) + '. Ayarlar kaydedilmedi.' }, 400, origin);
+      }
+      await env.DB.prepare(
+        `INSERT INTO mail_config (id, host, port, user, pass, from_name, from_addr, updated) VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET host = excluded.host, port = excluded.port, user = excluded.user, pass = excluded.pass,
+           from_name = excluded.from_name, from_addr = excluded.from_addr, updated = excluded.updated`
+      ).bind(host, port, user, pass, fromName, fromAddr, Date.now()).run();
+      mailCache = { v: null, at: 0 };
+      return jsonC({ ok: true, sentTo: to }, 200, origin);
     }
 
     // --- ödeme sağlayıcısı ayarları (iyzico anahtarları panelden; gizli anahtar asla geri gönderilmez) ---

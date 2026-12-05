@@ -5,6 +5,8 @@ import crypto from 'node:crypto';
 //   env.ASSETS → public/ klasöründen statik dosya sunumu
 import http from 'node:http';
 import fs from 'node:fs';
+import net from 'node:net';
+import { Readable, Writable } from 'node:stream';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
@@ -195,6 +197,15 @@ export function start(port) {
   }
   // Test: yolculuk ölçümü testleri konum zamanını kendisi verir (canlıda asla açılmaz)
   if (E.TRIP_TEST === '1') env.TRIP_TEST = '1';
+  // Testlerde SMTP: cloudflare:sockets yerine yerel TCP (TLS'siz) — tests/mail.mjs'nin sahte SMTP sunucusuna bağlanır
+  if (E.TRIP_TEST === '1' && E.SMTP_TEST_PORT) {
+    const wrap = (sock) => {
+      const o = { readable: Readable.toWeb(sock), writable: Writable.toWeb(sock) };
+      o.startTls = () => o; o.close = async () => { sock.end(); };
+      return o;
+    };
+    env.SOCKET_CONNECT = () => wrap(net.connect(Number(E.SMTP_TEST_PORT), '127.0.0.1'));
+  }
   // Test/deneme: e-postaları ve SMS'leri göndermek yerine dosyaya yaz (MAIL_OUTBOX=/yol/outbox.jsonl)
   if (E.MAIL_OUTBOX) {
     env.MAIL_HOOK = async (m) => fs.appendFileSync(E.MAIL_OUTBOX, JSON.stringify({ type: 'mail', ...m }) + '\n');

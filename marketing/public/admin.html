@@ -615,6 +615,18 @@
         <button class="btn primary" id="saveRec" style="margin-top:12px">Kaydet</button>
         <div id="recmsg" style="font-size:13px;margin-top:10px;color:var(--muted)"></div>
       </div>
+      <form class="panel fgrid" id="fMail" style="max-width:520px;margin-top:16px" autocomplete="off">
+        <h3 class="full" style="margin:0">E-posta gönderimi</h3>
+        <p class="full hint" style="margin:0">Şifre yenileme ve bildirim e-postaları buradaki posta kutusundan gönderilir (örn. Natro Kurumsal E-posta'da açtığın <b>noreply@herotaksi.com.tr</b>). Kaydetmeden önce deneme e-postası atılır; ulaşmazsa ayar kaydedilmez. Şifre panele bir daha gösterilmez.</p>
+        <div class="full" id="mailmsg" style="font-size:14px">—</div>
+        <label class="full">SMTP sunucusu<input name="host" placeholder="mail.kurumsaleposta.com" spellcheck="false"></label>
+        <label>Port<select name="port"><option value="465">465 · SSL</option><option value="587">587 · STARTTLS</option></select></label>
+        <label>Gönderen adı<input name="from_name" maxlength="60" placeholder="HeroTaksi"></label>
+        <label class="full">Posta kutusu (kullanıcı adı)<input name="user" type="email" placeholder="noreply@herotaksi.com.tr" spellcheck="false"></label>
+        <label class="full">Posta kutusu şifresi<input name="pass" type="password" autocomplete="new-password" placeholder="Değiştirmek için yeni şifreyi yaz"></label>
+        <label class="full">Deneme e-postası gidecek adres<input name="test_to" type="email" placeholder="Boş bırakırsan kurtarma e-postana gider"></label>
+        <div class="factions"><button class="btn primary" type="submit">Dene ve kaydet</button><button class="linkbtn" type="button" id="mailClear">Ayarı kaldır</button><span class="fmsg"></span></div>
+      </form>
       <div class="panel" style="max-width:520px;margin-top:16px">
         <h3>Kredi kartıyla ödeme</h3>
         <p style="color:var(--muted);font-size:13px;margin:0 0 10px">Yolcu yolculuk sonunda nakit ya da kredi kartı seçer. Kart ödemesi sağlayıcının 3D Secure ödeme sayfasında yapılır; kart bilgisi HeroTaksi'ye gelmez.</p>
@@ -1771,7 +1783,7 @@ async function loadCfg(){
     $('recmsg').textContent = !d.mailReady
       ? 'E-posta gönderim servisi (Resend) henüz bağlı değil; bağlanana kadar yenileme e-postaları gitmez.'
       : (d.recoveryEmail ? 'Yenileme bağlantıları bu adrese gider.' : (d.recoveryFromEnv ? 'Sunucu ayarındaki adres kullanılıyor.' : 'Henüz adres tanımlı değil.'));
-    loadPayCfg(); loadFees();
+    loadPayCfg(); loadMailCfg(); loadFees();
     $('smsOn').checked = !!d.smsEnabled;
     $('smsOn').disabled = !d.smsConfigured;
     $('smsmsg').style.color = 'var(--muted)';
@@ -1783,6 +1795,28 @@ async function loadCfg(){
 
 /* ===================== Kart ödemesi (iyzico / Sipay) ===================== */
 var PROV = { iyzico:'iyzico', sipay:'Sipay' };
+async function loadMailCfg(){
+  try{
+    var d = await aget('/api/admin/mail'), f = $('fMail'), m = d.smtp;
+    f.host.value = (m && m.host) || 'mail.kurumsaleposta.com'; f.port.value = String((m && m.port) || 465);
+    f.user.value = (m && m.user) || ''; f.from_name.value = (m && m.from_name) || 'HeroTaksi'; f.pass.value = '';
+    $('mailmsg').innerHTML = d.ready ? '<b style="color:var(--ok)">Açık</b> · e-postalar ' + esc(m.from_addr || m.user) + ' adresinden gidiyor' + (m.updated ? ' <small style="color:var(--muted)">(' + fdate(m.updated) + ')</small>' : '')
+      : d.resend ? '<b style="color:var(--ok)">Açık</b> · Resend ile gidiyor' : '<b style="color:var(--danger)">Kapalı</b> · şifre yenileme e-postaları gitmiyor';
+    $('mailClear').classList.toggle('hidden', !d.ready);
+  }catch(e){}
+}
+$('fMail').addEventListener('submit', async function(e){
+  e.preventDefault(); var f = e.target;
+  fmsg(f, 'Deneme e-postası gönderiliyor…', true);
+  try{
+    var r = await apost('/api/admin/mail', { host: f.host.value, port: Number(f.port.value), user: f.user.value, pass: f.pass.value, from_name: f.from_name.value, test_to: f.test_to.value });
+    fmsg(f, 'Kaydedildi · deneme e-postası ' + r.sentTo + ' adresine gönderildi', true); loadMailCfg(); loadCfg();
+  }catch(err){ fmsg(f, err.message); }
+});
+$('mailClear').addEventListener('click', async function(){
+  if(!confirm('E-posta gönderim ayarı kaldırılsın mı? Şifre yenileme e-postaları gitmez.')) return;
+  try{ await apost('/api/admin/mail', { clear: true }); loadMailCfg(); }catch(err){ alert(err.message); }
+});
 async function loadPayCfg(){
   var p; try{ p = await aget('/api/admin/payment'); }catch(e){ return; }
   var f = $('fPayCfg'), i = p.iyzico || {};
