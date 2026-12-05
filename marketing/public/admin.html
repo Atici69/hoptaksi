@@ -455,9 +455,29 @@
         <div id="recmsg" style="font-size:13px;margin-top:10px;color:var(--muted)"></div>
       </div>
       <div class="panel" style="max-width:520px;margin-top:16px">
-        <h3>Kredi kartıyla ödeme (Sipay)</h3>
-        <p style="color:var(--muted);font-size:13px;margin:0 0 10px">Yolcu yolculuk sonunda nakit ya da kredi kartı seçer. Kart ödemesi Sipay'in 3D Secure ödeme sayfasında yapılır; kart bilgisi HeroTaksi'ye gelmez.</p>
-        <div id="cardmsg" style="font-size:14px">—</div>
+        <h3>Kredi kartıyla ödeme</h3>
+        <p style="color:var(--muted);font-size:13px;margin:0 0 10px">Yolcu yolculuk sonunda nakit ya da kredi kartı seçer. Kart ödemesi sağlayıcının 3D Secure ödeme sayfasında yapılır; kart bilgisi HeroTaksi'ye gelmez.</p>
+        <div id="cardmsg" style="font-size:14px;margin-bottom:14px">—</div>
+        <form id="fPayCfg" class="fgrid" autocomplete="off">
+          <label class="full">Kullanılacak sağlayıcı<select name="provider">
+            <option value="">Otomatik (önce iyzico, yoksa Sipay)</option>
+            <option value="iyzico">iyzico</option>
+            <option value="sipay">Sipay</option>
+            <option value="kapali">Kapalı (yalnız nakit)</option>
+          </select></label>
+          <div class="full" style="border-top:1px solid var(--line);padding-top:12px;font-weight:700">iyzico API bilgileri</div>
+          <div class="full" id="iyzHint" style="font-size:13px;color:var(--muted)"></div>
+          <label class="full">API anahtarı (API Key)<input name="iyzico_key" autocomplete="off" spellcheck="false" placeholder="Değiştirmek için yeni anahtarı yapıştır"></label>
+          <label class="full">Gizli anahtar (Secret Key)<input name="iyzico_secret" type="password" autocomplete="new-password" spellcheck="false" placeholder="Değiştirmek için yeni gizli anahtarı yapıştır"></label>
+          <label>Ortam<select name="iyzico_live"><option value="0">Test (sandbox)</option><option value="1">Canlı</option></select></label>
+          <div class="full" style="font-size:12px;color:var(--muted)">iyzico panelinde <b>Ayarlar › Firma Ayarları</b> altında bulunur. Test anahtarları <code>sandbox-</code> ile başlar. Anahtarlar kaydedilmeden önce iyzico'da denenir; gizli anahtar kaydedildikten sonra bir daha gösterilmez.</div>
+          <div class="factions">
+            <button class="btn primary" type="submit">Kaydet</button>
+            <button class="btn" type="button" id="iyzTest">Bağlantıyı dene</button>
+            <button class="linkbtn" type="button" id="iyzClear">iyzico anahtarlarını sil</button>
+            <span class="fmsg"></span>
+          </div>
+        </form>
       </div>
       <div class="panel" style="max-width:520px;margin-top:16px">
         <h3>SMS ile giriş</h3>
@@ -738,7 +758,7 @@ document.querySelector('#tblDTrips tbody').addEventListener('click', function(e)
     + ' · Plaka: ' + esc(r.driver_plate || '—') + '<br>Taksimetre: ' + money(r.fare || 0) + ' · Bahşiş: ' + money(r.tip || 0)
     + ' · Ödeme: ' + (PAYL[r.payment] || '—') + (r.paid ? ' (ödendi)' : (r.pay_status ? ' (' + (PAYST[r.pay_status] || r.pay_status) + ')' : ''))
     + (r.discount ? ' · İlk yolculuk indirimi ' + money(r.discount) + ' (HeroTaksi karşılar)' : '')
-    + (r.payment === 'kart' && r.paid ? ' · Karttan çekilen ' + money(r.charged) + (r.pay_id ? ' · Sipay sipariş no ' + esc(r.pay_id) : '') : '') + '<br>Çağrı: ' + fdate(r.created) + ' · Son güncelleme: ' + fdate(r.updated)
+    + (r.payment === 'kart' && r.paid ? ' · Karttan çekilen ' + money(r.charged) + (r.pay_id ? ' · ' + (r.pay_provider === 'iyzico' ? 'iyzico ödeme no ' : 'Sipay sipariş no ') + esc(r.pay_id) : '') : '') + '<br>Çağrı: ' + fdate(r.created) + ' · Son güncelleme: ' + fdate(r.updated)
     + ' · Yolculuk no: ' + esc(r.id)
     + (r.board_at ? '<br>Sistem ölçümü: <b>' + String(Math.round((r.trip_km || 0) * 10) / 10).replace('.', ',') + ' km · ' + Math.round((r.trip_wait || 0) / 60) + ' dk bekleme</b>'
         + (r.meter_max ? ' · izin verilen en yüksek tutar ' + money(r.meter_max) : '') + (r.early ? ' · erken bitti' : '')
@@ -1273,10 +1293,7 @@ async function loadCfg(){
     $('recmsg').textContent = !d.mailReady
       ? 'E-posta gönderim servisi (Resend) henüz bağlı değil; bağlanana kadar yenileme e-postaları gitmez.'
       : (d.recoveryEmail ? 'Yenileme bağlantıları bu adrese gider.' : (d.recoveryFromEnv ? 'Sunucu ayarındaki adres kullanılıyor.' : 'Henüz adres tanımlı değil.'));
-    var c = d.card || {};
-    $('cardmsg').innerHTML = !c.ready
-      ? '<b style="color:#ffb020">Kapalı</b> · Sipay bilgileri (SIPAY_APP_ID, SIPAY_APP_SECRET, SIPAY_MERCHANT_KEY) GitHub gizli değişkenlerine eklenince açılır. Şimdilik yolcular yalnızca nakit görür.'
-      : (c.live ? '<b style="color:var(--ok)">Açık · canlı</b> · gerçek kartlardan tahsilat yapılıyor.' : '<b style="color:#ffb020">Açık · test (sandbox)</b> · yalnızca Sipay test kartları çalışır; canlıya geçmek için SIPAY_BASE_URL = https://app.sipay.com.tr');
+    loadPayCfg();
     $('smsOn').checked = !!d.smsEnabled;
     $('smsOn').disabled = !d.smsConfigured;
     $('smsmsg').style.color = 'var(--muted)';
@@ -1285,6 +1302,44 @@ async function loadCfg(){
       : 'Kapalı · SMS sağlayıcısı (Netgsm) hesabı tanımlanınca açılabilir. Ücret çıkmaz.';
   }catch(err){}
 }
+
+/* ===================== Kart ödemesi (iyzico / Sipay) ===================== */
+var PROV = { iyzico:'iyzico', sipay:'Sipay' };
+async function loadPayCfg(){
+  var p; try{ p = await aget('/api/admin/payment'); }catch(e){ return; }
+  var f = $('fPayCfg'), i = p.iyzico || {};
+  f.provider.value = p.want || ''; f.iyzico_live.value = i.live ? '1' : '0';
+  f.iyzico_key.value = ''; f.iyzico_secret.value = '';
+  var live = p.provider === 'iyzico' ? i.live : p.provider === 'sipay' ? (p.sipay || {}).live : false;
+  $('cardmsg').innerHTML = !p.provider
+    ? '<b style="color:#ffb020">Kapalı</b> · ' + (p.want === 'kapali' ? 'panelden kapatıldı.' : 'iyzico anahtarlarını aşağıya girince açılır.') + ' Yolcular yalnızca nakit görür.'
+    : '<b style="color:' + (live ? 'var(--ok)' : '#ffb020') + '">Açık · ' + PROV[p.provider] + ' · ' + (live ? 'canlı' : 'test (sandbox)') + '</b> · '
+      + (live ? 'gerçek kartlardan tahsilat yapılıyor.' : 'yalnızca test kartları çalışır, para çekilmez.');
+  $('iyzHint').innerHTML = i.fromDb ? 'Kayıtlı anahtar: <code>' + esc(i.keyHint) + '</code> · ' + (i.live ? 'canlı' : 'test')
+    : i.fromEnv ? 'Sunucu gizli değişkenindeki anahtar kullanılıyor: <code>' + esc(i.keyHint) + '</code>' : 'Henüz iyzico anahtarı girilmedi.';
+  $('iyzTest').disabled = !i.ready; $('iyzClear').classList.toggle('hidden', !i.fromDb);
+}
+$('fPayCfg').addEventListener('submit', async function(e){
+  e.preventDefault(); var f = e.target, btn = f.querySelector('button[type=submit]');
+  btn.disabled = true; fmsg(f, f.iyzico_key.value ? 'Anahtarlar iyzico\'da deneniyor…' : 'Kaydediliyor…', true);
+  try{
+    var r = await apost('/api/admin/payment', { provider: f.provider.value, iyzico_key: f.iyzico_key.value.trim(),
+      iyzico_secret: f.iyzico_secret.value.trim(), iyzico_live: f.iyzico_live.value === '1' });
+    await loadPayCfg(); fmsg(f, r.warning || 'Kaydedildi', !r.warning);
+  }catch(err){ fmsg(f, err.message, false); }
+  finally{ btn.disabled = false; }
+});
+$('iyzTest').addEventListener('click', async function(){
+  var f = $('fPayCfg'); fmsg(f, 'Deneniyor…', true);
+  try{ var r = await apost('/api/admin/payment/test', {}); fmsg(f, 'Bağlantı başarılı · ' + (r.live ? 'canlı' : 'test') + ' ortamı', true); }
+  catch(err){ fmsg(f, 'Bağlantı kurulamadı: ' + err.message, false); }
+});
+$('iyzClear').addEventListener('click', async function(){
+  if(!confirm('Kayıtlı iyzico anahtarları silinsin mi? iyzico ile kart ödemesi durur.')) return;
+  var f = $('fPayCfg');
+  try{ await apost('/api/admin/payment', { provider: f.provider.value === 'iyzico' ? '' : f.provider.value, clear_iyzico: true }); await loadPayCfg(); fmsg(f, 'Silindi', true); }
+  catch(err){ fmsg(f, err.message, false); }
+});
 
 async function postAdmin(path, body){
   var r = await fetch(API + path, { method:'POST', headers:{ 'content-type':'application/json', 'x-admin-token': sessionStorage.getItem(TOKEN_KEY) || '' }, body: JSON.stringify(body) });

@@ -1,4 +1,21 @@
-# Ödeme: nakit ve kredi kartı (Sipay)
+# Ödeme: nakit ve kredi kartı (iyzico ya da Sipay)
+
+## iyzico (önerilen · anahtarlar yönetim panelinden)
+
+1. iyzico panelinde **Ayarlar › Firma Ayarları**'ndan **API anahtarı** ve **Gizli anahtar**ı kopyala
+   (test için sandbox-merchant.iyzipay.com; test anahtarları `sandbox-` ile başlar).
+2. Yönetim paneli › **Ayarlar › Kredi kartıyla ödeme**: anahtarları yapıştır, ortamı seç (Test / Canlı),
+   sağlayıcıyı **iyzico** yap, **Kaydet**. Anahtarlar kaydedilmeden önce iyzico'da denenir; yanlışsa kaydedilmez.
+3. iyzico'nun yolcuyu döndürdüğü adres kendiliğinden gönderilir: `https://app.herotaksi.com.tr/api/pay/iyzico/callback`.
+4. Gizli anahtar veritabanında tutulur ve panele bir daha gönderilmez; panelde yalnızca API anahtarının başı/sonu görünür.
+   İstersen panel yerine `IYZICO_API_KEY`, `IYZICO_SECRET_KEY`, `IYZICO_BASE_URL` gizli değişkenleri de kullanılabilir (panelde anahtar varsa panelinki geçerlidir).
+5. Sağlayıcı seçimi: **Otomatik** (önce iyzico, yoksa Sipay), **iyzico**, **Sipay** ya da **Kapalı** (yalnız nakit).
+6. iyzico test kartı: 5528 7900 0000 0008 · son kullanma ileri bir tarih · CVC 123 · 3D şifresi 283126.
+
+Ödeme akışı iki sağlayıcıda aynıdır: yolcu kartını sağlayıcının 3D Secure sayfasında girer; sunucu dönüşte sonucu
+sağlayıcıdan sorgular, tutar ve yolculuk eşleşirse "ödendi" sayar. Her yolculukta hangi sağlayıcıyla ödendiği (`pay_provider`) saklanır.
+
+## Sipay
 
 Yolcu yolculuk sonunda iki yöntemden birini seçer:
 
