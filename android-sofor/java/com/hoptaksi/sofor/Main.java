@@ -102,6 +102,16 @@ public class Main extends Activity {
         }
         @JavascriptInterface
         public boolean isBgListen(){ return p().getBoolean("bgListen", true); }
+        @JavascriptInterface
+        public void setToken(String token){
+            p().edit().putString("driverToken", token == null ? "" : token.trim()).apply();
+            updateService(ctx);
+        }
+        @JavascriptInterface
+        public void clearToken(){
+            p().edit().remove("driverToken").putBoolean("online", false).apply();
+            updateService(ctx);
+        }
         /* Çağrı sesi: alarm ses kanalından çalar; medya sesi kısık olsa da duyulur. */
         @JavascriptInterface
         public void ring(){
