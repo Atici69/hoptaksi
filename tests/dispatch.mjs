@@ -1,11 +1,11 @@
 import { get, post, check, summary, admin, ride, postRide } from './lib.mjs';
 const A = await admin();
-async function drv(n, cls, lat, lon) {
+async function drv(n, cls, lat, lon, acc = 10) {
   const email = `dag${n}@test.com`;
   const d = await post('/api/admin/drivers', { name: 'Dağıtım ' + n, email, phone: '05340000' + n, password: 'sifre1234' }, A);
   await post('/api/admin/vehicle', { driver_id: d.id, plate: `34 D ${200 + n}`, class: cls }, A);
   const H = { 'x-driver-token': (await post('/api/driver/login', { email, password: 'sifre1234' })).token };
-  if (lat != null) await post('/api/driver/location', { lat, lon, acc: 10 }, H);
+  if (lat != null) await post('/api/driver/location', { lat, lon, acc }, H);
   return H;
 }
 console.log('— Çağrı dağıtımı');
@@ -13,13 +13,15 @@ const near = await drv(1, 'standart', 41.040, 28.986);   // Taksim'e ~0,4 km
 const far = await drv(2, 'standart', 40.877, 29.233);    // Pendik ~25 km
 const lux = await drv(3, 'luks', 41.038, 28.985);
 const nogps = await drv(4, 'standart', null, null);
+const weakgps = await drv(5, 'standart', 41.040, 28.986, 120);
 const r = await postRide({ ...ride(1), client_phone: '05557770001' });
-const f1 = await get('/api/driver/feed', near), f2 = await get('/api/driver/feed', far), f3 = await get('/api/driver/feed', lux), f4 = await get('/api/driver/feed', nogps);
+const f1 = await get('/api/driver/feed', near), f2 = await get('/api/driver/feed', far), f3 = await get('/api/driver/feed', lux), f4 = await get('/api/driver/feed', nogps), f5 = await get('/api/driver/feed', weakgps);
 check('yakındaki sürücü çağrıyı görür', f1.rides.some(x => x.id === r.id));
 check('yolcuya uzaklık gösterilir', f1.rides[0] && f1.rides[0].pickupKm < 1, JSON.stringify(f1.rides[0] && f1.rides[0].pickupKm));
 check('25 km uzaktaki sürücü ilk turda görmez', !f2.rides.some(x => x.id === r.id));
 check('lüks taksi, sarı taksi çağrısını görmez', !f3.rides.some(x => x.id === r.id));
 check('konumu olmayan sürücü yine görür (konum uyarısıyla)', f4.rides.some(x => x.id === r.id) && f4.located === false);
+check('80 m’den düşük GPS doğruluğu konum olarak kaydedilmez', f5.rides.some(x => x.id === r.id) && f5.located === false);
 const rl = await postRide({ ...ride(2), vehicle: 'luks', client_phone: '05557770002' });
 check('lüks çağrı lüks taksiye düşer', (await get('/api/driver/feed', lux)).rides.some(x => x.id === rl.id));
 check('kötü taksi türü reddedilir', !(await postRide({ ...ride(3), vehicle: 'roket', client_phone: '05557770003' })).ok);
