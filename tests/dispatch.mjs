@@ -5,7 +5,7 @@ async function drv(n, cls, lat, lon) {
   const d = await post('/api/admin/drivers', { name: 'Dağıtım ' + n, email, phone: '05340000' + n, password: 'sifre1234' }, A);
   await post('/api/admin/vehicle', { driver_id: d.id, plate: `34 D ${200 + n}`, class: cls }, A);
   const H = { 'x-driver-token': (await post('/api/driver/login', { email, password: 'sifre1234' })).token };
-  if (lat != null) await post('/api/driver/location', { lat, lon }, H);
+  if (lat != null) await post('/api/driver/location', { lat, lon, acc: 10 }, H);
   return H;
 }
 console.log('— Çağrı dağıtımı');
