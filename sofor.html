@@ -278,7 +278,7 @@ function gate(show, msg){
 function needLogin(){
   DTOKEN = ''; store.set('dtok', '');
   if(window.HopNative){ try{ HopNative.clearToken(); }catch(e){} }
-  stopPoll();
+  stopPoll(); stopGeo();
   S.ride = null; S.verify = null; render();
   gate(true, 'Oturumun sona erdi. Yeniden giriş yap.');
 }
@@ -419,7 +419,10 @@ var S = {
   cdRide: null,
   lastTrip: null,
   meter: '',
-  profileOpen: false
+  profileOpen: false,
+  located: null,
+  feedNote: '',
+  geoError: ''
 };
 var STEP = {
   accepted: { label:'Yolcuya yola çık', next:'arriving', hint:'Yolcunun binme noktasına gidiyorsun', idx:0 },
@@ -459,7 +462,13 @@ function tick(){
     if(r && r.__status === 401){ needLogin(); return; }
     if(!r || !r.ok) return;
     if(r.active){ adoptActive(r.active); return; }
-    if(S.located !== r.located || S.noVehicle !== (r.note === 'arac-yok')){ S.located = r.located; S.noVehicle = r.note === 'arac-yok'; if(!S.ride) render(); }
+    var feedNote = r.note || '';
+    if(S.located !== r.located || S.noVehicle !== (feedNote === 'arac-yok') || S.feedNote !== feedNote){
+      S.located = r.located;
+      S.noVehicle = feedNote === 'arac-yok';
+      S.feedNote = feedNote;
+      if(!S.ride) render();
+    }
     var rides = (r.rides || []).filter(function(x){ return SKIP[x.id] !== (x.rounds||0); });
     if(!rides.length) return;
     if(S.ride) return;
@@ -903,12 +912,26 @@ function initMap(){
 /* ---------- canlı konum ---------- */
 var GEO = null, lastSent = 0, lastFix = 0;
 function onFix(p){
+  if(!p || !p.coords || !Number.isFinite(p.coords.latitude) || !Number.isFinite(p.coords.longitude)) return;
   LAST = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy || 0 };
   lastFix = Date.now();
+  S.geoError = '';
   if(LME) LME.setLatLng([LAST.lat, LAST.lon]);
   else if(LMAP) LME = L.marker([LAST.lat, LAST.lon], { icon: pinIcon('#FFFFFF','') }).addTo(LMAP);
   followMe();
   sendLoc(false);
+}
+function onGeoError(err){
+  var code = err && err.code;
+  S.geoError = code === 1
+    ? 'Konum izni reddedildi. Telefon ayarlarından HeroTaksi Sürücü için konum izni ver.'
+    : code === 2
+      ? 'Telefon konumu bulamıyor. GPS ve konum servislerini aç.'
+      : code === 3
+        ? 'Konum isteği zaman aşımına uğradı. Açık alanda tekrar denenecek.'
+        : 'Konum alınamadı. Konum iznini ve GPS ayarını kontrol et.';
+  S.located = false;
+  if(!document.hidden) render();
 }
 /* Harita konumu takip etsin: boşta iken ortalar, yolculukta ekrandan çıkarsa kaydırır. */
 function followMe(){
@@ -920,10 +943,16 @@ function followMe(){
   }catch(e){}
 }
 function startGeo(){
-  if(GEO != null || !navigator.geolocation) return;
+  if(GEO != null) return;
+  if(!navigator.geolocation){
+    onGeoError({code:2});
+    return;
+  }
+  S.geoError = '';
   var opt = { enableHighAccuracy:true, maximumAge:5000, timeout:20000 };
-  GEO = navigator.geolocation.watchPosition(onFix, function(){}, opt);
-  try{ navigator.geolocation.getCurrentPosition(onFix, function(){}, opt); }catch(e){}
+  GEO = navigator.geolocation.watchPosition(onFix, onGeoError, opt);
+  try{ navigator.geolocation.getCurrentPosition(onFix, onGeoError, opt); }
+  catch(e){ onGeoError({code:2}); }
 }
 function restartGeo(){ stopGeo(); if(S.online && DTOKEN) startGeo(); }
 /* Telefon başka uygulamaya (Google Haritalar vb.) geçip dönünce konum takibi
@@ -944,12 +973,25 @@ window.addEventListener('herolocperm', function(){ stopGeo(); if(S.online && DTO
 document.addEventListener('visibilitychange', function(){ if(!document.hidden) restartGeo(); });
 window.addEventListener('focus', function(){ if(Date.now() - lastFix > 8000) restartGeo(); });
 function stopGeo(){ if(GEO != null && navigator.geolocation){ navigator.geolocation.clearWatch(GEO); } GEO = null; }
+var locSending = false;
 function sendLoc(force){
-  if(!LAST || !DTOKEN) return;
+  if(!LAST || !DTOKEN || locSending) return;
   var gap = (S.ride && S.ride.status && S.ride.status !== 'searching') ? 4000 : 15000;
   if(!force && Date.now() - lastSent < gap) return;
-  lastSent = Date.now();
-  api('/driver/location', { method:'POST', body:{ lat: LAST.lat, lon: LAST.lon, acc: Math.round(LAST.acc || 0) } }).catch(function(){});
+  locSending = true;
+  api('/driver/location', { method:'POST', body:{ lat: LAST.lat, lon: LAST.lon, acc: Math.round(LAST.acc || 0) } })
+    .then(function(r){
+      if(r && r.__status === 401){ needLogin(); return; }
+      if(r && r.ok){
+        lastSent = Date.now();
+        S.located = r.located !== false;
+        S.geoError = '';
+      } else {
+        S.geoError = (r && r.error) || 'Konum sunucuya gönderilemedi. İnternet bağlantısını kontrol et.';
+      }
+    })
+    .catch(function(){ S.geoError = 'Konum sunucuya gönderilemedi. İnternet bağlantısını kontrol et.'; })
+    .then(function(){ locSending = false; if(!document.hidden && S.geoError) render(); });
 }
 
 function headerBlock(){
@@ -958,6 +1000,14 @@ function headerBlock(){
   el('onlineLab').textContent = on ? 'ÇEVRİMİÇİ' : 'MOLA';
 }
 
+function driverStatusHtml(){
+  if(S.noVehicle) return '<div class="muted sm" style="color:var(--danger);margin-top:8px">Hesabına aktif araç tanımlı değil; yönetici araç kaydını ve aktif durumunu kontrol etmeli.</div>';
+  if(S.feedNote === 'arac-sinifi-eslesmiyor') return '<div class="muted sm" style="color:var(--warn,#FFC24B);margin-top:8px">Sistemde açık çağrı var ancak araç sınıfınla eşleşmiyor. Yönetici araç sınıfını kontrol etmeli.</div>';
+  if(S.feedNote === 'konum-yaricapi-disinda') return '<div class="muted sm" style="color:var(--warn,#FFC24B);margin-top:8px">Açık çağrılar var ancak şu an konum yarıçapının dışında. Yeni çağrı turunda alan genişleyecek.</div>';
+  if(S.geoError) return '<div class="muted sm" style="color:var(--warn,#FFC24B);margin-top:8px">' + esc(S.geoError) + '</div>' + locBtn();
+  if(S.located === false) return '<div class="muted sm" style="color:var(--warn,#FFC24B);margin-top:8px">Konum sunucuya henüz ulaşmadı. Konum iznini ve GPS ayarını kontrol et.</div>' + locBtn();
+  return '';
+}
 function viewReq(){
   if(S.summary) return viewSummary();
   if(!S.online){
@@ -975,8 +1025,7 @@ function viewReq(){
     + '<div class="wait"><div class="pulse"><b>hero</b></div>'
     + '<div class="h1" style="margin-bottom:4px">Yeni çağrı bekleniyor</div>'
     + '<div class="muted sm">' + (S.sound ? 'Çevrimiçisin · çağrı gelince telefon çalar' : 'Çevrimiçisin · ses kapalı, çağrı titreşimle gelir') + '</div>'
-    + (S.noVehicle ? '<div class="muted sm" style="color:var(--danger);margin-top:8px">Hesabına araç tanımlı değil; çağrı gelmez. Yöneticinden aracını eklemesini iste.</div>'
-       : S.located === false ? '<div class="muted sm" style="color:var(--warn,#FFC24B);margin-top:8px">Konumun alınamıyor. Konum iznini aç; yakınındaki çağrılar önce sana gelsin.</div>' + locBtn() : '')
+    + driverStatusHtml()
     + '</div>'
     + '<div class="card"><div class="krow"><span>Bugün</span><span class="v">' + S.stats.todayTrips + ' yolculuk · ' + tl(S.stats.todayEarnings) + '</span></div>'
     + '<div class="krow"><span>Bu hafta net</span><span class="v">' + tl(S.stats.week ? S.stats.week.net : 0) + '</span></div>'
