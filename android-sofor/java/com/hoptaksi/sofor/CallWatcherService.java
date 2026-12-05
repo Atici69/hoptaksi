@@ -103,7 +103,7 @@ public class CallWatcherService extends Service {
             b = new Notification.Builder(this);
         }
         return b.setContentTitle("HeroTaksi Sürücü - çevrimiçi")
-            .setContentText("Cagrilar arka planda izleniyor")
+            .setContentText("Çağrılar arka planda izleniyor")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setContentIntent(pi)
             .setOngoing(true)
@@ -122,10 +122,15 @@ public class CallWatcherService extends Service {
             URL u = new URL(FEED_URL + "?x=" + System.currentTimeMillis());
             c = (HttpURLConnection) u.openConnection();
             c.setRequestMethod("GET");
-            c.setRequestProperty("User-Agent", "HopTaksiSofor/1.2 (bg)");
+            String tok = p.getString("token", "");
+            if (tok.isEmpty()) return;
+            c.setRequestProperty("x-driver-token", tok);
+            c.setRequestProperty("User-Agent", "HeroTaksiSurucu/2.3 (bg)");
             c.setConnectTimeout(8000);
             c.setReadTimeout(8000);
-            if (c.getResponseCode() != 200) return;
+            int code = c.getResponseCode();
+            if (code == 401) { p.edit().remove("token").apply(); return; }
+            if (code != 200) return;
             BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()));
             StringBuilder sb = new StringBuilder();
             String line;
@@ -165,7 +170,7 @@ public class CallWatcherService extends Service {
             b = new Notification.Builder(this);
         }
         b.setContentTitle("Yeni çağrı")
-            .setContentText(pickup + " -> " + dest + " - " + fare + " TL")
+            .setContentText(pickup + " → " + dest + " · " + fare + " ₺")
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentIntent(pi)
             .setAutoCancel(true)

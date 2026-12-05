@@ -1135,6 +1135,10 @@ function viewEarn(){
   } else {
     head += '<div class="card center muted sm" style="padding:20px">Haftalık hesap yükleniyor…</div>';
   }
+  if(st.balance){
+    head += '<div class="card"><div class="krow"><span><b>Hesap bakiyen</b></span><span class="v" style="font-weight:800;color:' + (st.balance > 0 ? 'var(--lime)' : 'var(--danger)') + '">' + (st.balance > 0 ? '' : '−') + tl(Math.abs(st.balance)) + '</span></div>'
+      + '<div class="muted sm">' + (st.balance > 0 ? 'Kartla ödenen yolculuklardan sana aktarılacak tutar (komisyon düşülmüş).' : 'Nakit yolculuklardan HeroTaksi\'ye ödenecek komisyon.') + '</div></div>';
+  }
   return head
     + '<div class="card"><div class="muted sm" style="margin-bottom:4px">Bugün · brüt</div>'
     + '<div class="krow"><span>' + st.todayTrips + ' yolculuk</span><span class="v">' + tl(st.todayEarnings) + '</span></div></div>'

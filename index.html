@@ -427,14 +427,25 @@ function notesHtml(){
 }
 
 var ridePoll=null;
+/* Android uygulamasında süren yolculuk arka planda da izlenir (bildirim için) */
+function nativeWatch(){ try{ if(window.HopNative && HopNative.watchRide && S.rideId) HopNative.watchRide(String(S.rideId)); }catch(e){} }
+function nativeStop(){ try{ if(window.HopNative && HopNative.stopRide) HopNative.stopRide(); }catch(e){} }
 function startRidePoll(){
   stopRidePoll();
+  nativeWatch();
   checkRide();
   ridePoll = setInterval(checkRide, 2000);
 }
 function stopRidePoll(){ if(ridePoll){ clearInterval(ridePoll); ridePoll=null; } }
+/* Yük azaltma: sekme/uygulama gizliyken 10 sn'de bir sorulur (aksi hâlde 2 sn); Android'de arka planı yerel izleyici üstlenir */
+var lastRideCheck = 0;
+function rideGap(){ return document.hidden ? 10000 : 0; }
+document.addEventListener('visibilitychange', function(){ if(!document.hidden && S.rideId){ lastRideCheck = 0; checkRide(); } });
 function checkRide(){
   if(!S.rideId) return;
+  var gap = rideGap();
+  if(gap && Date.now() - lastRideCheck < gap) return;
+  lastRideCheck = Date.now();
   api('/ride?id='+encodeURIComponent(S.rideId)).then(function(r){
     if(r && r.ok && r.ride) applyRide(r.ride);
   }).catch(function(){});
@@ -932,7 +943,7 @@ function viewDone(){
     + '</div>'
     + '<button class="btn" data-act="finish"'+(S.paying?' disabled':'')+'>'+(S.paying?'Ödeme sayfası açılıyor…':(S.pay==='kart'?'Kartla öde · '+tl(total):'Onayla · '+tl(total)+' nakit öde'))+'</button>'
     + '<div class="sheetnote">Tutarı sürücü taksimetreden girdi. '
-    + (S.pay==='kart' ? 'Kart bilgini Sipay’in güvenli ödeme sayfasında, 3D Secure ile girersin; HeroTaksi kart bilgini görmez ve saklamaz.'
+    + (S.pay==='kart' ? 'Kart bilgini Sipay’in güvenli ödeme sayfasında, 3D Secure ile girersin; HeroTaksi kart bilgini görmez ve saklamaz. Ödeyerek <a href="mesafeli-sozlesme.html" style="color:var(--lime)">ön bilgilendirme formunu</a> ve <a href="iptal-iade.html" style="color:var(--lime)">iptal/iade koşullarını</a> kabul etmiş olursun.'
         + (disc ? ' İndirim farkını HeroTaksi karşılar, sürücünün kazancı azalmaz.' : '')
        : 'Onayladığında sürücüye “nakit” bilgisi düşer; ücreti sürücüye elden ödersin.') + '</div>';
 }
@@ -1097,7 +1108,7 @@ function viewAuth(){
     h += '<input id="regEmail" type="email" maxlength="120" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="E-posta" style="'+INP+'">'
       + '<input id="regPw" type="password" maxlength="200" autocomplete="new-password" placeholder="Şifre (en az 8 karakter)" style="'+INP+'">'
       + '<label class="sm muted" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0 0"><input id="regKvkk" type="checkbox" style="margin-top:2px">'
-      + '<span><a href="gizlilik.html" style="color:var(--lime)">Gizlilik politikasını</a> okudum, kabul ediyorum.</span></label>'
+      + '<span><a href="kullanim-kosullari.html" style="color:var(--lime)">Kullanım koşullarını</a> ve <a href="gizlilik.html" style="color:var(--lime)">gizlilik politikasını</a> okudum, kabul ediyorum.</span></label>'
       + authMsgHtml() + '<button class="btn" data-act="register">Üye ol</button>';
   } else if(m==='forgot'){
     h += '<b>Şifremi unuttum</b><div class="muted sm" style="margin:6px 0 8px">Üye olurken yazdığın e-postayı gir, şifreni yenilemen için bir bağlantı gönderelim.</div>'
@@ -1150,6 +1161,7 @@ function viewAcc(){
     + '<div class="list" style="margin-top:12px">'
     + '<a class="row" href="kampanyalar.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('star')+'</span><span class="rmain"><b>Kampanyalar</b><small>İlk yolculuğa %20 indirim</small></span><span class="rchev">›</span></a>'
     + '<a class="row" href="gizlilik.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('shield')+'</span><span class="rmain"><b>Gizlilik politikası</b><small>Verilerin nasıl kullanıldığı · KVKK</small></span><span class="rchev">›</span></a>'
+    + '<a class="row" href="kullanim-kosullari.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('shield')+'</span><span class="rmain"><b>Kullanım koşulları</b><small>Mesafeli sözleşme · iptal ve iade</small></span><span class="rchev">›</span></a>'
     + '</div>'
     + '<button class="btn red" data-act="logout" style="margin-top:12px">Çıkış yap</button>'
     + '<div class="sheetnote">Çağrıların HeroTaksi sunucusu üzerinden sürücülere iletilir. Ücret yolculuk sonunda taksimetreye göre ödenir.</div>';
@@ -1844,6 +1856,7 @@ function payReturn(){
 function reset(){
   stopAnim();
   stopRidePoll();
+  nativeStop();
   stopCountdown();
   S.phase='idle'; S.dest=null; S.driver=null; S.tip=0; S.star=0; S.paying=false; S.payErr='';
   S.rideId=null; S.rideCode=null; S.rideStatus=null; S.rideExpiresIn=null; S.drvPos=null; S.routePts=null;

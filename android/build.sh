@@ -29,6 +29,15 @@ cp unsigned.apk unaligned.apk
 (cd dex && zip -q ../unaligned.apk classes.dex)
 "$BT/zipalign" -f 4 unaligned.apk aligned.apk
 
+# İmza anahtarı: CI'da APK_KEYSTORE_B64 gizli değişkeninden yazılır (depoda tutulmaz).
+if [ -n "${APK_KEYSTORE_B64:-}" ]; then
+  printf '%s' "$APK_KEYSTORE_B64" | base64 -d > "$KS"
+fi
+# CI'da asla yeni anahtar üretme: farklı imzalı APK, telefondaki uygulamanın üstüne kurulamaz.
+if [ ! -f "$KS" ] && [ -n "${CI:-}" ]; then
+  echo "HATA: imza anahtarı yok. APK_KEYSTORE_B64 gizli değişkenini ekle (docs/apk-imza.md)." >&2
+  exit 1
+fi
 if [ ! -f "$KS" ]; then
   keytool -genkeypair -keystore "$KS" -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 \
     -validity 10000 -storepass "$KS_PASS" -keypass "$KS_PASS" \

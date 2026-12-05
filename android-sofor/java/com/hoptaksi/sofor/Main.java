@@ -129,6 +129,11 @@ public class Main extends Activity {
         }
         private static android.media.Ringtone ringer;
         private static android.media.ToneGenerator tone;
+        /* Arka plan çağrı izleyicisi /api/driver/feed'e bu anahtarla bağlanır (yoksa sunucu 401 döner) */
+        @JavascriptInterface
+        public void setToken(String v){ p().edit().putString("token", v==null?"":v).apply(); }
+        @JavascriptInterface
+        public void clearToken(){ p().edit().remove("token").putBoolean("online", false).apply(); updateService(ctx); }
         @JavascriptInterface
         public void setPlate(String v){ p().edit().putString("plate", v==null?"":v).apply(); }
         @JavascriptInterface
@@ -259,7 +264,7 @@ public class Main extends Activity {
         if (Build.VERSION.SDK_INT >= 26) {
             s.setSafeBrowsingEnabled(true);
         }
-        s.setUserAgentString(s.getUserAgentString() + " HopTaksiSofor/1.2");
+        s.setUserAgentString(s.getUserAgentString() + " HeroTaksiSurucu/2.3");
 
         web.addJavascriptInterface(new Bridge(), "HopTaksi");
         web.addJavascriptInterface(new LocBridge(), "HeroLoc");

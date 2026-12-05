@@ -1,10 +1,13 @@
-name: APK derle (yolcu + şoför)
+name: APK derle (yolcu + sürücü)
 
-# main dalına android/ veya android-sofor/ değişikliği gelince ya da
+# main dalına android/ veya android-sofor/ değişikliği gelince (PR'da yalnızca derleme denetimi) ya da
 # Actions sekmesinden "Run workflow" ile elle çalışır.
 on:
   push:
     branches: [main]
+    paths: ['android/**', 'android-sofor/**', '.github/workflows/apk.yml']
+  # PR'da yalnızca derlenir (Java hatası yakalanır); depoya APK yazılmaz
+  pull_request:
     paths: ['android/**', 'android-sofor/**', '.github/workflows/apk.yml']
   workflow_dispatch:
 
@@ -41,23 +44,25 @@ jobs:
         env:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
           APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+          APK_KEYSTORE_B64: ${{ secrets.APK_KEYSTORE_YOLCU_B64 }}
 
-      - name: Şoför APK
+      - name: Sürücü APK
         run: bash android-sofor/build.sh "$RUNNER_TEMP/sofor"
         env:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
           APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+          APK_KEYSTORE_B64: ${{ secrets.APK_KEYSTORE_SURUCU_B64 }}
 
       - name: APK'ları depoya koy
+        if: github.event_name != 'pull_request'
         run: |
           cp android/herotaksi.apk herotaksi.apk
           cp android-sofor/herotaksi-surucu.apk herotaksi-surucu.apk
           git rm -q --ignore-unmatch hoptaksi.apk hoptaksi-sofor.apk herotaksi-sofor.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          # İlk derlemede oluşan imza anahtarları depoda (gizli) saklanır; sonraki
-          # sürümler aynı imzayla çıkar ve telefondaki uygulama silinmeden güncellenir.
-          git add herotaksi.apk herotaksi-surucu.apk android/hoptaksi-keystore.jks android-sofor/hoptaksi-keystore.jks
+          # İmza anahtarları depoya eklenmez; GitHub gizli değişkenlerinde durur (docs/apk-imza.md).
+          git add herotaksi.apk herotaksi-surucu.apk
           git diff --cached --quiet || git commit -m "APK'lar yeniden derlendi [skip ci]"
           git pull --rebase -q origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"
 

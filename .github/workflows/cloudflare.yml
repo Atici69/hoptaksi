@@ -47,16 +47,18 @@ jobs:
           set -e
           mkdir -p _cf/app _cf/site
           cp sofor.html _cf/app/surucu.html
-          cp index.html sofor.html kampanyalar.html gizlilik.html sifre-yenile.html sw.js manifest.webmanifest sofor.webmanifest _cf/app/
+          cp index.html sofor.html kampanyalar.html gizlilik.html kullanim-kosullari.html mesafeli-sozlesme.html iptal-iade.html sifre-yenile.html sw.js manifest.webmanifest sofor.webmanifest _cf/app/
           cp *.apk _cf/app/ 2>/dev/null || true
           # eski bağlantılar çalışsın diye eski adlarla da
           [ -f herotaksi.apk ] && cp herotaksi.apk _cf/app/hoptaksi.apk
           [ -f herotaksi-surucu.apk ] && cp herotaksi-surucu.apk _cf/app/hoptaksi-sofor.apk && cp herotaksi-surucu.apk _cf/app/herotaksi-sofor.apk
           cp -r brand _cf/app/brand
           cp -r marketing/public/. _cf/site/
-          cp gizlilik.html _cf/site/gizlilik.html
+          cp gizlilik.html kullanim-kosullari.html mesafeli-sozlesme.html iptal-iade.html _cf/site/
           cp -r brand _cf/site/brand
-          sed -i 's#https://app.herotaksi.com.tr/gizlilik"#gizlilik.html"#g' _cf/site/index.html
+          for f in gizlilik kullanim-kosullari mesafeli-sozlesme iptal-iade; do
+            sed -i "s#https://app.herotaksi.com.tr/$f\"#$f.html\"#g" _cf/site/index.html
+          done
 
       - name: Veritabanı (D1)
         run: |

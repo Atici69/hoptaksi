@@ -57,7 +57,7 @@ footer a{color:var(--muted);text-decoration:underline}
 
 <main class="wrap">
   <h1>Gizlilik Politikası</h1>
-  <p class="meta">Yürürlük tarihi: 29 Kasım 2026 · Son güncelleme: 29 Kasım 2026</p>
+  <p class="meta">Yürürlük tarihi: 29 Kasım 2026 · Son güncelleme: 6 Aralık 2026</p>
 
   <div class="card">
     <p><strong>Kısaca:</strong> HeroTaksi, yolcu ile sürücüyü buluşturan bir taksi çağırma uygulamasıdır. Yolculuğun gerçekleşmesi için gereken bilgileri (ad, telefon, konum, yolculuk kaydı) toplar; bunları reklam için kullanmaz, üçüncü kişilere satmaz. Verilerini silmek istediğinde tek bir e-posta yeterlidir.</p>
@@ -70,6 +70,7 @@ footer a{color:var(--muted);text-decoration:underline}
   <h2>2. Hangi verileri topluyoruz</h2>
   <table>
     <tr><th>Veri</th><th>Neden</th></tr>
+    <tr><td>E-posta adresi ve şifre (şifre geri döndürülemez biçimde, özetlenerek saklanır)</td><td>Üyelik, giriş ve şifre yenileme için</td></tr>
     <tr><td>Ad, telefon numarası</td><td>Hesabını oluşturmak, yolculuğu başlatmak ve sürücünün seni arayabilmesi için</td></tr>
     <tr><td>Konum (kalkış, varış, yolculuk sırasındaki konum)</td><td>Taksi çağırma, yakındaki sürücüyü eşleştirme, canlı takip ve ücret hesabı için</td></tr>
     <tr><td>Yolculuk kaydı (kalkış–varış, mesafe, süre, ücret, durum, 4 haneli kod)</td><td>Yolculuğun yürütülmesi, makbuz, itiraz ve güvenlik incelemesi için</td></tr>
@@ -77,7 +78,16 @@ footer a{color:var(--muted);text-decoration:underline}
     <tr><td>Araç ve cihaz bilgisi (cihaz kimliği, tarayıcı/uygulama sürümü)</td><td>Oturumu hatırlamak, uygulamanın açılış sayısını ölçmek ve hataları gidermek için</td></tr>
     <tr><td>Değerlendirme ve puanlar</td><td>Hizmet kalitesini ölçmek için</td></tr>
   </table>
-  <p>Uygulama; kimlik belgesi görüntüsü, sağlık verisi, biyometrik veri, ödeme kartı numarası veya rehber bilgisi <strong>toplamaz</strong>. Ödeme nakit (sürücüye elden) ya da uygulamadan kredi kartıyla yapılır. Kart ödemesi, TCMB lisanslı ödeme ve elektronik para kuruluşu Sipay'in 3D Secure ödeme sayfasında alınır; kart numarası HeroTaksi'ye gelmez ve HeroTaksi tarafından saklanmaz. Kartla ödemede Sipay'e yalnızca ödemenin yapılması için gereken bilgiler (ad soyad, e-posta, telefon, IP adresi, tutar ve yolculuk numarası) iletilir.</p>
+  <h3>Sürücü adayları ve sürücüler</h3>
+  <table>
+    <tr><th>Veri</th><th>Neden</th></tr>
+    <tr><td>Ad, e-posta, telefon, fotoğraf, plaka ve araç bilgisi</td><td>Başvuruyu değerlendirmek, sürücü hesabını açmak ve yolcuya sürücüyü tanıtmak için</td></tr>
+    <tr><td>Ehliyet, şoför belgesi, araç ruhsatı, sigorta, muayene, SRC ve psikoteknik belgesi görüntüleri</td><td>Taksi işletmeye yasal olarak yetkili olunduğunu doğrulamak için (hukuki yükümlülük, m.5/2-ç)</td></tr>
+    <tr><td>Adli sicil kaydı</td><td>Yolcu güvenliği için; <strong>özel nitelikli kişisel veridir</strong>, başvuru formundaki <strong>açık rızaya</strong> (m.6) dayanılarak işlenir ve yalnızca yetkili yönetici görür</td></tr>
+    <tr><td>Ödeme yöntemi (IBAN, Papara vb.)</td><td>Kartla ödenen yolculukların sürücüye aktarılması için</td></tr>
+  </table>
+  <p>Kabul edilmeyen başvurulara ait belgeler, başvurunun sonuçlanmasından itibaren en geç <strong>6 ay</strong> içinde silinir.</p>
+  <p>Yolcu uygulaması; kimlik belgesi görüntüsü, sağlık verisi, biyometrik veri, ödeme kartı numarası veya rehber bilgisi <strong>toplamaz</strong>. Ödeme nakit (sürücüye elden) ya da uygulamadan kredi kartıyla yapılır. Kart ödemesi, TCMB lisanslı ödeme ve elektronik para kuruluşu Sipay'in 3D Secure ödeme sayfasında alınır; kart numarası HeroTaksi'ye gelmez ve HeroTaksi tarafından saklanmaz. Kartla ödemede Sipay'e yalnızca ödemenin yapılması için gereken bilgiler (ad soyad, e-posta, telefon, IP adresi, tutar ve yolculuk numarası) iletilir.</p>
 
   <h2>3. Konum verisi</h2>
   <ul>
@@ -95,6 +105,8 @@ footer a{color:var(--muted);text-decoration:underline}
   <ul>
     <li><strong>Sürücü:</strong> Yolculuk sırasında adın, telefon numaran ve kalkış noktan, yolculuğun gerçekleşmesi için sürücüyle paylaşılır. Yolculuk bittikten sonra bu bilgiler sürücü uygulamasında yeni çağrı gelene kadar görünür kalabilir.</li>
     <li><strong>Yolcu:</strong> Sürücünün adı, plakası, aracı ve puanı sana gösterilir.</li>
+    <li><strong>Ödeme kuruluşu (Sipay):</strong> Yalnızca kartla ödemede, ödemenin yapılması için gereken bilgiler.</li>
+    <li><strong>E-posta gönderim hizmeti:</strong> Şifre yenileme ve bildirim e-postalarının iletilmesi için e-posta adresin ve adın.</li>
     <li><strong>Barındırma ve altyapı sağlayıcıları:</strong> Uygulama ve veritabanı, hizmetin çalışması için bulut altyapı sağlayıcılarında barındırılır. Bu sağlayıcılar verileri yalnızca barındırma amacıyla işler.</li>
     <li><strong>Yetkili kurumlar:</strong> Yalnızca hukuken zorunlu olduğunda (mahkeme kararı, savcılık talebi vb.) ilgili kurumla paylaşılır.</li>
   </ul>
@@ -135,7 +147,7 @@ footer a{color:var(--muted);text-decoration:underline}
   <p>Bu politika güncellendiğinde sayfanın başındaki “Son güncelleme” tarihi değişir. Önemli değişiklikler uygulama içinde duyurulur.</p>
 
   <footer>
-    <p>© 2026 HeroTaksi · <a href="./">Uygulama</a> · <a href="mailto:yakupatici34@gmail.com">İletişim</a></p>
+    <p>© 2026 HeroTaksi · <a href="./">Uygulama</a> · <a href="gizlilik.html">Gizlilik ve KVKK</a> · <a href="kullanim-kosullari.html">Kullanım koşulları</a> · <a href="mesafeli-sozlesme.html">Mesafeli sözleşme ve ön bilgilendirme</a> · <a href="iptal-iade.html">İptal ve iade</a> · <a href="mailto:yakupatici34@gmail.com">İletişim</a></p>
   </footer>
 </main>
 </body>

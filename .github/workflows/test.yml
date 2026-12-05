@@ -22,6 +22,10 @@ jobs:
           sleep 3
       - name: İşlev ve güvenlik
         run: node tests/func.mjs
+      - name: Yönetici şifresi ve hız sınırı
+        run: APP_DIR="$RUNNER_TEMP/ht/app" TMPDIR="$RUNNER_TEMP" node tests/security.mjs
+      - name: Sürücü hesaplaşması
+        run: node tests/settle.mjs
       - name: Çağrı dağıtımı
         run: node tests/dispatch.mjs
       - name: Ara durak
