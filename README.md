@@ -35,6 +35,12 @@ Yolcular e-posta + şifreyle üye olur; sürücü, yolcu ve yönetici "Şifremi 
 - **Yönetici şifresi** PBKDF2 ile saklanır. Hiç şifre belirlenmemiş kurulumda fabrika şifresiyle girilirse panel açılmaz; önce yeni şifre (en az 10 karakter) belirlenir.
 - **Hatalı giriş kilidi ve hız sınırları** veritabanında (D1 `rate_hits`) tutulur: aynı adresten 8, aynı hesaba 20 hatalı denemede 10 dakika kilit.
 - **Yasal sayfalar:** `kullanim-kosullari.html`, `mesafeli-sozlesme.html`, `iptal-iade.html`, `gizlilik.html`. Şirket bilgileri sarı `[… EKLENECEK]` alanlarına yazılmalı.
-- **Sürücü hesaplaşması:** Yönetim › Sürücü › *Ödeme ve hesap*. Bakiye = kartla tahsil − komisyon − sürücüye ödenen + sürücüden alınan.
+- **Sürücü ödemeleri (hakediş):** Yönetim › *Sürücü ödemeleri*. Dönem (haftalık / iki haftalık / aylık) kapanınca her sürücüye
+  taslak hakediş kesilir: kartla tahsil − komisyon (KDV dahil ya da eklenir) − %1 gelir vergisi stopajı ± devir ± düzeltme = net.
+  Taslak kontrol edilip onaylanır, banka ödeme listesi (CSV) alınır, ödenince tarih ve dekont no girilir. Eksi ya da en düşük
+  tutarın altındaki hakediş sonraki döneme devreder. Aylık stopaj / komisyon KDV dökümü muhasebeye CSV olarak alınır.
+  Sürücü vergi bilgileri (basit / gerçek usul / şirket / muaf, VKN-TCKN, vergi dairesi) sürücü kartında. Sürücü uygulamasında
+  *Kazanç › Sıradaki ödeme* ve *Hakedişlerim*. Ayrıntı: `docs/hakedis.md`.
+- **Sürücü hesaplaşması:** Yönetim › Sürücü › *Ödeme ve hesap*. Bakiye = kartla tahsil − komisyon − vergi kesintisi ± düzeltme − sürücüye ödenen + sürücüden alınan.
 - **APK imza anahtarı:** `docs/apk-imza.md`.
 
