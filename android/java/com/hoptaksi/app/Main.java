@@ -56,12 +56,13 @@ public class Main extends Activity {
 
 
     private static final String HOME = "https://app.herotaksi.com.tr/";
-    private static final int BG = Color.rgb(11, 15, 20);
-    private static final int MUTED = Color.rgb(139, 153, 168);
-    private static final int LIME = Color.rgb(255, 210, 31);
+    private static final int BG = Color.rgb(255, 246, 227);   // kahraman teması krem zemin
+    private static final int INK = Color.rgb(31, 27, 46);
+    private static final int MUTED = Color.rgb(107, 98, 118);
+    private static final int LIME = Color.rgb(154, 106, 0);   // açık zeminde okunur koyu altın
 
     /* Açılış ekranı en az bu kadar görünür (harita daha erken hazır olsa bile). */
-    private static final int SPLASH_MIN_MS = 2200;
+    private static final int SPLASH_MIN_MS = 300;   // asıl açılış animasyonu sayfada (pelerinli taksi)
     /* Harita hiç yüklenmezse bu süre sonunda yine kapanır. */
     private static final int SPLASH_MAX_MS = 9000;
 
@@ -170,6 +171,8 @@ public class Main extends Activity {
         Window w = getWindow();
         w.setStatusBarColor(BG);
         w.setNavigationBarColor(BG);
+        if (Build.VERSION.SDK_INT >= 23) w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            | (Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0));
 
         root = new FrameLayout(this);
         root.setBackgroundColor(BG);

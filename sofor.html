@@ -251,6 +251,64 @@ nav button.on{background:var(--lime);color:var(--ink)}
 .gate .box{background:var(--bg);border:0;border-radius:30px}
 .gate input{background:#fff;border:2px solid var(--line)}
 @media (prefers-reduced-motion:reduce){.reqhead .pill.lime::before{animation:none}}
+
+/* mesajlaşma */
+.cbadge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:99px;background:#E8553B;color:#fff;font:800 12px "Nunito",sans-serif;vertical-align:middle}
+#chatOv{position:fixed;inset:0;z-index:3000;background:rgba(31,27,46,.45);display:none;align-items:flex-end;justify-content:center}
+#chatOv.on{display:flex}
+#chatOv .cpanel{width:100%;max-width:520px;height:min(78vh,640px);background:#FFF6E3;border-radius:30px 30px 0 0;display:flex;flex-direction:column;padding:14px 14px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -14px 40px rgba(31,27,46,.25);animation:cUp .22s ease}
+@keyframes cUp{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+#chatOv .chead{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 10px}
+#chatOv .chead b{font:800 20px "Baloo 2","Nunito",sans-serif;color:#1F1B2E}
+#chatOv .cclose{width:44px;height:44px;border-radius:50%;border:2px solid #F2E3BF;background:#fff;font-size:16px;color:#1F1B2E;cursor:pointer}
+#chatOv .clist{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px 8px}
+#chatOv .cmsg{max-width:80%;display:flex;flex-direction:column}
+#chatOv .cmsg.me{align-self:flex-end;align-items:flex-end}
+#chatOv .cmsg.them{align-self:flex-start}
+#chatOv .cb{padding:10px 14px;border-radius:20px;font:600 15.5px/1.4 "Nunito",sans-serif;color:#1F1B2E;background:#fff;border:2px solid #F2E3BF;white-space:pre-wrap;overflow-wrap:anywhere}
+#chatOv .cmsg.me .cb{background:#FFC928;border-color:#FFC928;border-bottom-right-radius:6px}
+#chatOv .cmsg.them .cb{border-bottom-left-radius:6px}
+#chatOv .cmsg small{font:600 11.5px "Nunito",sans-serif;color:#6B6276;margin:3px 6px 0}
+#chatOv .cempty{margin:auto;text-align:center;color:#6B6276;font:600 14px/1.5 "Nunito",sans-serif;padding:20px}
+#chatOv .cquick{display:flex;gap:8px;overflow-x:auto;padding:6px 0 10px}
+#chatOv .cquick button{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:2px solid #F2E3BF;background:#fff;font:700 14px "Nunito",sans-serif;color:#1F1B2E;cursor:pointer}
+#chatOv .cform{display:flex;gap:8px}
+#chatOv .cform.off{opacity:.45;pointer-events:none}
+#chatOv .cform input{flex:1;min-width:0;height:52px;border-radius:999px;border:2px solid #F2E3BF;background:#fff;padding:0 18px;font:600 16px "Nunito",sans-serif;color:#1F1B2E;outline:none}
+#chatOv .cform input:focus{border-color:#E8553B}
+#chatOv .cform button{width:52px;height:52px;border-radius:50%;border:0;background:#E8553B;color:#fff;font-size:20px;cursor:pointer;flex:none}
+#chatOv .cnote{text-align:center;color:#6B6276;font:600 12.5px "Nunito",sans-serif;margin-top:8px}
+
+/* ===== Açılış ekranı: pelerinli taksi iner, yolcuyu alır, "vın!" diye gider ===== */
+#heroSplash{position:fixed;inset:0;z-index:9999;background:#FFF6E3;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;transition:opacity .35s ease}
+#heroSplash.bye{opacity:0;pointer-events:none}
+#heroSplash svg.scene{width:min(100vw,520px);height:auto;display:block;overflow:visible}
+#heroSplash .tx{animation:spTx 2.3s cubic-bezier(.55,.05,.35,1) forwards}
+@keyframes spTx{0%{transform:translate(-260px,-220px) rotate(-16deg)}30%{transform:translate(0,0) rotate(6deg)}36%{transform:translate(14px,0) rotate(0)}50%{transform:translate(64px,0)}64%{transform:translate(64px,0)}72%{transform:translate(96px,0) rotate(-2deg)}100%{transform:translate(620px,0) rotate(-3deg)}}
+#heroSplash .cape{animation:spCape .45s ease-in-out infinite alternate;transform-origin:44px 50px;transform-box:view-box}
+@keyframes spCape{from{transform:skewX(0) scaleY(1)}to{transform:skewX(-14deg) scaleY(.92)}}
+#heroSplash .wheel{animation:spWheel .3s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes spWheel{to{transform:rotate(360deg)}}
+#heroSplash .pax{animation:spPax 2.3s ease forwards;transform-box:fill-box;transform-origin:bottom center}
+@keyframes spPax{0%,50%{opacity:1;transform:none}56%{transform:translateY(-6px)}62%,100%{opacity:0;transform:translate(-16px,4px) scale(.6)}}
+#heroSplash .wave{animation:spWave .5s ease-in-out 3 alternate;transform-box:fill-box;transform-origin:bottom left}
+@keyframes spWave{to{transform:rotate(-28deg)}}
+#heroSplash .puff{opacity:0;animation:spPuff 2.3s ease-out forwards;transform-box:fill-box;transform-origin:center}
+#heroSplash .puff.p2{animation-name:spPuff2}#heroSplash .puff.p3{animation-name:spPuff3}
+@keyframes spPuff{0%,66%{opacity:0;transform:scale(.3)}72%{opacity:.95;transform:scale(1)}100%{opacity:0;transform:translate(-30px,-14px) scale(1.7)}}
+@keyframes spPuff2{0%,72%{opacity:0;transform:scale(.3)}78%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:translate(-26px,-18px) scale(1.6)}}
+@keyframes spPuff3{0%,79%{opacity:0;transform:scale(.3)}85%{opacity:.85;transform:scale(1)}100%{opacity:0;transform:translate(-22px,-12px) scale(1.5)}}
+#heroSplash .speed{opacity:0;animation:spSpeed 2.3s ease forwards}
+@keyframes spSpeed{0%,70%{opacity:0;transform:translateX(30px)}80%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-40px)}}
+#heroSplash .vin{opacity:0;animation:spVin 2.3s ease forwards;transform-box:fill-box;transform-origin:center}
+@keyframes spVin{0%,70%{opacity:0;transform:scale(.4) rotate(-8deg)}78%{opacity:1;transform:scale(1.15) rotate(-6deg)}86%{transform:scale(1) rotate(-6deg)}100%{opacity:0;transform:scale(1.05) rotate(-6deg)}}
+#heroSplash .brandrow{display:flex;align-items:center;gap:10px;margin-top:8px;opacity:0;transform:translateY(12px);animation:spBrand .5s ease 1.95s forwards}
+#heroSplash .brandrow img{width:52px;height:52px}
+#heroSplash .brandrow b{font:800 38px/1 "Baloo 2","Nunito",sans-serif;color:#1F1B2E;letter-spacing:-.5px}
+#heroSplash .brandrow b i{font-style:normal;color:#E8553B}
+#heroSplash .slogan{margin-top:8px;font:700 16px "Nunito",sans-serif;color:#6B6276;opacity:0;animation:spBrand .5s ease 2.15s forwards}
+@keyframes spBrand{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#heroSplash *{animation-duration:.01s!important;animation-delay:0s!important}#heroSplash .tx{transform:translate(64px,0)}}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
@@ -314,6 +372,52 @@ function heroBaseLayer(map){
 <style>.map .lmap{position:absolute;inset:0;z-index:0}.map .badge{z-index:500}.leaflet-container{background:#EEF0EA;font-family:inherit}</style>
 </head>
 <body>
+<div id="heroSplash" role="img" aria-label="HeroTaksi açılıyor">
+<svg class="scene" viewBox="0 0 520 300" aria-hidden="true">
+  <path d="M-40 236 H560" stroke="#F2E3BF" stroke-width="14" stroke-linecap="round"/>
+  <path d="M10 236 H70 M110 236 H170 M210 236 H270 M310 236 H370 M410 236 H470" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+  <g class="pax">
+    <circle cx="352" cy="150" r="11" fill="#1F1B2E"/>
+    <path d="M340 204 V172 a12 12 0 0 1 24 0 V204" fill="#5CC9B8" stroke="#1F1B2E" stroke-width="3"/>
+    <path class="wave" d="M364 176 L382 158" stroke="#1F1B2E" stroke-width="5" stroke-linecap="round"/>
+    <path d="M344 204 V226 M360 204 V226" stroke="#1F1B2E" stroke-width="5" stroke-linecap="round"/>
+    <rect x="320" y="200" width="16" height="22" rx="4" fill="#E8553B" stroke="#1F1B2E" stroke-width="2.5"/>
+  </g>
+  <g class="speed" stroke="#1F1B2E" stroke-width="4" stroke-linecap="round" opacity=".7">
+    <path d="M150 176 H200"/><path d="M130 196 H190"/><path d="M160 214 H205"/>
+  </g>
+  <circle class="puff" cx="236" cy="216" r="15" fill="#D8D0BF"/>
+  <circle class="puff p2" cx="212" cy="208" r="12" fill="#DFD8C8"/>
+  <circle class="puff p3" cx="194" cy="216" r="10" fill="#E6E0D2"/>
+  <g class="tx">
+    <g transform="translate(140 146)">
+      <path class="cape" d="M38 40 C8 30 -6 60 -2 82 C18 68 30 72 44 62 Z" fill="#E8553B" stroke="#1F1B2E" stroke-width="2.5"/>
+      <rect x="36" y="38" width="96" height="36" rx="14" fill="#FFC928" stroke="#1F1B2E" stroke-width="3.5"/>
+      <path d="M56 38 L66 20 H106 L118 38" fill="#FFE27A" stroke="#1F1B2E" stroke-width="3.5" stroke-linejoin="round"/>
+      <rect x="74" y="8" width="24" height="12" rx="3" fill="#1F1B2E"/><text x="86" y="17.5" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="8" fill="#FFC928">HERO</text>
+      <path d="M70 24 H86 V36 H64 Z" fill="#CFE6F2" stroke="#1F1B2E" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M90 24 H104 L112 36 H90 Z" fill="#CFE6F2" stroke="#1F1B2E" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M44 52 H126" stroke="#1F1B2E" stroke-width="2" stroke-dasharray="4 5"/>
+      <circle cx="128" cy="52" r="4" fill="#FFF6E3" stroke="#1F1B2E" stroke-width="1.5"/>
+      <g class="wheel"><circle cx="58" cy="76" r="11" fill="#1F1B2E"/><path d="M58 68 V84 M50 76 H66" stroke="#FFF6E3" stroke-width="2.5"/></g>
+      <g class="wheel"><circle cx="112" cy="76" r="11" fill="#1F1B2E"/><path d="M112 68 V84 M104 76 H120" stroke="#FFF6E3" stroke-width="2.5"/></g>
+    </g>
+  </g>
+  <g class="vin"><text x="300" y="120" text-anchor="middle" font-family="'Baloo 2',Nunito,sans-serif" font-weight="800" font-size="54" fill="#E8553B" stroke="#1F1B2E" stroke-width="2.5" paint-order="stroke">vın!</text></g>
+</svg>
+<div class="brandrow"><img src="brand/hero-mark.svg" alt=""><b>hero<i>taksi</i></b></div>
+<div class="slogan">Kahraman göreve hazır!</div>
+</div>
+<script>
+(function(){
+  var sp = document.getElementById('heroSplash'); if(!sp) return;
+  var bye = function(){ if(!sp) return; sp.classList.add('bye'); var s = sp; sp = null; setTimeout(function(){ s.remove(); }, 400); };
+  var quick = false; try{ quick = sessionStorage.getItem('heroSplash') === '1'; sessionStorage.setItem('heroSplash', '1'); }catch(e){}
+  setTimeout(bye, quick ? 700 : 2900);
+  sp.addEventListener('click', bye);
+})();
+</script>
+
 <div id="app">
   <header>
     <div class="brand"><img class="logo" src="brand/hero-mark.svg" alt="HeroTaksi" width="34" height="34"><span class="word">hero<b>taksi</b></span><span class="sub">SÜRÜCÜ</span></div>
@@ -518,11 +622,14 @@ var S = {
   meter: '',
   profileOpen: false
 };
+/* Sürücü akışı 3 adım: Kabul et → Yolculuğu başlat → Bitir (taksimetre tutarı).
+   "Yolcuya geldim" adımı yok: sürücü binme noktasına ~100 m yaklaşınca sunucu kendiliğinden "geldi" işaretler
+   (yolcuya bildirim ve "yolcu gelmedi" iptali için). */
 var STEP = {
-  accepted: { label:'Yolcuya yola çık', next:'arriving', hint:'Yolcunun binme noktasına gidiyorsun', idx:0 },
-  arriving: { label:'Yolcuya geldim',    next:'arrived',  hint:'Yolcu araca biniyor · kodu kontrol et', idx:1 },
-  arrived:  { label:'Yolculuğu başlat',  next:'riding',   hint:'Yolcu doğrulama kodunu onayla',        idx:2 },
-  riding:   { label:'Yolculuğu bitir',   next:'done',     hint:'Varış noktasına yaklaştın',            idx:3 }
+  accepted: { label:'Yolculuğu başlat', next:'riding', hint:'Yolcuya git · yolcu binince başlat', idx:0 },
+  arriving: { label:'Yolculuğu başlat', next:'riding', hint:'Yolcuya git · yolcu binince başlat', idx:0 },
+  arrived:  { label:'Yolculuğu başlat', next:'riding', hint:'Yolcunun yanındasın · binince başlat', idx:1 },
+  riding:   { label:'Bitir',            next:'done',   hint:'Varışta taksimetre tutarını yaz ve bitir', idx:2 }
 };
 
 /* ================= veri ================= */
@@ -577,13 +684,106 @@ function tick(){
 
 /* Reddedilen çağrı aynı turda tekrar gösterilmez (yeni turda tekrar düşebilir). */
 var SKIP = {};
+
+/* ================= Uygulama içi mesajlaşma (yolcu ↔ sürücü) =================
+   Yolculuk kabul edildiğinden bitene kadar yazılır. Sunucu yolculuk kaydında yalnız mesaj sayısını verir;
+   sayı artınca mesajlar çekilir. Sohbet kapalıyken gelen mesaj bildirim + titreşimle duyurulur. */
+var CHAT = { rid:null, open:false, list:[], n:0, seen:0, writable:true, sending:false };
+var CHAT_QUICK = ['Geldim, bekliyorum','Trafikteyim, 5 dk','Neredesiniz?','Tamam, teşekkürler'];
+function chatRid(){ return (S.ride && S.ride.id && ['accepted','arriving','arrived'].indexOf(S.ride.status) > -1) ? S.ride.id : null; }
+function chatReset(rid){ CHAT.rid = rid; CHAT.list = []; CHAT.n = 0; CHAT.seen = store.get('chatseen_' + rid, 0) || 0; CHAT.writable = true; }
+function chatUnread(){ return Math.max(0, CHAT.list.filter(function(m){ return m.sender !== 'd'; }).length - CHAT.seen); }
+function chatBadge(){ var u = chatUnread(); return u ? '<span class="cbadge">' + u + '</span>' : ''; }
+function chatLoad(notify){
+  var rid = chatRid(); if(!rid) return;
+  api('/ride/msgs?as=d&id=' + encodeURIComponent(rid)).then(function(r){
+    if(!r || !r.ok || chatRid() !== rid) return;
+    var before = CHAT.list.length;
+    CHAT.list = r.msgs || []; CHAT.n = CHAT.list.length; CHAT.writable = !!r.open;
+    var fresh = CHAT.list.slice(before).filter(function(m){ return m.sender !== 'd'; });
+    if(CHAT.open) chatMarkSeen();
+    else if(notify && fresh.length){
+      toast('Yolcu: ' + fresh[fresh.length - 1].body);
+      try{ if(navigator.vibrate) navigator.vibrate([120, 80, 120]); }catch(e){}
+    }
+    chatPaint(); chatBadgeRefresh();
+  }).catch(function(){});
+}
+function chatTick(ride){
+  if(!ride || !ride.id) return;
+  if(CHAT.rid !== ride.id){ chatReset(ride.id); if((ride.msg_n || 0) > 0) chatLoad(false); return; }
+  if((ride.msg_n || 0) > CHAT.n) chatLoad(true);
+}
+function chatMarkSeen(){
+  CHAT.seen = CHAT.list.filter(function(m){ return m.sender !== 'd'; }).length;
+  store.set('chatseen_' + CHAT.rid, CHAT.seen);
+}
+function chatBadgeRefresh(){
+  document.querySelectorAll('[data-act="msg"]').forEach(function(b){
+    var old = b.querySelector('.cbadge'); if(old) old.remove();
+    var u = chatUnread(); if(u){ var s = document.createElement('span'); s.className = 'cbadge'; s.textContent = u; b.appendChild(s); }
+  });
+}
+function chatTime(ms){ var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+function chatPaint(){
+  var box = document.getElementById('chatList'); if(!box) return;
+  box.innerHTML = CHAT.list.length ? CHAT.list.map(function(m){
+    var mine = m.sender === 'd';
+    return '<div class="cmsg ' + (mine ? 'me' : 'them') + '"><div class="cb">' + esc(m.body) + '</div><small>' + chatTime(m.created) + '</small></div>';
+  }).join('') : '<div class="cempty">Henüz mesaj yok. Aşağıdaki hazır mesajlardan birine dokunabilir ya da yazabilirsin.</div>';
+  box.scrollTop = box.scrollHeight;
+  var f = document.getElementById('chatForm');
+  if(f) f.classList.toggle('off', !CHAT.writable);
+}
+function chatOpen(){
+  var rid = chatRid(); if(!rid){ toast('Mesajlaşma yolculuk başlayana kadar açık'); return; }
+  if(CHAT.rid !== rid) chatReset(rid);
+  CHAT.open = true;
+  var ov = document.getElementById('chatOv');
+  if(!ov){
+    ov = document.createElement('div'); ov.id = 'chatOv';
+    ov.innerHTML = '<div class="cpanel" role="dialog" aria-label="Mesajlar">'
+      + '<div class="chead"><b>Yolcu ile mesajlaş</b><button type="button" class="cclose" aria-label="Kapat" data-chat="close">✕</button></div>'
+      + '<div id="chatList" class="clist"></div>'
+      + '<div class="cquick">' + CHAT_QUICK.map(function(t){ return '<button type="button" data-chat="quick">' + esc(t) + '</button>'; }).join('') + '</div>'
+      + '<form id="chatForm" class="cform"><input id="chatIn" maxlength="300" autocomplete="off" placeholder="Mesaj yaz…" aria-label="Mesaj"><button type="submit" aria-label="Gönder">➤</button></form>'
+      + '<div class="cnote">Yolculuk başlayınca mesajlaşma kapanır.</div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', function(e){
+      var b = e.target.closest('[data-chat]');
+      if(e.target === ov || (b && b.dataset.chat === 'close')){ chatClose(); return; }
+      if(b && b.dataset.chat === 'quick') chatSend(b.textContent);
+    });
+    ov.querySelector('#chatForm').addEventListener('submit', function(e){
+      e.preventDefault(); var i = document.getElementById('chatIn'); chatSend(i.value);
+    });
+  }
+  ov.classList.add('on');
+  chatPaint(); chatLoad(false); chatMarkSeen(); chatBadgeRefresh();
+}
+function chatClose(){ CHAT.open = false; var ov = document.getElementById('chatOv'); if(ov) ov.classList.remove('on'); chatBadgeRefresh(); }
+function chatSend(text){
+  text = String(text || '').trim(); var rid = chatRid();
+  if(!text || !rid || CHAT.sending) return;
+  if(!CHAT.writable){ toast('Yolculuk başladığı için mesajlaşma kapandı'); return; }
+  CHAT.sending = true;
+  api('/ride/msg', { method:'POST', body:{ id: rid, text: text, as: 'd' } }).then(function(r){
+    CHAT.sending = false;
+    if(r && r.ok && r.msg){
+      CHAT.list.push(r.msg); CHAT.n = CHAT.list.length;
+      var i = document.getElementById('chatIn'); if(i) i.value = '';
+      chatPaint();
+    } else toast((r && r.error) || 'Mesaj gönderilemedi');
+  }).catch(function(){ CHAT.sending = false; toast('Mesaj gönderilemedi'); });
+}
+
 /* Sunucuda bu sürücüye ait süren yolculuk varsa ekrana geri getir. */
 function adoptActive(rd){
   if(!rd || !rd.id) return;
   stopRing();
   if(cdTimer){ clearInterval(cdTimer); cdTimer = null; }
   var same = S.ride && S.ride.id === rd.id && S.ride.status === rd.status;
-  S.ride = rd; S.verify = rd.verify || S.verify || null;
+  S.ride = rd; S.verify = rd.verify || S.verify || null; chatTick(rd);
   if(!same){ render(); sendLoc(true); }
 }
 
@@ -593,6 +793,8 @@ function syncRide(){
     if(!r || !r.ok) return;
     var rd = r.ride;
     if(!rd) return;
+    chatTick(rd);
+    if(CHAT.open && ['accepted','arriving','arrived'].indexOf(rd.status) < 0) chatClose();
     if(rd.status === 'done'){ finishLocal(rd); return; }
     if(rd.status === 'cancelled' || rd.status === 'expired'){
       toast(rd.status !== 'cancelled' ? 'Çağrı başka sürücüye geçti'
@@ -795,7 +997,7 @@ document.addEventListener('click', function(e){
   else if(act === 'rpreason'){ RP.reason = v; if(RP.mode === 'bildirim' && !RP.text && NTPL[v]) RP.text = NTPL[v]; RP.msg = ''; renderReport(); }
   else if(act === 'rpsend'){ sendReport(); }
   else if(act === 'call'){ toast('Yolcu telefon numarası paylaşmamış'); }
-  else if(act === 'msg'){ toast('Uygulama içi mesaj yakında'); }
+  else if(act === 'msg'){ chatOpen(); }
   else if(act === 'navgo'){ openNav(); }
   else if(act === 'locrequest'){ try{ HeroLoc.request(); }catch(e){} }
   else if(act === 'appsettings'){ try{ HeroLoc.openAppSettings(); }catch(e){} }
@@ -1143,7 +1345,7 @@ function viewRide(){
     + '<span class="muted sm">' + (r.code ? '#' + esc(r.code) : '') + '</span></div>'
     + mapHtml(r.pickup, r.dest_label, 'Yolculuk · ' + km(r.dist))
     + '<div class="card">'
-    + '<div class="steps">' + [0,1,2,3].map(function(i){ return '<i class="' + (i <= step.idx ? 'on':'') + '"></i>'; }).join('') + '</div>'
+    + '<div class="steps">' + [0,1,2].map(function(i){ return '<i class="' + (i <= step.idx ? 'on':'') + '"></i>'; }).join('') + '</div>'
     + '<div class="muted sm" style="margin-top:8px">' + esc(hint) + '</div>'
     + routeHtml(r)
     + (ridingNow
@@ -1163,11 +1365,11 @@ function viewRide(){
 
     + '<button class="btn lime" data-act="navgo" style="margin-bottom:8px">🧭 ' + (pendingStop ? pendingStop + '. durağa' : ridingNow ? 'Varışa' : 'Yolcuya') + ' yol tarifi · ' + esc(NAVN[ME.nav] || 'Harita') + '</button>'
     + '<div class="row">' + (r.client_phone ? '<a class="btn ghost" style="text-decoration:none;text-align:center" href="tel:' + esc(r.client_phone) + '">Yolcuyu ara</a>' : '<button class="btn ghost" data-act="call">Yolcuyu ara</button>')
-    + '<button class="btn ghost" data-act="msg">Mesaj</button></div>'
+    + (ridingNow ? '' : '<button class="btn ghost" data-act="msg">Mesaj' + chatBadge() + '</button>') + '</div>'
     + (pendingStop && !early ? '<button class="btn lime" data-act="stopdone" style="margin-bottom:8px"' + (S.busy ? ' disabled' : '') + '>✓ ' + pendingStop + '. durak bitti · '
         + (pendingStop < (r.stops||[]).length ? (pendingStop+1) + '. durağa geç' : 'varışa geç') + '</button>' : '')
     + '<button class="btn ' + (pendingStop && !early ? 'ghost' : 'lime') + '" data-act="next"' + (S.busy || (ridingNow && !(meterNum > 0)) ? ' disabled' : '') + '>'
-      + esc(ridingNow ? (early ? 'Yolculuğu burada bitir · tutarı gönder' : 'Yolculuğu bitir · tutarı gönder') : step.label) + '</button>'
+      + esc(ridingNow ? (early ? 'Burada bitir · tutarı gönder' : 'Bitir · tutarı gönder') : step.label) + '</button>'
     + (r.status === 'arrived' ? noshowHtml(r) : '')
     + (ridingNow ? '' : '<button class="btn ghost" data-act="dropride" style="margin-top:8px">Yolculuğu iptal et</button>')
     + '<div class="center muted sm" style="margin-top:10px">Yolcu bu ekranı canlı takip ediyor</div>';

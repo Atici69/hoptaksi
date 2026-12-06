@@ -160,4 +160,21 @@ check('bu yolculuğun sürücüsünün kart kazancına borç karışmaz', card1 
 console.log('— Kart silme');
 check('yolcu kayıtlı kartını siler', (await post('/api/p/card/delete', {}, P2)).ok && (await get('/api/p/account', P2)).card === null);
 
+
+console.log('— Sürücü akışı: Kabul et → Yolculuğu başlat → Bitir');
+{
+  const P9 = await member('akis'), D9 = await driver();
+  const r = await post('/api/ride', ride(990), P9);
+  await post('/api/ride/accept', { id: r.id }, D9.H);
+  await post('/api/driver/location', { lat: 41.05, lon: 29.01, acc: 10 }, D9.H);         // uzakta
+  check('uzaktayken "geldi" işaretlenmez', (await get('/api/ride?id=' + r.id)).ride.status === 'accepted');
+  await post('/api/driver/location', { lat: AT.lat, lon: AT.lon, acc: 10 }, D9.H);       // binme noktasına ~30 m
+  const g = (await get('/api/ride?id=' + r.id)).ride;
+  check('binme noktasına yaklaşınca kendiliğinden "geldi" olur', g.status === 'arrived', g.status);
+  check('yolculuk doğrudan başlatılır', (await post('/api/ride/status', { id: r.id, status: 'riding' }, D9.H)).ok);
+  const r2 = await post('/api/ride', ride(991), await member('akis2'));
+  const D10 = await driver();
+  await post('/api/ride/accept', { id: r2.id }, D10.H);
+  check('"geldim" demeden kabulden hemen sonra başlatılabilir', (await post('/api/ride/status', { id: r2.id, status: 'riding' }, D10.H)).ok);
+}
 process.exit(summary() ? 1 : 0);

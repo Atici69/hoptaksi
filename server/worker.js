@@ -265,6 +265,14 @@ async function ensure(env) {
     try { await env.DB.prepare('ALTER TABLE ' + t + ' ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_passenger ON rides(passenger_id)').run();
+  // yolcu ↔ sürücü uygulama içi mesajlar (yalnız yolculuk sürerken)
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS ride_msgs (id TEXT PRIMARY KEY, ride_id TEXT NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL, created INTEGER)`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_ride_msgs ON ride_msgs(ride_id, created)').run();
+  for (const col of ['msg_n INTEGER DEFAULT 0', 'msg_at INTEGER DEFAULT 0']) {
+    try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
   // ---- sürücü fotoğrafı, sürücü başvuruları ----
   for (const col of ['photo TEXT', 'photo_at INTEGER']) {
     try { await env.DB.prepare('ALTER TABLE drivers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
@@ -1728,6 +1736,37 @@ function fareEstimate(dist, dur, vehicle) {
    İBB taksimetresi gibi: 12,5 km/sa altında süre, üstünde mesafe ücretlenir.
    Telefon arka plandayken (navigasyon) konum gelmezse aradaki boşluk kuş uçuşu × 1,3 yol katsayısıyla tamamlanır. */
 const ROAD_FACTOR = 1.3;
+const ARRIVE_M = 100;
+const CHAT_OPEN = ['accepted', 'arriving', 'arrived']; // mesajlaşma: sürücü yolcuyu alana kadar
+// ---- Mesaj denetimi: küfür / hakaret / argo ve mesajla iptal-bitirme engeli ----
+// Metin sadeleştirilir (Türkçe harfler → Latin, 0→o 1→i 3→e 4→a 5→s 7→t @→a $→s, tekrar eden harf tek),
+// hem kelime kelime hem de boşluk/noktalama atılmış hâliyle ("s.i.k", "a m k") taranır.
+const CHAT_BAD_STEMS = ['orospu', 'orspu', 'oruspu', 'siktir', 'sikeyim', 'sikerim', 'sikim', 'sikis', 'sikik', 'yarak', 'yarrak',
+  'amina', 'aminak', 'aminako', 'pezevenk', 'kahpe', 'serefsiz', 'gavat', 'kaltak', 'ibne', 'gotveren', 'gotunu', 'gerizekali',
+  'salak', 'aptal', 'dangalak', 'haysiyetsiz', 'yavsak', 'pust', 'kancik', 'surtuk', 'pic kurusu', 'ananisik', 'ananizi', 'bacini'];
+const CHAT_BAD_WORDS = ['amk', 'aq', 'amq', 'oc', 'pic', 'mal', 'got', 'lan', 'sik', 'am', 'it', 'oe', 'sg', 'siktirgit', 'hassiktir', 'yavsak', 'ebeni'];
+const CHAT_CANCEL = ['iptal', 'vazgec', 'gelmiyorum', 'gelmeyecegim', 'gelmicem', 'gelmiycem', 'gelemiyorum', 'gelemeyecegim', 'gelemem',
+  'bitir', 'beklemiyorum', 'bekleyemem', 'beklemem', 'baska taksi', 'baska arac', 'baska arabaya', 'uygulama disi', 'uygulamadan cik',
+  'uygulamayi kapat', 'cagriyi kapat'];
+function chatNorm(t) {
+  return String(t).toLocaleLowerCase('tr')
+    .replace(/[ıİ]/g, 'i').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/[âà]/g, 'a').replace(/[îì]/g, 'i').replace(/[ûù]/g, 'u')
+    .replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's').replace(/7/g, 't').replace(/@/g, 'a').replace(/\$/g, 's')
+    .replace(/[^a-z ]+/g, ' ').replace(/([a-z])\1+/g, '$1').replace(/\s+/g, ' ').trim();
+}
+function chatModerate(text) {
+  const n = chatNorm(text), flat = n.replace(/ /g, ''), words = n.split(' ');
+  const has = list => list.some(w => (w.includes(' ') ? n.includes(w) : (n.includes(w) || flat.includes(w))));
+  // harf harf ayrılmış yazım ("a m k", "A.M.K") tek kelime sayılır
+  const spaced = words.length > 1 && words.every(w => w.length <= 2);
+  if (has(CHAT_BAD_STEMS) || words.some(w => CHAT_BAD_WORDS.includes(w)) || (spaced && CHAT_BAD_WORDS.includes(flat))) {
+    return { kind: 'kufur', error: 'Mesajın uygunsuz bir ifade içeriyor. Lütfen saygılı bir dil kullan.' };
+  }
+  if (CHAT_CANCEL.some(w => n.includes(w) || (!w.includes(' ') && flat.includes(w)))) {
+    return { kind: 'iptal', error: 'Mesajla iptal edilemez ya da yolculuk bitirilemez. Bunun için uygulamadaki iptal düğmesini kullan.' };
+  }
+  return null;
+}      // binme noktasına bu kadar yaklaşan sürücü "geldi" sayılır
 // Testlerde konum zamanı istekle verilir (yalnız yerel test sunucusunda TRIP_TEST=1)
 const clockOf = (env, body) => (env.TRIP_TEST === '1' && body && body.at ? num(body.at) : Date.now());
 const GAP_SEC = 90;        // bundan uzun konum boşluğu "kesinti" sayılır
@@ -1851,6 +1890,8 @@ function publicRide(r, forDriver, windowMs) {
     pickup: r.pickup,
     dest_label: r.dest_label,
     vehicle: r.vehicle,
+    msg_n: r.msg_n || 0,
+    msg_at: r.msg_at || 0,
     fare: r.fare,
     dist: r.dist,
     dur: r.dur,
@@ -2531,6 +2572,13 @@ async function api(request, env, url) {
       `UPDATE rides SET drv_lat = ?, drv_lon = ?, drv_at = ?
        WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding')`
     ).bind(lat, lon, now, d.id).run();
+    // Sürücü binme noktasına ARRIVE_M metre yaklaşınca yolculuk kendiliğinden "geldi" olur (sürücü uygulamasında ayrı adım yok);
+    // yolcu "Kahramanın geldi" görür, "yolcu gelmedi" iptali ve yolcu iptal ücreti bu andan sayılır.
+    const near = await env.DB.prepare("SELECT id, pickup_lat, pickup_lon FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving') LIMIT 1").bind(d.id).first();
+    if (near && near.pickup_lat != null && haversineKm(lat, lon, near.pickup_lat, near.pickup_lon) * 1000 <= ARRIVE_M && !(num(body.acc, 0) > 150)) {
+      await env.DB.prepare("UPDATE rides SET status = 'arrived', arrived_at = ?, updated = ? WHERE id = ? AND status IN ('accepted', 'arriving')")
+        .bind(now, now, near.id).run();
+    }
     // kabulde konum yoksa ilk konum başlangıç sayılır (yolcu iptal ücreti yüzdesi için)
     const ar = await env.DB.prepare("SELECT id, pickup_lat, pickup_lon FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving') AND accept_dist IS NULL LIMIT 1").bind(d.id).first();
     if (ar && ar.pickup_lat != null) {
@@ -2543,6 +2591,40 @@ async function api(request, env, url) {
       if (tr && tr.board_at) await saveTripStep(env, tr, lat, lon, clockOf(env, body), true);
     }
     return json({ ok: true });
+  }
+
+  // --- yolcu ↔ sürücü mesajları ---
+  // Yazmak yalnız kabul ile biniş arası açık: yolculuk başlayınca (riding) kapanır.
+  // Yalnız o yolculuğun yolcusu (üyelik anahtarı) ve sürücüsü (sürücü anahtarı) okur/yazar.
+  // Yazmak yolculuk kabul edildikten bitene kadar açık; okumak bittikten sonra da (geçmiş için) mümkün.
+  if ((path === '/api/ride/msgs' && method === 'GET') || (path === '/api/ride/msg' && method === 'POST')) {
+    const rid = str(method === 'GET' ? url.searchParams.get('id') : body.id, 60);
+    const row = await env.DB.prepare('SELECT id, status, driver_id, passenger_id, msg_n FROM rides WHERE id = ?').bind(rid).first();
+    if (!row) return json({ ok: false, error: 'Yolculuk bulunamadı' }, 404);
+    // Uygulama hangi rolle konuştuğunu söyler (as=p | d): aynı telefonda iki uygulamaya da girilmişse karışmasın
+    const as = String((method === 'GET' ? url.searchParams.get('as') : body.as) || '');
+    let side = '';
+    const dtok = request.headers.get('x-driver-token') || '';
+    if (as !== 'p' && dtok && row.driver_id) { const dd = await checkDriver(env, dtok); if (dd && dd.id === row.driver_id) side = 'd'; }
+    if (!side && as !== 'd') { const pu = await passengerOfToken(env, passengerTokenOf(request, body)); if (pu && pu.id === row.passenger_id) side = 'p'; }
+    if (!side) return json({ ok: false, error: 'Bu yolculuğun mesajlarını göremezsin' }, 403);
+    if (method === 'GET') {
+      const rows = (await env.DB.prepare('SELECT id, sender, body, created FROM ride_msgs WHERE ride_id = ? ORDER BY created ASC LIMIT 300').bind(rid).all()).results || [];
+      return json({ ok: true, me: side, open: CHAT_OPEN.includes(row.status), msgs: rows });
+    }
+    if (!CHAT_OPEN.includes(row.status)) {
+      return json({ ok: false, error: row.status === 'riding' ? 'Yolculuk başladı, mesajlaşma kapandı' : 'Mesajlaşma sürücü yolcuyu alana kadar açık' }, 409);
+    }
+    const text = String(body.text || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 300);
+    if (!text) return json({ ok: false, error: 'Mesaj boş' }, 400);
+    const mod = chatModerate(text);
+    if (mod) return json({ ok: false, blocked: mod.kind, error: mod.error }, 422);
+    if (num(row.msg_n) >= 200) return json({ ok: false, error: 'Bu yolculukta mesaj sınırına ulaşıldı' }, 429);
+    if (await limited(env, 'msg:' + rid + ':' + side, 20, 60000)) return json({ ok: false, error: 'Çok hızlı yazıyorsun, biraz bekle' }, 429);
+    const now = Date.now(), mid = crypto.randomUUID();
+    await env.DB.prepare('INSERT INTO ride_msgs (id, ride_id, sender, body, created) VALUES (?, ?, ?, ?, ?)').bind(mid, rid, side, text, now).run();
+    await env.DB.prepare('UPDATE rides SET msg_n = COALESCE(msg_n, 0) + 1, msg_at = ?, updated = updated WHERE id = ?').bind(now, rid).run();
+    return json({ ok: true, msg: { id: mid, sender: side, body: text, created: now } });
   }
 
   // --- yolcu: kayıp eşya bildirimi ---
