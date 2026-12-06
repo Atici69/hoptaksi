@@ -197,7 +197,7 @@ form.af{display:flex;flex-direction:column;gap:18px}
       <div class="ic">✅</div>
       <h2 style="font-size:24px;margin:10px 0 8px">Başvurun alındı</h2>
       <p style="color:var(--muted);max-width:460px;margin:0 auto 20px">Belgelerini inceleyip sana e-postayla ya da telefonla dönüş yapacağız. Onaylanınca sürücü uygulamasına bu e-postayla giriş yapabilirsin.</p>
-      <a class="btn primary" href="https://app.herotaksi.com.tr/herotaksi-surucu.apk">Sürücü uygulamasını indir</a>
+      <a class="btn primary" href="https://app.herotaksi.com.tr/herotaksi-surucu.apk?k=surucu-ol">Sürücü uygulamasını indir</a>
       <a class="btn ghost" href="/" style="margin-left:8px">Ana sayfa</a>
     </div>
   </div>
@@ -339,5 +339,6 @@ F.addEventListener('submit', async function(e){
 });
 syncVeh();
 </script>
+<script>/* site sayacı: çerezsiz, anonim sayfa görüntüleme */(function(){try{var q=new URLSearchParams(location.search),b=JSON.stringify({p:location.pathname,r:document.referrer,u:q.get('utm_source')||q.get('ref')||'',l:navigator.language||''}),e='https://app.herotaksi.com.tr/api/stat';if(navigator.sendBeacon)navigator.sendBeacon(e,new Blob([b],{type:'text/plain'}));else fetch(e,{method:'POST',body:b,keepalive:true,mode:'no-cors'});}catch(x){}})();</script>
 </body>
 </html>

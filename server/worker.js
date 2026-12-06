@@ -423,6 +423,17 @@ async function ensure(env) {
   for (const col of ['sched_at INTEGER', 'res_fee REAL DEFAULT 0', 'res_claimed_at INTEGER']) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
+  // site sayacı: sayfa görüntüleme ve APK indirme olayları (çerezsiz; kişi yerine günlük anonim iz)
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS site_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ts INTEGER NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, app TEXT DEFAULT '', via TEXT DEFAULT '',
+      page TEXT DEFAULT '', ref TEXT DEFAULT '', src TEXT DEFAULT '',
+      city TEXT DEFAULT '', region TEXT DEFAULT '', country TEXT DEFAULT '',
+      device TEXT DEFAULT '', os TEXT DEFAULT '', browser TEXT DEFAULT '', lang TEXT DEFAULT '', vh TEXT DEFAULT ''
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_site_events_day ON site_events(day, kind)').run();
   await env.DB.prepare(
     `CREATE TABLE IF NOT EXISTS pax_charges (
       id TEXT PRIMARY KEY, passenger_id TEXT NOT NULL, ride_id TEXT DEFAULT '', ride_code TEXT DEFAULT '', driver_id TEXT DEFAULT '',
@@ -1977,6 +1988,118 @@ async function freshCode(env) {
   return String(Math.floor(1000 + Math.random() * 9000));
 }
 
+// ===================== site sayacı =====================
+// Tanıtım sitesine girenler ve APK indirenler. Çerez ya da cihazda kalıcı kimlik kullanılmaz: aynı kişiyi
+// aynı gün içinde ayırt etmek için IP + tarayıcı bilgisinden günlük değişen, geri çözülemeyen bir iz (vh) üretilir;
+// IP adresi saklanmaz. Şehir Cloudflare'in bağlantıdan çıkardığı yaklaşık konumdur. Yaş ve cinsiyet bu yolla bilinemez.
+const STAT_BOT = /bot|crawl|spider|slurp|facebookexternalhit|preview|headless|lighthouse|pingdom|uptime|monitor|curl|wget|python|axios|node-fetch|go-http|java\//i;
+const APK_FILES = {
+  'herotaksi.apk': 'yolcu', 'hoptaksi.apk': 'yolcu',
+  'herotaksi-surucu.apk': 'surucu', 'herotaksi-sofor.apk': 'surucu', 'hoptaksi-sofor.apk': 'surucu'
+};
+function uaInfo(ua) {
+  ua = String(ua || '');
+  const device = /iPad|Tablet|SM-T|Tab(?!le)/i.test(ua) ? 'tablet' : /Mobi|Android|iPhone|iPod/i.test(ua) ? 'mobil' : 'masaüstü';
+  const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows'
+    : /Mac OS X|Macintosh/i.test(ua) ? 'macOS' : /CrOS/i.test(ua) ? 'ChromeOS' : /Linux/i.test(ua) ? 'Linux' : 'diğer';
+  const browser = /SamsungBrowser/i.test(ua) ? 'Samsung' : /Edg\//i.test(ua) ? 'Edge' : /OPR\/|Opera/i.test(ua) ? 'Opera'
+    : /YaBrowser/i.test(ua) ? 'Yandex' : /Firefox|FxiOS/i.test(ua) ? 'Firefox' : /CriOS|Chrome/i.test(ua) ? 'Chrome'
+    : /Safari/i.test(ua) ? 'Safari' : /DownloadManager|Dalvik/i.test(ua) ? 'Android indirici' : 'diğer';
+  return { device, os, browser };
+}
+function refHost(r) {
+  try { const h = new URL(String(r)).hostname.replace(/^www\./, ''); return /(^|\.)herotaksi\.com\.tr$/.test(h) ? '' : h.slice(0, 80); } catch (e) { return ''; }
+}
+async function logSiteEvent(env, request, ev) {
+  const ua = request.headers.get('user-agent') || '';
+  if (!ua || STAT_BOT.test(ua)) return false;
+  const now = Date.now(), day = ymd(now);
+  const ip = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '';
+  const vh = (await signDrv(env, 'ziyaret|' + day + '|' + ip + '|' + ua)).slice(0, 20);
+  const cf = request.cf || {};
+  const u = uaInfo(ua);
+  const many = await env.DB.prepare('SELECT COUNT(*) AS n FROM site_events WHERE day = ? AND vh = ?').bind(day, vh).first();
+  if (many && many.n >= 300) return false;   // aynı kaynaktan aşırı istek: sayma
+  if (ev.kind === 'download') {
+    // indirme yöneticileri aynı dosyayı parça parça ister: aynı kişinin aynı uygulamayı 30 dk içinde tekrarı sayılmaz
+    const dup = await env.DB.prepare("SELECT id FROM site_events WHERE kind = 'download' AND vh = ? AND app = ? AND ts > ? LIMIT 1")
+      .bind(vh, ev.app || '', now - 30 * 60000).first();
+    if (dup) return false;
+  }
+  await env.DB.prepare(
+    `INSERT INTO site_events (ts, day, kind, app, via, page, ref, src, city, region, country, device, os, browser, lang, vh)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(now, day, ev.kind, str(ev.app, 10), str(ev.via, 20), str(ev.page, 120), refHost(ev.ref), str(ev.src, 60),
+    str(cf.city, 60), str(cf.region, 60), str(cf.country, 4), u.device, u.os, u.browser,
+    str(ev.lang || (request.headers.get('accept-language') || '').split(',')[0], 12), vh).run();
+  return true;
+}
+// /herotaksi.apk vb.: indirmeyi say, dosyayı /dl/ altından ver (statik dosya doğrudan sunulursa sunucu göremez)
+async function apkDownload(request, env, url, name) {
+  const app = APK_FILES[name];
+  const range = request.headers.get('range');
+  if (request.method === 'GET' && (!range || /^bytes=0-/.test(range))) {
+    try {
+      await ensure(env);
+      const k = (url.searchParams.get('k') || '').toLowerCase();
+      const ua = request.headers.get('user-agent') || '';
+      const via = /^(site|qr|surucu-ol|ucret|mail|uygulama)$/.test(k) ? k
+        : /HeroTaksi|DownloadManager|Dalvik/i.test(ua) ? 'uygulama' : refHost(request.headers.get('referer')) ? 'baska-site' : 'dogrudan';
+      await logSiteEvent(env, request, { kind: 'download', app, via, page: '/' + name, ref: request.headers.get('referer') || '' });
+    } catch (e) { /* sayım düşse de dosya verilsin */ }
+  }
+  const real = new URL(url); real.pathname = '/dl/' + (app === 'yolcu' ? 'herotaksi.apk' : 'herotaksi-surucu.apk'); real.search = '';
+  let res = await env.ASSETS.fetch(new Request(real.toString(), request));
+  if (res.status === 404) res = await env.ASSETS.fetch(request);
+  const h = new Headers(res.headers);
+  h.set('content-disposition', 'attachment; filename="' + (app === 'yolcu' ? 'herotaksi.apk' : 'herotaksi-surucu.apk') + '"');
+  h.set('cache-control', 'no-store');
+  return new Response(res.body, { status: res.status, headers: h });
+}
+async function siteStats(env, days) {
+  const now = Date.now(), from = ymd(now - (days - 1) * 86400000), today = ymd(now);
+  const q = async (sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results || [];
+  const one = async (sql, ...a) => (await env.DB.prepare(sql).bind(...a).first()) || {};
+  const V = "kind = 'view' AND day >= ?", D = "kind = 'download' AND day >= ?";
+  const tot = await one(`SELECT
+      SUM(CASE WHEN kind = 'view' THEN 1 ELSE 0 END) AS views,
+      COUNT(DISTINCT CASE WHEN kind = 'view' THEN day || vh END) AS visitors,
+      SUM(CASE WHEN kind = 'download' THEN 1 ELSE 0 END) AS downloads,
+      SUM(CASE WHEN kind = 'download' AND app = 'yolcu' THEN 1 ELSE 0 END) AS dl_yolcu,
+      SUM(CASE WHEN kind = 'download' AND app = 'surucu' THEN 1 ELSE 0 END) AS dl_surucu,
+      COUNT(DISTINCT CASE WHEN kind = 'download' THEN day || vh END) AS downloaders
+    FROM site_events WHERE day >= ?`, from);
+  const todayT = await one(`SELECT SUM(CASE WHEN kind = 'view' THEN 1 ELSE 0 END) AS views,
+      COUNT(DISTINCT CASE WHEN kind = 'view' THEN vh END) AS visitors,
+      SUM(CASE WHEN kind = 'download' THEN 1 ELSE 0 END) AS downloads FROM site_events WHERE day = ?`, today);
+  // ziyaretçilerden indirenler (aynı gün aynı iz): siteden indirmeye dönüşüm
+  const conv = await one(`SELECT COUNT(*) AS n FROM (SELECT DISTINCT day, vh FROM site_events WHERE ${V}) v
+      WHERE EXISTS (SELECT 1 FROM site_events d WHERE d.kind = 'download' AND d.day = v.day AND d.vh = v.vh)`, from);
+  const daily = await q(`SELECT day, SUM(CASE WHEN kind = 'view' THEN 1 ELSE 0 END) AS views,
+      COUNT(DISTINCT CASE WHEN kind = 'view' THEN vh END) AS visitors,
+      SUM(CASE WHEN kind = 'download' AND app = 'yolcu' THEN 1 ELSE 0 END) AS dl_yolcu,
+      SUM(CASE WHEN kind = 'download' AND app = 'surucu' THEN 1 ELSE 0 END) AS dl_surucu
+    FROM site_events WHERE day >= ? GROUP BY day ORDER BY day`, from);
+  const by = (col, where) => q(`SELECT COALESCE(NULLIF(${col}, ''), '—') AS k, COUNT(DISTINCT day || vh) AS n, COUNT(*) AS c
+      FROM site_events WHERE ${where} GROUP BY k ORDER BY n DESC, c DESC LIMIT 12`, from);
+  const visitors = await q(`SELECT day, vh, MIN(ts) AS first, MAX(ts) AS last,
+      SUM(CASE WHEN kind = 'view' THEN 1 ELSE 0 END) AS views,
+      GROUP_CONCAT(DISTINCT CASE WHEN kind = 'download' THEN app END) AS dl,
+      MAX(city) AS city, MAX(region) AS region, MAX(country) AS country, MAX(device) AS device, MAX(os) AS os, MAX(browser) AS browser,
+      MAX(CASE WHEN src != '' THEN src WHEN ref != '' THEN ref ELSE '' END) AS source,
+      GROUP_CONCAT(DISTINCT CASE WHEN kind = 'view' THEN page END) AS pages
+    FROM site_events WHERE day >= ? GROUP BY day, vh ORDER BY last DESC LIMIT 150`, ymd(now - 6 * 86400000));
+  return {
+    days, from, today: todayT, totals: Object.assign(tot, { converted: conv.n || 0 }), daily,
+    cities: await by("city || CASE WHEN region != '' AND region != city THEN ' · ' || region ELSE '' END", V),
+    dl_cities: await by("city || CASE WHEN region != '' AND region != city THEN ' · ' || region ELSE '' END", D),
+    countries: await by('country', V), devices: await by('device', V), os: await by('os', V), browsers: await by('browser', V),
+    sources: await by("CASE WHEN src != '' THEN src WHEN ref != '' THEN ref ELSE 'doğrudan' END", V),
+    pages: await by('page', V), dl_via: await by('via', D), dl_os: await by('os', D),
+    visitors: visitors.map(v => Object.assign(v, { vh: v.vh.slice(0, 6).toUpperCase() }))
+  };
+}
+
 // ===================== rezervasyonlu yolculuk =====================
 // Yolcu en az 30 dk, en çok 7 gün sonrası için rezervasyon yapar (status 'scheduled').
 // Sürücüler bekleyen rezervasyonları listede görür ve önceden üstlenir. Saatinden RES_DISPATCH_MS önce:
@@ -2055,6 +2178,8 @@ export default {
         if (path === '/api/pay/iyzico/callback') return await iyzicoCallback(request, env, url);
         return await api(request, env, url);
       }
+      const apk = path.slice(1);
+      if (Object.prototype.hasOwnProperty.call(APK_FILES, apk)) return await apkDownload(request, env, url, apk);
       return env.ASSETS.fetch(request);
     } catch (err) {
       return json({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
@@ -2064,6 +2189,7 @@ export default {
   async scheduled(event, env, ctx) {
     await ensure(env);
     try { await reserveTick(env, true); } catch (e) { /* rezervasyon turu sonraki istekte yinelenir */ }
+    try { await env.DB.prepare('DELETE FROM site_events WHERE ts < ?').bind(Date.now() - 400 * 86400000).run(); } catch (e) { /* yoksay */ }
     const job = autoPayoutDrafts(env);
     if (ctx && ctx.waitUntil) ctx.waitUntil(job);
     return job;
@@ -2078,6 +2204,14 @@ async function api(request, env, url) {
   if (path.startsWith('/api/driver/') || path.startsWith('/api/ride') || path.startsWith('/api/p/')) {
     try { await reserveTick(env); } catch (e) { /* bir sonraki istekte yinelenir */ }
   }
+  // --- site sayacı: tanıtım sitesi sayfa görüntülemesi (navigator.sendBeacon) ---
+  if (path === '/api/stat' && method === 'POST') {
+    const page = str(body.p, 120);
+    if (!/^\/[\w\-\/.]*$/.test(page)) return new Response(null, { status: 204, headers: corsHeaders(origin) });
+    try { await logSiteEvent(env, request, { kind: 'view', page, ref: str(body.r, 300), src: str(body.u, 60), lang: str(body.l, 12) }); } catch (e) { /* sayım isteğe bağlı */ }
+    return new Response(null, { status: 204, headers: corsHeaders(origin) });
+  }
+
   // yalnız yerel test sunucusunda (TRIP_TEST=1): rezervasyon saatini kaydır ve turu hemen çalıştır
   if (env.TRIP_TEST === '1' && path === '/api/test/res-shift' && method === 'POST') {
     if (body.id) await env.DB.prepare('UPDATE rides SET sched_at = ? WHERE id = ?').bind(num(body.sched_at), str(body.id, 60)).run();
@@ -2127,6 +2261,13 @@ async function api(request, env, url) {
     if (sameStr(await sha256hex(ADMIN_SALT + ':' + pw), await factoryHash(env))) return jsonC({ ok: false, error: 'Fabrika şifresi kullanılamaz' }, 400, origin);
     await saveAdminPassword(env, pw);
     return jsonC({ ok: true }, 200, origin);
+  }
+
+  // --- yönetim paneli: site ziyaretçileri ve indirmeler ---
+  if (path === '/api/admin/site-stats' && method === 'GET') {
+    if (!(await checkToken(env, request.headers.get('x-admin-token')))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+    const days = [1, 7, 30, 90, 365].includes(Number(url.searchParams.get('days'))) ? Number(url.searchParams.get('days')) : 30;
+    return jsonC(Object.assign({ ok: true }, await siteStats(env, days)), 200, origin);
   }
 
   // --- yönetim paneli: gerçek sayılar ---
@@ -3523,7 +3664,7 @@ async function api(request, env, url) {
           'Merhaba ' + first + ',\n\nHeroTaksi sürücü başvurun onaylandı. ' + how + ' ' + a.email + ' adresinle sürücü uygulamasına giriş yapabilirsin.\n\nSürücü uygulaması: ' + appUrl(env) + '/herotaksi-surucu.apk\n\nHeroTaksi',
           '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14">' + MAIL_LOGO + '' +
           '<p>Merhaba ' + first.replace(/[&<>"]/g, '') + ',</p><p>HeroTaksi sürücü başvurun onaylandı. ' + how + ' <b>' + a.email.replace(/[&<>"]/g, '') + '</b> adresinle sürücü uygulamasına giriş yapabilirsin.</p>' +
-          '<p style="margin:24px 0"><a href="' + appUrl(env) + '/herotaksi-surucu.apk" style="background:#FFD21F;color:#0b0f14;padding:13px 22px;border-radius:12px;text-decoration:none;font-weight:800">Sürücü uygulamasını indir</a></p></div>');
+          '<p style="margin:24px 0"><a href="' + appUrl(env) + '/herotaksi-surucu.apk?k=mail" style="background:#FFD21F;color:#0b0f14;padding:13px 22px;border-radius:12px;text-decoration:none;font-weight:800">Sürücü uygulamasını indir</a></p></div>');
       } catch (e) { /* yoksay */ }
       return jsonC({ ok: true, driver_id: did }, 200, origin);
     }
