@@ -76,6 +76,11 @@ await PT.click('[data-act="when"][data-id="later"]');
 await PT.ev(`(function(){var d=document.getElementById('whenDay'); d.value='1'; d.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(300);
 await PT.ev(`(function(){var t=document.getElementById('whenTime'); t.value='06:30'; t.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(500);
 await PT.ev(`(function(){var s=document.getElementById('sheet'), w=document.querySelector('.whenseg'); if(s&&w) s.scrollTop=w.offsetTop-14;})()`); await sleep(2500);
+console.log('  ℹ harita: ' + await PT.ev(`(function(){ try{ var L0=null; map.eachLayer(function(l){ if(l._gl) L0=l; });
+  var c=document.querySelector('.hero-vbase'), r=c&&c.getBoundingClientRect(), mc=map.getContainer().getBoundingClientRect();
+  return JSON.stringify({z:map.getZoom(), size:map.getSize(), cont:[mc.left,mc.top,mc.width,mc.height], vb:r&&[r.left,r.top,r.width,r.height], tf:c&&c.style.transform,
+    gl: L0 ? {ok:L0._ok, loaded:L0._gl.loaded(), tiles:L0._gl.areTilesLoaded(), z:L0._gl.getZoom(), cv:[L0._gl.getCanvas().width,L0._gl.getCanvas().height]} : 'yok',
+    osm: map.getContainer().classList.contains('osm-base') }); }catch(e){ return 'hata '+e.message; } })()`));
 await PT.shot(OUT + '/app-reserve.png');
 
 console.log('— Sürücü');
