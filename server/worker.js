@@ -568,9 +568,11 @@ async function hmacKey(env) {
 }
 
 // scope 'admin': tam yetki · 'setup': yalnızca şifre belirleme (fabrika şifresiyle girişte, 15 dk)
-async function makeToken(env, scope) {
+// "Bu cihazda oturumu açık tut": 7 gün; panel açıldıkça yenilenir. Şifre değişince tüm oturumlar düşer (anahtar şifreden türer).
+const ADMIN_TTL = 12 * 3600 * 1000, ADMIN_TTL_REMEMBER = 7 * 86400000;
+async function makeToken(env, scope, remember) {
   scope = scope === 'setup' ? 'setup' : 'admin';
-  const exp = Date.now() + (scope === 'setup' ? 15 * 60 * 1000 : 12 * 3600 * 1000);
+  const exp = Date.now() + (scope === 'setup' ? 15 * 60 * 1000 : remember ? ADMIN_TTL_REMEMBER : ADMIN_TTL);
   const key = await hmacKey(env);
   const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(scope + '|' + exp));
   return (scope === 'setup' ? 's' : '') + exp + '.' + b64url(sig);
@@ -1977,7 +1979,12 @@ async function api(request, env, url) {
       return jsonC({ ok: true, must_change: true, token: await makeToken(env, 'setup'),
         message: 'Fabrika şifresiyle giriş yaptın. Devam etmek için yeni bir şifre belirle.' }, 200, origin);
     }
-    return jsonC({ ok: true, token: await makeToken(env) }, 200, origin);
+    return jsonC({ ok: true, token: await makeToken(env, 'admin', !!body.remember) }, 200, origin);
+  }
+  // açık oturumu uzatır (panel her açıldığında): geçerli yönetici jetonuyla yeni jeton
+  if (path === '/api/admin/refresh' && method === 'POST') {
+    if (!(await checkToken(env, request.headers.get('x-admin-token')))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+    return jsonC({ ok: true, token: await makeToken(env, 'admin', !!body.remember) }, 200, origin);
   }
 
   // --- yönetim paneli: şifre değiştir ---

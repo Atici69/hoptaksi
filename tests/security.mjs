@@ -40,6 +40,13 @@ try {
   check('fabrika şifresi artık geçmez', (await post('/api/admin/login', { password: FACTORY }, ip(1))).status === 401);
   const ok = await post('/api/admin/login', { password: 'GucluSifre-2026' }, ip(1));
   check('yeni şifreyle tam yetkili giriş', ok.ok && !ok.must_change && (await get('/api/admin/stats', { 'x-admin-token': ok.token })).status === 200);
+  const expOf = t => Number(String(t).split('.')[0]);
+  check('normal girişte oturum 12 saat', Math.abs(expOf(ok.token) - Date.now() - 12 * 3600e3) < 60e3);
+  const rem = await post('/api/admin/login', { password: 'GucluSifre-2026', remember: true }, ip(1));
+  check('"açık tut" ile oturum 7 gün', rem.ok && Math.abs(expOf(rem.token) - Date.now() - 7 * 864e5) < 60e3);
+  const rf = await post('/api/admin/refresh', { remember: true }, { 'x-admin-token': rem.token });
+  check('oturum yenilenir ve yeni jeton çalışır', rf.ok && expOf(rf.token) >= expOf(rem.token) && (await get('/api/admin/stats', { 'x-admin-token': rf.token })).status === 200);
+  check('geçersiz jetonla yenileme reddedilir', (await post('/api/admin/refresh', { remember: true }, { 'x-admin-token': '9999999999999.sahte' })).status === 401);
   const row = new DatabaseSync(DB).prepare('SELECT hash FROM admin WHERE id = 1').get();
   check('şifre PBKDF2 ile saklanır', String(row.hash).startsWith('pbkdf2$'), row.hash);
 
