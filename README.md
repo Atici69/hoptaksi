@@ -56,4 +56,5 @@ Yolcular e-posta + şifreyle üye olur; sürücü, yolcu ve yönetici "Şifremi 
   HeroTaksi karşılar. Ayrıntı: `docs/bakiye.md`.
 - **Sürücü hesaplaşması:** Yönetim › Sürücü › *Ödeme ve hesap*. Bakiye = kartla tahsil − komisyon − vergi kesintisi ± düzeltme − sürücüye ödenen + sürücüden alınan.
 - **APK imza anahtarı:** `docs/apk-imza.md`.
+- **Google Play:** paketler `com.herotaksi.yolcu` ve `com.herotaksi.surucu`, hedef API 36, AAB GitHub Actions'tan iner; hesap silme uygulama içinde ve `hesap-sil.html`'de. Yayın rehberi: `docs/google-play.md`.
 

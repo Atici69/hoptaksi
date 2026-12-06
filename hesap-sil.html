@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="theme-color" content="#1F1B2E"/>
+<meta name="referrer" content="no-referrer"/>
+<title>Hesabımı sil · HeroTaksi</title>
+<meta name="description" content="HeroTaksi yolcu ya da sürücü hesabının ve verilerinin silinmesini iste."/>
+<link rel="icon" href="brand/favicon-32.png" sizes="32x32"/>
+<style>
+:root{--bg:#FFF6E3;--surf:#FFFFFF;--line:#F0DFB8;--ink:#1F1B2E;--yel:#FFD21F;--muted:#6B6478;--red:#E8553B}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+main{max-width:560px;margin:0 auto;padding:28px 18px 48px}
+.logo{font-size:24px;font-weight:900;letter-spacing:-.5px;margin-bottom:20px}
+.logo span{color:var(--red)}
+h1{font-size:24px;margin:0 0 8px}
+h2{font-size:16px;margin:22px 0 8px}
+p,li{color:var(--muted);font-size:14.5px;line-height:1.6}
+p{margin:0 0 12px}
+ul{margin:0 0 12px;padding-left:20px}
+.card{background:var(--surf);border:2px solid var(--line);border-radius:20px;padding:18px;margin:16px 0}
+label{display:block;font-size:13px;font-weight:700;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:var(--ink);font:inherit;font-size:16px}
+button{display:block;width:100%;margin-top:14px;padding:14px;border-radius:14px;border:2px solid var(--ink);background:var(--yel);color:var(--ink);font-weight:900;font-size:15px;cursor:pointer;font-family:inherit}
+button:disabled{opacity:.55}
+.err{color:var(--red);font-size:13px;min-height:18px;margin-top:8px}
+.hidden{display:none}
+a{color:var(--ink)}
+</style>
+</head>
+<body>
+<main>
+  <div class="logo"><img src="brand/hero-mark.svg" alt="" width="40" height="40" style="vertical-align:middle;margin-right:8px">hero<span>taksi</span></div>
+  <h1>Hesabımı ve verilerimi sil</h1>
+  <p>HeroTaksi yolcu ya da sürücü hesabının ve hesabına bağlı kişisel verilerin silinmesini buradan isteyebilirsin.</p>
+
+  <h2>En hızlı yol: uygulamadan</h2>
+  <ul>
+    <li><b>Yolcu:</b> HeroTaksi uygulaması › <b>Hesap</b> › <b>Hesabımı sil</b>. Şifreni girince hesabın hemen silinir.</li>
+    <li><b>Sürücü:</b> HeroTaksi Sürücü uygulaması › <b>Profil</b> › <b>Hesabımı sil</b> ya da aşağıdaki form.</li>
+  </ul>
+
+  <div class="card" id="formBox">
+    <h2 style="margin-top:0">Uygulamaya giremiyorsan: silme talebi</h2>
+    <form id="f" autocomplete="on">
+      <label for="kind">Hesap türü</label>
+      <select id="kind"><option value="yolcu">Yolcu</option><option value="surucu">Sürücü</option></select>
+      <label for="email">Hesabına kayıtlı e-posta</label>
+      <input id="email" type="email" maxlength="120" autocomplete="email" required placeholder="ornek@eposta.com">
+      <label for="phone">Telefon (isteğe bağlı)</label>
+      <input id="phone" maxlength="20" autocomplete="tel" placeholder="05xx xxx xx xx">
+      <label for="note">Not (isteğe bağlı)</label>
+      <textarea id="note" rows="3" maxlength="500" placeholder="Örn. yalnız konum geçmişim silinsin"></textarea>
+      <div class="err" id="err"></div>
+      <button id="btn" type="submit">Silme talebini gönder</button>
+    </form>
+  </div>
+  <div class="card hidden" id="done">
+    <h2 style="margin-top:0">Talebin alındı</h2>
+    <p>Kimliğini doğrulamak için hesabına kayıtlı e-posta adresinden sana yazacağız. Talebin en geç <b>30 gün</b> içinde sonuçlandırılır.</p>
+  </div>
+
+  <h2>Neler silinir</h2>
+  <ul>
+    <li>Ad, e-posta, telefon, şifre, profil fotoğrafı</li>
+    <li>Kayıtlı kart bilgisi (ödeme kuruluşundaki kart kaydı dahil), bildirimler, mesajlar</li>
+    <li>Hero Cüzdan hediye bakiyesi ve indirim hakları</li>
+  </ul>
+  <h2>Neler, ne kadar saklanır</h2>
+  <ul>
+    <li>Yolculuk ve ödeme kayıtları (tarih, güzergâh, tutar) adın ve iletişim bilgin çıkarılarak, vergi ve muhasebe mevzuatı gereği <b>10 yıl</b> saklanır.</li>
+    <li>Sürücülerin hakediş, vergi kesintisi ve ödeme kayıtları aynı nedenle 10 yıl saklanır; belge ve fotoğrafları silinir.</li>
+    <li>Hero Cüzdan'da kullanılmamış <b>yüklenen bakiye</b> varsa silinmeden önce sana iade edilir; bunun için e-postandan ulaşırız.</li>
+  </ul>
+  <p>Ayrıntı: <a href="gizlilik.html">Gizlilik ve KVKK aydınlatma metni</a> · Sorular: <a href="mailto:yakupatici34@gmail.com">yakupatici34@gmail.com</a></p>
+</main>
+<script>
+(function(){
+  var q = new URLSearchParams(location.search);
+  if(q.get('k') === 'surucu') document.getElementById('kind').value = 'surucu';
+  document.getElementById('f').addEventListener('submit', function(e){
+    e.preventDefault();
+    var btn = document.getElementById('btn'), err = document.getElementById('err');
+    err.textContent = ''; btn.disabled = true;
+    fetch('/api/account/delete-request', { method:'POST', headers:{'content-type':'application/json'},
+      body: JSON.stringify({ kind: document.getElementById('kind').value, email: document.getElementById('email').value,
+        phone: document.getElementById('phone').value, note: document.getElementById('note').value }) })
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        btn.disabled = false;
+        if(d && d.ok){ document.getElementById('formBox').classList.add('hidden'); document.getElementById('done').classList.remove('hidden'); return; }
+        err.textContent = (d && d.error) || 'Gönderilemedi, tekrar dene.';
+      }).catch(function(){ btn.disabled = false; err.textContent = 'Sunucuya ulaşılamadı.'; });
+  });
+})();
+</script>
+</body>
+</html>

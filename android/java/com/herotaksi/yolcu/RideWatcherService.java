@@ -1,4 +1,4 @@
-package com.hoptaksi.app;
+package com.herotaksi.yolcu;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -86,6 +86,13 @@ public class RideWatcherService extends Service {
             exec.scheduleWithFixedDelay(new Runnable() { public void run() { poll(); } }, 1, 4, TimeUnit.SECONDS);
         }
         return START_STICKY;
+    }
+
+    // Android 15+: veri eşitleme hizmetinin günlük süresi dolarsa sistem bunu çağırır; hizmet hemen durmalı
+    @Override
+    public void onTimeout(int startId, int fgsType) {
+        if (exec != null) { exec.shutdownNow(); exec = null; }
+        stopSelf();
     }
 
     @Override

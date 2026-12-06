@@ -1,4 +1,4 @@
-package com.hoptaksi.sofor;
+package com.herotaksi.surucu;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -72,6 +72,25 @@ public class CallWatcherService extends Service {
     @Override
     public IBinder onBind(Intent intent) { return null; }
 
+    // Android 15+: "veri eşitleme" türündeki ön plan hizmeti günde en fazla 6 saat çalışabilir. Süre dolunca sistem
+    // bunu çağırır; hizmet hemen durur ve sürücüye uygulamayı açması söylenir (açınca dinleme yeniden başlar).
+    @Override
+    public void onTimeout(int startId, int fgsType) {
+        try {
+            Intent open = new Intent(this, Main.class);
+            open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pi = PendingIntent.getActivity(this, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification n = new Notification.Builder(this, CH_CALLS)
+                .setContentTitle("Arka planda çağrı dinleme durdu")
+                .setContentText("Android süre sınırı doldu. Çağrı almaya devam etmek için uygulamayı aç.")
+                .setSmallIcon(android.R.drawable.ic_dialog_info).setContentIntent(pi).setAutoCancel(true).build();
+            ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(9, n);
+        } catch (Exception ignored) {}
+        if (exec != null) { exec.shutdownNow(); exec = null; }
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf();
+    }
+
     private void createChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -125,7 +144,7 @@ public class CallWatcherService extends Service {
             String tok = p.getString("token", "");
             if (tok.isEmpty()) return;
             c.setRequestProperty("x-driver-token", tok);
-            c.setRequestProperty("User-Agent", "HeroTaksiSurucu/2.3 (bg)");
+            c.setRequestProperty("User-Agent", "HeroTaksiSurucu/3.0 (bg)");
             c.setConnectTimeout(8000);
             c.setReadTimeout(8000);
             int code = c.getResponseCode();

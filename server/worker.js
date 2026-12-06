@@ -1077,7 +1077,35 @@ function promoAmount(fare) { return Math.min(PROMO_MAX, Math.round(num(fare) * P
 // Yolculuk indirimi uygulamadan ödenen (bakiye ya da kart) yolculuklarda geçerlidir; ilk yolculuk indirimiyle birleşmez, büyük olan uygulanır.
 // Bakiyeyle ödenen yolculuk kartla ödenmiş gibi HeroTaksi'de tahsil edilmiş sayılır: sürücü taksimetre tutarının tamamını hakedişinde alır,
 // indirim ve hediye bakiye farkını HeroTaksi karşılar.
+// Üyeyi siler: kişisel bilgiler, şifre, kayıtlı kart, bildirimler silinir; yolculuk ve ödeme kayıtları muhasebe
+// (vergi mevzuatı) için "Silinmiş üye" adıyla kalır. Hediye bakiye ve indirim hakları sona erer.
+async function erasePassenger(env, id, reason) {
+  const now = Date.now();
+  const res = await env.DB.prepare("UPDATE rides SET status = 'cancelled', updated = ? WHERE passenger_id = ? AND status = 'scheduled'").bind(now, id).run();
+  await env.DB.prepare(
+    `UPDATE passengers SET status = 'deleted', status_reason = ?, name = 'Silinmiş üye', email = ?, phone = '', phone_verified = 0,
+       pw = '', tok_ver = COALESCE(tok_ver, 0) + 1, note = '', card_user_key = '', card_token = '', card_last4 = '', card_brand = '',
+       wallet_bonus = 0, updated = ?
+     WHERE id = ?`
+  ).bind(reason, 'silindi-' + id + '@silindi.invalid', now, id).run();
+  await env.DB.prepare("UPDATE rides SET client = 'Silinmiş üye', client_phone = '' WHERE passenger_id = ?").bind(id).run();
+  await env.DB.prepare('DELETE FROM notifications WHERE uid = ?').bind(id).run();
+  try { await env.DB.prepare('UPDATE pax_perks SET rides_left = 0, updated = ? WHERE passenger_id = ?').bind(now, id).run(); } catch (e) { /* yoksay */ }
+  try { await env.DB.prepare("DELETE FROM resets WHERE uid = ? AND kind != 'driver'").bind(id).run(); } catch (e) { /* yoksay */ }
+  return (res.meta && res.meta.changes) || 0;
+}
+// Hesap silme talepleri (Google Play: uygulamayı açamayan da web'den silme isteyebilmeli) ve yolcunun kendi sildiği,
+// iade bekleyen cüzdan bakiyesi olan hesaplar
+async function ensureDeletion(env) {
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS deletion_requests (
+      id TEXT PRIMARY KEY, kind TEXT NOT NULL, email TEXT NOT NULL, phone TEXT DEFAULT '', note TEXT DEFAULT '', source TEXT DEFAULT 'web',
+      account_id TEXT DEFAULT '', refund REAL DEFAULT 0, status TEXT DEFAULT 'yeni', admin_note TEXT DEFAULT '', created INTEGER, updated INTEGER
+    )`
+  ).run();
+}
 async function ensureWallet(env) {
+  await ensureDeletion(env);
   for (const col of ['wallet_cash REAL DEFAULT 0', 'wallet_bonus REAL DEFAULT 0']) {
     try { await env.DB.prepare('ALTER TABLE passengers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
@@ -2647,6 +2675,23 @@ async function api(request, env, url) {
   const ipAddr = request.headers.get('cf-connecting-ip') || 'x';
 
   // Hangi giriş yolları açık (uygulama SMS düğmesini buna göre gösterir)
+  // Hesap silme talebi (hesap-sil.html): uygulamaya giremeyen yolcu ya da sürücü için; yönetici paneline düşer
+  if (path === '/api/account/delete-request' && method === 'POST') {
+    const ip = request.headers.get('cf-connecting-ip') || 'x';
+    if (await limited(env, 'delreq:' + ip, 5, 3600000)) return jsonC({ ok: false, error: 'Çok fazla istek. Biraz sonra tekrar dene.' }, 429, origin);
+    const email = normEmail(body.email);
+    const kind = body.kind === 'surucu' ? 'surucu' : 'yolcu';
+    if (!validEmail(email)) return jsonC({ ok: false, error: 'Hesabına kayıtlı e-postayı yaz' }, 400, origin);
+    const now = Date.now();
+    const acc = kind === 'surucu'
+      ? await env.DB.prepare("SELECT id FROM drivers WHERE lower(email) = ? AND status != 'deleted'").bind(email).first()
+      : await env.DB.prepare("SELECT id FROM passengers WHERE lower(email) = ? AND status != 'deleted'").bind(email).first();
+    await env.DB.prepare(
+      `INSERT INTO deletion_requests (id, kind, email, phone, note, source, account_id, status, created, updated) VALUES (?, ?, ?, ?, ?, 'web', ?, 'yeni', ?, ?)`
+    ).bind(crypto.randomUUID(), kind, email, str(body.phone, 20), str(body.note, 500), acc ? acc.id : '', now, now).run();
+    // hesabın var olup olmadığı yanıtta söylenmez (e-posta ile hesap yoklanamasın)
+    return jsonC({ ok: true }, 200, origin);
+  }
   // yükleme kampanyaları (tanıtım sayfası ve giriş yapmamış yolcu için)
   if (path === '/api/wallet/campaigns' && method === 'GET') {
     const wc = await walletCfg(env);
@@ -2884,6 +2929,29 @@ async function api(request, env, url) {
       return json({ ok: true, passenger: publicPassenger(Object.assign({}, u, { name, phone, phone_verified: verified })) });
     }
 
+    // Hesabımı sil (uygulama içinden): şifre doğrulanır; süren yolculuk varsa silinmez.
+    // Cüzdanda yüklenmiş bakiye varsa hesap yine silinir, iade için yöneticiye talep düşer (e-posta ile ulaşılır).
+    if (path === '/api/p/account/delete' && method === 'POST') {
+      if (body.confirm !== true) return json({ ok: false, error: 'Silme onayı gerekli' }, 400);
+      if (await limited(env, 'pdel:' + u.id, 8, 600000)) return json({ ok: false, error: 'Çok fazla deneme. 10 dakika sonra tekrar dene.' }, 429);
+      if (!(await verifyPassword(String(body.password || ''), u.pw))) return json({ ok: false, error: 'Şifre yanlış' }, 403);
+      const act = await env.DB.prepare(
+        `SELECT code FROM rides WHERE passenger_id = ? AND status IN ('searching', 'accepted', 'arriving', 'arrived', 'riding') LIMIT 1`
+      ).bind(u.id).first();
+      if (act) return json({ ok: false, error: 'Süren bir yolculuğun var (#' + act.code + '). Yolculuk bitince hesabını silebilirsin.' }, 409);
+      const debt = await paxDebt(env, u.id);
+      const refund = r2(u.wallet_cash);
+      if (refund > 0.001) {
+        const now = Date.now();
+        await env.DB.prepare(
+          `INSERT INTO deletion_requests (id, kind, email, phone, note, source, account_id, refund, status, created, updated)
+           VALUES (?, 'yolcu', ?, ?, ?, 'uygulama', ?, ?, 'iade', ?, ?)`
+        ).bind(crypto.randomUUID(), u.email, u.phone || '', 'Hesap uygulamadan silindi; Hero Cüzdan iadesi bekliyor' + (debt.total ? ' (açık borç ' + debt.total + ' ₺)' : ''),
+          u.id, refund, now, now).run();
+      }
+      await erasePassenger(env, u.id, 'Yolcu kendi sildi');
+      return json({ ok: true, refund });
+    }
     if (path === '/api/p/password' && method === 'POST') {
       if (!(await verifyPassword(String(body.old || ''), u.pw))) return json({ ok: false, error: 'Mevcut şifre hatalı' }, 400);
       const npw = String(body.password || '');
@@ -3105,6 +3173,19 @@ async function api(request, env, url) {
   }
 
   // --- sürücü: şifre değiştir ---
+  // Sürücü "Hesabımı sil": hakediş ve vergi kayıtları nedeniyle yöneticiye talep düşer (Yolcular › Silme talepleri)
+  if (path === '/api/driver/delete-request' && method === 'POST') {
+    const drv = await checkDriver(env, driverTokenOf(request, body));
+    if (!drv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const open = await env.DB.prepare("SELECT id FROM deletion_requests WHERE kind = 'surucu' AND account_id = ? AND status = 'yeni'").bind(drv.id).first();
+    if (!open) {
+      const now = Date.now();
+      await env.DB.prepare(
+        `INSERT INTO deletion_requests (id, kind, email, phone, note, source, account_id, status, created, updated) VALUES (?, 'surucu', ?, ?, '', 'uygulama', ?, 'yeni', ?, ?)`
+      ).bind(crypto.randomUUID(), drv.email || '', drv.phone || '', drv.id, now, now).run();
+    }
+    return jsonC({ ok: true }, 200, origin);
+  }
   if (path === '/api/driver/password' && method === 'POST') {
     const d = await checkDriver(env, driverTokenOf(request, body));
     if (!d) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
@@ -3996,17 +4077,8 @@ async function api(request, env, url) {
       ).bind(id).first();
       if (act) return jsonC({ ok: false, error: 'Üyenin süren bir yolculuğu var (#' + act.code + '). Yolculuk bitince ya da iptal edilince silebilirsin.' }, 409, origin);
       if (num(p.wallet_cash) > 0.001) return jsonC({ ok: false, error: 'Üyenin ' + trMoney(p.wallet_cash) + ' yüklenmiş bakiyesi var. Önce iade edip Hero Cüzdan sekmesinden "İade edildi" olarak düş.' }, 409, origin);
-      const now = Date.now();
-      const res = await env.DB.prepare("UPDATE rides SET status = 'cancelled', updated = ? WHERE passenger_id = ? AND status = 'scheduled'").bind(now, id).run();
-      await env.DB.prepare(
-        `UPDATE passengers SET status = 'deleted', status_reason = 'Yönetici sildi', name = 'Silinmiş üye', email = ?, phone = '', phone_verified = 0,
-           pw = '', tok_ver = COALESCE(tok_ver, 0) + 1, note = '', card_user_key = '', card_token = '', card_last4 = '', card_brand = '', updated = ?
-         WHERE id = ?`
-      ).bind('silindi-' + id + '@silindi.invalid', now, id).run();
-      await env.DB.prepare("UPDATE rides SET client = 'Silinmiş üye', client_phone = '' WHERE passenger_id = ?").bind(id).run();
-      await env.DB.prepare('DELETE FROM notifications WHERE uid = ?').bind(id).run();
-      try { await env.DB.prepare("DELETE FROM resets WHERE uid = ? AND kind != 'driver'").bind(id).run(); } catch (e) { /* yoksay */ }
-      return jsonC({ ok: true, cancelled: (res.meta && res.meta.changes) || 0 }, 200, origin);
+      const cancelled = await erasePassenger(env, id, 'Yönetici sildi');
+      return jsonC({ ok: true, cancelled }, 200, origin);
     }
     if (path === '/api/admin/driver/delete' && method === 'POST') {
       if (body.confirm !== true) return jsonC({ ok: false, error: 'Silme onayı gerekli' }, 400, origin);
@@ -4031,6 +4103,24 @@ async function api(request, env, url) {
     }
 
     // ===================== yönetim paneli: yolcular (üyeler) =====================
+    // ===================== yönetim: hesap silme talepleri =====================
+    if (path === '/api/admin/deletion-requests' && method === 'GET') {
+      const rows = await env.DB.prepare(
+        `SELECT r.*, p.name AS pax_name, p.status AS pax_status, d.name AS drv_name, d.status AS drv_status FROM deletion_requests r
+         LEFT JOIN passengers p ON r.kind = 'yolcu' AND p.id = r.account_id LEFT JOIN drivers d ON r.kind = 'surucu' AND d.id = r.account_id
+         ORDER BY CASE WHEN r.status IN ('yeni', 'iade') THEN 0 ELSE 1 END, r.created DESC LIMIT 200`
+      ).all();
+      return jsonC({ ok: true, requests: rows.results || [] }, 200, origin);
+    }
+    if (path === '/api/admin/deletion-request' && method === 'POST') {
+      const st = ['yeni', 'iade', 'tamam', 'reddedildi'].includes(body.status) ? body.status : '';
+      if (!st) return jsonC({ ok: false, error: 'Geçersiz durum' }, 400, origin);
+      const r = await env.DB.prepare('UPDATE deletion_requests SET status = ?, admin_note = ?, updated = ? WHERE id = ?')
+        .bind(st, str(body.note, 500), Date.now(), str(body.id, 60)).run();
+      if (!r.meta || !r.meta.changes) return jsonC({ ok: false, error: 'Talep bulunamadı' }, 404, origin);
+      return jsonC({ ok: true }, 200, origin);
+    }
+
     // ===================== yönetim: bakiye ve yükleme kampanyaları =====================
     if (path === '/api/admin/wallet' && method === 'GET') {
       const cfg = await walletCfg(env);

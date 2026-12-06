@@ -5,10 +5,10 @@ name: APK derle (yolcu + sürücü)
 on:
   push:
     branches: [main]
-    paths: ['android/**', 'android-sofor/**', '.github/workflows/apk.yml']
+    paths: ['android/**', 'android-sofor/**', 'tools/android-build.sh', '.github/workflows/apk.yml']
   # PR'da yalnızca derlenir (Java hatası yakalanır); depoya APK yazılmaz
   pull_request:
-    paths: ['android/**', 'android-sofor/**', '.github/workflows/apk.yml']
+    paths: ['android/**', 'android-sofor/**', 'tools/android-build.sh', '.github/workflows/apk.yml']
   workflow_dispatch:
 
 permissions:
@@ -28,7 +28,12 @@ jobs:
       - name: Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'build-tools;34.0.0 platforms;android-34'
+          packages: 'build-tools;36.0.0 platforms;android-36'
+
+      - name: bundletool (Google Play AAB için)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          echo "BUNDLETOOL=$RUNNER_TEMP/bundletool.jar" >> "$GITHUB_ENV"
 
       - name: İmza şifresi var mı
         env:
@@ -72,3 +77,11 @@ jobs:
           path: |
             herotaksi.apk
             herotaksi-surucu.apk
+
+      # Google Play'e yüklenecek paketler (Play Console › Test ve yayın › Yeni sürüm › App bundle yükle)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: herotaksi-google-play-aab
+          path: |
+            android/herotaksi.aab
+            android-sofor/herotaksi-surucu.aab
