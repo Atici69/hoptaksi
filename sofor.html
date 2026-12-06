@@ -1480,7 +1480,7 @@ function viewIncoming(r){
 }
 
 function payLabel(v){
-  return v === 'nakit' ? 'Nakit (elden)' : v === 'kart' ? 'Kredi kartı (uygulamadan)' : v === 'bakiye' ? 'Yolcu bakiyesi (uygulamadan)' : '';
+  return v === 'nakit' ? 'Nakit (elden)' : v === 'kart' ? 'Kredi kartı (uygulamadan)' : v === 'bakiye' ? 'Hero Cüzdan (uygulamadan)' : '';
 }
 function viewSummary(){
   var s = S.summary;
@@ -1494,7 +1494,7 @@ function viewSummary(){
     + (s.paid ? esc(payLabel(s.payment)) + ' · ' + (s.payment === 'kart' || s.payment === 'bakiye' ? 'ödendi' : 'onaylandı')
        : s.payStatus === 'pending' ? 'Yolcu kartla ödüyor…' : 'Yolcunun onayı bekleniyor…') + '</span></div>'
     + (s.paid && s.payment === 'kart' ? '<div class="card" style="border-color:var(--lime-ink);text-align:left;font-size:13px;font-weight:700;margin:8px 0 0">💳 Ücret kartla ödendi. Yolcudan para alma; tutar hakedişine eklenir.</div>'
-       : s.paid && s.payment === 'bakiye' ? '<div class="card" style="border-color:var(--lime-ink);text-align:left;font-size:13px;font-weight:700;margin:8px 0 0">👛 Ücret yolcunun uygulama bakiyesinden ödendi. Yolcudan para alma; taksimetre tutarının tamamı hakedişine eklenir.</div>'
+       : s.paid && s.payment === 'bakiye' ? '<div class="card" style="border-color:var(--lime-ink);text-align:left;font-size:13px;font-weight:700;margin:8px 0 0">👛 Ücret yolcunun Hero Cüzdan bakiyesinden ödendi. Yolcudan para alma; taksimetre tutarının tamamı hakedişine eklenir.</div>'
        : s.paid && s.payment === 'nakit' ? '<div class="card" style="text-align:left;font-size:13px;font-weight:700;margin:8px 0 0">💵 Yolcu nakit ödeyecek: ' + tl(s.fare + (s.extra||0)) + ' tahsil et.'
          + (s.extra ? '<div class="muted sm" style="font-weight:600;margin-top:4px">Taksimetre ' + tl(s.fare) + ' + yolcunun önceki iptal ücreti ' + tl(s.extra) + '. İptal ücreti HeroTaksi adına alınır, hakedişinden düşülür.</div>' : '') + '</div>' : '')
     + '<div class="krow" style="text-align:left"><span>Güzergâh</span><span class="v" style="max-width:60%;text-align:right">'
@@ -1530,7 +1530,7 @@ function viewEarn(){
   if(st.pay) head += viewPayouts(st.pay);
   if(st.balance){
     head += '<div class="card"><div class="krow"><span><b>Hesap bakiyen</b></span><span class="v" style="font-weight:700;color:' + (st.balance > 0 ? 'var(--lime)' : 'var(--danger)') + '">' + (st.balance > 0 ? '' : '−') + tl(Math.abs(st.balance)) + '</span></div>'
-      + '<div class="muted sm">' + (st.balance > 0 ? 'Uygulamadan (kart ya da yolcu bakiyesi) ödenen yolculuklardan sana aktarılacak tutar (komisyon düşülmüş).' : 'Nakit yolculuklardan HeroTaksi\'ye ödenecek komisyon.') + '</div></div>';
+      + '<div class="muted sm">' + (st.balance > 0 ? 'Uygulamadan (kart ya da Hero Cüzdan) ödenen yolculuklardan sana aktarılacak tutar (komisyon düşülmüş).' : 'Nakit yolculuklardan HeroTaksi\'ye ödenecek komisyon.') + '</div></div>';
   }
   return head
     + '<div class="card"><div class="muted sm" style="margin-bottom:4px">Bugün · brüt</div>'

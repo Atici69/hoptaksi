@@ -50,9 +50,9 @@ Yolcular e-posta + şifreyle üye olur; sürücü, yolcu ve yönetici "Şifremi 
 - **Yolcu gelmedi iptal ücreti:** sürücü "geldim" dedikten 5 dk sonra, binme noktasına 250 m yakınken "Yolcu gelmedi" ile iptal eder;
   yolcuya 90 ₺ yansır. Kayıtlı kart varsa (iyzico kart saklama) otomatik çekilir, yoksa yolcunun cari hesabına borç yazılır; borç Ödeme
   ekranından ya da sonraki yolculukta ödenir. Tahsil edilen ücret bekleyen sürücünün hakedişine eklenir. Ayrıntı: `docs/iptal-ucreti.md`.
-- **Yolcu bakiyesi ve yükleme kampanyaları:** yolcu kartla bakiye yükler, yolculuğu bakiyeden öder. Yükleme tutarına göre kampanya
+- **Hero Cüzdan (yolcu bakiyesi) ve kampanyaları:** yolcu Hero Cüzdan’a kartla bakiye yükler, yolculuğu bakiyeden öder. Yükleme tutarına göre kampanya
   kendiliğinden uygulanır: hediye bakiye (sabit ya da %) ve/veya sonraki N yolculukta %X indirim. Kampanyalar, sınırlar ve yolcu
-  bakiyeleri: Yönetim › *Bakiye ve kampanyalar*. Bakiyeyle ödenen yolculuk kartla ödenmiş gibi hakedişe girer; indirim ve hediyeyi
+  bakiyeleri: Yönetim › *Hero Cüzdan*. Bakiyeyle ödenen yolculuk kartla ödenmiş gibi hakedişe girer; indirim ve hediyeyi
   HeroTaksi karşılar. Ayrıntı: `docs/bakiye.md`.
 - **Sürücü hesaplaşması:** Yönetim › Sürücü › *Ödeme ve hesap*. Bakiye = kartla tahsil − komisyon − vergi kesintisi ± düzeltme − sürücüye ödenen + sürücüden alınan.
 - **APK imza anahtarı:** `docs/apk-imza.md`.

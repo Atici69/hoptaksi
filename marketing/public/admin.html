@@ -143,7 +143,7 @@
       <a href="#soforler" data-sec="soforler">🚗 Sürücüler</a>
       <a href="#odemeler" data-sec="odemeler">💸 Sürücü ödemeleri <span id="payBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px" title="Onay bekleyen taslak"></span></a>
       <a href="#basvurular" data-sec="basvurular">📝 Başvurular <span id="appBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px"></span></a>
-      <a href="#bakiye" data-sec="bakiye">👛 Bakiye ve kampanyalar</a>
+      <a href="#bakiye" data-sec="bakiye">👛 Hero Cüzdan</a>
       <a href="#yolculuklar" data-sec="yolculuklar">🚕 Yolculuklar</a>
       <a href="#ziyaret" data-sec="ziyaret">📈 Site ve indirme</a>
       <a href="#ayarlar" data-sec="ayarlar">⚙️ Ayarlar</a>
@@ -265,7 +265,7 @@
           <button data-t="sikayet" type="button">Sürücü şikâyetleri</button>
           <button data-t="bildirim" type="button">Gönderilen bildirimler</button>
           <button data-t="cari" type="button">Cari hesap <span id="pDebtBadge" class="hidden" style="color:var(--danger)"></span></button>
-          <button data-t="bakiye" type="button">Bakiye <span id="pWalBadge" class="hidden" style="color:var(--ok)"></span></button>
+          <button data-t="bakiye" type="button">Hero Cüzdan <span id="pWalBadge" class="hidden" style="color:var(--ok)"></span></button>
         </div>
         <div class="ppane" data-p="yolculuk"><div class="panel">
           <table class="table" id="tblPTrips">
@@ -658,13 +658,13 @@
       <div class="kpis">
         <div class="kpi"><div class="lbl">Yolcu bakiyeleri</div><div class="val" id="wk-bal">—</div><div class="delta" id="wk-bal-d"></div></div>
         <div class="kpi"><div class="lbl">Yükleme · son 30 gün</div><div class="val" id="wk-top">—</div><div class="delta" id="wk-top-d"></div></div>
-        <div class="kpi"><div class="lbl">Bakiyeyle ödenen · 30 gün</div><div class="val" id="wk-spent">—</div><div class="delta" id="wk-spent-d"></div></div>
+        <div class="kpi"><div class="lbl">Cüzdanla ödenen · 30 gün</div><div class="val" id="wk-spent">—</div><div class="delta" id="wk-spent-d"></div></div>
         <div class="kpi"><div class="lbl">Verilen hediye · 30 gün</div><div class="val" id="wk-gift">—</div><div class="delta" id="wk-gift-d"></div></div>
       </div>
       <div id="wCardWarn" class="panel hidden" style="border-color:rgba(255,176,32,.5)"></div>
       <div class="panel">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px">
-          <h3 style="margin:0">Yükleme kampanyaları</h3>
+          <h3 style="margin:0">Hero Cüzdan kampanyaları</h3>
           <button class="btn primary" id="wcNew" type="button" style="padding:9px 16px;font-size:13px">+ Yeni kampanya</button>
         </div>
         <p class="hint" style="margin:0 0 14px">Yolcu bakiye yüklerken, yüklediği tutarı geçmeyen <b>en yüksek eşikli</b> kampanya kendiliğinden uygulanır (kampanyalar birleşmez).
@@ -695,9 +695,9 @@
         </table></div>
       </div>
       <div class="panel">
-        <h3>Bakiye ayarları</h3>
+        <h3>Hero Cüzdan ayarları</h3>
         <form id="fWcfg" class="fgrid" autocomplete="off">
-          <label style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--text)" class="full"><input type="checkbox" name="enabled" style="width:auto"> Bakiye açık (yolcular yükleyebilir ve yolculuğu bakiyeyle ödeyebilir)</label>
+          <label style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--text)" class="full"><input type="checkbox" name="enabled" style="width:auto"> Hero Cüzdan açık (yolcular bakiye yükleyebilir ve yolculuğu cüzdanla ödeyebilir)</label>
           <label>En az yükleme (₺)<input name="min_topup" type="number" min="10" step="1"></label>
           <label>Tek seferde en fazla yükleme (₺)<input name="max_topup" type="number" min="10" step="1"></label>
           <label>Bir yolcunun en yüksek bakiyesi (₺)<input name="max_balance" type="number" min="10" step="1"></label>
@@ -1247,7 +1247,7 @@ function renderPayout(){
   $('pdActions').innerHTML = a;
   var tb = document.querySelector('#tblPdRides tbody');
   tb.innerHTML = D.lines.length ? D.lines.map(function(l){
-    return '<tr><td>' + esc(l.code) + '</td><td style="white-space:nowrap">' + fdate(l.ts) + '</td><td>' + esc(l.route) + '</td><td>' + (l.payment === 'kart' ? 'Kart' : l.payment === 'bakiye' ? 'Bakiye' : 'Nakit') + '</td>'
+    return '<tr><td>' + esc(l.code) + '</td><td style="white-space:nowrap">' + fdate(l.ts) + '</td><td>' + esc(l.route) + '</td><td>' + (l.payment === 'kart' ? 'Kart' : l.payment === 'bakiye' ? 'Hero Cüzdan' : 'Nakit') + '</td>'
       + '<td class="num">' + tl(l.fare) + '</td><td class="num">' + (l.tip ? tl(l.tip) : '—') + '</td><td class="num">' + (l.discount ? tl(l.discount) : '—') + '</td>'
       + '<td class="num">' + (l.free ? '<small style="color:var(--ok)">komisyonsuz</small>' : tl(l.commission)) + '</td></tr>';
   }).join('') : '<tr><td colspan="8" style="color:var(--muted)">Bu hakedişte yolculuk yok (yalnız devir).</td></tr>';
@@ -1286,7 +1286,7 @@ var DRV = { list: [], cur: null, data: null };
 var CLS = { standart:'Sarı taksi', konfor:'Turkuaz taksi', xl:'8+1 taksi', luks:'Lüks (siyah) taksi' };
 var DOCK = { ehliyet:'Ehliyet', sofor_karti:'Taksi şoför kartı', ruhsat:'Araç ruhsatı', sigorta:'Trafik sigortası', muayene:'Muayene', src:'SRC belgesi', psikoteknik:'Psikoteknik raporu', adli_sicil:'Adli sicil kaydı', fotograf:'Sürücü fotoğrafı', diger:'Diğer' };
 var LOSTS = { yeni:'Yeni', iletildi:'Sürücüye iletildi', bulundu:'Bulundu', kapandi:'Kapandı' };
-var PAYL = { nakit:'Nakit', kart:'Kredi kartı', bakiye:'Bakiye', cuzdan:'Cüzdan', online:'Online' };
+var PAYL = { nakit:'Nakit', kart:'Kredi kartı', bakiye:'Hero Cüzdan', cuzdan:'Cüzdan', online:'Online' };
 var PAYST = { pending:'kart ödemesi bekleniyor', failed:'kart reddedildi', success:'ödendi' };
 function tok(){ return TOKS.get() || ''; }
 async function aget(path){
@@ -1450,7 +1450,7 @@ document.querySelector('#tblDTrips tbody').addEventListener('click', function(e)
     + ' · Plaka: ' + esc(r.driver_plate || '—') + '<br>Taksimetre: ' + money(r.fare || 0) + ' · Bahşiş: ' + money(r.tip || 0)
     + ' · Ödeme: ' + (PAYL[r.payment] || '—') + (r.paid ? ' (ödendi)' : (r.pay_status ? ' (' + (PAYST[r.pay_status] || r.pay_status) + ')' : ''))
     + (r.discount ? ' · İlk yolculuk indirimi ' + money(r.discount) + ' (HeroTaksi karşılar)' : '')
-    + (r.payment === 'bakiye' && r.paid ? ' · Bakiyeden düşülen ' + money(r.charged) + (r.discount ? ' (indirim ' + money(r.discount) + ')' : '') : '')
+    + (r.payment === 'bakiye' && r.paid ? ' · Hero Cüzdan\'dan düşülen ' + money(r.charged) + (r.discount ? ' (indirim ' + money(r.discount) + ')' : '') : '')
     + (r.payment === 'kart' && r.paid ? ' · Karttan çekilen ' + money(r.charged) + (r.pay_id ? ' · ' + (r.pay_provider === 'iyzico' ? 'iyzico ödeme no ' : 'Sipay sipariş no ') + esc(r.pay_id) : '') : '') + '<br>Çağrı: ' + fdate(r.created) + ' · Son güncelleme: ' + fdate(r.updated)
     + ' · Yolculuk no: ' + esc(r.id)
     + (r.board_at ? '<br>Sistem ölçümü: <b>' + String(Math.round((r.trip_km || 0) * 10) / 10).replace('.', ',') + ' km · ' + Math.round((r.trip_wait || 0) / 60) + ' dk bekleme</b>'
@@ -1743,7 +1743,7 @@ async function refreshPax(){
   $('pMailNote').textContent = PAX.data.mailReady ? '(' + p.email + ')' : '· e-posta servisi bağlı değil';
   renderPTrips(); renderPCmps(); renderPNotes(); renderPCharges(); renderPWallet();
 }
-var CHMETH = { kart_oto:'Kayıtlı karttan otomatik', kart:'Ödeme ekranından kartla', sonraki_kart:'Sonraki yolculukta kartla', sonraki_nakit:'Sonraki yolculukta nakit', sonraki_bakiye:'Sonraki yolculukta bakiyeden', yonetici_nakit:'Elden (yönetici)' };
+var CHMETH = { kart_oto:'Kayıtlı karttan otomatik', kart:'Ödeme ekranından kartla', sonraki_kart:'Sonraki yolculukta kartla', sonraki_nakit:'Sonraki yolculukta nakit', sonraki_bakiye:'Sonraki yolculukta Hero Cüzdan\'dan', yonetici_nakit:'Elden (yönetici)' };
 function renderPCharges(){
   var rows = PAX.data.charges || [], p = PAX.data.passenger;
   var open = rows.filter(function(c){ return c.status === 'acik'; }), debt = open.reduce(function(a, c){ return a + Number(c.amount || 0); }, 0);
@@ -1923,7 +1923,7 @@ function renderWallet(){
   $('wk-gift').textContent = tl2(t.bonus30); $('wk-gift-d').textContent = 'açık indirim hakkı: ' + num(t.perks.n) + ' yolcu · ' + num(t.perks.rides) + ' yolculuk';
   var warn = $('wCardWarn');
   if(!d.card.ready){ warn.innerHTML = '<b>Kartla ödeme kapalı.</b> Yolcular bakiye yükleyemez (yükleme iyzico / Sipay ile yapılır). Ayarlar › Kredi kartıyla ödeme’den aç. Var olan bakiyeyle ödeme çalışmaya devam eder.'; warn.classList.remove('hidden'); }
-  else if(!d.cfg.enabled){ warn.innerHTML = '<b>Bakiye kapalı.</b> Yolcular bakiye yükleyemez ve bakiyeyle ödeyemez; bakiyeler korunur. Aşağıdaki ayarlardan aç.'; warn.classList.remove('hidden'); }
+  else if(!d.cfg.enabled){ warn.innerHTML = '<b>Hero Cüzdan kapalı.</b> Yolcular bakiye yükleyemez ve bakiyeyle ödeyemez; bakiyeler korunur. Aşağıdaki ayarlardan aç.'; warn.classList.remove('hidden'); }
   else warn.classList.add('hidden');
   var now = Date.now();
   var tb = document.querySelector('#tblCamp tbody');

@@ -1266,7 +1266,7 @@ async function finishTopup(env, pp, ok, payId, err) {
   try { g = pp.grant_json ? JSON.parse(pp.grant_json) : null; } catch (e) { g = null; }
   const amount = r2(pp.amount), bonus = g ? r2(g.bonus) : 0;
   await walletCredit(env, pp.passenger_id, amount, bonus);
-  await walletTx(env, { pax: pp.passenger_id, kind: 'yukleme', cash: amount, ref: pp.id, title: 'Bakiye yükleme · kartla', note: pp.provider });
+  await walletTx(env, { pax: pp.passenger_id, kind: 'yukleme', cash: amount, ref: pp.id, title: 'Hero Cüzdan\'a yükleme · kartla', note: pp.provider });
   if (bonus > 0) await walletTx(env, { pax: pp.passenger_id, kind: 'hediye', bonus, ref: pp.id, campaign: g.campaign_id, title: 'Kampanya hediyesi · ' + g.title });
   if (g && g.disc_pct > 0 && g.disc_rides > 0) {
     await env.DB.prepare(
@@ -2720,7 +2720,7 @@ async function api(request, env, url) {
     // bakiye yükle: kayıtlı kart varsa doğrudan çekilir, yoksa ödeme sayfası açılır; kampanya yükleme anında belirlenir
     if (path === '/api/p/wallet/topup' && method === 'POST') {
       const wc = await walletCfg(env);
-      if (!wc.enabled) return json({ ok: false, error: 'Bakiye yükleme şu an kapalı.' }, 503);
+      if (!wc.enabled) return json({ ok: false, error: 'Hero Cüzdan şu an kapalı.' }, 503);
       const pc = await payCfg(env);
       if (!pc.provider) return json({ ok: false, error: 'Kartla ödeme şu an kapalı; bakiye yüklenemiyor.' }, 503);
       const amount = Math.round(num(body.amount));
@@ -2739,7 +2739,7 @@ async function api(request, env, url) {
       }
       const now = Date.now();
       const pid = 'bakiye-' + crypto.randomUUID();
-      const label = 'Bakiye yükleme ' + trMoney(amount);
+      const label = 'Bakiye yükleme ' + trMoney(amount) + ' · Hero Cüzdan';
       const ins = (provider, ref, status) => env.DB.prepare(
         `INSERT INTO pax_payments (id, passenger_id, provider, pay_ref, amount, charge_ids, status, kind, campaign_id, grant_json, created, updated)
          VALUES (?, ?, ?, ?, ?, '', ?, 'bakiye', ?, ?, ?, ?)`
@@ -2751,7 +2751,7 @@ async function api(request, env, url) {
         await finishTopup(env, { id: pid, passenger_id: u.id, amount, provider: 'iyzico', grant_json: g ? JSON.stringify(g) : '' }, true, res.pay_id);
         return json({ ok: true, paid: true, amount, grant: g, wallet: await walletOf(env, u.id) });
       }
-      const st = await startCardPage(env, pc, u, ipAddr, { pid, amount, label, item: 'bakiye', prefix: 'HTW-', desc: 'Uygulama bakiyesi' });
+      const st = await startCardPage(env, pc, u, ipAddr, { pid, amount, label, item: 'bakiye', prefix: 'HTW-', desc: 'Hero Cüzdan bakiyesi' });
       if (st.error) return json({ ok: false, error: st.error }, 502);
       await ins(pc.provider, st.ref, 'pending');
       return json({ ok: true, url: st.url, amount, grant: g });
@@ -3995,7 +3995,7 @@ async function api(request, env, url) {
         `SELECT code FROM rides WHERE passenger_id = ? AND status IN ('searching', 'accepted', 'arriving', 'arrived', 'riding') LIMIT 1`
       ).bind(id).first();
       if (act) return jsonC({ ok: false, error: 'Üyenin süren bir yolculuğu var (#' + act.code + '). Yolculuk bitince ya da iptal edilince silebilirsin.' }, 409, origin);
-      if (num(p.wallet_cash) > 0.001) return jsonC({ ok: false, error: 'Üyenin ' + trMoney(p.wallet_cash) + ' yüklenmiş bakiyesi var. Önce iade edip Bakiye sekmesinden "İade edildi" olarak düş.' }, 409, origin);
+      if (num(p.wallet_cash) > 0.001) return jsonC({ ok: false, error: 'Üyenin ' + trMoney(p.wallet_cash) + ' yüklenmiş bakiyesi var. Önce iade edip Hero Cüzdan sekmesinden "İade edildi" olarak düş.' }, 409, origin);
       const now = Date.now();
       const res = await env.DB.prepare("UPDATE rides SET status = 'cancelled', updated = ? WHERE passenger_id = ? AND status = 'scheduled'").bind(now, id).run();
       await env.DB.prepare(
@@ -4917,18 +4917,18 @@ async function api(request, env, url) {
     }
     // ---- bakiye: yolcunun uygulama bakiyesinden anında düşülür ----
     if (payment === 'bakiye') {
-      const pgW = await paxGate(env, request, body, 'Bakiyeyle ödemek için üye girişi yap');
+      const pgW = await paxGate(env, request, body, 'Hero Cüzdan ile ödemek için üye girişi yap');
       if (pgW.res) return pgW.res;
       const paxW = pgW.u;
       if (row.passenger_id !== paxW.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
-      if (!(await walletCfg(env)).enabled) return json({ ok: false, error: 'Bakiyeyle ödeme şu an kapalı. Nakit ya da kart seçebilirsin.' }, 503);
+      if (!(await walletCfg(env)).enabled) return json({ ok: false, error: 'Hero Cüzdan şu an kapalı. Nakit ya da kart seçebilirsin.' }, 503);
       const rd = await rideDiscount(env, paxW.id, row.id, row.fare);
       const fareW = num(row.fare);
       const ride = r2(Math.max(1, fareW - rd.discount));
       const totalW = r2(ride + tip + debt.total);
       const deb = await walletDebit(env, paxW.id, totalW);
       if (!deb.ok) {
-        return json({ ok: false, wallet: true, error: 'Bakiyen yetmiyor: ' + trMoney(totalW) + ' gerekli, bakiyen ' + trMoney(deb.balance) + '. Bakiye yükleyebilir ya da başka yöntem seçebilirsin.',
+        return json({ ok: false, wallet: true, error: 'Hero Cüzdan bakiyen yetmiyor: ' + trMoney(totalW) + ' gerekli, bakiyen ' + trMoney(deb.balance) + '. Bakiye yükleyebilir ya da başka yöntem seçebilirsin.',
           need: totalW, balance: deb.balance, short: r2(totalW - deb.balance) }, 402);
       }
       const nowW = Date.now();

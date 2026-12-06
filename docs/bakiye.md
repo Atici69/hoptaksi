@@ -1,17 +1,17 @@
-# Yolcu bakiyesi ve yükleme kampanyaları
+# Hero Cüzdan: yolcu bakiyesi ve yükleme kampanyaları
 
 InDrive'daki gibi yolcu uygulamaya önceden bakiye yükler, yolculuğu bakiyesinden öder. Her yükleme bir kampanyaya bağlanabilir:
 "şu kadar yüklersen şu kadar hediye" ya da "şu kadar yolculukta şu yüzde indirim".
 
 ## Yolcu tarafı
 
-- **Ödeme › Bakiyem:** kullanılabilir bakiye (yüklenen + hediye), açık indirim hakları, yükleme kampanyaları, son hareketler.
+- **Ödeme › Hero Cüzdan:** (ana ekranda da Hero Cüzdan kartı: bakiyesi olana bakiye ve indirim hakkı, olmayana kampanya) kullanılabilir bakiye (yüklenen + hediye), açık indirim hakları, yükleme kampanyaları, son hareketler.
 - **Bakiye yükle:** kampanya kartından ya da hazır tutarlardan (varsayılan 250 / 500 / 1.000 ₺) seç ya da tutarı yaz.
   Ekran anında gösterir: kartından çekilecek tutar, hediye bakiye, indirim hakkı, yeni bakiye ve bir üst kampanyaya
   ne kadar kaldığı ("250 ₺ daha yüklersen → …").
 - Ödeme kartla: iyzico Ödeme Formu ya da Sipay ödeme sayfası (3D Secure). iyzico'da kayıtlı kart varsa **"Kayıtlı kartla yükle"**
   tek dokunuşla çeker. Dönüş adresi `/?odeme=ok|hata&bakiye=1`.
-- **Yolculuk sonunda "👛 Bakiye":** tutar anında düşülür, önce hediye bakiye kullanılır. Bakiye yetmezse eksik tutar
+- **Yolculuk sonunda "👛 Cüzdan":** tutar anında düşülür, önce hediye bakiye kullanılır. Bakiye yetmezse eksik tutar
   gösterilir ve "Bakiye yükle" düğmesi açılır; yükleme bitince aynı ödeme ekranına dönülür.
 - Bakiyeyle ödemede açık iptal ücreti borcu da bakiyeden kapanır (`pax_charges.method = sonraki_bakiye`).
 
@@ -35,7 +35,7 @@ InDrive'daki gibi yolcu uygulamaya önceden bakiye yükler, yolculuğu bakiyesin
 
 ## Para akışı ve sürücü hakedişi
 
-- Yükleme parası HeroTaksi'nin ödeme kuruluşu hesabına geçer. Bakiye yolcuya karşı **borçtur** (Yönetim › Bakiye ve kampanyalar › *Yolcu bakiyeleri*).
+- Yükleme parası HeroTaksi'nin ödeme kuruluşu hesabına geçer. Bakiye yolcuya karşı **borçtur** (Yönetim › Hero Cüzdan › *Yolcu bakiyeleri*).
 - Bakiyeyle ödenen yolculuk kartla ödenmiş gibi **HeroTaksi'de tahsil edilmiş** sayılır: sürücü taksimetre + bahşişin tamamını
   hakedişinde alır (komisyon ve stopaj kart yolculuğuyla aynı). İndirim ve hediye bakiyeyi HeroTaksi karşılar.
 - Sürücü ekranında: "👛 Ücret yolcunun uygulama bakiyesinden ödendi. Yolcudan para alma."
@@ -43,13 +43,13 @@ InDrive'daki gibi yolcu uygulamaya önceden bakiye yükler, yolculuğu bakiyesin
 ## İade
 
 - Yolcu kullanmadığı **yüklenen** bakiyenin iadesini isteyebilir (yasal metin: `iptal-iade.html` madde 5, 14 gün).
-  Yönetici parayı karta (iyzico / Sipay panelinden) ya da IBAN'a gönderir, sonra Yolcu › Bakiye › **"İade edildi olarak düş"** ile kaydeder.
+  Yönetici parayı karta (iyzico / Sipay panelinden) ya da IBAN'a gönderir, sonra Yolcu › Hero Cüzdan › **"İade edildi olarak düş"** ile kaydeder.
 - Hediye bakiye ve indirim hakları iade edilmez. Yüklenmiş bakiyesi olan üye silinemez (önce iade).
 - **Bakiye düzelt:** yönetici gerekçeyle hediye ya da yüklenen bakiyeyi artırıp azaltabilir (örn. şikâyet telafisi). Bakiye eksiye inemez.
 
 ## Ayarlar
 
-Yönetim paneli › **Bakiye ve kampanyalar**: bakiye aç/kapat, en az / en fazla yükleme (100 / 5.000 ₺), bir yolcunun en yüksek bakiyesi
+Yönetim paneli › **Hero Cüzdan**: bakiye aç/kapat, en az / en fazla yükleme (100 / 5.000 ₺), bir yolcunun en yüksek bakiyesi
 (10.000 ₺), hazır tutarlar. Bakiye kapatılınca yükleme ve bakiyeyle ödeme durur, bakiyeler korunur. Kartla ödeme kapalıysa yükleme yapılamaz.
 
 ## Veri
@@ -77,8 +77,14 @@ Yönetim paneli › **Bakiye ve kampanyalar**: bakiye aç/kapat, en az / en fazl
 
 Test: `node tests/wallet.mjs` (sunucu `SIPAY_TEST=1 IYZICO_TEST=1` ile; 1313 ₺ yükleme taklitte reddedilir).
 
-## Hukuki not
+## Tanıtım
 
-Bakiye yalnız HeroTaksi yolculuklarında kullanılan, kapalı devre ön ödemedir. Yüksek hacme çıkmadan önce bunun 6493 sayılı Kanun
-kapsamında elektronik para sayılıp sayılmadığını ve ödeme kuruluşunun (iyzico / Sipay) bu kullanıma izin verdiğini bir avukat ve
-ödeme kuruluşuyla teyit et. Bakiye üst sınırı (varsayılan 10.000 ₺) bu riski sınırlamak içindir.
+- Uygulama ana ekranı: Hero Cüzdan kartı (`walletBanner`).
+- Tanıtım sitesi: 2. slayt "Bakiye yükle, hediye kazan", Ödeme yöntemleri ve Kampanyalar bölümlerinde Hero Cüzdan;
+  rakamlar `https://app.herotaksi.com.tr/api/wallet/campaigns`'tan gelir (ulaşılamazsa varsayılan metin kalır).
+- `kampanyalar.html#cuzdan`: güncel cüzdan kampanyaları ve koşullar.
+
+## Not
+
+Bakiye yalnız HeroTaksi yolculuklarında kullanılan kapalı devre ön ödemedir. Yüklemeler lisanslı ödeme kuruluşu üzerinden alınır;
+bakiye üst sınırı (varsayılan 10.000 ₺) panelden ayarlanır.
