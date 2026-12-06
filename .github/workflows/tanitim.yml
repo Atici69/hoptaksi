@@ -1,0 +1,37 @@
+name: Tanıtım ekranları
+
+# Tanıtım sitesindeki uygulama ekran görüntülerini (marketing/public/assets/app-*.png) yeni arayüzden üretir
+# ve PR dalına işler. tests/shots.mjs değişince ya da elle (Actions › Run workflow) çalışır.
+on:
+  pull_request:
+    paths: ['tests/shots.mjs']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Sunucuyu başlat
+        run: |
+          bash natro/build.sh "$RUNNER_TEMP/ht"
+          cd "$RUNNER_TEMP/ht/app"
+          TRIP_TEST=1 RIDE_IP_LIMIT=1000 REG_IP_LIMIT=1000 ADMIN_PASSWORD=testpass123 DB_PATH="$RUNNER_TEMP/s.db" PORT=3911 nohup node app.cjs > "$RUNNER_TEMP/server.log" 2>&1 &
+          sleep 3
+      - name: Ekran görüntülerini çek
+        run: node tests/shots.mjs
+      - name: Dala işle
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add marketing/public/assets/app-*.png
+          git diff --cached --quiet || git commit -m "Tanıtım sitesi ekran görüntüleri yenilendi [skip ci]"
+          git push origin "HEAD:${{ github.head_ref || github.ref_name }}"

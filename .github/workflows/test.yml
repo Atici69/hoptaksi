@@ -30,6 +30,8 @@ jobs:
         run: OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/payouts.mjs
       - name: Yolcu ↔ sürücü mesajlaşma
         run: node tests/chat.mjs
+      - name: Rezervasyon testleri
+        run: node tests/reserve.mjs
       - name: Çağrı dağıtımı
         run: node tests/dispatch.mjs
       - name: Ara durak

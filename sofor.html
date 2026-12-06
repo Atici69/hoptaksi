@@ -310,6 +310,20 @@ nav button.on{background:var(--lime);color:var(--ink)}
 #heroSplash .slogan{margin-top:8px;font:700 16px "Nunito",sans-serif;color:#6B6276;opacity:0;animation:spBrand .5s ease 2.15s forwards}
 @keyframes spBrand{to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#heroSplash *{animation-duration:.01s!important;animation-delay:0s!important}#heroSplash .tx{transform:translate(64px,0)}}
+
+/* ---- rezervasyonlar ---- */
+.rescard{background:#FFF6E3;color:#1F1B2E;border-radius:22px;padding:14px;margin:10px 0;text-align:left;border:2px solid #F2D58A}
+.rescard.mine{border-color:#1F1B2E;background:#FFF1CC}
+.rescard .rt{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rescard .rt b{font:800 18px "Baloo 2","Nunito",sans-serif}
+.rescard .earn{font:800 18px "Baloo 2","Nunito",sans-serif;color:#1c7a4a;white-space:nowrap}
+.rescard .rr{font-size:13px;line-height:1.5;color:#5a5266;margin-top:6px}
+.rescard .rr b{color:#1F1B2E}
+.rescard .ra{display:flex;gap:8px;margin-top:10px}
+.rescard .ra button{flex:1;padding:11px;border-radius:14px;border:0;font:800 14px "Nunito",sans-serif;cursor:pointer;background:#1F1B2E;color:#FFC928}
+.rescard .ra button.ghost{background:transparent;border:2px solid #1F1B2E;color:#1F1B2E}
+.reshead{font:800 15px "Nunito",sans-serif;margin:16px 2px 4px;opacity:.85}
+.resinfo{font-size:13px;line-height:1.5;opacity:.8;margin:4px 2px 0}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
@@ -849,7 +863,7 @@ function finishLocal(rd){
                 dest: rd.dest_label, stars: rd.stars };
   S.ride = null; S.verify = null; S.meter = ''; S.early = false;
   render();
-  setTimeout(function(){ loadStats(); loadTrips(); loadMe(); }, 1200);
+  setTimeout(function(){ loadStats(); loadTrips(); loadMe(); loadRes(); }, 1200);
 }
 
 /* yolcu ödemeyi onayladı mı diye özet ekranında bekler */
@@ -996,7 +1010,9 @@ document.addEventListener('click', function(e){
     else { stopPoll(); stopGeo(); toast('Mola modu · yeni çağrı gelmez'); }
     render();
   }
-  else if(act === 'tab'){ S.tab = v; render(); if(S.tab==='earn'){ loadStats(); loadTrips(); } }
+  else if(act === 'tab'){ S.tab = v; render(); if(S.tab==='earn'){ loadStats(); loadTrips(); } if(S.tab==='res') loadRes(true); }
+  else if(act === 'resclaim'){ resAct('claim', t.getAttribute('data-id')); }
+  else if(act === 'resdrop'){ resAct('release', t.getAttribute('data-id')); }
   else if(act === 'accept'){ acceptRide(); }
   else if(act === 'reject'){ rejectRide(); }
   else if(act === 'dropride'){ dropRide(); }
@@ -1159,7 +1175,8 @@ function ic(k){
     req:'M12 2a6 6 0 0 0-6 6v4l-2 4v1h16v-1l-2-4V8a6 6 0 0 0-6-6Zm0 20a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3Z',
     earn:'M4 20h3V10H4v10Zm6.5 0h3V4h-3v16Zm6.5 0h3v-7h-3v7Z',
     hist:'M4 6h16v2H4V6Zm0 5h16v2H4v-2Zm0 5h10v2H4v-2Z',
-    acc:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-3.9 0-7 2.2-7 5v1h14v-1c0-2.8-3.1-5-7-5Z'
+    acc:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-3.9 0-7 2.2-7 5v1h14v-1c0-2.8-3.1-5-7-5Z',
+    cal:'M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7Zm-2 8h14v10H5V10Zm2 2v2h2v-2H7Zm4 0v2h2v-2h-2Z'
   }[k];
   return '<svg viewBox="0 0 24 24"><path d="'+p+'"/></svg>';
 }
@@ -1302,6 +1319,8 @@ function viewReq(){
     + (S.noVehicle ? '<div class="muted sm" style="color:var(--danger);margin-top:8px">Hesabına araç tanımlı değil; çağrı gelmez. Yöneticinden aracını eklemesini iste.</div>'
        : S.located === false ? '<div class="muted sm" style="color:var(--warn,#FFC24B);margin-top:8px">Konumun alınamıyor. Konum iznini aç; yakınındaki çağrılar önce sana gelsin.</div>' + locBtn() : '')
     + '</div>'
+    + (RES.mine.length ? '<button class="card" data-act="tab" data-v="res" style="display:block;width:100%;text-align:left;border:0;cursor:pointer;font:inherit;color:inherit">📅 <b>Sıradaki rezervasyonun:</b> ' + esc(resWhenD(RES.mine[0].sched_at)) + '<br><span class="muted sm">' + esc(RES.mine[0].pickup) + ' → ' + esc(RES.mine[0].dest_label) + '</span></button>'
+       : RES.open.length ? '<button class="card" data-act="tab" data-v="res" style="display:block;width:100%;text-align:left;border:0;cursor:pointer;font:inherit;color:inherit">📅 <b>' + RES.open.length + ' bekleyen rezervasyon var</b> · göz at ›</button>' : '')
     + '<div class="card"><div class="krow"><span>Bugün</span><span class="v">' + S.stats.todayTrips + ' yolculuk · ' + tl(S.stats.todayEarnings) + '</span></div>'
     + '<div class="krow"><span>Bu hafta net</span><span class="v">' + tl(S.stats.week ? S.stats.week.net : 0) + '</span></div>'
     + '<div class="krow"><span>Puanın</span><span class="v">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + '</span></div>'
@@ -1655,22 +1674,80 @@ function viewAcc(){
     + '<div class="center muted sm" style="padding:10px 0">HeroTaksi Sürücü · sürüm 2.0</div>';
 }
 
+/* ================= Rezervasyonlar =================
+   Yolcuların ileri tarihli rezervasyonları. Sürücü bekleyenleri görür, kazancı görüp üstlenir.
+   Saatinden 20 dk önce yolculuk otomatik olarak açılır ve Çağrılar ekranına düşer. */
+var RES = { open:[], mine:[], at:0, busy:false, err:'' };
+function resWhenD(ms){
+  var d = new Date(ms), t0 = new Date(); t0.setHours(0,0,0,0);
+  var diff = Math.round((new Date(ms).setHours(0,0,0,0) - t0.getTime())/86400000);
+  return (diff===0 ? 'Bugün' : diff===1 ? 'Yarın' : d.toLocaleDateString('tr-TR',{weekday:'long', day:'numeric', month:'short'}))
+    + ' ' + d.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+}
+function loadRes(show){
+  if(!DTOKEN) return;
+  api('/driver/reservations').then(function(r){
+    if(r && r.__status === 401){ needLogin(); return; }
+    if(!r || !r.ok) return;
+    var before = RES.mine.length;
+    RES.open = r.open || []; RES.mine = r.mine || []; RES.at = Date.now(); RES.noVeh = r.note === 'arac-yok';
+    if(S.tab === 'res' || before !== RES.mine.length) render();
+  }).catch(function(){});
+}
+function resCard(x, mine){
+  return '<div class="rescard' + (mine ? ' mine' : '') + '"><div class="rt"><b>' + esc(resWhenD(x.sched_at)) + '</b><span class="earn">~' + tl(x.earn) + '</span></div>'
+    + '<div class="rr"><b>Alış:</b> ' + esc(x.pickup) + '<br><b>Varış:</b> ' + esc(x.dest_label)
+    + '<br>' + (x.dist ? x.dist.toLocaleString('tr-TR') + ' km · ' : '') + 'rezervasyon ücreti +' + tl(x.res_fee)
+    + (x.pickupKm != null ? ' · alış sana ' + x.pickupKm.toLocaleString('tr-TR') + ' km' : '') + (mine && x.client ? '<br><b>Yolcu:</b> ' + esc(x.client) : '') + '</div>'
+    + '<div class="ra">' + (mine ? '<button class="ghost" data-act="resdrop" data-id="' + esc(x.id) + '">Bırak</button>'
+        : '<button data-act="resclaim" data-id="' + esc(x.id) + '">Üstlen</button>') + '</div></div>';
+}
+function viewRes(){
+  if(!RES.at) loadRes(true);
+  var h = '<div class="h1" style="margin:4px 2px 2px">Rezervasyonlar</div>'
+    + '<div class="resinfo">Yolcuların ileri tarihli yolculukları. Üstlendiğin rezervasyon, saatinden 20 dk önce Çağrılar ekranına kendiliğinden düşer; erken git, yolcuyu ~5 dk bekle. Rezervasyon ücreti kazancına eklenir.</div>';
+  if(RES.noVeh) h += '<div class="resinfo" style="color:var(--danger)">Hesabına araç tanımlı değil; rezervasyon üstlenemezsin.</div>';
+  h += '<div class="reshead">Üstlendiklerim (' + RES.mine.length + ')</div>';
+  h += RES.mine.length ? RES.mine.map(function(x){ return resCard(x, true); }).join('') : '<div class="resinfo">Henüz üstlendiğin rezervasyon yok.</div>';
+  h += '<div class="reshead">Bekleyen rezervasyonlar (' + RES.open.length + ')</div>';
+  h += RES.open.length ? RES.open.map(function(x){ return resCard(x, false); }).join('') : '<div class="resinfo">Şu an bekleyen rezervasyon yok.</div>';
+  return h;
+}
+function resAct(kind, id){
+  if(RES.busy || !id) return;
+  var x = (kind === 'claim' ? RES.open : RES.mine).filter(function(r){ return r.id === id; })[0];
+  if(kind === 'release'){
+    var soon = x && x.sched_at - Date.now() < 3600000;
+    if(!confirm((soon ? 'Saatine 1 saatten az kaldı; yolcu yeni sürücü bekleyecek.\n\n' : '') + 'Bu rezervasyonu bırakmak istiyor musun?')) return;
+  }
+  RES.busy = true;
+  api('/driver/reservation/' + kind, { method:'POST', body:{ id:id }}).then(function(r){
+    RES.busy = false;
+    if(r && r.__status === 401){ needLogin(); return; }
+    toast(r && r.ok ? (kind === 'claim' ? 'Rezervasyon senin · ' + (x ? resWhenD(x.sched_at) : '') : 'Rezervasyon bırakıldı') : ((r && r.error) || 'İşlem yapılamadı'));
+    loadRes(true);
+  }).catch(function(){ RES.busy = false; toast('Bağlantı hatası'); });
+}
+
 function render(){
   headerBlock();
   var v = '';
   if(S.tab === 'req') v = viewReq();
   else if(S.tab === 'earn') v = viewEarn();
   else if(S.tab === 'hist') v = viewHist();
+  else if(S.tab === 'res') v = viewRes();
   else v = viewAcc();
   el('view').innerHTML = v;
   if(el('lmap')) initMap(); else if(LMAP){ try{ LMAP.remove(); }catch(e){} LMAP = null; LME = null; }
   el('nav').innerHTML = [
     {id:'req', label:'Çağrılar', ico:'req'},
+    {id:'res', label:'Rezerv.', ico:'cal'},
     {id:'earn', label:'Kazanç', ico:'earn'},
     {id:'hist', label:'Geçmiş', ico:'hist'},
     {id:'acc', label:'Hesap', ico:'acc'}
   ].map(function(t){
-    var badge = (t.id==='req' && S.online && S.ride) ? '<span class="badge-n">1</span>' : '';
+    var badge = (t.id==='req' && S.online && S.ride) ? '<span class="badge-n">1</span>'
+      : (t.id==='res' && RES.mine.length) ? '<span class="badge-n">' + RES.mine.length + '</span>' : '';
     return '<button class="' + (S.tab===t.id?'on':'') + '" data-act="tab" data-v="' + t.id + '">'
       + ic(t.ico) + '<span style="position:relative">' + t.label + badge + '</span></button>';
   }).join('');
@@ -1703,7 +1780,8 @@ function tickCountdown(){
 
 /* ================= başlangıç ================= */
 render();
-if(DTOKEN){ loadStats(); loadTrips(); }
+if(DTOKEN){ loadStats(); loadTrips(); loadRes(); }
+setInterval(function(){ if(DTOKEN && !document.hidden) loadRes(); }, 60000);
 el('gateBtn').addEventListener('click', doLogin);
 el('gateForgot').addEventListener('click', toggleForgot);
 el('forgotBtn').addEventListener('click', sendForgot);

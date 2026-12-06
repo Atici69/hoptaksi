@@ -25,6 +25,12 @@ Yolcu çağrı oluşturur → çalışma kodu görünür → sürücü panelinde
 durum adımları (`arriving → arrived → riding → done`) iki cihazda anında yansır → yolcu bahşiş + yıldız
 verir, ödeme sunucuya işlenir. Ayrıntı: `docs/iki-tarafli-akis.md`.
 
+**Rezervasyon (ileri tarihli yolculuk):** yolcu en az 30 dk, en çok 7 gün sonrası için rezervasyon yapar (en fazla 3 bekleyen).
+Sürücüler bekleyenleri "Rezerv." sekmesinde görüp önceden üstlenir. Saatinden 20 dk önce yolculuk üstlenen sürücüye açılır;
+üstlenen yoksa (ya da sürücü saatine 5 dk kala hâlâ başka yolculuktaysa) normal çağrı gibi yakındaki sürücülere düşer ve saatinden
+15 dk sonrasına kadar yenilenir. Rezervasyon ücreti (varsayılan 30 ₺) taksimetreye eklenir; sürücü atandıktan sonra saatine
+60 dk'dan az kala yolcu iptali ücretli (varsayılan 90 ₺). Tutarlar ve açma/kapama: yönetim paneli › İptal ücreti. Test: `tests/reserve.mjs`.
+
 ## Sınırlar
 
 Yolcular e-posta + şifreyle üye olur; sürücü, yolcu ve yönetici "Şifremi unuttum" ile e-postadan şifre yeniler
