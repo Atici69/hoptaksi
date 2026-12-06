@@ -76,6 +76,7 @@ await PT.click('[data-act="when"][data-id="later"]');
 await PT.ev(`(function(){var d=document.getElementById('whenDay'); d.value='1'; d.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(300);
 await PT.ev(`(function(){var t=document.getElementById('whenTime'); t.value='06:30'; t.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(500);
 await sleep(2500);
+await PT.ev(`window.dispatchEvent(new Event('resize'))`); await sleep(4000);   // harita karolarını tazele
 await PT.shot(OUT + '/app-reserve.png');
 
 console.log('— Sürücü');
