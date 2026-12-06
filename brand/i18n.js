@@ -120,7 +120,7 @@
     return D;
   }
   function tr(s) {
-    if (!s || !/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(s)) return s;
+    if (!s || !/[A-Za-zÇĞİÖŞÜçğıöşü]|%\d/.test(s)) return s;
     var hit = memo.get(s);
     if (hit !== undefined) return hit;
     var d = dict(), t = s.trim(), out = s;
