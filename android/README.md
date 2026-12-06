@@ -14,7 +14,7 @@ projedir; bu klasördeki kabuk hızlı ve kurulabilir bir başlangıçtır.
 
 ## Derleme
 
-Gereksinimler: JDK 17 ve Android SDK (build-tools 34.0.0, platforms;android-34).
+Gereksinimler: JDK 17 ve Android SDK (build-tools 36.0.0, platforms;android-36); Google Play paketi (AAB) için `BUNDLETOOL=/yol/bundletool-all.jar`.
 
 ```bash
 export ANDROID_HOME=/yol/android-sdk
@@ -22,7 +22,7 @@ export JAVA_HOME=/yol/jdk-17
 bash build.sh
 ```
 
-Çıktı: `herotaksi.apk` (imzalı, debug benzeri kendi anahtarıyla).
+Çıktı: `herotaksi.apk` (telefona elle kurulum) ve `herotaksi.aab` (Google Play). Paket adı `com.herotaksi.yolcu`, hedef API 36.
 
 ## Kurulum
 
@@ -32,5 +32,4 @@ Play Protect "bilinmeyen geliştirici" uyarısı gösterirse "Yine de yükle"yi 
 ## Notlar
 
 - Uygulama internet ister (harita ve arayüz sunucudan gelir).
-- İçinde gerçek ödeme, gerçek çağrı ve gerçek konum paylaşımı yok; hepsi simülasyon.
-- Play Store'a yüklemek için ayrı bir geliştirici hesabı ve imzalama anahtarı gerekir.
+- Google Play'e yayın adım adım: `docs/google-play.md`.

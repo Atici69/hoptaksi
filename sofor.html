@@ -1048,6 +1048,13 @@ document.addEventListener('click', function(e){
     }).catch(function(){ t.disabled = false; if(m){ m.style.color = 'var(--danger)'; m.textContent = 'Sunucuya ulaşılamadı'; } });
   }
   else if(act === 'logout'){ if(confirm('Çıkış yapılsın mı?')){ stopGeo(); needLogin(); } }
+  else if(act === 'delacc'){
+    if(!confirm('Hesabının ve verilerinin silinmesini istiyor musun?\n\nBekleyen hakedişin ödendikten sonra hesabın kapatılır; ad, iletişim bilgileri, fotoğraf ve belgelerin silinir. Hakediş ve vergi kayıtları mevzuat gereği saklanır. En geç 30 gün içinde sonuçlanır.')) return;
+    api('/driver/delete-request', {method:'POST', body:{}}).then(function(r){
+      if(r && r.ok) toast('Silme talebin alındı · e-postandan sana ulaşacağız');
+      else toast((r && r.error) || 'Talep gönderilemedi');
+    }).catch(function(){ toast('Sunucuya ulaşılamadı'); });
+  }
   else if(act === 'battery'){
     if(window.HopNative){ try{ HopNative.openBatterySettings(); toast('Ayarlar açıldı'); }catch(e){ toast('Açılamadı'); } }
     else { toast('Bu özellik uygulama içinde çalışır'); }
@@ -1672,7 +1679,8 @@ function viewAcc(){
     + '<div class="card"><a class="btn lime" style="text-decoration:none;text-align:center;margin-bottom:8px" href="kampanyalar.html#surucu">Sürücü kampanyası</a>'
     + '<a class="btn ghost" style="text-decoration:none;text-align:center" href="gizlilik.html">Gizlilik politikası · KVKK</a></div>'
     + '<button class="btn ghost" data-act="logout">Çıkış yap</button>'
-    + '<div class="center muted sm" style="padding:10px 0">HeroTaksi Sürücü · sürüm 2.0</div>';
+    + '<button class="btn ghost" data-act="delacc" style="margin-top:8px;color:var(--danger)">Hesabımı sil</button>'
+    + '<div class="center muted sm" style="padding:10px 0">HeroTaksi Sürücü · sürüm 3.0</div>';
 }
 
 /* ================= Rezervasyonlar =================

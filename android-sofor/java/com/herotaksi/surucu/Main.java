@@ -1,4 +1,4 @@
-package com.hoptaksi.app;
+package com.herotaksi.surucu;
 
 import android.app.Activity;
 import android.graphics.Color;
@@ -21,13 +21,14 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.content.Context;
-import android.provider.Settings;
-import android.content.pm.PackageManager;
-import android.net.Uri;
-import android.content.Intent;
 import android.webkit.GeolocationPermissions;
 import android.webkit.WebChromeClient;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.provider.Settings;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -35,27 +36,7 @@ import android.widget.TextView;
 
 public class Main extends Activity {
 
-    /** Uygulama ön plandayken arka plan izleyicisi bildirim göstermez */
-    static volatile boolean visible = false;
-
-    /** Web sayfasının yolculuk izleyicisini başlatıp durdurduğu köprü (window.HopNative) */
-    private class NativeBridge {
-        @JavascriptInterface
-        public void watchRide(final String id) {
-            runOnUiThread(new Runnable() { public void run() {
-                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
-                        != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 3001);
-                }
-                RideWatcherService.start(Main.this, id);
-            }});
-        }
-        @JavascriptInterface
-        public void stopRide() { RideWatcherService.stop(Main.this); }
-    }
-
-
-    private static final String HOME = "https://app.herotaksi.com.tr/";
+    private static final String HOME = "https://app.herotaksi.com.tr/sofor";
     private static final int BG = Color.rgb(255, 246, 227);   // kahraman teması krem zemin
     private static final int INK = Color.rgb(31, 27, 46);
     private static final int MUTED = Color.rgb(107, 98, 118);
@@ -98,6 +79,85 @@ public class Main extends Activity {
                     ui.postDelayed(fadeOut, wait);
                 }
             });
+        }
+    }
+
+    public static class NativeBridge {
+        private final Context ctx;
+        NativeBridge(Context c){ ctx = c; }
+        private SharedPreferences p(){ return ctx.getSharedPreferences(CallWatcherService.PREFS, Context.MODE_PRIVATE); }
+        @JavascriptInterface
+        public void setOnline(boolean b){
+            p().edit().putBoolean("online", b).apply();
+            updateService(ctx);
+        }
+        @JavascriptInterface
+        public boolean isOnline(){ return p().getBoolean("online", false); }
+        @JavascriptInterface
+        public void setMuted(boolean b){ p().edit().putBoolean("muted", b).apply(); }
+        @JavascriptInterface
+        public boolean isMuted(){ return p().getBoolean("muted", false); }
+        @JavascriptInterface
+        public void setBgListen(boolean b){
+            p().edit().putBoolean("bgListen", b).apply();
+            updateService(ctx);
+        }
+        @JavascriptInterface
+        public boolean isBgListen(){ return p().getBoolean("bgListen", true); }
+        /* Çağrı sesi: alarm ses kanalından çalar; medya sesi kısık olsa da duyulur. */
+        @JavascriptInterface
+        public void ring(){
+            try {
+                if (p().getBoolean("muted", false)) return;
+                synchronized (NativeBridge.class) {
+                    if (ringer != null && ringer.isPlaying()) return;
+                    android.net.Uri u = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION);
+                    ringer = u == null ? null : android.media.RingtoneManager.getRingtone(ctx, u);
+                    if (ringer != null) {
+                        ringer.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+                        ringer.play();
+                    } else {
+                        if (tone == null) tone = new android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100);
+                        tone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 900);
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        @JavascriptInterface
+        public void stopRing(){
+            try { synchronized (NativeBridge.class) { if (ringer != null) ringer.stop(); if (tone != null) tone.stopTone(); } } catch (Exception ignored) {}
+        }
+        private static android.media.Ringtone ringer;
+        private static android.media.ToneGenerator tone;
+        /* Arka plan çağrı izleyicisi /api/driver/feed'e bu anahtarla bağlanır (yoksa sunucu 401 döner) */
+        @JavascriptInterface
+        public void setToken(String v){ p().edit().putString("token", v==null?"":v).apply(); }
+        @JavascriptInterface
+        public void clearToken(){ p().edit().remove("token").putBoolean("online", false).apply(); updateService(ctx); }
+        @JavascriptInterface
+        public void setPlate(String v){ p().edit().putString("plate", v==null?"":v).apply(); }
+        @JavascriptInterface
+        public void openBatterySettings(){
+            try {
+                Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                i.setData(Uri.parse("package:" + ctx.getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+            } catch (Exception ignored) {}
+        }
+        private static void updateService(Context ctx){
+            SharedPreferences p = ctx.getSharedPreferences(CallWatcherService.PREFS, Context.MODE_PRIVATE);
+            boolean online = p.getBoolean("online", false);
+            boolean bg = p.getBoolean("bgListen", true);
+            Intent i = new Intent(ctx, CallWatcherService.class);
+            if (online && bg) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i);
+                else ctx.startService(i);
+            } else {
+                ctx.stopService(i);
+            }
         }
     }
 
@@ -163,17 +223,57 @@ public class Main extends Activity {
         }
     }
 
+    // Android 15+ (hedef API 35 ve üstü) uygulamayı kenardan kenara çizer: durum çubuğu, gezinme çubuğu ve klavye
+    // içeriğin üstüne biner. Kök görünüme bu alanlar kadar iç boşluk verilir; üst şerit topColor renginde kalır.
+    void fitSystemBars(final FrameLayout v, final int topColor, final int bgColor) {
+        if (Build.VERSION.SDK_INT < 35) return;
+        v.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            public android.view.WindowInsets onApplyWindowInsets(View view, android.view.WindowInsets in) {
+                android.graphics.Insets b = in.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime());
+                view.setPadding(b.left, b.top, b.right, b.bottom);
+                android.graphics.drawable.LayerDrawable bg = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+                        new android.graphics.drawable.ColorDrawable(bgColor), new android.graphics.drawable.ColorDrawable(topColor)});
+                bg.setLayerGravity(1, Gravity.TOP | Gravity.FILL_HORIZONTAL);
+                bg.setLayerHeight(1, b.top);
+                view.setBackground(bg);
+                return android.view.WindowInsets.CONSUMED;
+            }
+        });
+        android.view.WindowInsetsController c = getWindow().getInsetsController();
+        if (c != null) {
+            int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                    | (topColor == bgColor ? android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS : 0);
+            c.setSystemBarsAppearance(light, android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        if (!askedBefore()) { markAsked(); askLocation(); }
+        // Android aynı anda tek izin penceresi gösterir: konum ve bildirim izni tek istekte
+        java.util.ArrayList<String> perms = new java.util.ArrayList<String>();
+        if (!hasLocation()) {
+            perms.add(android.Manifest.permission.ACCESS_FINE_LOCATION);
+            perms.add(android.Manifest.permission.ACCESS_COARSE_LOCATION);
+        }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            perms.add(android.Manifest.permission.POST_NOTIFICATIONS);
+        }
+        if (!perms.isEmpty() && !askedBefore()) {
+            markAsked();
+            requestPermissions(perms.toArray(new String[0]), 2001);
+        } else if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1001);
+        }
 
         Window w = getWindow();
-        w.setStatusBarColor(BG);
+        w.setStatusBarColor(INK);   // sürücü uygulamasının koyu başlığıyla aynı
         w.setNavigationBarColor(BG);
-        if (Build.VERSION.SDK_INT >= 23) w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-            | (Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0));
+        if (Build.VERSION.SDK_INT >= 26) w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
 
         root = new FrameLayout(this);
         root.setBackgroundColor(BG);
@@ -193,11 +293,11 @@ public class Main extends Activity {
         if (Build.VERSION.SDK_INT >= 26) {
             s.setSafeBrowsingEnabled(true);
         }
-        s.setUserAgentString(s.getUserAgentString() + " HeroTaksiApp/2.2");
+        s.setUserAgentString(s.getUserAgentString() + " HeroTaksiSurucu/3.0");
 
         web.addJavascriptInterface(new Bridge(), "HopTaksi");
         web.addJavascriptInterface(new LocBridge(), "HeroLoc");
-        web.addJavascriptInterface(new NativeBridge(), "HopNative");
+        web.addJavascriptInterface(new NativeBridge(this), "HopNative");
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -271,6 +371,7 @@ public class Main extends Activity {
         root.addView(offline, new FrameLayout.LayoutParams(-1, -1));
         root.addView(splash, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        fitSystemBars(root, INK, BG);
     }
 
     /** Ekranın ortasında HeroTaksi logosu + "harita yükleniyor" notu. */
@@ -294,7 +395,7 @@ public class Main extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
         TextView sub = new TextView(this);
-        sub.setText("harita yükleniyor…");
+        sub.setText("sürücü paneline bağlanılıyor…");
         sub.setTextColor(MUTED);
         sub.setTextSize(13f);
         sub.setTypeface(Typeface.DEFAULT_BOLD);
@@ -348,12 +449,6 @@ public class Main extends Activity {
         }
         return super.onKeyDown(keyCode, event);
     }
-
-    @Override
-    protected void onResume() { super.onResume(); visible = true; }
-
-    @Override
-    protected void onPause() { visible = false; super.onPause(); }
 
     @Override
     protected void onDestroy() {

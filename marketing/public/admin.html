@@ -189,6 +189,19 @@
       <div class="dtabs" id="paxTabs">
         <button data-t="uyeler" class="on" type="button">Üyeler</button>
         <button data-t="sikayet" type="button">Şikâyetler <span id="cmpBadge2" class="hidden" style="color:var(--danger)"></span></button>
+        <button data-t="silme" type="button">Hesap silme talepleri <span id="delBadge" class="hidden" style="color:var(--danger)"></span></button>
+      </div>
+
+      <div id="delWrap" class="hidden">
+        <div class="panel">
+          <h3>Hesap silme talepleri</h3>
+          <p class="hint" style="margin:0 0 12px">Google Play ve KVKK gereği yolcu ve sürücüler hesaplarının silinmesini isteyebilir. Yolcular uygulamadan kendileri siler; burada <b>iade</b> durumundakilerin Hero Cüzdan'da yüklenmiş bakiyesi vardır, iadeyi yapıp "Tamamlandı" de.
+            Web'den gelen taleplerde kişiyi hesabına kayıtlı e-postadan doğrula, sonra yolcuyu Yolcular › üye › Bilgilerini güncelle › <b>Üyeyi sil</b>, sürücüyü (hakedişi ödendikten sonra) Sürücüler › sürücü › <b>Sil</b> ile sil. En geç 30 gün içinde sonuçlandır.</p>
+          <div class="hscroll"><table class="table" id="tblDel">
+            <thead><tr><th>Tarih</th><th>Tür</th><th>E-posta</th><th>Hesap</th><th>Not</th><th>Durum</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table></div>
+        </div>
       </div>
 
       <div id="paxListWrap">
@@ -1659,8 +1672,36 @@ function paxTab(t){
   $('paxDetail').classList.add('hidden');
   $('paxListWrap').classList.toggle('hidden', t !== 'uyeler');
   $('cmpWrap').classList.toggle('hidden', t !== 'sikayet');
-  if(t === 'uyeler') loadPax(); else loadCmps();
+  $('delWrap').classList.toggle('hidden', t !== 'silme');
+  if(t === 'uyeler') loadPax(); else if(t === 'silme') loadDels(); else loadCmps();
 }
+var DELST = { yeni:['Yeni','warn'], iade:['İade bekliyor','warn'], tamam:['Tamamlandı','ok'], reddedildi:['Reddedildi','off'] };
+async function loadDels(){
+  try{ var d = await aget('/api/admin/deletion-requests'); PAX.dels = d.requests || []; renderDels(); }catch(e){}
+}
+function renderDels(){
+  var list = PAX.dels || [], open = list.filter(function(r){ return r.status === 'yeni' || r.status === 'iade'; }).length;
+  $('delBadge').textContent = open ? '· ' + open : ''; $('delBadge').classList.toggle('hidden', !open);
+  var tb = document.querySelector('#tblDel tbody');
+  tb.innerHTML = list.length ? list.map(function(r){
+    var st = DELST[r.status] || [r.status, ''];
+    var acc = r.kind === 'yolcu' ? (r.account_id ? (r.pax_status === 'deleted' ? 'Silindi' : '<button class="linkbtn" data-dpax="' + esc(r.account_id) + '" style="color:var(--accent)">' + esc(r.pax_name || 'Üye') + ' →</button>') : 'Bulunamadı')
+      : (r.account_id ? esc(r.drv_name || 'Sürücü') + (r.drv_status === 'deleted' ? ' (silindi)' : '') : 'Bulunamadı');
+    return '<tr data-id="' + esc(r.id) + '"><td style="white-space:nowrap">' + fdate(r.created) + '<br><small style="color:var(--muted)">' + (r.source === 'uygulama' ? 'uygulamadan' : 'web formu') + '</small></td>'
+      + '<td>' + (r.kind === 'surucu' ? 'Sürücü' : 'Yolcu') + '</td><td>' + esc(r.email) + (r.phone ? '<br><small style="color:var(--muted)">' + esc(r.phone) + '</small>' : '') + '</td>'
+      + '<td>' + acc + (r.refund ? '<br><small style="color:var(--danger)">iade: ' + money(r.refund) + '</small>' : '') + '</td>'
+      + '<td>' + esc(r.note || '') + (r.admin_note ? '<br><small style="color:var(--muted)">' + esc(r.admin_note) + '</small>' : '') + '</td>'
+      + '<td><span class="pill ' + st[1] + '">' + st[0] + '</span></td>'
+      + '<td style="white-space:nowrap">' + (r.status === 'yeni' || r.status === 'iade' ? '<button class="linkbtn" data-ds="tamam">Tamamlandı</button> · <button class="linkbtn" data-ds="reddedildi" style="color:var(--danger)">Reddet</button>' : '') + '</td></tr>';
+  }).join('') : '<tr><td colspan="7" style="color:var(--muted)">Silme talebi yok.</td></tr>';
+}
+document.querySelector('#tblDel tbody').addEventListener('click', async function(e){
+  var p = e.target.closest('[data-dpax]'); if(p){ openPax(p.dataset.dpax); return; }
+  var b = e.target.closest('[data-ds]'); if(!b) return;
+  var note = prompt(b.dataset.ds === 'tamam' ? 'Not (örn. iade yapıldı, hesap silindi):' : 'Red gerekçesi (örn. kimlik doğrulanamadı):');
+  if(note === null) return;
+  try{ await apost('/api/admin/deletion-request', { id: b.closest('tr').dataset.id, status: b.dataset.ds, note: note }); loadDels(); }catch(err){ alert(err.message); }
+});
 $('paxTabs').addEventListener('click', function(e){ var b = e.target.closest('button[data-t]'); if(b) paxTab(b.dataset.t); });
 async function loadPax(){
   try{ var d = await aget('/api/admin/passengers'); PAX.list = d.passengers || []; renderPax(); }catch(e){}

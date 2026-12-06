@@ -50,6 +50,8 @@ jobs:
         run: node tests/iyzico.mjs
       - name: Yolcu bakiyesi ve yükleme kampanyaları
         run: node tests/wallet.mjs
+      - name: Hesap silme (Google Play)
+        run: node tests/accountdelete.mjs
       - name: Yolcu gelmedi iptal ücreti ve cari hesap
         run: node tests/noshow.mjs
       - name: Yolcu iptal ücreti (sürücü geldi / yolun %75'i)

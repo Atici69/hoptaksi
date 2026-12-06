@@ -1980,6 +1980,12 @@ function viewAcc(){
     + '<a class="row" href="kullanim-kosullari.html" style="text-decoration:none;color:inherit"><span class="ricon">'+ic('shield')+'</span><span class="rmain"><b>Kullanım koşulları</b><small>Mesafeli sözleşme · iptal ve iade</small></span><span class="rchev">›</span></a>'
     + '</div>'
     + '<button class="btn red" data-act="logout" style="margin-top:12px">Çıkış yap</button>'
+    + (S.delOpen ? '<div class="card" style="text-align:left;margin-top:12px;border-color:var(--red)"><b style="color:var(--red)">Hesabımı sil</b>'
+        + '<div class="muted sm" style="margin:6px 0 8px;line-height:1.5">Ad, e-posta, telefon, şifre, kayıtlı kart, bildirimler, Hero Cüzdan hediye bakiyesi ve indirim hakların silinir. Yolculuk ve ödeme kayıtları adın çıkarılarak vergi mevzuatı gereği saklanır. Cüzdanında yüklediğin bakiye varsa e-postandan iade için ulaşırız. Geri alınamaz.</div>'
+        + '<input id="delPw" type="password" maxlength="200" autocomplete="current-password" placeholder="Şifren" style="'+INP+';margin-bottom:10px">'
+        + '<button class="btn red" data-act="delacc">Hesabımı kalıcı olarak sil</button>'
+        + '<button class="btn ghost" data-act="deltoggle" style="margin-top:8px">Vazgeç</button></div>'
+      : '<button data-act="deltoggle" style="display:block;margin:14px auto 0;color:var(--muted);font-size:13px;font-weight:700;text-decoration:underline">Hesabımı sil</button>')
     + '<div class="sheetnote">Çağrıların HeroTaksi sunucusu üzerinden sürücülere iletilir. Ücret yolculuk sonunda taksimetreye göre ödenir.</div>';
   return h;
 }
@@ -2058,6 +2064,21 @@ function authAct(act, v){
     }).catch(function(){ toast('Sunucuya ulaşılamadı'); });
   }
   else if(act==='logout'){ setUser('', null); stopNotePoll(); S.authMode = 'login'; S.authMsg = ''; toast('Çıkış yapıldı'); render(); }
+  else if(act==='deltoggle'){ S.delOpen = !S.delOpen; render(); }
+  else if(act==='delacc'){
+    var dp = document.getElementById('delPw'), pw = dp ? dp.value : '';
+    if(!pw){ toast('Şifreni yaz'); return; }
+    if(!confirm('Hesabın kalıcı olarak silinsin mi? Bu işlem geri alınamaz.')) return;
+    api('/p/account/delete',{method:'POST', body:{password:pw, confirm:true}}).then(function(r){
+      if(r && r.ok){
+        S.delOpen = false; setUser('', null); stopNotePoll(); S.wallet = null; S.wdata = null; S.debt = 0; S.card = null;
+        S.authMode = 'login'; S.authOk = true;
+        S.authMsg = 'Hesabın silindi.' + (r.refund ? ' Hero Cüzdan\'daki '+tl(r.refund)+' iade için e-postandan sana ulaşacağız.' : '');
+        render(); return;
+      }
+      toast((r && r.error) || 'Hesap silinemedi');
+    }).catch(function(){ toast('Sunucuya ulaşılamadı'); });
+  }
 }
 function sessionEnded(){
   setUser('', null); stopNotePoll(); S.authMode = 'login'; S.tab = 'acc';
