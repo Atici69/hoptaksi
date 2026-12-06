@@ -3562,9 +3562,10 @@ async function api(request, env, url) {
     const legs = [[pla, plo]].concat(stops.map(x => [x.lat, x.lon]), [[dla, dlo]]);
     let crow = 0;
     for (let i = 1; i < legs.length; i++) crow += haversineKm(legs[i - 1][0], legs[i - 1][1], legs[i][0], legs[i][1]);
-    if (crow > 250) return json({ ok: false, error: 'Yolculuk mesafesi çok uzun' }, 400);
+    // Türkiye içinde her yere gidilebilir (ör. İstanbul → Hatay); Türkiye'nin en uzak iki ucu arası ~1.700 km
+    if (crow > 2000) return json({ ok: false, error: 'Yolculuk mesafesi çok uzun' }, 400);
     const dist = Math.min(Math.max(num(body.dist), crow), crow * 3 + 2);
-    const dur = Math.min(Math.max(num(body.dur), 1), 600);
+    const dur = Math.min(Math.max(num(body.dur), 1), 3000); // şehirlerarası yolculuk 30+ saat sürebilir
     // sahte çağrı koruması: aynı numaradan aynı anda tek açık çağrı, 10 dakikada en fazla 3; aynı IP'den 10 dakikada en fazla 30
     const ip = request.headers.get('cf-connecting-ip') || '';
     const since = Date.now() - 10 * 60000;

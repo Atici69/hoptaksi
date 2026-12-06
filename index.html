@@ -1863,15 +1863,26 @@ function searchAddr(q){
   if(q.length<3) return;
   phTimer = setTimeout(function(){
     var my=++phSeq;
-    fetch('https://photon.komoot.io/api/?limit=7&lat='+PICKUP.lat.toFixed(4)+'&lon='+PICKUP.lon.toFixed(4)+'&bbox=25.6,35.8,44.9,42.2&q='+encodeURIComponent(q))
-      .then(function(r){ return r.json(); })
-      .then(function(d){
+    /* İki arama birlikte: yakındakiler (alınış noktasına göre) + tüm Türkiye (il/ilçe merkezleri öne çıkar).
+       Böylece "Antakya" yazınca hem İstanbul'daki Antakya sokakları hem Hatay Antakya merkez gelir. */
+    var base='https://photon.komoot.io/api/?bbox=25.6,35.8,44.9,42.2&q='+encodeURIComponent(q);
+    var near=fetch(base+'&limit=6&lat='+PICKUP.lat.toFixed(4)+'&lon='+PICKUP.lon.toFixed(4)).then(function(r){ return r.json(); }).catch(function(){ return {}; });
+    var all=fetch(base+'&limit=6').then(function(r){ return r.json(); }).catch(function(){ return {}; });
+    Promise.all([near, all]).then(function(res){
         if(my!==phSeq) return;
-        (d.features||[]).forEach(function(f,i){
+        var feats=[], seen={};
+        var a0=(res[0].features||[]), a1=(res[1].features||[]);
+        // önce en fazla 4 yakın sonuç, sonra Türkiye geneli; aynı yer iki kez gösterilmez
+        a0.slice(0,4).concat(a1, a0.slice(4)).forEach(function(f){
+          var c=f.geometry && f.geometry.coordinates; if(!c) return;
+          var k=(f.properties&&f.properties.name||'')+'|'+c[0].toFixed(3)+','+c[1].toFixed(3);
+          if(seen[k]) return; seen[k]=1; feats.push(f);
+        });
+        feats.slice(0,8).forEach(function(f,i){
           var a=f.properties||{};
           var name=a.name || [a.street,a.housenumber].filter(Boolean).join(' ') || a.city;
           if(!name) return;
-          var sub=[a.name && a.street ? a.street : '', a.district || a.locality, a.city || a.county].filter(function(x,j,arr){ return x && arr.indexOf(x)===j && x!==name; }).join(', ');
+          var sub=[a.name && a.street ? a.street : '', a.district || a.locality, a.city || a.county, a.state].filter(function(x,j,arr){ return x && arr.indexOf(x)===j && x!==name; }).join(', ');
           PH['ph-'+i] = {id:'ph-'+i, name:name, addr:sub, lat:f.geometry.coordinates[1], lon:f.geometry.coordinates[0]};
         });
         var box=document.getElementById('results'), qi=document.getElementById('q');
