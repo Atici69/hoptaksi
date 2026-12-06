@@ -77,8 +77,9 @@ const PT = await tab(B + '/', { hop_ptok: P.tok, hop_puser: P.user });
 await PT.clean(); await sleep(2500); await PT.clean();
 await PT.shot(OUT + '/app-passenger.png');
 // Rezervasyonlarım (Yolculuklar sekmesi): onaylanmış ve bekleyen iki rezervasyon
-await PT.click('[data-act="tab"][data-tab="trips"]'); await sleep(2500);
-await PT.shot(OUT + '/app-reserve.png');
+const PT2 = await tab(B + '/', { hop_ptok: P.tok, hop_puser: P.user });   /* taze sekme: başsız GPU'da uzun süren sayfada harita boşluğu olabiliyor */
+await PT2.clean(); await PT2.click('[data-act="tab"][data-tab="trips"]'); await sleep(1500);
+await PT2.shot(OUT + '/app-reserve.png');
 
 console.log('— Sürücü');
 const DT = await tab(B + '/sofor', { hop_dtok: D1.tok, hop_online: true, hop_sound: false });
