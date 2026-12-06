@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Harita denemesi · HeroTaksi</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+:root{--bg:#0B0F14;--ink:#F3F5F7;--muted:#9AA4AF;--y:#FFD21F;--line:#232B35}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:14px 16px 8px}
+h1{margin:0;font-size:20px}
+p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.tabs{display:flex;gap:8px;padding:8px 16px;overflow-x:auto}
+.tabs button{flex:none;min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#141A22;color:var(--ink);font:inherit;cursor:pointer}
+.tabs button.on{border-color:var(--y);color:var(--y)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 16px 16px}
+.cell{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;height:calc(100vh - 170px);min-height:360px}
+.cell .map{position:absolute;inset:0}
+.lbl{position:absolute;left:8px;top:8px;z-index:2;background:rgba(11,15,20,.85);color:var(--ink);padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600}
+@media(max-width:800px){.grid{grid-template-columns:1fr}.cell{height:62vh}.cell:not(.show){display:none}}
+@media(min-width:801px){.tabs{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Harita denemesi</h1>
+  <p>Aynı yer, üç harita. Yakınlaştırıp kaydır; haritalar birlikte hareket eder. Telefonda üstteki düğmelerle geçiş yap.</p>
+</header>
+<div class="tabs" id="tabs">
+  <button class="on" data-i="0">Şu anki</button><button data-i="1">Yeni · renkli</button><button data-i="2">Yeni · sade</button>
+</div>
+<div class="grid">
+  <div class="cell show"><span class="lbl">Şu anki (OSM)</span><div class="map" id="m0"></div></div>
+  <div class="cell"><span class="lbl">Yeni · renkli (OpenFreeMap Liberty)</span><div class="map" id="m1"></div></div>
+  <div class="cell"><span class="lbl">Yeni · sade (OpenFreeMap Positron)</span><div class="map" id="m2"></div></div>
+</div>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+{
+  // Bahçelievler · Şirinevler Meydanı
+  const center = [28.8445, 41.0006], zoom = 15;
+  const osm = { version: 8, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19,
+    attribution: '© OpenStreetMap' } }, layers: [{ id: 'osm', type: 'raster', source: 'osm' }] };
+  const styles = [osm, 'https://tiles.openfreemap.org/styles/liberty', 'https://tiles.openfreemap.org/styles/positron'];
+  const maps = styles.map((st, i) => {
+    const m = new maplibregl.Map({ container: 'm' + i, style: st, center, zoom, maxZoom: 19, attributionControl: { compact: true } });
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+    new maplibregl.Marker({ color: '#FFD21F' }).setLngLat(center).addTo(m);
+    return m;
+  });
+  // haritaları birlikte hareket ettir
+  let syncing = false;
+  maps.forEach(m => m.on('move', () => {
+    if (syncing) return; syncing = true;
+    maps.forEach(o => { if (o !== m) o.jumpTo({ center: m.getCenter(), zoom: m.getZoom() }); });
+    syncing = false;
+  }));
+  // telefonda sekmeler
+  const cells = [...document.querySelectorAll('.cell')];
+  document.getElementById('tabs').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    cells.forEach((c, i) => c.classList.toggle('show', i === +b.dataset.i));
+    maps[+b.dataset.i].resize();
+  });
+}
+</script>
+</body>
+</html>
