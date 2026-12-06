@@ -9,7 +9,7 @@
 <meta name="description" content="HeroTaksi ile saniyeler içinde taksi çağır, sürücünü canlı izle, güvenle yolculuk yap. Android ve iOS için ücretsiz.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <style>
 /* ---- ana sayfa slaytı ---- */
@@ -83,6 +83,22 @@
   .scene{height:340px}
   .hslider .stats{gap:22px;margin-top:24px}
 }
+/* kahraman teması: gündüz sahnesi */
+.scene{background:linear-gradient(180deg,#BFE6F2 0%,#E6F5F2 55%,#FFF6E3 100%);border:2px solid var(--ink);box-shadow:0 10px 0 rgba(31,27,46,.9)}
+.scene .road{background:#3A3550;border-top:3px solid var(--ink)}
+.scene .road:after{background:repeating-linear-gradient(90deg,#FFF6E3 0 40px,transparent 40px 80px)}
+.scene .moon{background:#FFC928;box-shadow:0 0 0 14px rgba(255,201,40,.25),0 0 60px rgba(255,201,40,.6)}
+.s1 .dust i{background:#fff}
+.hslider .yel{color:var(--coral)}
+.s2 .coupon{box-shadow:0 14px 0 rgba(31,27,46,.85);border:2px solid var(--ink)}
+.s3 .bigmark{filter:drop-shadow(0 14px 0 rgba(31,27,46,.18))}
+.s3 .ring{border-color:rgba(232,85,59,.45)}
+.s3 .pill{background:#fff;border:2px solid var(--ink)}
+.s3 .pill b{color:var(--coral)}
+.sctl .dots button{background:#E3D3AE}
+.sctl .dots button.on{background:var(--coral)}
+.sctl .arrow{background:#fff;border:2px solid var(--ink);color:var(--ink)}
+.sctl .arrow:hover{border-color:var(--coral);color:var(--coral)}
 @media (prefers-reduced-motion:reduce){
   .hslider .slide,.hslider .slide.on{transition:none}
   .hslider *{animation:none!important}
@@ -134,8 +150,8 @@
         <div class="scene s1">
           <div class="moon"></div>
           <svg class="city" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 200 L0 120 L40 120 L40 90 L70 90 L70 130 L110 130 L110 70 L150 70 L150 110 L190 110 L190 40 L205 30 L220 40 L220 120 L260 120 L260 80 L300 80 L300 130 L340 130 L340 60 L352 50 L364 60 L364 100 L400 100 L400 140 L440 140 L440 90 L480 90 L480 120 L520 120 L520 70 L560 70 L560 130 L600 130 L600 200 Z" fill="#141c27"/>
-            <g fill="#FFD21F" opacity=".5"><rect x="120" y="85" width="6" height="8"/><rect x="134" y="100" width="6" height="8"/><rect x="198" y="60" width="6" height="8"/><rect x="270" y="95" width="6" height="8"/><rect x="350" y="80" width="6" height="8"/><rect x="452" y="105" width="6" height="8"/><rect x="530" y="85" width="6" height="8"/><rect x="540" y="100" width="6" height="8"/></g>
+            <path d="M0 200 L0 120 L40 120 L40 90 L70 90 L70 130 L110 130 L110 70 L150 70 L150 110 L190 110 L190 40 L205 30 L220 40 L220 120 L260 120 L260 80 L300 80 L300 130 L340 130 L340 60 L352 50 L364 60 L364 100 L400 100 L400 140 L440 140 L440 90 L480 90 L480 120 L520 120 L520 70 L560 70 L560 130 L600 130 L600 200 Z" fill="#F3D9A0"/>
+            <g fill="#FFFFFF" opacity=".75"><rect x="120" y="85" width="6" height="8"/><rect x="134" y="100" width="6" height="8"/><rect x="198" y="60" width="6" height="8"/><rect x="270" y="95" width="6" height="8"/><rect x="350" y="80" width="6" height="8"/><rect x="452" y="105" width="6" height="8"/><rect x="530" y="85" width="6" height="8"/><rect x="540" y="100" width="6" height="8"/></g>
           </svg>
           <div class="road"></div>
           <svg class="car" viewBox="0 0 420 240" aria-hidden="true">
@@ -144,7 +160,7 @@
             <path d="M200 104 L248 104 L248 138 L176 138 Z" fill="#2c3d52"/>
             <path d="M260 104 L304 104 Q311 104 315 110 L333 138 L260 138 Z" fill="#2c3d52"/>
             <rect x="226" y="70" width="70" height="22" rx="6" fill="#0B0F14"/>
-            <text x="261" y="87" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="16" fill="#FFD21F">HERO</text>
+            <text x="261" y="87" text-anchor="middle" font-family="Baloo 2, Nunito, sans-serif" font-weight="900" font-size="16" fill="#FFD21F">HERO</text>
             <g fill="#0B0F14"><rect x="110" y="160" width="12" height="9"/><rect x="134" y="160" width="12" height="9"/><rect x="158" y="160" width="12" height="9"/><rect x="182" y="160" width="12" height="9"/><rect x="206" y="160" width="12" height="9"/><rect x="230" y="160" width="12" height="9"/><rect x="254" y="160" width="12" height="9"/><rect x="278" y="160" width="12" height="9"/><rect x="302" y="160" width="12" height="9"/><rect x="326" y="160" width="12" height="9"/><rect x="350" y="160" width="12" height="9"/><rect x="374" y="160" width="12" height="9"/><rect x="122" y="169" width="12" height="9"/><rect x="146" y="169" width="12" height="9"/><rect x="170" y="169" width="12" height="9"/><rect x="194" y="169" width="12" height="9"/><rect x="218" y="169" width="12" height="9"/><rect x="242" y="169" width="12" height="9"/><rect x="266" y="169" width="12" height="9"/><rect x="290" y="169" width="12" height="9"/><rect x="314" y="169" width="12" height="9"/><rect x="338" y="169" width="12" height="9"/><rect x="362" y="169" width="12" height="9"/></g>
             <rect x="384" y="150" width="14" height="9" rx="3" fill="#F5F7F2" stroke="#0B0F14" stroke-width="3"/>
             <g class="wheel"><circle cx="148" cy="208" r="26" fill="#0B0F14"/><circle cx="148" cy="208" r="10" fill="#FFD21F"/></g>
@@ -162,7 +178,7 @@
             <path d="M148 168 Q200 152 252 168 L242 340 L158 340 Z" fill="#26364a"/>
             <path d="M180 160 L200 192 L220 160 Z" fill="#F5F7F2"/>
             <circle cx="200" cy="234" r="27" fill="#FFD21F" stroke="#0B0F14" stroke-width="4"/>
-            <text x="200" y="244" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="28" fill="#0B0F14">H</text>
+            <text x="200" y="244" text-anchor="middle" font-family="Baloo 2, Nunito, sans-serif" font-weight="900" font-size="28" fill="#0B0F14">H</text>
             <rect x="158" y="314" width="84" height="16" rx="4" fill="#FFD21F"/><rect x="188" y="312" width="24" height="20" rx="4" fill="#0B0F14" stroke="#FFD21F" stroke-width="3"/>
             <circle cx="160" cy="300" r="15" fill="#F2C9A0"/><circle cx="240" cy="300" r="15" fill="#F2C9A0"/>
             <rect x="188" y="140" width="24" height="24" rx="6" fill="#e8b98e"/>
@@ -194,8 +210,8 @@
         </div>
         <div class="scene s2">
           <svg class="city" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 200 L0 120 L40 120 L40 90 L70 90 L70 130 L110 130 L110 70 L150 70 L150 110 L190 110 L190 40 L205 30 L220 40 L220 120 L260 120 L260 80 L300 80 L300 130 L340 130 L340 60 L352 50 L364 60 L364 100 L400 100 L400 140 L440 140 L440 90 L480 90 L480 120 L520 120 L520 70 L560 70 L560 130 L600 130 L600 200 Z" fill="#141c27"/>
-            <g fill="#FFD21F" opacity=".5"><rect x="120" y="85" width="6" height="8"/><rect x="134" y="100" width="6" height="8"/><rect x="198" y="60" width="6" height="8"/><rect x="270" y="95" width="6" height="8"/><rect x="350" y="80" width="6" height="8"/><rect x="452" y="105" width="6" height="8"/><rect x="530" y="85" width="6" height="8"/><rect x="540" y="100" width="6" height="8"/></g>
+            <path d="M0 200 L0 120 L40 120 L40 90 L70 90 L70 130 L110 130 L110 70 L150 70 L150 110 L190 110 L190 40 L205 30 L220 40 L220 120 L260 120 L260 80 L300 80 L300 130 L340 130 L340 60 L352 50 L364 60 L364 100 L400 100 L400 140 L440 140 L440 90 L480 90 L480 120 L520 120 L520 70 L560 70 L560 130 L600 130 L600 200 Z" fill="#F3D9A0"/>
+            <g fill="#FFFFFF" opacity=".75"><rect x="120" y="85" width="6" height="8"/><rect x="134" y="100" width="6" height="8"/><rect x="198" y="60" width="6" height="8"/><rect x="270" y="95" width="6" height="8"/><rect x="350" y="80" width="6" height="8"/><rect x="452" y="105" width="6" height="8"/><rect x="530" y="85" width="6" height="8"/><rect x="540" y="100" width="6" height="8"/></g>
           </svg>
           <div class="road"></div>
           <div class="speed"><i></i><i></i><i></i></div>
@@ -205,7 +221,7 @@
             <path d="M200 104 L248 104 L248 138 L176 138 Z" fill="#2c3d52"/>
             <path d="M260 104 L304 104 Q311 104 315 110 L333 138 L260 138 Z" fill="#2c3d52"/>
             <rect x="226" y="70" width="70" height="22" rx="6" fill="#0B0F14"/>
-            <text x="261" y="87" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="16" fill="#FFD21F">HERO</text>
+            <text x="261" y="87" text-anchor="middle" font-family="Baloo 2, Nunito, sans-serif" font-weight="900" font-size="16" fill="#FFD21F">HERO</text>
             <g fill="#0B0F14"><rect x="110" y="160" width="12" height="9"/><rect x="134" y="160" width="12" height="9"/><rect x="158" y="160" width="12" height="9"/><rect x="182" y="160" width="12" height="9"/><rect x="206" y="160" width="12" height="9"/><rect x="230" y="160" width="12" height="9"/><rect x="254" y="160" width="12" height="9"/><rect x="278" y="160" width="12" height="9"/><rect x="302" y="160" width="12" height="9"/><rect x="326" y="160" width="12" height="9"/><rect x="350" y="160" width="12" height="9"/><rect x="374" y="160" width="12" height="9"/><rect x="122" y="169" width="12" height="9"/><rect x="146" y="169" width="12" height="9"/><rect x="170" y="169" width="12" height="9"/><rect x="194" y="169" width="12" height="9"/><rect x="218" y="169" width="12" height="9"/><rect x="242" y="169" width="12" height="9"/><rect x="266" y="169" width="12" height="9"/><rect x="290" y="169" width="12" height="9"/><rect x="314" y="169" width="12" height="9"/><rect x="338" y="169" width="12" height="9"/><rect x="362" y="169" width="12" height="9"/></g>
             <rect x="384" y="150" width="14" height="9" rx="3" fill="#F5F7F2" stroke="#0B0F14" stroke-width="3"/>
             <g class="wheel"><circle cx="148" cy="208" r="26" fill="#0B0F14"/><circle cx="148" cy="208" r="10" fill="#FFD21F"/></g>
@@ -325,7 +341,7 @@
           <tr><td>Minimum ücret</td><td>230,00 ₺</td></tr>
           <tr><td>HeroTaksi ek ücreti</td><td>Yok</td></tr>
         </table>
-        <p style="color:var(--muted);font-size:13px;margin:14px 0 0">Kaynak: <a href="https://tuhim.ibb.gov.tr/media/27490/2027ucretler.pdf" target="_blank" rel="noopener" style="color:var(--lime)">İBB Toplu Ulaşım Ücret Tarifeleri</a>. Turkuaz, 8+1 ve lüks taksi tarifeleri ile köprü/otoyol notları <a href="/taksi-ucreti-hesaplama" style="color:var(--lime)">ücret hesaplama</a> sayfasında.</p>
+        <p style="color:var(--muted);font-size:13px;margin:14px 0 0">Kaynak: <a href="https://tuhim.ibb.gov.tr/media/27490/2027ucretler.pdf" target="_blank" rel="noopener" style="color:var(--accent)">İBB Toplu Ulaşım Ücret Tarifeleri</a>. Turkuaz, 8+1 ve lüks taksi tarifeleri ile köprü/otoyol notları <a href="/taksi-ucreti-hesaplama" style="color:var(--accent)">ücret hesaplama</a> sayfasında.</p>
       </div>
       <div class="calc">
         <h3 style="margin-top:0">Örnek hesap · 6,4 km</h3>
@@ -391,7 +407,7 @@
               <p>Çağrı al, kazancını yönet</p>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <a class="btn primary" href="https://app.herotaksi.com.tr/hoptaksi-sofor.apk">Android APK</a>
-                <a class="btn ghost" href="/surucu-ol" style="border-color:var(--lime);color:var(--lime)">Sürücü ol</a>
+                <a class="btn ghost" href="/surucu-ol" style="border-color:var(--lime);color:var(--accent)">Sürücü ol</a>
                 <span class="btn ghost" aria-disabled="true" style="cursor:default;opacity:.6">iOS (yakında)</span>
               </div>
             </div>

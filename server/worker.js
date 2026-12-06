@@ -696,7 +696,7 @@ async function passengerOfToken(env, token) {
   if (!Number.isFinite(exp) || exp < Date.now()) return null;
   const u = await env.DB.prepare('SELECT * FROM passengers WHERE id = ?').bind(p[1]).first();
   if (!u || (await signDrv(env, verMsg('passenger|' + p[1] + '|' + exp, u.tok_ver))) !== p[3]) return null;
-  return u;
+  return u.status === 'deleted' ? null : u;
 }
 async function checkPassenger(env, token) {
   const u = await passengerOfToken(env, token);
@@ -2854,7 +2854,7 @@ async function api(request, env, url) {
            (SELECT COALESCE(AVG(CASE WHEN stars > 0 THEN stars END), 0) FROM rides r WHERE r.driver_id = d.id AND r.status = 'done') AS rating,
            (SELECT COUNT(*) FROM lost_items l WHERE l.driver_id = d.id AND l.status IN ('yeni', 'iletildi')) AS lost_open,
            (SELECT COUNT(*) FROM documents x WHERE x.driver_id = d.id) AS docs
-         FROM drivers d ORDER BY d.created DESC`
+         FROM drivers d WHERE d.status != 'deleted' ORDER BY d.created DESC`
       ).all();
       return jsonC({ ok: true, drivers: rows.results || [] }, 200, origin);
     }
@@ -3528,6 +3528,54 @@ async function api(request, env, url) {
       return jsonC({ ok: true, driver_id: did }, 200, origin);
     }
 
+    // ===================== yönetim paneli: üye / sürücü silme =====================
+    // Silme geri alınamaz. Kişisel bilgiler (ad, e-posta, telefon, şifre, kayıtlı kart, fotoğraf, belgeler) silinir,
+    // oturumlar düşer, aynı e-postayla yeniden kayıt olunabilir. Yolculuk, ödeme, hakediş ve borç kayıtları muhasebe ve
+    // yasal saklama için kalır (kişi adı yerine "Silinmiş üye"; sürücüde hakediş ödemesi için ad ve ödeme bilgisi korunur).
+    // Süren yolculuğu olan silinemez; bekleyen rezervasyonlar iptal edilir / bırakılır.
+    if (path === '/api/admin/passenger/delete' && method === 'POST') {
+      if (body.confirm !== true) return jsonC({ ok: false, error: 'Silme onayı gerekli' }, 400, origin);
+      const id = str(body.id, 60);
+      const p = await env.DB.prepare('SELECT * FROM passengers WHERE id = ?').bind(id).first();
+      if (!p || p.status === 'deleted') return jsonC({ ok: false, error: 'Üye bulunamadı' }, 404, origin);
+      const act = await env.DB.prepare(
+        `SELECT code FROM rides WHERE passenger_id = ? AND status IN ('searching', 'accepted', 'arriving', 'arrived', 'riding') LIMIT 1`
+      ).bind(id).first();
+      if (act) return jsonC({ ok: false, error: 'Üyenin süren bir yolculuğu var (#' + act.code + '). Yolculuk bitince ya da iptal edilince silebilirsin.' }, 409, origin);
+      const now = Date.now();
+      const res = await env.DB.prepare("UPDATE rides SET status = 'cancelled', updated = ? WHERE passenger_id = ? AND status = 'scheduled'").bind(now, id).run();
+      await env.DB.prepare(
+        `UPDATE passengers SET status = 'deleted', status_reason = 'Yönetici sildi', name = 'Silinmiş üye', email = ?, phone = '', phone_verified = 0,
+           pw = '', tok_ver = COALESCE(tok_ver, 0) + 1, note = '', card_user_key = '', card_token = '', card_last4 = '', card_brand = '', updated = ?
+         WHERE id = ?`
+      ).bind('silindi-' + id + '@silindi.invalid', now, id).run();
+      await env.DB.prepare("UPDATE rides SET client = 'Silinmiş üye', client_phone = '' WHERE passenger_id = ?").bind(id).run();
+      await env.DB.prepare('DELETE FROM notifications WHERE uid = ?').bind(id).run();
+      try { await env.DB.prepare("DELETE FROM resets WHERE uid = ? AND kind != 'driver'").bind(id).run(); } catch (e) { /* yoksay */ }
+      return jsonC({ ok: true, cancelled: (res.meta && res.meta.changes) || 0 }, 200, origin);
+    }
+    if (path === '/api/admin/driver/delete' && method === 'POST') {
+      if (body.confirm !== true) return jsonC({ ok: false, error: 'Silme onayı gerekli' }, 400, origin);
+      const id = str(body.id, 60);
+      const d = await env.DB.prepare('SELECT * FROM drivers WHERE id = ?').bind(id).first();
+      if (!d || d.status === 'deleted') return jsonC({ ok: false, error: 'Sürücü bulunamadı' }, 404, origin);
+      const act = await driverActiveRide(env, id);
+      if (act) return jsonC({ ok: false, error: 'Sürücünün süren bir yolculuğu var (#' + act.code + '). Yolculuk bitince silebilirsin.' }, 409, origin);
+      const now = Date.now();
+      const rel = await env.DB.prepare(
+        `UPDATE rides SET driver_id = NULL, driver_name = NULL, driver_plate = NULL, driver_car = NULL, driver_rating = NULL, res_claimed_at = NULL, updated = ?
+         WHERE status = 'scheduled' AND driver_id = ?`
+      ).bind(now, id).run();
+      const open = await env.DB.prepare("SELECT COUNT(*) AS n FROM payouts WHERE driver_id = ? AND status IN ('taslak', 'onaylandi')").bind(id).first();
+      await env.DB.prepare(
+        `UPDATE drivers SET status = 'deleted', email = ?, phone = '', pw = '', tok_ver = COALESCE(tok_ver, 0) + 1, photo = NULL, photo_at = NULL,
+           note = '', last_lat = NULL, last_lon = NULL, last_at = NULL, updated = ? WHERE id = ?`
+      ).bind('silindi-' + id + '@silindi.invalid', now, id).run();
+      await env.DB.prepare('DELETE FROM documents WHERE driver_id = ?').bind(id).run();
+      await env.DB.prepare('UPDATE vehicles SET active = 0 WHERE driver_id = ?').bind(id).run();
+      return jsonC({ ok: true, released: (rel.meta && rel.meta.changes) || 0, open_payouts: (open && open.n) || 0 }, 200, origin);
+    }
+
     // ===================== yönetim paneli: yolcular (üyeler) =====================
     if (path === '/api/admin/passengers' && method === 'GET') {
       const rows = await env.DB.prepare(
@@ -3538,7 +3586,7 @@ async function api(request, env, url) {
            (SELECT MAX(created) FROM rides r WHERE r.passenger_id = p.id) AS last_ride,
            (SELECT COUNT(*) FROM complaints c WHERE c.passenger_id = p.id) AS complaints,
            (SELECT COUNT(*) FROM complaints c WHERE c.passenger_id = p.id AND c.status IN ('yeni', 'inceleniyor')) AS complaints_open
-         FROM passengers p ORDER BY p.created DESC LIMIT 2000`
+         FROM passengers p WHERE p.status != 'deleted' ORDER BY p.created DESC LIMIT 2000`
       ).all();
       return jsonC({ ok: true, passengers: rows.results || [] }, 200, origin);
     }
