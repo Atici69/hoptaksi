@@ -494,6 +494,11 @@
             <label>Ücretlere dahil KDV (%) <small style="font-weight:400">· gerçek usul / şirket matrahı için</small><input name="fare_kdv" type="number" min="0" max="50" step="0.01"></label>
             <label>Komisyon KDV oranı (%)<input name="comm_kdv" type="number" min="0" max="50" step="0.01"></label>
             <label>Komisyon KDV'si<select name="comm_kdv_mode"><option value="dahil">Dahil · %8'in içinde</option><option value="haric">Hariç · %8'e eklenir</option></select></label>
+            <fieldset class="full" style="border:1px solid var(--line,#2a2f36);border-radius:12px;padding:10px 14px">
+              <legend style="font-size:13px;padding:0 6px">Sürücüye bildirim (onaylanınca ve ödenince)</legend>
+              <label style="display:flex;align-items:center;gap:8px;font-weight:400"><input type="checkbox" name="notify_mail"> E-posta · Natro posta sunucusu (Ayarlar › E-posta)</label>
+              <label style="display:flex;align-items:center;gap:8px;font-weight:400"><input type="checkbox" name="notify_sms"> SMS · Netgsm (Ayarlar'da SMS açıksa gider)</label>
+            </fieldset>
             <div class="full hint">Stopaj: 7524 sayılı Kanun ve 9284 sayılı Cumhurbaşkanı Kararı ile aracı hizmet sağlayıcılar, 1 Ocak 2025'ten bu yana hizmet sağlayıcılara yaptıkları ödemelerden %1 gelir / kurumlar vergisi keser; matrah KDV hariç tutardır. Yalnız HeroTaksi'nin sürücüye aktardığı kart tahsilatına uygulanır; nakit sürücüdedir. En düşük tutarın altındaki ya da eksi hakediş bir sonraki döneme devreder. Oranları muhasebecinle teyit et.</div>
             <div class="factions"><button class="btn primary" type="submit">Ayarları kaydet</button><span class="fmsg"></span></div>
           </form>
@@ -918,6 +923,8 @@ $('payApproveSel').addEventListener('click', async function(){
     var r = await apost('/api/admin/payout/approve', { ids: ids });
     var dv = r.approved.filter(function(x){ return x.status === 'devredildi'; }).length;
     if(dv) alert(dv + ' hakediş en düşük ödeme tutarının altında ya da eksi olduğu için sonraki döneme devretti.');
+    var nm = r.approved.filter(function(x){ return x.mailed; }).length, ns = r.approved.filter(function(x){ return x.sms; }).length;
+    if(nm || ns) $('genMsg').textContent = 'Sürücülere bildirim gitti: ' + nm + ' e-posta, ' + ns + ' SMS.';
     loadPayouts();
   }catch(err){ alert(err.message); }
 });
@@ -954,6 +961,7 @@ $('taxCsv').addEventListener('click', async function(){
 function fillPayCfg(c){
   var f = $('fPayout'); if(!c || f.dataset.dirty) return;
   ['period','pay_weekday','pay_day','min_payout','stopaj_rate','fare_kdv','comm_kdv','comm_kdv_mode'].forEach(function(k){ f[k].value = c[k]; });
+  f.notify_mail.checked = !!c.notify_mail; f.notify_sms.checked = !!c.notify_sms;
   togglePayCfg();
 }
 function togglePayCfg(){
@@ -967,7 +975,8 @@ $('fPayout').addEventListener('submit', async function(e){
   e.preventDefault(); var f = e.target;
   try{
     await apost('/api/admin/payouts/config', { period: f.period.value, pay_weekday: Number(f.pay_weekday.value), pay_day: Number(f.pay_day.value),
-      min_payout: f.min_payout.value, stopaj_rate: f.stopaj_rate.value, fare_kdv: f.fare_kdv.value, comm_kdv: f.comm_kdv.value, comm_kdv_mode: f.comm_kdv_mode.value });
+      min_payout: f.min_payout.value, stopaj_rate: f.stopaj_rate.value, fare_kdv: f.fare_kdv.value, comm_kdv: f.comm_kdv.value, comm_kdv_mode: f.comm_kdv_mode.value,
+      notify_mail: f.notify_mail.checked, notify_sms: f.notify_sms.checked });
     delete f.dataset.dirty; fmsg(f, 'Kaydedildi. Yeni oranlar bundan sonra kesilen ve yeniden hesaplanan taslaklara uygulanır.', true); loadPayouts();
   }catch(err){ fmsg(f, err.message); }
 });
@@ -1073,7 +1082,8 @@ $('pdActions').addEventListener('submit', async function(e){
   e.preventDefault(); var f = e.target, p = PAY.data.payout;
   try{
     if(f.id === 'fAdj') await apost('/api/admin/payout/adjust', { id: p.id, amount: Number(f.amount.value || 0), note: f.note.value });
-    if(f.id === 'fPaid') await apost('/api/admin/payout/paid', { id: p.id, paid_at: dayMs(f.date.value), method: f.method.value, ref: f.ref.value });
+    if(f.id === 'fPaid'){ var pr = await apost('/api/admin/payout/paid', { id: p.id, paid_at: dayMs(f.date.value), method: f.method.value, ref: f.ref.value });
+      if(pr.mailed || pr.sms) alert('Sürücüye bildirildi: ' + [pr.mailed ? 'e-posta' : '', pr.sms ? 'SMS' : ''].filter(Boolean).join(' ve ') + '.'); }
     if(f.id === 'fColl') await apost('/api/admin/payout/collected', { id: p.id, paid_at: dayMs(f.date.value), method: f.method.value, ref: f.ref.value });
     await openPayout(p.id);
   }catch(err){ fmsg(f, err.message); }

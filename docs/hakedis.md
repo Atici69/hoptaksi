@@ -38,6 +38,17 @@ yolculukların parasını her yolculukta değil, dönem kapanınca tek seferde a
 6. **Muhasebe.** "Stopaj ve komisyon dökümü" ay içinde onaylanan / ödenen hakedişleri VKN/TCKN, matrah, stopaj ve
    komisyon KDV'siyle verir (muhtasar beyanname ve komisyon faturaları için).
 
+## Sürücüye bildirim
+
+Hakediş **onaylanınca** (net tutar, hakediş no, ödeme tarihi; tatil kaydıysa nedeni) ve **ödendi** işaretlenince (tutar, dekont no)
+sürücüye otomatik bildirim gider:
+
+- **E-posta:** yönetim panelinde girilen Natro SMTP hesabından (*Ayarlar › E-posta*).
+- **SMS:** Netgsm üzerinden, yalnız *Ayarlar*'da SMS açıksa; Türkçe karaktersiz tek SMS (~130 karakter).
+
+*Ödeme ve vergi ayarları › Sürücüye bildirim* kutucuklarıyla kanal kanal kapatılabilir. Her bildirim hakediş başına bir kez gider
+(`payouts.notified`). Devreden (en düşük tutarın altı / eksi) hakediş için bildirim gönderilmez.
+
 ## Hesap
 
 ```

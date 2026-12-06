@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 // Sürücü hakedişleri: dönem, komisyon + KDV, %1 stopaj, devir, onay, ödendi, iptal, CSV.
 // Sunucu SIPAY_TEST=1 ile başlatılmalı (kart ödemesi Sipay taklidiyle onaylanır).
 import { B, get, post, check, summary, ride, admin } from './lib.mjs';
@@ -10,7 +11,7 @@ async function driver(free = 0) {
   const email = 'hakedis' + (++n) + T + '@test.com';
   const d = await post('/api/admin/drivers', { name: 'Hakediş Sürücü ' + n, email, password: 'sifre1234' }, A);
   await post('/api/admin/vehicle', { driver_id: d.id, plate: '34 HK ' + (100 + n), class: 'standart' }, A);
-  await post('/api/admin/driver/update', { id: d.id, fields: { free_rides: free, iban: 'TR330006100519786457841326', payout_name: 'Hakediş Sürücü ' + n } }, A);
+  await post('/api/admin/driver/update', { id: d.id, fields: { free_rides: free, iban: 'TR330006100519786457841326', payout_name: 'Hakediş Sürücü ' + n, phone: '0532 100 00 ' + String(10 + n) } }, A);
   return { id: d.id, H: { 'x-driver-token': (await post('/api/driver/login', { email, password: 'sifre1234' })).token } };
 }
 async function member(tag) {
@@ -124,6 +125,9 @@ console.log('— Onay ve ödeme');
 const bal0 = (await get('/api/admin/driver?id=' + D.id, A)).summary.balance;
 const ap = await post('/api/admin/payout/approve', { ids: [id] }, A);
 check('onaylanır', ap.ok && ap.approved[0].status === 'onaylandi', JSON.stringify(ap));
+check('sürücüye onay e-postası gider (tutar ve ödeme tarihi)', ap.approved[0].mailed === true, JSON.stringify(ap.approved[0]));
+const OB = process.env.OUTBOX;
+const outbox = () => OB ? (fs.readFileSync(OB, 'utf8').trim().split('\n').map(l => JSON.parse(l))) : null;
 check('onaydan sonra düzeltme yapılamaz', (await post('/api/admin/payout/adjust', { id, amount: 1, note: 'deneme' }, A)).status === 409);
 const bal1 = (await get('/api/admin/driver?id=' + D.id, A)).summary.balance;
 check('onayda stopaj düşülür, düzeltme eklenir', near(bal1, bal0 - P.stopaj + 50), bal0 + ' → ' + bal1);
@@ -132,6 +136,14 @@ check('banka listesinde IBAN ve tutar', bank.ok && bank.csv.includes('TR33 0006 
 check('hakedişe bağlı hesap kaydı elle silinemez', (await post('/api/admin/settlement/delete', { id: (await get('/api/admin/driver?id=' + D.id, A)).settlements[0].id }, A)).status === 409);
 const pd = await post('/api/admin/payout/paid', { id, method: 'iban', ref: 'DEKONT-77' }, A);
 check('ödendi işaretlenir', pd.ok);
+check('sürücüye ödeme e-postası gider', pd.mailed === true, JSON.stringify(pd));
+if (OB) {
+  const mails = outbox().filter(m => m.type === 'mail' && m.to && m.to[0] && m.to[0].startsWith('hakedis1'));
+  check('e-postalarda net tutar, ödeme tarihi ve dekont no', mails.some(m => /onaylandı/.test(m.subject) && m.text.includes('Ödeme tarihi'))
+    && mails.some(m => /gönderildi/.test(m.subject) && m.text.includes('DEKONT-77')), JSON.stringify(mails.map(m => m.subject)));
+  const sms = outbox().filter(m => m.type === 'sms' && m.phone === '05321000011');
+  if (sms.length) check('SMS açıkken sürücüye Türkçe karaktersiz SMS gider (onay + ödeme)', sms.length === 2 && sms.every(m => /^[\x20-\x7e]+$/.test(m.text)) && sms[1].text.includes('DEKONT-77'), JSON.stringify(sms));
+}
 const after = await get('/api/admin/driver?id=' + D.id, A);
 check('ödeme hesaba "sürücüye ödendi" olarak işlenir', after.settlements.some(s => s.dir === 'out' && near(s.amount, P.net) && s.payout_id === id));
 check('ödemeden sonra sürücünün hesabı kapanır (bakiye 0)', near(after.summary.balance, 0), JSON.stringify(after.summary));
