@@ -27,7 +27,7 @@ jobs:
           TRIP_TEST=1 RIDE_IP_LIMIT=1000 REG_IP_LIMIT=1000 ADMIN_PASSWORD=testpass123 DB_PATH="$RUNNER_TEMP/s.db" PORT=3911 nohup node app.cjs > "$RUNNER_TEMP/server.log" 2>&1 &
           sleep 3
       - name: Ekran görüntülerini çek
-        run: node tests/shots.mjs
+        run: TZ=Europe/Istanbul node tests/shots.mjs
       - name: Dala işle
         run: |
           git config user.name "github-actions[bot]"

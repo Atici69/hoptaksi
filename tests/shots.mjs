@@ -1,6 +1,7 @@
 // Tanıtım sitesindeki (herotaksi.com.tr) uygulama ekran görüntülerini yeni temadan üretir.
 // Yerel test sunucusu (TRIP_TEST=1) ve internet (harita) gerekir; GitHub Actions'ta "Tanıtım ekranları" iş akışı çalıştırır.
 // Çıktı: marketing/public/assets/app-passenger.png, app-reserve.png, app-driver-offer.png, app-driver-res.png
+process.env.TZ = 'Europe/Istanbul';   // rezervasyon saatleri Türkiye saatiyle kurulur
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { post, admin } from './lib.mjs';
@@ -70,11 +71,11 @@ await PT.clean(); await sleep(2500); await PT.clean();
 await PT.shot(OUT + '/app-passenger.png');
 await PT.click('[data-act="search"]');
 await PT.ev(`(function(){var q=document.getElementById('q'); q.value='İstanbul Havalimanı'; q.dispatchEvent(new Event('input',{bubbles:true}));})()`); await sleep(800);
-await PT.click('[data-act="pick"][data-id="ist"]'); await sleep(2500);
+await PT.click('[data-act="pick"][data-id="ist"]'); await sleep(7000);   // rota ve harita karoları
 await PT.click('[data-act="when"][data-id="later"]');
 await PT.ev(`(function(){var d=document.getElementById('whenDay'); d.value='1'; d.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(300);
 await PT.ev(`(function(){var t=document.getElementById('whenTime'); t.value='06:30'; t.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(500);
-await PT.ev(`(function(){var s=document.getElementById('sheet'), w=document.querySelector('.whenseg'); if(s&&w) s.scrollTop=w.offsetTop-14;})()`); await sleep(500);
+await PT.ev(`(function(){var s=document.getElementById('sheet'), w=document.querySelector('.whenseg'); if(s&&w) s.scrollTop=w.offsetTop-14;})()`); await sleep(2500);
 await PT.shot(OUT + '/app-reserve.png');
 
 console.log('— Sürücü');
