@@ -28,7 +28,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
   font-family:"Nunito",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;}
 button{font-family:inherit;border:0;background:none;color:inherit;cursor:pointer}
-svg{width:20px;height:20px;fill:currentColor;flex:none}
+svg:where(:not(.leaflet-zoom-animated)){width:20px;height:20px;fill:currentColor;flex:none}
 
 #map{position:absolute;inset:0;background:#EEF0EA;z-index:0}
 #mappin{position:absolute;left:50%;z-index:550;transform:translate(-50%,-100%);pointer-events:none;display:none;font-size:40px;line-height:1;filter:drop-shadow(0 6px 10px rgba(60,50,20,.12))}
@@ -39,7 +39,7 @@ body.pickmap #sheet{max-height:34vh}
 .leaflet-control-attribution{background:rgba(255,255,255,.85)!important;color:#9AA0A8!important;font-size:9px!important}
 .leaflet-control-attribution a{color:#737A85!important}
 /* yedek OSM karoları koyu temaya çevrilir; Positron vektör harita olduğu gibi (açık, sade) */
-.osm-base .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.6)}
+.osm-base .leaflet-tile-pane{filter:saturate(.55) brightness(1.04) sepia(.06)}   /* WebGL yoksa yedek OSM: kahraman temasıyla uyumlu açık, yumuşak ton */
 
 #brand{position:absolute;z-index:500;top:calc(14px + env(safe-area-inset-top));left:16px;
   display:flex;align-items:center;gap:7px;pointer-events:none}
@@ -353,6 +353,24 @@ body.riding #tabbar{display:none}
 #heroSplash .slogan{margin-top:8px;font:700 16px "Nunito",sans-serif;color:#6B6276;opacity:0;animation:spBrand .5s ease 2.15s forwards}
 @keyframes spBrand{to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#heroSplash *{animation-duration:.01s!important;animation-delay:0s!important}#heroSplash .tx{transform:translate(64px,0)}}
+
+/* ---- rezervasyon (ileri tarihli yolculuk) ---- */
+.whenseg{display:flex;gap:6px;background:#FFF1CC;border-radius:999px;padding:5px;margin:0 0 12px}
+.whenseg button{flex:1;border:0;background:transparent;border-radius:999px;padding:10px 8px;font:800 14px "Nunito",sans-serif;color:var(--ink);cursor:pointer}
+.whenseg button.on{background:var(--ink);color:#FFF6E3;box-shadow:0 4px 12px rgba(31,27,46,.2)}
+.whenpick{display:flex;gap:8px;margin:-4px 0 10px}
+.whenpick select,.whenpick input{flex:1;min-width:0;padding:12px;border-radius:16px;border:2px solid var(--line);background:#fff;color:var(--ink);font:700 15px "Nunito",sans-serif}
+.resnote{font-size:13px;line-height:1.5;background:#FFF8E6;border:1px dashed #F2C14E;border-radius:16px;padding:10px 12px;margin:0 0 12px;color:#5b4b2a}
+.resbanner{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:2px solid var(--ink);background:#FFF1CC;border-radius:20px;padding:11px 13px;margin:0 0 12px;cursor:pointer;font:inherit;color:inherit}
+.resbanner b{display:block;font-size:15px}.resbanner small{color:#6B6276}
+.resv{background:#fff;border:2px solid var(--line);border-radius:20px;padding:12px 14px;margin-top:10px;text-align:left}
+.resv .rt{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.resv .rt b{font:800 17px "Baloo 2","Nunito",sans-serif}
+.resv .st{font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;background:#FFF1CC;color:#7a5a00;white-space:nowrap}
+.resv .st.ok{background:#DDF5E8;color:#1c7a4a}.resv .st.off{background:#eee;color:#777}
+.resv .rr{font-size:13px;color:#6B6276;margin:6px 0 0;line-height:1.45}
+.resv .ra{display:flex;gap:8px;margin-top:10px}
+.resv .ra button{flex:1;padding:9px;border-radius:14px;border:2px solid var(--line);background:#fff;font:800 13px "Nunito",sans-serif;color:var(--ink);cursor:pointer}
 </style>
 </head>
 <body>
@@ -620,7 +638,7 @@ function accountBlocked(msg){
 
 /* ---------- bildirimler (yönetimden ve sürücünden) ---------- */
 var notePoll = null;
-function startNotePoll(){ stopNotePoll(); loadNotes(); notePoll = setInterval(function(){ if(!document.hidden) loadNotes(); }, 30000); }
+function startNotePoll(){ stopNotePoll(); loadNotes(); loadResv(); notePoll = setInterval(function(){ if(!document.hidden){ loadNotes(); loadResv(); if(!S.rideId) restoreRide(); } }, 30000); }
 function stopNotePoll(){ if(notePoll){ clearInterval(notePoll); notePoll = null; } S.notes = []; S.unread = 0; }
 function loadNotes(){
   if(!S.ptok) return;
@@ -1078,6 +1096,7 @@ function viewIdle(){
     + locHelpHtml()
     + noshowCard()
     + '<button class="searchbox" data-act="search">'+ic('search')+'<span>Nereye gitmek istersin?</span></button>'
+    + resBanner()
     ;
 
   if(recent.length){
@@ -1140,6 +1159,87 @@ function resultsHtml(q){
   return h;
 }
 
+/* ---------- rezervasyon (ileri tarihli yolculuk) ---------- */
+var RES_DEF = { enabled:true, fee:30, cancel_fee:90, free_min:60, min_lead_min:30, max_days:7 };
+function resCfg(){ return S.resCfg || RES_DEF; }
+function resDefaultTime(){
+  var d = new Date(Date.now() + 60*60000); d.setMinutes(Math.ceil(d.getMinutes()/5)*5, 0, 0);
+  S.whenDay = Math.round((new Date(d).setHours(0,0,0,0) - new Date().setHours(0,0,0,0)) / 86400000);
+  S.whenTime = ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+}
+function resSchedMs(){
+  if(S.whenMode!=='later' || !S.whenTime) return 0;
+  var t = S.whenTime.split(':'), d = new Date(); d.setHours(0,0,0,0);
+  d.setDate(d.getDate() + (S.whenDay||0)); d.setHours(+t[0]||0, +t[1]||0, 0, 0);
+  return d.getTime();
+}
+function resWhen(ms){
+  var d = new Date(ms), t0 = new Date(); t0.setHours(0,0,0,0);
+  var diff = Math.round((new Date(ms).setHours(0,0,0,0) - t0.getTime())/86400000);
+  var day = diff===0 ? 'Bugün' : diff===1 ? 'Yarın' : d.toLocaleDateString('tr-TR',{weekday:'long'});
+  return day+' '+d.toLocaleDateString('tr-TR',{day:'numeric',month:'short'})+' · '+d.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+}
+function whenHtml(){
+  var c = resCfg();
+  if(!c.enabled) return '';
+  var h = '<div class="whenseg"><button class="'+(S.whenMode!=='later'?'on':'')+'" data-act="when" data-id="now">⚡ Şimdi</button>'
+    + '<button class="'+(S.whenMode==='later'?'on':'')+'" data-act="when" data-id="later">📅 Rezervasyon</button></div>';
+  if(S.whenMode!=='later') return h;
+  var opts = '';
+  for(var i=0;i<=c.max_days;i++){
+    var d = new Date(); d.setDate(d.getDate()+i);
+    opts += '<option value="'+i+'"'+(i===(S.whenDay||0)?' selected':'')+'>'+(i===0?'Bugün':i===1?'Yarın':d.toLocaleDateString('tr-TR',{weekday:'short'}))+', '+d.toLocaleDateString('tr-TR',{day:'numeric',month:'short'})+'</option>';
+  }
+  h += '<div class="whenpick"><select id="whenDay" aria-label="Gün">'+opts+'</select>'
+    + '<input id="whenTime" type="time" step="300" value="'+esc(S.whenTime||'')+'" aria-label="Saat"></div>'
+    + '<div class="resnote">📅 Kahramanın seni <b>'+esc(resWhen(resSchedMs()))+'</b>\'de alır. Rezervasyon ücreti <b>+'+tl(c.fee)+'</b> taksimetreye eklenir.'
+    + ' Saatinden '+c.free_min+' dk öncesine kadar iptal ücretsiz; sürücün atandıktan sonra daha geç iptalde '+tl(c.cancel_fee)+' iptal ücreti yansır.</div>';
+  return h;
+}
+function loadResv(){
+  if(!S.ptok) return;
+  api('/p/reservations').then(function(r){
+    if(!r || !r.ok) return;
+    var before = JSON.stringify(S.resv||[]);
+    S.resv = r.reservations || []; S.resCfg = r.config || RES_DEF;
+    if(before !== JSON.stringify(S.resv) && (S.tab==='trips' || (S.tab==='home' && S.phase==='idle'))) render();
+  }).catch(function(){});
+}
+function resUpcoming(){ return (S.resv||[]).filter(function(x){ return x.status==='scheduled'; }); }
+var RES_ST = { scheduled:'', searching:'Sürücü aranıyor', accepted:'Sürücün yolda', arriving:'Sürücün yolda', arrived:'Sürücün geldi', riding:'Yolculukta', done:'Tamamlandı', cancelled:'İptal edildi', expired:'Sürücü bulunamadı' };
+function resvHtml(){
+  var list = S.resv || [];
+  if(!list.length) return '';
+  var h = '<div class="section-title">Rezervasyonlarım</div>';
+  list.forEach(function(x){
+    var st = x.status==='scheduled' ? (x.driver ? 'Sürücü atandı' : 'Sürücü bekleniyor') : (RES_ST[x.status]||x.status);
+    var cls = x.status==='scheduled' ? (x.driver ? 'ok' : '') : (['cancelled','expired'].indexOf(x.status)>-1 ? 'off' : 'ok');
+    h += '<div class="resv"><div class="rt"><b>'+esc(resWhen(x.sched_at))+'</b><span class="st '+cls+'">'+esc(st)+'</span></div>'
+      + '<div class="rr">'+esc(x.pickup)+' → '+esc(x.dest_label)+'<br>~'+tl(x.fare)+' + '+tl(x.res_fee)+' rezervasyon'
+      + (x.driver ? '<br>🚕 <b>'+esc(x.driver.plate)+'</b> · '+esc(x.driver.name)+(x.driver.car?' · '+esc(x.driver.car):'') : '') + '</div>';
+    if(x.status==='scheduled') h += '<div class="ra"><button data-act="rescancel" data-id="'+esc(x.id)+'">Rezervasyonu iptal et'+(x.cancel_fee?' · '+tl(x.cancel_fee):'')+'</button></div>';
+    h += '</div>';
+  });
+  return h;
+}
+function resBanner(){
+  var up = resUpcoming()[0];
+  if(!up) return '';
+  return '<button class="resbanner" data-act="tab" data-tab="trips"><span style="font-size:26px">📅</span><span style="flex:1;min-width:0">'
+    + '<b>Rezervasyonun: '+esc(resWhen(up.sched_at))+'</b><small>'+esc(up.dest_label)+' · '+(up.driver ? esc(up.driver.plate)+' atandı' : 'sürücü bekleniyor')+'</small></span><span class="rchev">›</span></button>';
+}
+function resCancel(id){
+  var x = (S.resv||[]).filter(function(r){ return r.id===id; })[0];
+  if(!x) return;
+  var fee = x.cancel_fee || 0;
+  if(!confirm(fee ? 'Rezervasyon saatine '+resCfg().free_min+' dakikadan az kaldı ve sürücün atandı.\n\nİptal edersen '+tl(fee)+' iptal ücreti yansır ('+(S.card?'kayıtlı kartından çekilir':'cari hesabına yazılır')+').\n\nYine de iptal edilsin mi?' : resWhen(x.sched_at)+' rezervasyonun iptal edilsin mi? Ücret alınmaz.')) return;
+  api('/ride/cancel',{method:'POST', body:{id:id, accept_fee:fee}}).then(function(r){
+    if(r && r.needConfirm){ x.cancel_fee = r.fee; toast(r.error); render(); return; }
+    if(r && r.ok){ if(r.fee && r.charged!=='kart') S.debt = (S.debt||0) + r.fee; toast(r.fee ? 'Rezervasyon iptal edildi · '+tl(r.fee)+' iptal ücreti' : 'Rezervasyon iptal edildi'); loadResv(); return; }
+    toast((r && r.error) || 'İptal edilemedi');
+  }).catch(function(){ toast('Bağlantı hatası · tekrar dene'); });
+}
+
 function viewConfirm(){
   var d=S.dest;
   var rail = '<span class="dot"></span>', rows = '<span><b>'+esc(PICKUP.label)+'</b><small>Alınış noktası</small></span>';
@@ -1156,6 +1256,7 @@ function viewConfirm(){
     + '<span class="tag">'+ic('clock')+'~'+Math.round(S.dur)+' dk</span>'
     + '<span class="tag">'+ic('shield')+'Sigortalı yolculuk</span></div>';
 
+  h += whenHtml();   /* önce ne zaman: şimdi ya da rezervasyon */
   var est = fareEstimate(S.dist,S.dur,S.vehicle), rng = fareRange(S.dist,S.dur,S.vehicle);
   h += '<div class="card" style="text-align:left;padding:12px 14px">'
     + '<div class="krow"><span>Açılış ücreti</span><span>'+tl(est.open)+'</span></div>'
@@ -1180,7 +1281,9 @@ function viewConfirm(){
     + '<span class="pi">'+ic(pay.ico)+'</span>'
     + '<span style="flex:1"><b>'+pay.name+'</b><small>'+sub+'</small></span>'
     + '<span class="ch">Değiştir</span></button>'
-    + '<button class="btn" data-act="order">Kahramanı çağır · ~'+tl(fareFor(S.dist,S.dur,S.vehicle))+'</button>'
+    + (S.whenMode==='later' && resCfg().enabled
+        ? '<button class="btn" data-act="order">Rezervasyon yap · ~'+tl(fareFor(S.dist,S.dur,S.vehicle)+resCfg().fee)+'</button>'
+        : '<button class="btn" data-act="order">Kahramanı çağır · ~'+tl(fareFor(S.dist,S.dur,S.vehicle))+'</button>')
     + '<div class="sheetnote">Fiyat aralığı İBB taksimetre tarifesine göre hesaplanır; alt sınır akıcı, üst sınır yoğun trafik içindir. Ödeyeceğin tutar taksimetrede yazan tutardır.</div>';
   return h;
 }
@@ -1484,6 +1587,7 @@ function viewTrips(){
       + '<input id="lostContact" maxlength="120" placeholder="Sana ulaşabileceğimiz telefon ya da e-posta" value="'+esc(S.me.phone||(S.user&&S.user.email)||'')+'" style="width:100%;padding:12px;margin:8px 0 10px;border-radius:16px;background:var(--bg);border:1px solid var(--line);color:inherit;font:inherit">'
       + '<div class="btnrow"><button class="btn ghost" data-act="lostcancel">Vazgeç</button><button class="btn" data-act="lostsend">Gönder</button></div></div>';
   }
+  h += resvHtml();
   if(!list.length){
     return h + '<div class="center muted" style="padding:34px 0">Henüz yolculuk yok.<br><small>İlk yolculuğunu tamamladığında burada görünecek.</small></div>';
   }
@@ -1760,7 +1864,7 @@ function restoreRide(){
     if(!(rd.stops && rd.stops.length) && S.dest.lat!=null) updateRoute();
     applyRide(rd);
     if(rd.status!=='done') startRidePoll();
-    toast('Süren yolculuğun açıldı');
+    toast(rd.sched_at && rd.status!=='done' ? 'Rezervasyonun başladı · kahramanın yolda' : 'Süren yolculuğun açıldı');
   }).catch(function(){});
 }
 
@@ -1956,8 +2060,12 @@ function render(){
   } else {
     html = viewIdle();
   }
+  /* arama ekranı yeniden çizilirse (ör. konum yanıtı geldiğinde) yazılan metin kaybolmasın */
+  var oq = document.getElementById('q'), qv = oq ? oq.value : '', qf = oq && document.activeElement === oq;
   el.innerHTML = html;
   el.scrollTop = 0;
+  var nq = document.getElementById('q');
+  if(nq && qv){ nq.value = qv; var rb = document.getElementById('results'); if(rb) rb.innerHTML = resultsHtml(qv); if(qf) nq.focus(); }
   if(S.phase==='matching') startCountdown(S.rideExpiresIn || ACCEPT_SEC * 1000);
   else stopCountdown();
   if(S.phase==='search'){
@@ -2232,6 +2340,7 @@ function orderRide(){
   if(!S.ptok || !S.user){ toast('Taksi çağırmak için üye girişi yap'); S.afterAuth=true; S.authMode = 'register'; S.authMsg=''; S.tab='acc'; render(); return; }
   if(!PICKUP.real){ toast('Önce alınış noktasını seç'); S.searchFor='pickup'; S.phase='search'; render(); return; }
   var fare = fareFor(S.dist,S.dur,S.vehicle);
+  if(S.whenMode==='later' && resCfg().enabled){ orderReservation(fare); return; }
   S.fare = fare;
   S.phase = 'matching';
   render();
@@ -2250,6 +2359,27 @@ function orderRide(){
     toast('Sunucuya ulaşılamadı');
     S.phase='confirm'; render();
   });
+}
+
+function orderReservation(fare){
+  var at = resSchedMs(), c = resCfg();
+  if(!at || at - Date.now() < c.min_lead_min*60000 - 30000){ toast('Rezervasyon en az '+c.min_lead_min+' dakika sonrası için yapılabilir'); return; }
+  if(at - Date.now() > c.max_days*86400000){ toast('Rezervasyon en çok '+c.max_days+' gün sonrası için yapılabilir'); return; }
+  if(S.resBusy) return;
+  S.resBusy = true;
+  api('/ride',{method:'POST', body:{
+    pickup: PICKUP.label, dest_label: S.dest.name, vehicle: S.vehicle,
+    fare: fare, dist: S.dist, dur: S.dur, sched_at: at,
+    pickup_lat: PICKUP.lat, pickup_lon: PICKUP.lon, dest_lat: S.dest.lat, dest_lon: S.dest.lon,
+    stops: S.stops.map(function(st){ return {label: st.name, lat: st.lat, lon: st.lon}; })
+  }}).then(function(r){
+    S.resBusy = false;
+    if(r && r.__status===401){ S.afterAuth=true; sessionEnded(); return; }
+    if(!r || !r.ok){ toast((r && r.error) || 'Rezervasyon yapılamadı'); return; }
+    toast('Rezervasyonun alındı · '+resWhen(r.sched_at));
+    S.whenMode = 'now'; S.stops = []; S.searchFor = 'dest'; S.phase = 'idle'; clearRoute();
+    S.tab = 'trips'; render(); loadResv();
+  }).catch(function(){ S.resBusy = false; toast('Sunucuya ulaşılamadı'); });
 }
 
 function startApproachAnim(){
@@ -2431,6 +2561,8 @@ document.addEventListener('click', function(e){
   else if(act==='pick' || act==='quick'){ pickPlace(id); }
   else if(act==='again'){ pickPlace(id); }
   else if(act==='veh'){ S.vehicle=id; render(); }
+  else if(act==='when'){ S.whenMode = id; if(id==='later' && !S.whenTime) resDefaultTime(); render(); }
+  else if(act==='rescancel'){ resCancel(id); }
   else if(act==='pay'){ setPay(S.pay==='kart'?'nakit':'kart'); }
   else if(act==='order'){ orderRide(); }
   else if(act==='retry'){ orderRide(); }
@@ -2467,6 +2599,11 @@ document.addEventListener('click', function(e){
   else if(act==='soon'){ toast('Gerçek uygulamada açılacak'); }
 });
 
+document.addEventListener('change', function(e){
+  var t = e.target;
+  if(t && t.id==='whenDay'){ S.whenDay = parseInt(t.value,10)||0; render(); }
+  else if(t && t.id==='whenTime'){ S.whenTime = t.value; render(); }
+});
 document.addEventListener('input', function(e){
   if(e.target && e.target.id==='q'){
     var box = document.getElementById('results');

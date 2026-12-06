@@ -415,8 +415,13 @@ async function ensure(env) {
       driver_share REAL DEFAULT 100, enabled INTEGER DEFAULT 1, updated INTEGER
     )`
   ).run();
-  for (const col of ['pax_enabled INTEGER DEFAULT 1', 'pax_progress INTEGER DEFAULT 75']) {
+  for (const col of ['pax_enabled INTEGER DEFAULT 1', 'pax_progress INTEGER DEFAULT 75',
+    'res_enabled INTEGER DEFAULT 1', 'res_fee REAL DEFAULT 30', 'res_cancel_fee REAL DEFAULT 90', 'res_free_min INTEGER DEFAULT 60']) {
     try { await env.DB.prepare('ALTER TABLE fee_config ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  // rezervasyonlu (ileri tarihli) yolculuk: sched_at = binme saati, res_fee = rezervasyon ücreti
+  for (const col of ['sched_at INTEGER', 'res_fee REAL DEFAULT 0', 'res_claimed_at INTEGER']) {
+    try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
   await env.DB.prepare(
     `CREATE TABLE IF NOT EXISTS pax_charges (
@@ -1060,8 +1065,18 @@ async function feeCfg(env) {
     enabled: c.enabled == null ? true : !!c.enabled,
     // yolcu kendi iptal ederse: sürücü gelmiş ya da kabul ettiği yerden binme noktasına olan yolun pax_progress %'ini gitmişse
     pax_enabled: c.pax_enabled == null ? true : !!c.pax_enabled,
-    pax_progress: c.pax_progress != null ? clampInt(c.pax_progress, 10, 100, 75) : 75
+    pax_progress: c.pax_progress != null ? clampInt(c.pax_progress, 10, 100, 75) : 75,
+    // rezervasyon: sabit ücret taksimetreye eklenir; saatine res_free_min dakikadan az kala iptal (sürücü atandıysa) ücretli
+    res_enabled: c.res_enabled == null ? true : !!c.res_enabled,
+    res_fee: c.res_fee != null ? num(c.res_fee, 30) : 30,
+    res_cancel_fee: c.res_cancel_fee != null ? num(c.res_cancel_fee, 90) : 90,
+    res_free_min: c.res_free_min != null ? clampInt(c.res_free_min, 0, 1440, 60) : 60
   };
+}
+// Rezervasyonlu yolculukta yolcu iptali: sürücü atandıysa ve saatine res_free_min dakikadan az kaldıysa ücretli
+function resCancelFee(row, fc, now) {
+  if (!row.sched_at || !row.driver_id || !(fc.res_cancel_fee > 0)) return 0;
+  return row.sched_at - now < fc.res_free_min * 60000 ? r2(fc.res_cancel_fee) : 0;
 }
 const PAX_FEE_MIN_DIST = 100;    // kabul anında 100 m'den yakın sürücüde yüzde kuralı uygulanmaz (yalnız "geldim")
 const DRV_POS_FRESH = 3 * 60000; // sürücü konumu bundan eskiyse yüzde ölçülmez, yolcu lehine ücretsiz sayılır
@@ -1924,6 +1939,8 @@ function publicRide(r, forDriver, windowMs) {
     dest_lon: r.dest_lon == null ? null : r.dest_lon,
     created: r.created,
     updated: r.updated,
+    sched_at: r.sched_at || null,
+    res_fee: r.res_fee || 0,
     expiresIn: r.status === 'searching'
       ? Math.max(0, win - (Date.now() - r.updated))
       : null
@@ -1952,12 +1969,74 @@ async function freshCode(env) {
   for (let i = 0; i < 8; i++) {
     const code = String(Math.floor(1000 + Math.random() * 9000));
     const hit = await env.DB
-      .prepare(`SELECT id FROM rides WHERE code = ? AND status IN ('searching','accepted','arriving','arrived','riding')`)
+      .prepare(`SELECT id FROM rides WHERE code = ? AND status IN ('scheduled','searching','accepted','arriving','arrived','riding')`)
       .bind(code)
       .first();
     if (!hit) return code;
   }
   return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+// ===================== rezervasyonlu yolculuk =====================
+// Yolcu en az 30 dk, en çok 7 gün sonrası için rezervasyon yapar (status 'scheduled').
+// Sürücüler bekleyen rezervasyonları listede görür ve önceden üstlenir. Saatinden RES_DISPATCH_MS önce:
+//  - üstlenen sürücü varsa yolculuk ona 'accepted' olarak açılır (sürücü o an başka yolculuktaysa
+//    saatine 5 dk kalana kadar beklenir, sonra havuza bırakılır);
+//  - üstlenen yoksa normal çağrı gibi yakındaki sürücülere düşer ve saatinden RES_TAIL_MS sonrasına kadar
+//    yolcu uygulamayı açmasa da turlar yenilenir; kimse almazsa süresi dolar.
+const RES_MIN_LEAD = 30 * 60000, RES_MAX_AHEAD = 7 * 86400000;
+const RES_DISPATCH_MS = 20 * 60000, RES_TAIL_MS = 15 * 60000;
+const RES_MAX_OPEN = 3, RES_DRV_MAX = 6, RES_DRV_GAP = 60 * 60000;
+let RES_TICK_AT = 0;
+async function resNotify(env, row, title, text) {
+  try {
+    if (row.passenger_id) {
+      await env.DB.prepare(
+        `INSERT INTO notifications (id, uid, sender, sender_name, ride_id, reason, title, body, created) VALUES (?, ?, 'system', 'HeroTaksi', ?, 'rezervasyon', ?, ?, ?)`
+      ).bind(crypto.randomUUID(), row.passenger_id, row.id, title, text, Date.now()).run();
+    }
+  } catch (e) { /* bildirim tablosu yoksa geç */ }
+  try { if (row.client_phone && (await smsEnabled(env))) await sendSms(env, row.client_phone, 'HeroTaksi: ' + text); } catch (e) { /* SMS gitmezse geç */ }
+}
+function resTimeTr(ms) {
+  return new Date(ms + 3 * 3600000).toISOString().slice(5, 16).replace(/^(\d\d)-(\d\d)T/, '$2.$1 ');
+}
+async function reserveTick(env, force) {
+  const now = Date.now();
+  if (!force && now - RES_TICK_AT < 10000) return;
+  RES_TICK_AT = now;
+  const cfg = await getCfg(env);
+  const win = cfg.acceptSec * 1000;
+  const due = (await env.DB.prepare("SELECT * FROM rides WHERE status = 'scheduled' AND sched_at <= ?").bind(now + RES_DISPATCH_MS).all()).results || [];
+  for (const r of due) {
+    if (r.driver_id) {
+      const busy = await driverActiveRide(env, r.driver_id);
+      if (!busy) {
+        const verify = String(Math.floor(1000 + Math.random() * 9000));
+        const res = await env.DB.prepare("UPDATE rides SET status = 'accepted', verify = ?, updated = ? WHERE id = ? AND status = 'scheduled'")
+          .bind(verify, now, r.id).run();
+        if (res.meta && res.meta.changes) await resNotify(env, r, 'Sürücün yola çıkıyor', 'Rezervasyonun için sürücün ' + (r.driver_plate || '') + ' plakalı araçla yola çıkıyor.');
+        continue;
+      }
+      if (now < r.sched_at - 5 * 60000) continue;   // sürücünün yolculuğu bitsin diye bekle
+      await env.DB.prepare(
+        `UPDATE rides SET driver_id = NULL, driver_name = NULL, driver_plate = NULL, driver_car = NULL, driver_rating = NULL, res_claimed_at = NULL
+         WHERE id = ? AND status = 'scheduled'`
+      ).bind(r.id).run();
+    }
+    await env.DB.prepare("UPDATE rides SET status = 'searching', rounds = 0, updated = ? WHERE id = ? AND status = 'scheduled'").bind(now, r.id).run();
+  }
+  // rezervasyondan çağrıya dönenler: yolcu uygulamayı açmasa da turları yenile
+  const live = (await env.DB.prepare("SELECT * FROM rides WHERE status = 'searching' AND sched_at > 0").all()).results || [];
+  for (const r of live) {
+    if (now > r.sched_at + RES_TAIL_MS) {
+      const res = await env.DB.prepare("UPDATE rides SET status = 'expired', updated = ? WHERE id = ? AND status = 'searching'").bind(now, r.id).run();
+      if (res.meta && res.meta.changes) await resNotify(env, r, 'Rezervasyona sürücü bulunamadı', resTimeTr(r.sched_at) + ' rezervasyonun için sürücü bulunamadı, ücret alınmadı. Uygulamadan hemen taksi çağırabilirsin.');
+    } else if (now - r.updated >= win) {
+      await env.DB.prepare('UPDATE rides SET updated = ?, rounds = ? WHERE id = ? AND status = ?')
+        .bind(now, Math.min((r.rounds || 0) + 1, 3), r.id, 'searching').run();
+    }
+  }
 }
 
 export default {
@@ -1984,6 +2063,7 @@ export default {
   // Zamanlayıcı (Cloudflare cron, Natro'da sunucu içi saat): günlük dilim 03:00'te kapanınca taslak hakedişleri keser
   async scheduled(event, env, ctx) {
     await ensure(env);
+    try { await reserveTick(env, true); } catch (e) { /* rezervasyon turu sonraki istekte yinelenir */ }
     const job = autoPayoutDrafts(env);
     if (ctx && ctx.waitUntil) ctx.waitUntil(job);
     return job;
@@ -1995,6 +2075,16 @@ async function api(request, env, url) {
   const path = url.pathname;
   const body = method === 'POST' ? await request.json().catch(() => ({})) : {};
   const origin = request.headers.get('Origin');
+  if (path.startsWith('/api/driver/') || path.startsWith('/api/ride') || path.startsWith('/api/p/')) {
+    try { await reserveTick(env); } catch (e) { /* bir sonraki istekte yinelenir */ }
+  }
+  // yalnız yerel test sunucusunda (TRIP_TEST=1): rezervasyon saatini kaydır ve turu hemen çalıştır
+  if (env.TRIP_TEST === '1' && path === '/api/test/res-shift' && method === 'POST') {
+    if (body.id) await env.DB.prepare('UPDATE rides SET sched_at = ? WHERE id = ?').bind(num(body.sched_at), str(body.id, 60)).run();
+    if (body.updated) await env.DB.prepare('UPDATE rides SET updated = ? WHERE id = ?').bind(num(body.updated), str(body.id, 60)).run();
+    await reserveTick(env, true);
+    return json({ ok: true });
+  }
 
   // --- ziyaret sayacı (yolcu/sürücü uygulaması açılışta bildirir) ---
   if (path === '/api/visit' && method === 'POST') {
@@ -2313,6 +2403,18 @@ async function api(request, env, url) {
         row._photo_at = ph ? (ph.photo_at || 1) : 0;
       }
       return json({ ok: true, ride: publicRide(row, false) });
+    }
+
+    // Rezervasyonlarım: bekleyenler + son 14 günün rezervasyon kayıtları
+    if (path === '/api/p/reservations' && method === 'GET') {
+      const rows = (await env.DB.prepare(
+        `SELECT * FROM rides WHERE passenger_id = ? AND sched_at > 0 AND (status = 'scheduled' OR sched_at > ?)
+         ORDER BY CASE WHEN status = 'scheduled' THEN 0 ELSE 1 END, sched_at ASC LIMIT 30`
+      ).bind(u.id, Date.now() - 14 * 86400000).all()).results || [];
+      const fc = await feeCfg(env);
+      return json({ ok: true, reservations: rows.map(r => Object.assign(publicRide(r, false), { cancel_fee: r.status === 'scheduled' ? resCancelFee(r, fc, Date.now()) : 0 })),
+        config: { enabled: fc.res_enabled, fee: fc.res_fee, cancel_fee: fc.res_cancel_fee, free_min: fc.res_free_min,
+          min_lead_min: RES_MIN_LEAD / 60000, max_days: RES_MAX_AHEAD / 86400000 } });
     }
 
     if (path === '/api/p/profile' && method === 'POST') {
@@ -2925,7 +3027,10 @@ async function api(request, env, url) {
         max_dist: Math.round(n(body.max_dist, 50, 5000, c.max_dist)), driver_share: n(body.driver_share, 0, 100, c.driver_share),
         enabled: body.enabled == null ? c.enabled : !!body.enabled,
         pax_enabled: body.pax_enabled == null ? c.pax_enabled : !!body.pax_enabled,
-        pax_progress: Math.round(n(body.pax_progress, 10, 100, c.pax_progress))
+        pax_progress: Math.round(n(body.pax_progress, 10, 100, c.pax_progress)),
+        res_enabled: body.res_enabled == null ? c.res_enabled : !!body.res_enabled,
+        res_fee: n(body.res_fee, 0, 2000, c.res_fee), res_cancel_fee: n(body.res_cancel_fee, 0, 5000, c.res_cancel_fee),
+        res_free_min: Math.round(n(body.res_free_min, 0, 1440, c.res_free_min))
       };
       await env.DB.prepare(
         `INSERT INTO fee_config (id, cancel_fee, wait_min, max_dist, driver_share, enabled, pax_enabled, pax_progress, updated) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -2933,6 +3038,8 @@ async function api(request, env, url) {
            driver_share = excluded.driver_share, enabled = excluded.enabled, pax_enabled = excluded.pax_enabled,
            pax_progress = excluded.pax_progress, updated = excluded.updated`
       ).bind(next.cancel_fee, next.wait_min, next.max_dist, next.driver_share, next.enabled ? 1 : 0, next.pax_enabled ? 1 : 0, next.pax_progress, Date.now()).run();
+      await env.DB.prepare('UPDATE fee_config SET res_enabled = ?, res_fee = ?, res_cancel_fee = ?, res_free_min = ? WHERE id = 1')
+        .bind(next.res_enabled ? 1 : 0, next.res_fee, next.res_cancel_fee, next.res_free_min).run();
       return jsonC({ ok: true, config: next }, 200, origin);
     }
     // borç kalemi: sil (vazgeç) · elden tahsil edildi · kayıtlı karttan tekrar dene
@@ -3651,18 +3758,33 @@ async function api(request, env, url) {
     // sahte çağrı koruması: aynı numaradan aynı anda tek açık çağrı, 10 dakikada en fazla 3; aynı IP'den 10 dakikada en fazla 30
     const ip = request.headers.get('cf-connecting-ip') || '';
     const since = Date.now() - 10 * 60000;
+    // rezervasyon (ileri tarihli yolculuk): en az 30 dk, en çok 7 gün sonrası
+    let schedAt = 0, resFee = 0;
+    if (body.sched_at != null && body.sched_at !== '' && body.sched_at !== 0) {
+      const fc = await feeCfg(env);
+      if (!fc.res_enabled) return json({ ok: false, error: 'Rezervasyon şu an kapalı' }, 400);
+      schedAt = Math.round(num(body.sched_at));
+      const lead = schedAt - Date.now();
+      if (!(lead >= RES_MIN_LEAD - 60000)) return json({ ok: false, error: 'Rezervasyon en az 30 dakika sonrası için yapılabilir' }, 400);
+      if (lead > RES_MAX_AHEAD) return json({ ok: false, error: 'Rezervasyon en çok 7 gün sonrası için yapılabilir' }, 400);
+      const ro = await env.DB.prepare("SELECT COUNT(*) AS n FROM rides WHERE passenger_id = ? AND status = 'scheduled'").bind(pax.id).first();
+      if (ro && ro.n >= RES_MAX_OPEN) return json({ ok: false, error: 'En fazla ' + RES_MAX_OPEN + ' bekleyen rezervasyonun olabilir' }, 429);
+      resFee = r2(fc.res_fee);
+    }
     // sınırlar üyelik başına sayılır (telefon artık isteğe bağlı)
-    const open = await env.DB.prepare(
+    const open = schedAt ? null : await env.DB.prepare(
       `SELECT COUNT(*) AS n FROM rides WHERE passenger_id = ? AND status IN ('searching', 'accepted', 'arriving', 'arrived', 'riding')`
     ).bind(pax.id).first();
     if (open && open.n > 0) return json({ ok: false, error: 'Zaten açık bir çağrın var' }, 429);
     const recent = await env.DB.prepare(
-      `SELECT SUM(CASE WHEN passenger_id = ? THEN 1 ELSE 0 END) AS byPhone,
+      `SELECT SUM(CASE WHEN passenger_id = ? AND (sched_at IS NULL OR sched_at = 0) THEN 1 ELSE 0 END) AS byPhone,
               SUM(CASE WHEN client_ip = ? AND client_ip != '' THEN 1 ELSE 0 END) AS byIp
        FROM rides WHERE created > ?`
     ).bind(pax.id, ip, since).first();
     const ipLimit = Number(env.RIDE_IP_LIMIT) || 30; // mobil operatörler çok kullanıcıyı aynı IP arkasında toplar
-    if (recent && (recent.byPhone >= 3 || recent.byIp >= ipLimit)) {
+    // rezervasyonların kendi sınırı var (en fazla RES_MAX_OPEN bekleyen); kişi başı 10 dk sınırı hemen çağrılar için
+    const byPhone = schedAt ? 0 : num(recent && recent.byPhone);
+    if (recent && (byPhone >= 3 || recent.byIp >= ipLimit)) {
       return json({ ok: false, error: 'Çok fazla çağrı açtın. Birkaç dakika sonra tekrar dene.' }, 429);
     }
     const id = crypto.randomUUID();
@@ -3670,11 +3792,12 @@ async function api(request, env, url) {
     const now = Date.now();
     await env.DB.prepare(
       `INSERT INTO rides (id, code, status, pickup, dest_label, vehicle, fare, dist, dur, client, client_phone,
-         pickup_lat, pickup_lon, dest_lat, dest_lon, client_ip, passenger_id, stops, stop_idx, created, updated)
-       VALUES (?, ?, 'searching', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+         pickup_lat, pickup_lon, dest_lat, dest_lon, client_ip, passenger_id, stops, stop_idx, created, updated, sched_at, res_fee)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
     ).bind(
       id,
       code,
+      schedAt ? 'scheduled' : 'searching',
       str(body.pickup, 120),
       str(body.dest_label, 120),
       body.vehicle,
@@ -3688,9 +3811,11 @@ async function api(request, env, url) {
       pax.id,
       stops.length ? JSON.stringify(stops) : '',
       now,
-      now
+      now,
+      schedAt || null,
+      resFee
     ).run();
-    return json({ ok: true, id, code });
+    return json({ ok: true, id, code, scheduled: !!schedAt, sched_at: schedAt || null, res_fee: resFee });
   }
 
   // --- yolcu: eşleşen sürücünün fotoğrafı (yalnızca çağrı numarasını bilen görür) ---
@@ -3713,7 +3838,7 @@ async function api(request, env, url) {
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
 
     let rebroadcast = false;
-    if (row.status === 'searching') {
+    if (row.status === 'searching' && !row.sched_at) {
       const now = Date.now();
       if (now - row.updated >= windowMs) {
         const rounds = (row.rounds || 0) + 1;
@@ -3779,6 +3904,65 @@ async function api(request, env, url) {
       located: !!known,
       rides: list.slice(0, 10).map(x => Object.assign(publicRide(x.r, true, windowMs), { pickupKm: x.km == null ? null : Math.round(x.km * 10) / 10 }))
     });
+  }
+
+  // --- sürücü: rezervasyonlar (bekleyen havuz + üstlendiklerim) ---
+  if (path === '/api/driver/reservations' && method === 'GET') {
+    const rdrv = await checkDriver(env, driverTokenOf(request, {}));
+    if (!rdrv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const veh = await activeVehicle(env, rdrv.id);
+    const now = Date.now();
+    const known = rdrv.last_lat != null && rdrv.last_at && now - rdrv.last_at < 6 * 3600000;
+    const shape = r => {
+      const o = publicRide(r, true, windowMs);
+      delete o.client_phone;
+      o.earn = r2(num(r.fare) + num(r.res_fee));
+      o.pickupKm = known && r.pickup_lat != null ? Math.round(haversineKm(rdrv.last_lat, rdrv.last_lon, r.pickup_lat, r.pickup_lon) * 10) / 10 : null;
+      return o;
+    };
+    const mine = ((await env.DB.prepare("SELECT * FROM rides WHERE status = 'scheduled' AND driver_id = ? ORDER BY sched_at ASC").bind(rdrv.id).all()).results || []).map(shape);
+    let open = [];
+    if (veh) {
+      open = ((await env.DB.prepare(
+        `SELECT * FROM rides WHERE status = 'scheduled' AND (driver_id IS NULL OR driver_id = '') AND vehicle = ? AND sched_at > ? ORDER BY sched_at ASC LIMIT 80`
+      ).bind(veh.class, now + RES_DISPATCH_MS).all()).results || []).map(shape);
+      // konumu biliniyorsa 50 km içindekiler, yakından uzağa değil saat sırasıyla
+      if (known) open = open.filter(o => o.pickupKm == null || o.pickupKm <= 50);
+    }
+    return json({ ok: true, open: open.slice(0, 30), mine, note: veh ? '' : 'arac-yok', max: RES_DRV_MAX });
+  }
+  if ((path === '/api/driver/reservation/claim' || path === '/api/driver/reservation/release') && method === 'POST') {
+    const rdrv = await checkDriver(env, driverTokenOf(request, body));
+    if (!rdrv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(str(body.id, 60)).first();
+    if (!row || !row.sched_at) return json({ ok: false, error: 'Rezervasyon bulunamadı' }, 404);
+    const now = Date.now();
+    if (path === '/api/driver/reservation/release') {
+      if (row.status !== 'scheduled' || row.driver_id !== rdrv.id) return json({ ok: false, error: 'Bu rezervasyon sende değil' }, 409);
+      await env.DB.prepare(
+        `UPDATE rides SET driver_id = NULL, driver_name = NULL, driver_plate = NULL, driver_car = NULL, driver_rating = NULL, res_claimed_at = NULL, updated = ?
+         WHERE id = ? AND status = 'scheduled' AND driver_id = ?`
+      ).bind(now, row.id, rdrv.id).run();
+      await resNotify(env, row, 'Rezervasyonunda sürücü değişiyor', resTimeTr(row.sched_at) + ' rezervasyonunun sürücüsü bıraktı; yeni sürücü aranıyor.');
+      return json({ ok: true });
+    }
+    const veh = await activeVehicle(env, rdrv.id);
+    if (!veh) return json({ ok: false, error: 'Hesabına tanımlı araç yok. Yöneticinden aracını eklemesini iste.' }, 409);
+    if (row.driver_id === rdrv.id && row.status === 'scheduled') return json({ ok: true });
+    if (row.status !== 'scheduled' || row.driver_id) return json({ ok: false, error: 'Bu rezervasyonu başka sürücü üstlendi' }, 409);
+    if (row.vehicle !== veh.class) return json({ ok: false, error: 'Bu rezervasyon başka taksi türü için' }, 409);
+    if (row.sched_at - now < RES_DISPATCH_MS) return json({ ok: false, error: 'Bu rezervasyonun saati yaklaştı, çağrı olarak düşecek' }, 409);
+    const mine = (await env.DB.prepare("SELECT sched_at FROM rides WHERE status = 'scheduled' AND driver_id = ?").bind(rdrv.id).all()).results || [];
+    if (mine.length >= RES_DRV_MAX) return json({ ok: false, error: 'En fazla ' + RES_DRV_MAX + ' rezervasyon üstlenebilirsin' }, 409);
+    if (mine.some(m => Math.abs(m.sched_at - row.sched_at) < RES_DRV_GAP)) return json({ ok: false, error: 'Bu saate yakın (1 saat içinde) başka rezervasyonun var' }, 409);
+    const sum = await driverSummary(env, rdrv);
+    const res = await env.DB.prepare(
+      `UPDATE rides SET driver_id = ?, driver_name = ?, driver_plate = ?, driver_car = ?, driver_rating = ?, res_claimed_at = ?, updated = ?
+       WHERE id = ? AND status = 'scheduled' AND (driver_id IS NULL OR driver_id = '')`
+    ).bind(rdrv.id, rdrv.name, veh.plate, vehicleLabel(veh), sum.rating || 5, now, now, row.id).run();
+    if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu rezervasyonu başka sürücü üstlendi' }, 409);
+    await resNotify(env, row, 'Rezervasyonuna sürücü atandı', resTimeTr(row.sched_at) + ' rezervasyonunu ' + veh.plate + ' plakalı araçla ' + (rdrv.name || 'sürücün') + ' üstlendi.');
+    return json({ ok: true });
   }
 
   // --- sürücü: kabul et ---
@@ -4040,8 +4224,9 @@ async function api(request, env, url) {
       await env.DB.prepare(
         `UPDATE rides SET status = 'done', fare = ?, tip = 0, paid = 0, payment = '', early = ?, meter_max = ?,
            drop_lat = ?, drop_lon = ?, drop_at = ?, updated = ? WHERE id = ?`
-      ).bind(meter, early ? 1 : 0, fb.max, dropLat, dropLon, now, now, id).run();
-      return json({ ok: true, status: 'done', fare: meter });
+      ).bind(meter + r2(row.res_fee), early ? 1 : 0, fb.max, dropLat, dropLon, now, now, id).run();
+      // rezervasyon ücreti taksimetreye eklenir (sürücünün erken gelip beklemesinin karşılığı)
+      return json({ ok: true, status: 'done', fare: meter + r2(row.res_fee), meter, res_fee: r2(row.res_fee) });
     }
 
     if (next === 'riding') {
@@ -4172,17 +4357,25 @@ async function api(request, env, url) {
   if (path === '/api/ride/cancel' && method === 'POST') {
     const id = str(body.id, 60);
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
-    if (!row || !['searching', 'accepted', 'arriving', 'arrived'].includes(row.status)) return json({ ok: false, error: 'Bu yolculuk artık iptal edilemez' }, 409);
+    if (!row || !['scheduled', 'searching', 'accepted', 'arriving', 'arrived'].includes(row.status)) return json({ ok: false, error: 'Bu yolculuk artık iptal edilemez' }, 409);
     const fc = await feeCfg(env);
-    const cf = paxCancelFee(row, fc, Date.now());
+    let cf = paxCancelFee(row, fc, Date.now());
+    const rf = resCancelFee(row, fc, Date.now());
+    if (rf > cf.fee) cf = { fee: rf, reason: 'reservation', progress: null };
     let pax = null;
+    if (row.status === 'scheduled' && !cf.fee) {
+      pax = await checkPassenger(env, passengerTokenOf(request, body));
+      if (!pax || pax.id !== row.passenger_id) return json({ ok: false, error: 'İptal için üye girişi gerekli', login: true }, 401);
+    }
     if (cf.fee) {
       // ücretli iptali yalnız yolculuğun sahibi yapabilir; gördüğü tutarı onaylamış olmalı
       pax = await checkPassenger(env, passengerTokenOf(request, body));
       if (!pax || pax.id !== row.passenger_id) return json({ ok: false, error: 'İptal için üye girişi gerekli', login: true }, 401);
       if (!(num(body.accept_fee) >= cf.fee)) {
         return json({ ok: false, needConfirm: true, fee: cf.fee, reason: cf.reason, progress: cf.progress,
-          error: 'Sürücün ' + (cf.reason === 'arrived' ? 'binme noktana geldi' : 'yolun %' + cf.progress + "'ini gitti") + '; iptal edersen ' + cf.fee + ' ₺ iptal ücreti yansır.' }, 409);
+          error: cf.reason === 'reservation'
+            ? 'Rezervasyon saatine ' + fc.res_free_min + ' dakikadan az kaldı ve sürücün atandı; iptal edersen ' + cf.fee + ' ₺ iptal ücreti yansır.'
+            : 'Sürücün ' + (cf.reason === 'arrived' ? 'binme noktana geldi' : 'yolun %' + cf.progress + "'ini gitti") + '; iptal edersen ' + cf.fee + ' ₺ iptal ücreti yansır.' }, 409);
       }
     }
     const res = await env.DB.prepare(
@@ -4190,7 +4383,8 @@ async function api(request, env, url) {
     ).bind(cf.fee ? 'yolcu_iptal_ucretli' : 'yolcu_iptal', Date.now(), id, row.status).run();
     if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu yolculuk artık iptal edilemez' }, 409);
     if (!cf.fee) return json({ ok: true, fee: 0 });
-    const r = await createFeeCharge(env, row, pax, fc, 'İptal ücreti · yolcu iptal etti #' + row.code, ipAddr);
+    const r = await createFeeCharge(env, row, pax, Object.assign({}, fc, { cancel_fee: cf.fee }),
+      (cf.reason === 'reservation' ? 'Rezervasyon iptal ücreti #' : 'İptal ücreti · yolcu iptal etti #') + row.code, ipAddr);
     return json({ ok: true, fee: r.fee, charged: r.charged, error: r.error || undefined });
   }
 

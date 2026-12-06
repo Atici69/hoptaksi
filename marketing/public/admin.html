@@ -682,6 +682,12 @@
         <label class="full" style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--text)"><input type="checkbox" name="pax_enabled" style="width:auto"> Yolcunun iptaline de aynı ücret uygulansın</label>
         <label>Sürücünün gittiği yol (%)<input name="pax_progress" type="number" min="10" max="100" step="5"></label>
         <p class="hint" style="margin:0;align-self:end">Sürücü "geldim" dediyse ya da kabul ettiği yerden binme noktasına olan yolun bu kadarını gittiyse yolcu iptali ücretli olur. Yolcu iptal düğmesinde tutarı görür.</p>
+        <div class="full" style="border-top:1px solid var(--line);padding-top:12px;font-weight:700">Rezervasyonlu yolculuk</div>
+        <label class="full" style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--text)"><input type="checkbox" name="res_enabled" style="width:auto"> Yolcular ileri tarihli rezervasyon yapabilsin (en az 30 dk, en çok 7 gün sonrası)</label>
+        <label>Rezervasyon ücreti (₺)<input name="res_fee" type="number" min="0" step="1"></label>
+        <label>Geç iptal ücreti (₺)<input name="res_cancel_fee" type="number" min="0" step="1"></label>
+        <label>Ücretsiz iptal (saatinden dk önce)<input name="res_free_min" type="number" min="0" max="1440" step="5"></label>
+        <p class="hint" style="margin:0;align-self:end">Rezervasyon ücreti taksimetre tutarına eklenir (sürücünün erken gelip beklemesinin karşılığı). Sürücü atandıktan sonra saatine bu süreden az kala iptal ücretli olur; sürücü atanmadıysa iptal hep ücretsiz.</p>
         <div class="full hint" id="feeSum"></div>
         <div class="factions"><button class="btn primary" type="submit">Kaydet</button><span class="fmsg"></span></div>
       </form>
@@ -828,7 +834,7 @@ function render(d){
 function renderRides(){
   var tb = document.querySelector('#tblRide tbody');
   tb.innerHTML = '';
-  var labels = {searching:'Aranıyor', accepted:'Kabul', arriving:'Geliyor', arrived:'Geldi', riding:'Yolda', done:'Tamamlandı', cancelled:'İptal'};
+  var labels = {scheduled:'Rezervasyon', searching:'Aranıyor', accepted:'Kabul', arriving:'Geliyor', arrived:'Geldi', riding:'Yolda', done:'Tamamlandı', cancelled:'İptal'};
   (STATE.recent || []).forEach(function(r){
     var cls = r.status === 'done' ? 'ok' : r.status === 'cancelled' ? 'off' : 'warn';
     var tr = document.createElement('tr');
@@ -844,13 +850,15 @@ async function loadFees(){
   try{
     var d = await aget('/api/admin/fees'), f = $('fFees'), c = d.config;
     f.enabled.checked = !!c.enabled; f.pax_enabled.checked = !!c.pax_enabled; f.pax_progress.value = c.pax_progress; f.cancel_fee.value = c.cancel_fee; f.wait_min.value = c.wait_min; f.max_dist.value = c.max_dist; f.driver_share.value = c.driver_share;
+    f.res_enabled.checked = !!c.res_enabled; f.res_fee.value = c.res_fee; f.res_cancel_fee.value = c.res_cancel_fee; f.res_free_min.value = c.res_free_min;
     $('feeSum').textContent = 'Yolculardaki açık iptal ücreti borcu: ' + money(d.summary.open) + ' (' + d.summary.openN + ' kalem) · bugüne kadar tahsil edilen: ' + money(d.summary.paid);
   }catch(e){}
 }
 $('fFees').addEventListener('submit', async function(e){
   e.preventDefault(); var f = e.target;
   try{
-    await apost('/api/admin/fees', { enabled: f.enabled.checked, pax_enabled: f.pax_enabled.checked, pax_progress: f.pax_progress.value, cancel_fee: f.cancel_fee.value, wait_min: f.wait_min.value, max_dist: f.max_dist.value, driver_share: f.driver_share.value });
+    await apost('/api/admin/fees', { enabled: f.enabled.checked, pax_enabled: f.pax_enabled.checked, pax_progress: f.pax_progress.value, cancel_fee: f.cancel_fee.value, wait_min: f.wait_min.value, max_dist: f.max_dist.value, driver_share: f.driver_share.value,
+      res_enabled: f.res_enabled.checked, res_fee: f.res_fee.value, res_cancel_fee: f.res_cancel_fee.value, res_free_min: f.res_free_min.value });
     fmsg(f, 'Kaydedildi', true); loadFees();
   }catch(err){ fmsg(f, err.message); }
 });
@@ -1273,7 +1281,7 @@ $('settleRows').addEventListener('click', async function(e){
 });
 
 function renderTrips(){
-  var labels = {searching:'Aranıyor', accepted:'Kabul', arriving:'Geliyor', arrived:'Geldi', riding:'Yolda', done:'Tamamlandı', cancelled:'İptal', expired:'Süresi doldu'};
+  var labels = {scheduled:'Rezervasyon', searching:'Aranıyor', accepted:'Kabul', arriving:'Geliyor', arrived:'Geldi', riding:'Yolda', done:'Tamamlandı', cancelled:'İptal', expired:'Süresi doldu'};
   var tb = document.querySelector('#tblDTrips tbody');
   var list = DRV.data.trips || [];
   if(!list.length){ tb.innerHTML = '<tr><td colspan="8" style="color:var(--muted)">Henüz yolculuk yok.</td></tr>'; return; }
@@ -1484,7 +1492,7 @@ $('dPhotoDel').addEventListener('click', async function(){
 var PAX = { list: [], f: 'hepsi', tab: 'uyeler', cur: null, data: null, cmps: [], cf: 'acik', reasons: {} };
 var PST = { active:['Aktif','ok'], passive:['Pasif','warn'], blocked:['Engelli','off'] };
 var CMPST = { yeni:['Yeni','warn'], inceleniyor:['İnceleniyor','warn'], kapandi:['Kapandı','ok'] };
-var RIDEL = {searching:'Aranıyor', accepted:'Kabul', arriving:'Geliyor', arrived:'Geldi', riding:'Yolda', done:'Tamamlandı', cancelled:'İptal', expired:'Süresi doldu'};
+var RIDEL = {scheduled:'Rezervasyon', searching:'Aranıyor', accepted:'Kabul', arriving:'Geliyor', arrived:'Geldi', riding:'Yolda', done:'Tamamlandı', cancelled:'İptal', expired:'Süresi doldu'};
 function inits(n){ n = String(n || '').trim(); if(!n) return '🙂'; var p = n.split(/\s+/); return ((p[0] || '')[0] + ((p[1] || '')[0] || '')).toLocaleUpperCase('tr-TR'); }
 function paxTab(t){
   PAX.tab = t;
