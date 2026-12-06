@@ -1436,7 +1436,16 @@
 ". Yüklediğin tutara uyan kampanya kendiliğinden uygulanır.":". تُطبَّق الحملة المناسبة لمبلغ الشحن تلقائيًا.",
 "Yüklediğin tutara uyan kampanya kendiliğinden uygulanır.":"تُطبَّق الحملة المناسبة لمبلغ الشحن تلقائيًا.",
 "HeroTaksi'de":"في HeroTaksi،",
-"hesaplama":"حاسبة"};
+"hesaplama":"حاسبة",
+"deneyim":"تجربة",
+"Sürücünün konumunu haritada canlı izle, tahmini varış süresini gör.":"تابع موقع سائقك مباشرة على الخريطة وشاهد وقت الوصول المتوقع.",
+". Turkuaz, 8+1 ve lüks taksi tarifeleri ile köprü/otoyol notları":". تعرفات التاكسي الفيروزي و8+1 والفاخر وملاحظات الجسور والطرق السريعة في",
+"Taksi şoför kartım var":"لديّ بطاقة سائق تاكسي",
+"SRC belgem var":"لديّ شهادة SRC",
+"Psikoteknik raporum var":"لديّ تقرير فحص نفسي تقني",
+"Kendi taksim var":"لديّ تاكسي خاص بي",
+"Gece tarifesi var mı?":"هل توجد تعرفة ليلية؟",
+"YOLCU":"الراكب"};
 (window.HERO_I18N_RX=window.HERO_I18N_RX||{}).ar=[["(\\d[\\d.]*(?:,\\d+)? ₺) ve üzeri yüklemede","عند شحن $1 أو أكثر:"],
 ["\\+(\\d[\\d.]*(?:,\\d+)? ₺) hediye bakiye","+$1 رصيد هدية"],
 ["\\+(\\d[\\d.]*(?:,\\d+)? ₺) hediye","+$1 هدية"],

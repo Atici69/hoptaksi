@@ -155,7 +155,7 @@
     if (o !== v) n.nodeValue = o;
   }
   function doAttrs(el) {
-    if (skipEl(el.tagName === 'TEXTAREA' ? el.parentNode : el)) return;
+    if (skipEl(el.tagName === 'TEXTAREA' || el.tagName === 'svg' ? el.parentNode : el)) return;
     for (var i = 0; i < ATTRS.length; i++) {
       var a = el.getAttribute(ATTRS[i]);
       if (a) { var o = tr(a); if (o !== a) el.setAttribute(ATTRS[i], o); }
