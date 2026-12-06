@@ -2,6 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
+<script src="brand/i18n.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#F7F5F0">
 <title>HeroTaksi Sürücü</title>
@@ -461,6 +462,7 @@ function heroBaseLayer(map){
 <div id="reportOv"></div>
 <div class="gate" id="gate">
   <div class="box">
+    <div data-hero-lang></div>
     <h2>Sürücü girişi</h2>
     <p>Yöneticinin seni kaydettiği e-posta adresi ve şifrenle gir. Bu cihazda bir kez girmen yeterli.</p>
     <input id="gateEmail" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="E-posta">
@@ -1678,6 +1680,7 @@ function viewAcc(){
     + '<button class="btn ghost" data-act="battery" style="margin-top:8px">Pil optimizasyonunu kapat</button></div>'
     + '<div class="card"><a class="btn lime" style="text-decoration:none;text-align:center;margin-bottom:8px" href="kampanyalar.html#surucu">Sürücü kampanyası</a>'
     + '<a class="btn ghost" style="text-decoration:none;text-align:center" href="gizlilik.html">Gizlilik politikası · KVKK</a></div>'
+    + '<div class="card"><div class="krow"><span>Dil · Language · اللغة</span></div><div data-hero-lang></div></div>'
     + '<button class="btn ghost" data-act="logout">Çıkış yap</button>'
     + '<button class="btn ghost" data-act="delacc" style="margin-top:8px;color:var(--danger)">Hesabımı sil</button>'
     + '<div class="center muted sm" style="padding:10px 0">HeroTaksi Sürücü · sürüm 3.0</div>';

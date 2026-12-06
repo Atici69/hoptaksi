@@ -14,6 +14,8 @@ async function tab(url, geo = true) {
     if (m.method === 'Runtime.exceptionThrown') logs.push('HATA: ' + m.params.exceptionDetails.exception?.description?.split('\n')[0]); };
   const send = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
   await send('Runtime.enable'); await send('Page.enable');
+  // uygulama Türkçe sınanır (dil seçeneği ayrıca: tests/i18n.mjs)
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{localStorage.setItem('hero_lang','tr')}catch(e){}" });
   if (geo) {
     await send('Browser.grantPermissions', { origin: B, permissions: ['geolocation'] });
     await send('Emulation.setGeolocationOverride', { latitude: 41.0369, longitude: 28.9855, accuracy: 10 });

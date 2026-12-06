@@ -81,8 +81,8 @@ public class CallWatcherService extends Service {
             open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             PendingIntent pi = PendingIntent.getActivity(this, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification n = new Notification.Builder(this, CH_CALLS)
-                .setContentTitle("Arka planda çağrı dinleme durdu")
-                .setContentText("Android süre sınırı doldu. Çağrı almaya devam etmek için uygulamayı aç.")
+                .setContentTitle(Lang.t(CallWatcherService.this, "Arka planda çağrı dinleme durdu", "Background listening stopped", "توقف الاستماع في الخلفية"))
+                .setContentText(Lang.t(CallWatcherService.this, "Android süre sınırı doldu. Çağrı almaya devam etmek için uygulamayı aç.", "Android time limit reached. Open the app to keep receiving requests.", "انتهى الحد الزمني في أندرويد. افتح التطبيق لمواصلة استقبال الطلبات."))
                 .setSmallIcon(android.R.drawable.ic_dialog_info).setContentIntent(pi).setAutoCancel(true).build();
             ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(9, n);
         } catch (Exception ignored) {}
@@ -94,11 +94,11 @@ public class CallWatcherService extends Service {
     private void createChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            NotificationChannel fg = new NotificationChannel(CH_FOREGROUND, "Sürücü durumu", NotificationManager.IMPORTANCE_LOW);
-            fg.setDescription("Arka planda çağrı izleme");
+            NotificationChannel fg = new NotificationChannel(CH_FOREGROUND, Lang.t(CallWatcherService.this, "Sürücü durumu", "Driver status", "حالة السائق"), NotificationManager.IMPORTANCE_LOW);
+            fg.setDescription(Lang.t(CallWatcherService.this, "Arka planda çağrı izleme", "Background request tracking", "تتبّع الطلبات في الخلفية"));
             nm.createNotificationChannel(fg);
-            NotificationChannel calls = new NotificationChannel(CH_CALLS, "Yeni çağrılar", NotificationManager.IMPORTANCE_HIGH);
-            calls.setDescription("Gelen taksi çağrıları");
+            NotificationChannel calls = new NotificationChannel(CH_CALLS, Lang.t(CallWatcherService.this, "Yeni çağrılar", "New requests", "طلبات جديدة"), NotificationManager.IMPORTANCE_HIGH);
+            calls.setDescription(Lang.t(CallWatcherService.this, "Gelen taksi çağrıları", "Incoming taxi requests", "طلبات التاكسي الواردة"));
             calls.enableVibration(true);
             nm.createNotificationChannel(calls);
         }
@@ -121,12 +121,12 @@ public class CallWatcherService extends Service {
         } else {
             b = new Notification.Builder(this);
         }
-        return b.setContentTitle("HeroTaksi Sürücü - çevrimiçi")
-            .setContentText("Çağrılar arka planda izleniyor")
+        return b.setContentTitle(Lang.t(CallWatcherService.this, "HeroTaksi Sürücü - çevrimiçi", "HeroTaksi Driver - online", "HeroTaksi للسائقين - متصل"))
+            .setContentText(Lang.t(CallWatcherService.this, "Çağrılar arka planda izleniyor", "Watching for requests in the background", "جارٍ متابعة الطلبات في الخلفية"))
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setContentIntent(pi)
             .setOngoing(true)
-            .addAction(android.R.drawable.ic_delete, "Mola", spi)
+            .addAction(android.R.drawable.ic_delete, Lang.t(CallWatcherService.this, "Mola", "Break", "استراحة"), spi)
             .build();
     }
 
@@ -188,7 +188,7 @@ public class CallWatcherService extends Service {
         } else {
             b = new Notification.Builder(this);
         }
-        b.setContentTitle("Yeni çağrı")
+        b.setContentTitle(Lang.t(CallWatcherService.this, "Yeni çağrı", "New request", "طلب جديد"))
             .setContentText(pickup + " → " + dest + " · " + fare + " ₺")
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentIntent(pi)

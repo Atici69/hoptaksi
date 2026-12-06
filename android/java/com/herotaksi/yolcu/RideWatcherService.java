@@ -62,11 +62,11 @@ public class RideWatcherService extends Service {
         super.onCreate();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            NotificationChannel fg = new NotificationChannel(CH_FG, "Süren yolculuk", NotificationManager.IMPORTANCE_LOW);
-            fg.setDescription("Yolculuk sürerken durumu izler");
+            NotificationChannel fg = new NotificationChannel(CH_FG, Lang.t(RideWatcherService.this, "Süren yolculuk", "Ride in progress", "الرحلة الجارية"), NotificationManager.IMPORTANCE_LOW);
+            fg.setDescription(Lang.t(RideWatcherService.this, "Yolculuk sürerken durumu izler", "Tracks the status during your ride", "يتابع الحالة أثناء الرحلة"));
             nm.createNotificationChannel(fg);
-            NotificationChannel up = new NotificationChannel(CH_RIDE, "Yolculuk bildirimleri", NotificationManager.IMPORTANCE_HIGH);
-            up.setDescription("Sürücü bulundu, taksin geldi, yolculuk bitti");
+            NotificationChannel up = new NotificationChannel(CH_RIDE, Lang.t(RideWatcherService.this, "Yolculuk bildirimleri", "Ride notifications", "إشعارات الرحلة"), NotificationManager.IMPORTANCE_HIGH);
+            up.setDescription(Lang.t(RideWatcherService.this, "Sürücü bulundu, taksin geldi, yolculuk bitti", "Driver found, taxi arrived, ride finished", "تم العثور على سائق، وصل التاكسي، انتهت الرحلة"));
             up.enableVibration(true);
             nm.createNotificationChannel(up);
         }
@@ -78,7 +78,7 @@ public class RideWatcherService extends Service {
         rideId = p.getString("rideId", "");
         lastStatus = p.getString("rideStatus", "");
         startForeground(7, builder(CH_FG).setContentTitle("HeroTaksi")
-                .setContentText("Yolculuğun izleniyor").setOngoing(true).build());
+                .setContentText(Lang.t(RideWatcherService.this, "Yolculuğun izleniyor", "Tracking your ride", "جارٍ تتبّع رحلتك")).setOngoing(true).build());
         if (rideId.isEmpty() || !p.getBoolean("watching", false)) { finish(); return START_NOT_STICKY; }
         if (startedAt == 0) startedAt = System.currentTimeMillis();
         if (exec == null) {
@@ -149,15 +149,15 @@ public class RideWatcherService extends Service {
             String title = null, text = "";
             boolean end = false;
             if ((st.equals("accepted") || st.equals("arriving")) && !prev.equals("accepted") && !prev.equals("arriving")) {
-                title = "Sürücün yolda"; text = who;
+                title = Lang.t(RideWatcherService.this, "Sürücün yolda", "Your driver is on the way", "سائقك في الطريق"); text = who;
             } else if (st.equals("arrived")) {
-                title = "Taksin geldi!"; text = who.isEmpty() ? "Sürücün alış noktasında bekliyor" : who + " seni bekliyor";
+                title = Lang.t(RideWatcherService.this, "Taksin geldi!", "Your taxi is here!", "وصل التاكسي!"); text = who.isEmpty() ? Lang.t(RideWatcherService.this, "Sürücün alış noktasında bekliyor", "Your driver is waiting at the pickup point", "سائقك ينتظرك في نقطة الركوب") : who + Lang.t(RideWatcherService.this, " seni bekliyor", " is waiting for you", " بانتظارك");
             } else if (st.equals("done")) {
-                title = "Yolculuk bitti"; text = "Ödemeyi tamamlamak ve sürücünü puanlamak için dokun"; end = true;
+                title = Lang.t(RideWatcherService.this, "Yolculuk bitti", "Ride finished", "انتهت الرحلة"); text = Lang.t(RideWatcherService.this, "Ödemeyi tamamlamak ve sürücünü puanlamak için dokun", "Tap to complete payment and rate your driver", "اضغط لإتمام الدفع وتقييم سائقك"); end = true;
             } else if (st.equals("cancelled")) {
-                title = "Çağrı kapandı"; text = "Yeni bir taksi çağırmak için dokun"; end = true;
+                title = Lang.t(RideWatcherService.this, "Çağrı kapandı", "Request closed", "أُغلق الطلب"); text = Lang.t(RideWatcherService.this, "Yeni bir taksi çağırmak için dokun", "Tap to call a new taxi", "اضغط لطلب تاكسي جديد"); end = true;
             } else if (st.equals("expired")) {
-                title = "Yakında müsait taksi bulunamadı"; text = "Tekrar denemek için dokun"; end = true;
+                title = Lang.t(RideWatcherService.this, "Yakında müsait taksi bulunamadı", "No taxi available nearby", "لا يوجد تاكسي متاح بالقرب"); text = Lang.t(RideWatcherService.this, "Tekrar denemek için dokun", "Tap to try again", "اضغط للمحاولة مرة أخرى"); end = true;
             }
             if (title != null && !prev.isEmpty() && !Main.visible) notifyUser(title, text);
             if (end) finish();

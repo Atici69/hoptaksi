@@ -2,6 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8"/>
+<script src="brand/i18n.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"/>
 <meta name="theme-color" content="#F7F5F0"/>
 <title>HeroTaksi</title>
@@ -1913,6 +1914,7 @@ function linkBtn(act, label, v){
 }
 function viewAuth(){
   var m = S.authMode, h = '<div class="grab"></div>';
+  h += '<div data-hero-lang></div>';
   if(S.afterAuth) h += '<div class="sheetnote" style="margin:0 0 10px">Taksi çağırmak için üye girişi yap. Üyelik ücretsiz.</div>';
   if(m!=='forgot' && m!=='sms'){
     h += '<div style="display:flex;gap:6px;margin:6px 0 12px">'
@@ -1963,6 +1965,7 @@ function viewAcc(){
     + '<div class="section-title" style="display:flex;justify-content:space-between;align-items:center">Bildirimler'
     + (S.unread ? ' <button data-act="noteread" style="color:var(--lime-ink);font-size:13px;font-weight:700;text-transform:none;letter-spacing:0">Tümünü okundu say ('+S.unread+')</button>' : '') + '</div>'
     + '<div class="card" id="noteList" style="padding-top:6px;padding-bottom:6px">'+notesHtml()+'</div>'
+    + '<div class="section-title">Dil · Language · اللغة</div><div data-hero-lang></div>'
     + '<div class="section-title">Kişisel bilgiler</div>'
     + '<div class="card" style="text-align:left">'
     + '<div class="muted sm" style="margin-bottom:6px">İsteğe bağlı. Yazarsan sürücü seni bu adla tanır ve gerekirse bu numaradan arar.</div>'
