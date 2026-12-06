@@ -265,6 +265,14 @@ async function ensure(env) {
     try { await env.DB.prepare('ALTER TABLE ' + t + ' ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_passenger ON rides(passenger_id)').run();
+  // yolcu ↔ sürücü uygulama içi mesajlar (yalnız yolculuk sürerken)
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS ride_msgs (id TEXT PRIMARY KEY, ride_id TEXT NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL, created INTEGER)`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_ride_msgs ON ride_msgs(ride_id, created)').run();
+  for (const col of ['msg_n INTEGER DEFAULT 0', 'msg_at INTEGER DEFAULT 0']) {
+    try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
   // ---- sürücü fotoğrafı, sürücü başvuruları ----
   for (const col of ['photo TEXT', 'photo_at INTEGER']) {
     try { await env.DB.prepare('ALTER TABLE drivers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
@@ -1852,6 +1860,8 @@ function publicRide(r, forDriver, windowMs) {
     pickup: r.pickup,
     dest_label: r.dest_label,
     vehicle: r.vehicle,
+    msg_n: r.msg_n || 0,
+    msg_at: r.msg_at || 0,
     fare: r.fare,
     dist: r.dist,
     dur: r.dur,
@@ -2551,6 +2561,35 @@ async function api(request, env, url) {
       if (tr && tr.board_at) await saveTripStep(env, tr, lat, lon, clockOf(env, body), true);
     }
     return json({ ok: true });
+  }
+
+  // --- yolcu ↔ sürücü mesajları ---
+  // Yalnız o yolculuğun yolcusu (üyelik anahtarı) ve sürücüsü (sürücü anahtarı) okur/yazar.
+  // Yazmak yolculuk kabul edildikten bitene kadar açık; okumak bittikten sonra da (geçmiş için) mümkün.
+  if ((path === '/api/ride/msgs' && method === 'GET') || (path === '/api/ride/msg' && method === 'POST')) {
+    const rid = str(method === 'GET' ? url.searchParams.get('id') : body.id, 60);
+    const row = await env.DB.prepare('SELECT id, status, driver_id, passenger_id, msg_n FROM rides WHERE id = ?').bind(rid).first();
+    if (!row) return json({ ok: false, error: 'Yolculuk bulunamadı' }, 404);
+    // Uygulama hangi rolle konuştuğunu söyler (as=p | d): aynı telefonda iki uygulamaya da girilmişse karışmasın
+    const as = String((method === 'GET' ? url.searchParams.get('as') : body.as) || '');
+    let side = '';
+    const dtok = request.headers.get('x-driver-token') || '';
+    if (as !== 'p' && dtok && row.driver_id) { const dd = await checkDriver(env, dtok); if (dd && dd.id === row.driver_id) side = 'd'; }
+    if (!side && as !== 'd') { const pu = await passengerOfToken(env, passengerTokenOf(request, body)); if (pu && pu.id === row.passenger_id) side = 'p'; }
+    if (!side) return json({ ok: false, error: 'Bu yolculuğun mesajlarını göremezsin' }, 403);
+    if (method === 'GET') {
+      const rows = (await env.DB.prepare('SELECT id, sender, body, created FROM ride_msgs WHERE ride_id = ? ORDER BY created ASC LIMIT 300').bind(rid).all()).results || [];
+      return json({ ok: true, me: side, open: ['accepted', 'arriving', 'arrived', 'riding'].includes(row.status), msgs: rows });
+    }
+    if (!['accepted', 'arriving', 'arrived', 'riding'].includes(row.status)) return json({ ok: false, error: 'Mesajlaşma yalnız yolculuk sürerken açık' }, 409);
+    const text = String(body.text || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 300);
+    if (!text) return json({ ok: false, error: 'Mesaj boş' }, 400);
+    if (num(row.msg_n) >= 200) return json({ ok: false, error: 'Bu yolculukta mesaj sınırına ulaşıldı' }, 429);
+    if (await limited(env, 'msg:' + rid + ':' + side, 20, 60000)) return json({ ok: false, error: 'Çok hızlı yazıyorsun, biraz bekle' }, 429);
+    const now = Date.now(), mid = crypto.randomUUID();
+    await env.DB.prepare('INSERT INTO ride_msgs (id, ride_id, sender, body, created) VALUES (?, ?, ?, ?, ?)').bind(mid, rid, side, text, now).run();
+    await env.DB.prepare('UPDATE rides SET msg_n = COALESCE(msg_n, 0) + 1, msg_at = ?, updated = updated WHERE id = ?').bind(now, rid).run();
+    return json({ ok: true, msg: { id: mid, sender: side, body: text, created: now } });
   }
 
   // --- yolcu: kayıp eşya bildirimi ---

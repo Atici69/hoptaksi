@@ -294,6 +294,33 @@ body.riding #tabbar{display:none}
 .chip.on{background:var(--lime);color:var(--ink);border-color:var(--lime)}
 .tagline{font-family:"Baloo 2",sans-serif;font-size:15px;font-weight:800;text-transform:none;background:var(--pastel-y);border:0;color:var(--ink);padding:6px 14px}
 @media (prefers-reduced-motion:reduce){.herotaxi,.herotaxi .cape{animation:none}}
+
+/* mesajlaşma */
+.cbadge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:99px;background:#E8553B;color:#fff;font:800 12px "Nunito",sans-serif;vertical-align:middle}
+#chatOv{position:fixed;inset:0;z-index:3000;background:rgba(31,27,46,.45);display:none;align-items:flex-end;justify-content:center}
+#chatOv.on{display:flex}
+#chatOv .cpanel{width:100%;max-width:520px;height:min(78vh,640px);background:#FFF6E3;border-radius:30px 30px 0 0;display:flex;flex-direction:column;padding:14px 14px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -14px 40px rgba(31,27,46,.25);animation:cUp .22s ease}
+@keyframes cUp{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+#chatOv .chead{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 10px}
+#chatOv .chead b{font:800 20px "Baloo 2","Nunito",sans-serif;color:#1F1B2E}
+#chatOv .cclose{width:44px;height:44px;border-radius:50%;border:2px solid #F2E3BF;background:#fff;font-size:16px;color:#1F1B2E;cursor:pointer}
+#chatOv .clist{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px 8px}
+#chatOv .cmsg{max-width:80%;display:flex;flex-direction:column}
+#chatOv .cmsg.me{align-self:flex-end;align-items:flex-end}
+#chatOv .cmsg.them{align-self:flex-start}
+#chatOv .cb{padding:10px 14px;border-radius:20px;font:600 15.5px/1.4 "Nunito",sans-serif;color:#1F1B2E;background:#fff;border:2px solid #F2E3BF;white-space:pre-wrap;overflow-wrap:anywhere}
+#chatOv .cmsg.me .cb{background:#FFC928;border-color:#FFC928;border-bottom-right-radius:6px}
+#chatOv .cmsg.them .cb{border-bottom-left-radius:6px}
+#chatOv .cmsg small{font:600 11.5px "Nunito",sans-serif;color:#6B6276;margin:3px 6px 0}
+#chatOv .cempty{margin:auto;text-align:center;color:#6B6276;font:600 14px/1.5 "Nunito",sans-serif;padding:20px}
+#chatOv .cquick{display:flex;gap:8px;overflow-x:auto;padding:6px 0 10px}
+#chatOv .cquick button{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:2px solid #F2E3BF;background:#fff;font:700 14px "Nunito",sans-serif;color:#1F1B2E;cursor:pointer}
+#chatOv .cform{display:flex;gap:8px}
+#chatOv .cform.off{opacity:.45;pointer-events:none}
+#chatOv .cform input{flex:1;min-width:0;height:52px;border-radius:999px;border:2px solid #F2E3BF;background:#fff;padding:0 18px;font:600 16px "Nunito",sans-serif;color:#1F1B2E;outline:none}
+#chatOv .cform input:focus{border-color:#E8553B}
+#chatOv .cform button{width:52px;height:52px;border-radius:50%;border:0;background:#E8553B;color:#fff;font-size:20px;cursor:pointer;flex:none}
+#chatOv .cnote{text-align:center;color:#6B6276;font:600 12.5px "Nunito",sans-serif;margin-top:8px}
 </style>
 </head>
 <body>
@@ -570,8 +597,102 @@ function checkRide(){
     if(r && r.ok && r.ride) applyRide(r.ride);
   }).catch(function(){});
 }
+
+/* ================= Uygulama içi mesajlaşma (yolcu ↔ sürücü) =================
+   Yolculuk kabul edildiğinden bitene kadar yazılır. Sunucu yolculuk kaydında yalnız mesaj sayısını verir;
+   sayı artınca mesajlar çekilir. Sohbet kapalıyken gelen mesaj bildirim + titreşimle duyurulur. */
+var CHAT = { rid:null, open:false, list:[], n:0, seen:0, writable:true, sending:false };
+var CHAT_QUICK = ['Geliyorum, 1 dk','Kapının önündeyim','Beni görebiliyor musun?','Teşekkürler!'];
+function chatRid(){ return (S.rideId && ['accepted','arriving','arrived','riding','done'].indexOf(S.rideStatus) > -1) ? S.rideId : null; }
+function chatReset(rid){ CHAT.rid = rid; CHAT.list = []; CHAT.n = 0; CHAT.seen = store.get('chatseen_' + rid, 0) || 0; CHAT.writable = true; }
+function chatUnread(){ return Math.max(0, CHAT.list.filter(function(m){ return m.sender !== 'p'; }).length - CHAT.seen); }
+function chatBadge(){ var u = chatUnread(); return u ? '<span class="cbadge">' + u + '</span>' : ''; }
+function chatLoad(notify){
+  var rid = chatRid(); if(!rid) return;
+  api('/ride/msgs?as=p&id=' + encodeURIComponent(rid)).then(function(r){
+    if(!r || !r.ok || chatRid() !== rid) return;
+    var before = CHAT.list.length;
+    CHAT.list = r.msgs || []; CHAT.n = CHAT.list.length; CHAT.writable = !!r.open;
+    var fresh = CHAT.list.slice(before).filter(function(m){ return m.sender !== 'p'; });
+    if(CHAT.open) chatMarkSeen();
+    else if(notify && fresh.length){
+      toast('Kahramanın: ' + fresh[fresh.length - 1].body);
+      try{ if(navigator.vibrate) navigator.vibrate([120, 80, 120]); }catch(e){}
+    }
+    chatPaint(); chatBadgeRefresh();
+  }).catch(function(){});
+}
+function chatTick(ride){
+  if(!ride || !ride.id) return;
+  if(CHAT.rid !== ride.id){ chatReset(ride.id); if((ride.msg_n || 0) > 0) chatLoad(false); return; }
+  if((ride.msg_n || 0) > CHAT.n) chatLoad(true);
+}
+function chatMarkSeen(){
+  CHAT.seen = CHAT.list.filter(function(m){ return m.sender !== 'p'; }).length;
+  store.set('chatseen_' + CHAT.rid, CHAT.seen);
+}
+function chatBadgeRefresh(){
+  document.querySelectorAll('[data-act="msg"]').forEach(function(b){
+    var old = b.querySelector('.cbadge'); if(old) old.remove();
+    var u = chatUnread(); if(u){ var s = document.createElement('span'); s.className = 'cbadge'; s.textContent = u; b.appendChild(s); }
+  });
+}
+function chatTime(ms){ var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+function chatPaint(){
+  var box = document.getElementById('chatList'); if(!box) return;
+  box.innerHTML = CHAT.list.length ? CHAT.list.map(function(m){
+    var mine = m.sender === 'p';
+    return '<div class="cmsg ' + (mine ? 'me' : 'them') + '"><div class="cb">' + esc(m.body) + '</div><small>' + chatTime(m.created) + '</small></div>';
+  }).join('') : '<div class="cempty">Henüz mesaj yok. Aşağıdaki hazır mesajlardan birine dokunabilir ya da yazabilirsin.</div>';
+  box.scrollTop = box.scrollHeight;
+  var f = document.getElementById('chatForm');
+  if(f) f.classList.toggle('off', !CHAT.writable);
+}
+function chatOpen(){
+  var rid = chatRid(); if(!rid){ toast('Mesajlaşma yolculuk sürerken açık'); return; }
+  if(CHAT.rid !== rid) chatReset(rid);
+  CHAT.open = true;
+  var ov = document.getElementById('chatOv');
+  if(!ov){
+    ov = document.createElement('div'); ov.id = 'chatOv';
+    ov.innerHTML = '<div class="cpanel" role="dialog" aria-label="Mesajlar">'
+      + '<div class="chead"><b>Kahramanın ile mesajlaş</b><button type="button" class="cclose" aria-label="Kapat" data-chat="close">✕</button></div>'
+      + '<div id="chatList" class="clist"></div>'
+      + '<div class="cquick">' + CHAT_QUICK.map(function(t){ return '<button type="button" data-chat="quick">' + esc(t) + '</button>'; }).join('') + '</div>'
+      + '<form id="chatForm" class="cform"><input id="chatIn" maxlength="300" autocomplete="off" placeholder="Mesaj yaz…" aria-label="Mesaj"><button type="submit" aria-label="Gönder">➤</button></form>'
+      + '<div class="cnote">Yolculuk bitince mesajlaşma kapanır.</div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', function(e){
+      var b = e.target.closest('[data-chat]');
+      if(e.target === ov || (b && b.dataset.chat === 'close')){ chatClose(); return; }
+      if(b && b.dataset.chat === 'quick') chatSend(b.textContent);
+    });
+    ov.querySelector('#chatForm').addEventListener('submit', function(e){
+      e.preventDefault(); var i = document.getElementById('chatIn'); chatSend(i.value);
+    });
+  }
+  ov.classList.add('on');
+  chatPaint(); chatLoad(false); chatMarkSeen(); chatBadgeRefresh();
+}
+function chatClose(){ CHAT.open = false; var ov = document.getElementById('chatOv'); if(ov) ov.classList.remove('on'); chatBadgeRefresh(); }
+function chatSend(text){
+  text = String(text || '').trim(); var rid = chatRid();
+  if(!text || !rid || CHAT.sending) return;
+  if(!CHAT.writable){ toast('Yolculuk bittiği için mesajlaşma kapandı'); return; }
+  CHAT.sending = true;
+  api('/ride/msg', { method:'POST', body:{ id: rid, text: text, as: 'p' } }).then(function(r){
+    CHAT.sending = false;
+    if(r && r.ok && r.msg){
+      CHAT.list.push(r.msg); CHAT.n = CHAT.list.length;
+      var i = document.getElementById('chatIn'); if(i) i.value = '';
+      chatPaint();
+    } else toast((r && r.error) || 'Mesaj gönderilemedi');
+  }).catch(function(){ CHAT.sending = false; toast('Mesaj gönderilemedi'); });
+}
+
 function applyRide(ride){
   if(!ride) return;
+  chatTick(ride);
   S.rideStatus = ride.status;
   S.endReq = !!ride.end_req;
   if(ride.trip){
@@ -1025,7 +1146,7 @@ function viewPickup(){
     + '<div style="text-align:right"><div class="muted sm">Plaka</div><b style="font-size:17px">'+d.plate+'</b></div></div>'
     + '<div class="progress"><i id="prog" style="width:4%"></i></div>'
     + driverCard(d)
-    + '<div class="btnrow"><button class="btn ghost" data-act="msg">Mesaj</button>'
+    + '<div class="btnrow"><button class="btn ghost" data-act="msg">Mesaj'+chatBadge()+'</button>'
     + '<button class="btn ghost" data-act="call">Ara</button></div>'
     + '<button class="btn ghost" style="margin-top:9px" data-act="midstop">+ Durak ekle</button>'
     + '<button class="btn red" style="margin-top:9px" data-act="cancel">'+cancelLabel('Yolculuğu iptal et')+'</button>'
@@ -1038,6 +1159,7 @@ function viewArrived(){
   return '<div class="grab"></div>'
     + '<div class="center" style="margin-bottom:10px"><span class="tagline">Kahramanın geldi!</span></div>'
     + driverCard(d)
+    + '<button class="btn ghost" data-act="msg" style="margin-bottom:9px">Kahramanına mesaj yaz'+chatBadge()+'</button>'
     + noshowNote()
     + '<button class="btn" data-act="start">Yolculuğa başla</button>'
     + '<button class="btn ghost" style="margin-top:9px" data-act="cancel">'+cancelLabel('İptal et')+'</button>';
@@ -1114,6 +1236,7 @@ function viewTrip(){
     + driverMini(S.driver)
     + '<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="midstop">+ Durak ekle</button>'
     + (S.endReq ? '<button class="btn ghost" disabled>İnme isteğin iletildi</button>' : '<button class="btn ghost" data-act="endreq">Burada ineceğim</button>') + '</div>'
+    + '<button class="btn ghost" data-act="msg" style="margin-top:8px">Mesaj'+chatBadge()+'</button>'
     + '<div class="btnrow" style="margin-top:8px"><button class="btn ghost" data-act="share">Yolculuğu paylaş</button>'
     + '<button class="btn red" data-act="sos">Acil durum</button></div>'
     + '<div class="sheetnote">Yolculuk bilgilerini yakınlarınla paylaşabilir, acil durumda 112\'yi tek dokunuşla arayabilirsin.</div>';
@@ -2226,7 +2349,8 @@ document.addEventListener('click', function(e){
   else if(act==='tip'){ S.tip = parseInt(v,10); render(); }
   else if(act==='paym'){ setPay(v==='nakit' ? 'nakit' : 'kart'); }
   else if(act==='finish'){ finishTrip(); }
-  else if(act==='msg' || act==='call'){ toast('Sürücüyle uygulama içi arama ve mesaj yakında'); }
+  else if(act==='msg'){ chatOpen(); }
+  else if(act==='call'){ toast('Sürücüyle uygulama içi arama yakında'); }
   else if(act==='share'){ shareTrip(); }
   else if(act==='sos'){ if(confirm('112 Acil Çağrı Merkezi aransın mı?')) location.href='tel:112'; }
   else if(act==='dmode'){
