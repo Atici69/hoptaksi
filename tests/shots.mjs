@@ -38,7 +38,7 @@ await post('/api/ride', Object.assign({}, RIDE, { pickup: 'Nişantaşı', dest_l
 const W = await member('Elif Kaya', 'w');
 await post('/api/ride', Object.assign({}, RIDE, { pickup: 'Beşiktaş İskelesi', dest_label: 'Kadıköy Moda', pickup_lat: 41.0422, pickup_lon: 29.0067, dest_lat: 40.9840, dest_lon: 29.0270, sched_at: at(3, 19, 15) }), W.H);
 
-const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--remote-debugging-port=9344',
+const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--remote-debugging-port=9344', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist',
   '--user-data-dir=/tmp/cdp-shots-' + T, '--window-size=390,844', '--lang=tr-TR', 'about:blank'], { stdio: 'ignore', env: Object.assign({}, process.env, { TZ: 'Europe/Istanbul', LANG: 'tr_TR.UTF-8' }) });
 for (let i = 0; i < 40; i++) { try { await fetch('http://127.0.0.1:9344/json/version'); break; } catch (e) { await sleep(500); } }
 let id = 0;
