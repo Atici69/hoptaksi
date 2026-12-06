@@ -47,15 +47,33 @@ const LD = await get('/api/admin/payouts', A);
 check('15 günlük dilim listelenir, ilki açık', LD.periods.length === 15 && LD.periods[0].open && !LD.periods[1].open);
 check('her dilim 24 saat ve 03:00\'te başlar', LD.periods.every(p => p.end - p.start === DY && ist(p.start).getUTCHours() === 3 && ist(p.start).getUTCMinutes() === 0));
 check('içinde bulunulan dilim şu anı kapsar', LD.periods[0].start <= Date.now() && Date.now() < LD.periods[0].end);
+const HOL = await get('/api/admin/payouts/holidays', A);
+check('resmî tatiller: millî bayramlar ve Diyanet takvimindeki dinî bayramlar', HOL.ok && HOL.holidays.some(h => h.kind === 'sabit' && h.day.endsWith('-10-29'))
+  && HOL.holidays.some(h => h.day === '2027-05-17' && h.kind === 'dini') && HOL.holidays.some(h => h.day === '2027-03-09'), JSON.stringify(HOL.holidays.slice(0, 3)));
+const ymdI = ms => ist(ms).toISOString().slice(0, 10);
+const bankDay = (ms, hol) => { const w = ist(ms).getUTCDay(); return w !== 0 && w !== 6 && !hol.has(ymdI(ms)); };
+const expectDue = (p, hol) => { let d = p.start - 3 * H + DY; while (!bankDay(d, hol)) d += DY; return d; }; // dilimin ertesi günü → ilk iş günü
 const DOW = ['pazar', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi'];
+const holSet = new Set(HOL.holidays.map(h => h.day));
 let dueOk = true, dueInfo = '';
 for (const p of LD.periods) {
-  const day = ist(p.start).getUTCDay(), payDay = ist(p.due).getUTCDay();
-  const want = day === 5 || day === 6 || day === 0 ? 1 : (day + 1) % 7; // cuma/cumartesi/pazar → pazartesi, diğerleri ertesi gün
-  const gap = Math.round((p.due - (p.start - 3 * H)) / DY);              // dilimin gününden ödeme gününe gün farkı
-  if (payDay !== want || ist(p.due).getUTCHours() !== 0 || gap !== (day === 5 ? 3 : day === 6 ? 2 : 1)) { dueOk = false; dueInfo += DOW[day] + '→' + DOW[payDay] + ' '; }
+  if (p.due !== expectDue(p, holSet) || ist(p.due).getUTCHours() !== 0) { dueOk = false; dueInfo += DOW[ist(p.start).getUTCDay()] + '→' + DOW[ist(p.due).getUTCDay()] + ' '; }
 }
-check('ödeme günü: pazartesi–perşembe ertesi gün, cuma–cumartesi–pazar pazartesi', dueOk, dueInfo);
+check('ödeme günü: ertesi gün; cuma–cumartesi–pazar pazartesi; tatilse ilk iş günü', dueOk, dueInfo);
+
+console.log('— Resmî tatil ödeme gününü kaydırır');
+const cur0 = LD.periods[0];
+const hDay = ymdI(cur0.due);
+check('geçersiz tarih reddedilir', (await post('/api/admin/payouts/holidays/add', { day: '2026-02-30', name: 'x' }, A)).status === 400);
+check('millî bayram değiştirilemez', (await post('/api/admin/payouts/holidays/add', { day: '2027-10-29', name: 'x' }, A)).status === 400);
+check('tatil eklenir', (await post('/api/admin/payouts/holidays/add', { day: hDay, name: 'Test Tatili' }, A)).ok);
+const LH = await get('/api/admin/payouts', A);
+const shifted = LH.periods.find(p => p.start === cur0.start);
+check('ödeme tatilden sonraki ilk iş gününe kayar', shifted.due > cur0.due && bankDay(shifted.due, new Set([...holSet, hDay])) && shifted.due === expectDue(cur0, new Set([...holSet, hDay])),
+  ymdI(cur0.due) + ' → ' + ymdI(shifted.due));
+check('kayma nedeni görünür', shifted.due_note === 'Test Tatili', shifted.due_note);
+check('tatil silinir, ödeme günü geri gelir', (await post('/api/admin/payouts/holidays/delete', { day: hDay }, A)).ok
+  && (await get('/api/admin/payouts', A)).periods.find(p => p.start === cur0.start).due === cur0.due);
 check('dilim etiketi saatli', / 03:00 – .* 03:00$/.test(LD.periods[1].label), LD.periods[1].label);
 check('bitmemiş günlük dilim erken seçeneği olmadan kesilmez', (await post('/api/admin/payouts/generate', { period_start: LD.periods[0].start }, A)).status === 400);
 
@@ -65,8 +83,8 @@ await post('/api/admin/payouts/config', { min_payout: 100, stopaj_rate: 1, fare_
 const L0 = await get('/api/admin/payouts', A);
 check('12 dönem listelenir, ilki açık', L0.periods.length === 12 && L0.periods[0].open && !L0.periods[1].open);
 const p0 = L0.periods[0];
-check('haftalık dönem pazartesi başlar, 7 gün, ödeme 2 gün sonra (çarşamba)',
-  p0.end - p0.start === 7 * 86400000 && new Date(p0.start + 3 * 3600000).getUTCDay() === 1 && p0.due - p0.end === 2 * 86400000);
+check('haftalık dönem pazartesi başlar, 7 gün, ödeme çarşamba (tatilse ilk iş günü)',
+  p0.end - p0.start === 7 * 86400000 && new Date(p0.start + 3 * 3600000).getUTCDay() === 1 && p0.due === (() => { let d = p0.end + 2 * DY; while (!bankDay(d, holSet)) d += DY; return d; })());
 check('bitmemiş dönem erken seçeneği olmadan kesilmez', (await post('/api/admin/payouts/generate', { period_start: p0.start }, A)).status === 400);
 
 console.log('— Hakediş hesabı (basit usul, KDV dahil)');

@@ -497,6 +497,17 @@
             <div class="full hint">Stopaj: 7524 sayılı Kanun ve 9284 sayılı Cumhurbaşkanı Kararı ile aracı hizmet sağlayıcılar, 1 Ocak 2025'ten bu yana hizmet sağlayıcılara yaptıkları ödemelerden %1 gelir / kurumlar vergisi keser; matrah KDV hariç tutardır. Yalnız HeroTaksi'nin sürücüye aktardığı kart tahsilatına uygulanır; nakit sürücüdedir. En düşük tutarın altındaki ya da eksi hakediş bir sonraki döneme devreder. Oranları muhasebecinle teyit et.</div>
             <div class="factions"><button class="btn primary" type="submit">Ayarları kaydet</button><span class="fmsg"></span></div>
           </form>
+          <div class="panel" id="holPanel">
+            <h3 style="margin:0 0 6px">Resmî tatiller</h3>
+            <p class="hint" style="margin:0 0 10px">Ödeme günü hafta sonuna ya da resmî tatile denk gelirse tatilden sonraki ilk iş gününe kayar. Millî bayramlar sabittir; dinî bayramları Diyanet takvimi açıklanınca buradan ekle. Arife ve 28 Ekim yarım gün olduğundan ödeme günü sayılır.</p>
+            <div class="fmsg" id="holWarn" style="margin-bottom:8px;color:var(--danger)"></div>
+            <div class="hscroll"><table class="table" style="min-width:0"><thead><tr><th>Tarih</th><th>Gün</th><th>Tatil</th><th></th></tr></thead><tbody id="holRows"></tbody></table></div>
+            <form id="fHol" class="fgrid" style="margin-top:12px" autocomplete="off">
+              <label>Tarih<input name="day" type="date" required></label>
+              <label>Adı<input name="name" maxlength="80" placeholder="Örn. Ramazan Bayramı 1. gün" required></label>
+              <div class="factions"><button class="btn sm" type="submit">Tatil ekle</button><span class="fmsg"></span></div>
+            </form>
+          </div>
         </div>
       </div>
 
@@ -866,7 +877,7 @@ async function loadPayouts(){
   $('payCycle').textContent = cycleText(d.config) + ' · içinde bulunulan dönem ' + d.current.label + ', ödemesi ' + pDate(d.current.due) + '.';
   var gp = $('genPeriod'), keep = gp.value;
   gp.innerHTML = PAY.periods.map(function(p, i){
-    return '<option value="' + p.start + '">' + p.label + (p.open ? ' (açık dönem)' : i === 1 ? ' (son kapanan)' : '') + ' · ödeme ' + pDate(p.due) + '</option>';
+    return '<option value="' + p.start + '">' + p.label + (p.open ? ' (açık dönem)' : i === 1 ? ' (son kapanan)' : '') + ' · ödeme ' + pDate(p.due) + (p.due_note ? ' (' + esc(p.due_note) + ' nedeniyle)' : '') + '</option>';
   }).join('');
   gp.value = keep || (PAY.periods[1] && PAY.periods[1].start);
   var pf = $('pfPeriod'), pk = pf.value;
@@ -874,6 +885,7 @@ async function loadPayouts(){
   pf.value = pk;
   if(!$('taxMonth').value){ var t = new Date(); $('taxMonth').value = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); }
   fillPayCfg(d.config);
+  if(!PAY.holLoaded){ PAY.holLoaded = true; loadHolidays(); }
   renderPayList();
 }
 function renderPayList(){
@@ -957,6 +969,31 @@ $('fPayout').addEventListener('submit', async function(e){
     await apost('/api/admin/payouts/config', { period: f.period.value, pay_weekday: Number(f.pay_weekday.value), pay_day: Number(f.pay_day.value),
       min_payout: f.min_payout.value, stopaj_rate: f.stopaj_rate.value, fare_kdv: f.fare_kdv.value, comm_kdv: f.comm_kdv.value, comm_kdv_mode: f.comm_kdv_mode.value });
     delete f.dataset.dirty; fmsg(f, 'Kaydedildi. Yeni oranlar bundan sonra kesilen ve yeniden hesaplanan taslaklara uygulanır.', true); loadPayouts();
+  }catch(err){ fmsg(f, err.message); }
+});
+
+var HOLK = { sabit:'Millî bayram', dini:'Dinî bayram', elle:'Elle eklendi' };
+async function loadHolidays(){
+  try{
+    var d = await aget('/api/admin/payouts/holidays'), today = new Date().toISOString().slice(0, 10);
+    $('holWarn').textContent = d.missing_religious && d.missing_religious.length ? d.missing_religious.join(', ') + ' yılı dinî bayram tarihleri eksik. Diyanet takvimine göre ekle.' : '';
+    $('holRows').innerHTML = d.holidays.filter(function(h){ return h.day >= today; }).map(function(h){
+      var dt = new Date(h.day + 'T12:00:00Z');
+      return '<tr><td>' + h.day.split('-').reverse().join('.') + '</td><td>' + dt.toLocaleDateString('tr-TR', {weekday:'long', timeZone:'UTC'}) + '</td><td>' + esc(h.name) + ' <small style="color:var(--muted)">· ' + (HOLK[h.kind] || '') + '</small></td><td>'
+        + (h.kind === 'sabit' ? '' : '<button class="linkbtn" type="button" data-holdel="' + h.day + '">Sil</button>') + '</td></tr>';
+    }).join('');
+  }catch(e){}
+}
+$('holRows').addEventListener('click', async function(e){
+  var b = e.target.closest('[data-holdel]'); if(!b) return;
+  if(!confirm(b.dataset.holdel.split('-').reverse().join('.') + ' tatilden çıkarılsın mı?')) return;
+  try{ var r = await apost('/api/admin/payouts/holidays/delete', { day: b.dataset.holdel }); loadHolidays(); loadPayouts(); if(r.moved) alert(r.moved + ' hakedişin ödeme günü güncellendi.'); }catch(err){ alert(err.message); }
+});
+$('fHol').addEventListener('submit', async function(e){
+  e.preventDefault(); var f = e.target;
+  try{
+    var r = await apost('/api/admin/payouts/holidays/add', { day: f.day.value, name: f.name.value.trim(), kind: /ramazan|kurban/i.test(f.name.value) ? 'dini' : 'elle' });
+    f.reset(); fmsg(f, 'Eklendi' + (r.moved ? ' · ' + r.moved + ' hakedişin ödeme günü kaydı' : '') + '.', true); loadHolidays(); loadPayouts();
   }catch(err){ fmsg(f, err.message); }
 });
 

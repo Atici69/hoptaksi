@@ -1229,7 +1229,7 @@ function dmy(ms){ return ms ? new Date(ms).toLocaleDateString('tr-TR', {day:'2-d
 function viewPayouts(P){
   var c = P.current || {}, ST = { onaylandi:'Ödeme bekliyor', devredildi:'Sonraki döneme devretti', odendi:'Ödendi', tahsil_edildi:'Borç kapandı' };
   var PM = { iban:'IBAN', papara:'Papara', nakit:'Elden', mahsup:'Mahsup' };
-  var h = '<div class="card"><span class="pill lime">Sıradaki ödeme · ' + dmy(c.due) + '</span>'
+  var h = '<div class="card"><span class="pill lime">Sıradaki ödeme · ' + dmy(c.due) + '</span>' + (c.due_note ? '<div class="muted sm" style="margin-top:6px">' + String(c.due_note).replace(/[<>&"]/g,'') + ' nedeniyle ödeme ilk iş gününe kaydı.</div>' : '')
     + '<div class="big" style="margin-top:8px;color:' + (c.net < 0 ? 'var(--danger)' : 'var(--lime)') + '">' + tl2(c.net) + '</div>'
     + '<div class="muted sm">' + perLbl(c.start, c.end) + ' dönemi · ' + (c.trips||0) + ' yolculuk · tahmini</div>'
     + '<div class="krow" style="margin-top:8px"><span>Kartla ödenen (HeroTaksi\'de)</span><span class="v">' + tl2(c.card) + '</span></div>'

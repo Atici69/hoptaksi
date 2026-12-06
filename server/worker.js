@@ -432,6 +432,16 @@ async function ensure(env) {
   if (migP.meta && migP.meta.changes) {
     await env.DB.prepare("UPDATE rides SET payout_id = 'eski' WHERE status = 'done' AND (payout_id IS NULL OR payout_id = '')").run();
   }
+  // Resmî tatiller (dinî bayramlar ve elle eklenenler; sabit millî bayramlar koddadır, bkz. FIXED_HOLIDAYS)
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS payout_holidays (day TEXT PRIMARY KEY, name TEXT DEFAULT '', kind TEXT DEFAULT 'elle', created INTEGER)`
+  ).run();
+  const migH = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('tatil-dini-2026-2027', Date.now()).run();
+  if (migH.meta && migH.meta.changes) {
+    for (const [day, name] of RELIGIOUS_HOLIDAYS) {
+      await env.DB.prepare("INSERT OR IGNORE INTO payout_holidays (day, name, kind, created) VALUES (?, ?, 'dini', ?)").bind(day, name, Date.now()).run();
+    }
+  }
   // Ödeme planı haftalıktan günlüğe geçti (03:00–03:00 dilimi, ertesi gün ödeme; cuma–pazar pazartesi)
   const migD = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('hakedis-gunluk', Date.now()).run();
   if (migD.meta && migD.meta.changes) {
@@ -1330,6 +1340,46 @@ function publicDriver(d) {
 // bankaya gönderilir; cuma, cumartesi ve pazar dilimlerinin ödemesi pazartesiye kalır (hafta sonu banka ödemesi yok).
 const PAYOUT_PERIODS = ['gunluk', 'haftalik', 'iki_haftalik', 'aylik'];
 const DAY_CUTOFF_H = 3; // günlük dilimin kesim saati (03:00)
+// Resmî tatiller: bu günlerde banka ödemesi yapılmaz, ödeme tatilden sonraki ilk iş gününe kayar.
+// Arife ve 28 Ekim yarım gündür (öğleden sonra tatil); sabah bankalar açık olduğundan ödeme günü sayılır.
+const FIXED_HOLIDAYS = [
+  ['01-01', 'Yılbaşı'], ['04-23', 'Ulusal Egemenlik ve Çocuk Bayramı'], ['05-01', 'Emek ve Dayanışma Günü'],
+  ['05-19', "Atatürk'ü Anma, Gençlik ve Spor Bayramı"], ['07-15', 'Demokrasi ve Millî Birlik Günü'],
+  ['08-30', 'Zafer Bayramı'], ['10-29', 'Cumhuriyet Bayramı']
+];
+// Dinî bayramlar Diyanet takvimine göre; sonraki yıllar yönetim panelinden eklenir
+const RELIGIOUS_HOLIDAYS = [
+  ['2026-03-20', 'Ramazan Bayramı 1. gün'], ['2026-03-21', 'Ramazan Bayramı 2. gün'], ['2026-03-22', 'Ramazan Bayramı 3. gün'],
+  ['2026-05-27', 'Kurban Bayramı 1. gün'], ['2026-05-28', 'Kurban Bayramı 2. gün'], ['2026-05-29', 'Kurban Bayramı 3. gün'], ['2026-05-30', 'Kurban Bayramı 4. gün'],
+  ['2027-03-09', 'Ramazan Bayramı 1. gün'], ['2027-03-10', 'Ramazan Bayramı 2. gün'], ['2027-03-11', 'Ramazan Bayramı 3. gün'],
+  ['2027-05-16', 'Kurban Bayramı 1. gün'], ['2027-05-17', 'Kurban Bayramı 2. gün'], ['2027-05-18', 'Kurban Bayramı 3. gün'], ['2027-05-19', 'Kurban Bayramı 4. gün']
+];
+function ymd(ms) { // İstanbul takvim günü 'YYYY-AA-GG'
+  const d = new Date(ms + IST);
+  return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+}
+async function holidayMap(env) {
+  const rows = (await env.DB.prepare('SELECT day, name, kind FROM payout_holidays').all()).results || [];
+  const m = new Map(rows.map(r => [r.day, r]));
+  return m;
+}
+function holidayName(cfg, ms) {
+  const k = ymd(ms);
+  const f = !cfg.noFixed && FIXED_HOLIDAYS.find(x => x[0] === k.slice(5));
+  if (f) return f[1];
+  const h = cfg.holidays && cfg.holidays.get(k);
+  return h ? h.name || 'Resmî tatil' : '';
+}
+function isBankDay(cfg, ms) {
+  const dow = new Date(ms + IST).getUTCDay(); // 0 pazar, 6 cumartesi
+  return dow !== 0 && dow !== 6 && !holidayName(cfg, ms);
+}
+// ms (İstanbul gece yarısı) iş günü değilse sonraki ilk iş günü
+function nextBankDay(cfg, ms) {
+  let d = ms;
+  for (let i = 0; i < 30 && !isBankDay(cfg, d); i++) d += DAY;
+  return d;
+}
 const PAYOUT_STATUS = ['taslak', 'onaylandi', 'devredildi', 'odendi', 'tahsil_edildi', 'iptal'];
 const TAX_TYPES = ['basit', 'gercek', 'sirket', 'muaf'];
 const IST = 3 * 3600 * 1000; // Türkiye saati (UTC+3, yaz saati yok)
@@ -1347,7 +1397,8 @@ async function payoutCfg(env) {
     stopaj_rate: c.stopaj_rate != null ? num(c.stopaj_rate, 1) : 1,
     fare_kdv: c.fare_kdv != null ? num(c.fare_kdv, 20) : 20,
     comm_kdv: c.comm_kdv != null ? num(c.comm_kdv, 20) : 20,
-    comm_kdv_mode: c.comm_kdv_mode === 'haric' ? 'haric' : 'dahil'
+    comm_kdv_mode: c.comm_kdv_mode === 'haric' ? 'haric' : 'dahil',
+    holidays: await holidayMap(env)
   };
 }
 
@@ -1374,17 +1425,22 @@ function periodOf(cfg, ts) {
   return { start, end: start + 7 * DAY };
 }
 function prevPeriod(cfg, p) { return periodOf(cfg, p.start - 1); }
+// Ödeme günü (İstanbul gece yarısı). Hafta sonuna ya da resmî tatile denk gelirse sonraki ilk iş gününe kayar.
 function dueDateOf(cfg, p) {
+  let due;
   if (cfg.period === 'gunluk') {
-    // ödeme günü (İstanbul gece yarısı): dilimin ertesi günü; cuma ve cumartesi dilimleri pazartesiye kayar
+    // dilimin ertesi günü; cuma–cumartesi–pazar dilimleri böylece pazartesiye kayar
     const d = new Date(p.start + IST);
-    const midnight = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - IST;
-    const dow = (d.getUTCDay() + 6) % 7; // pazartesi = 0 … pazar = 6
-    return midnight + (dow === 4 ? 3 : dow === 5 ? 2 : 1) * DAY;
-  }
-  if (cfg.period === 'aylik') return p.end + (cfg.pay_day - 1) * DAY;
-  // dönem pazartesi biter; ödeme o haftanın seçilen gününde
-  return p.end + cfg.pay_weekday * DAY;
+    due = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - IST + DAY;
+  } else if (cfg.period === 'aylik') due = p.end + (cfg.pay_day - 1) * DAY;
+  else due = p.end + cfg.pay_weekday * DAY; // dönem pazartesi biter; ödeme o haftanın seçilen gününde
+  return nextBankDay(cfg, due);
+}
+// Ödeme resmî tatil yüzünden kaydıysa nedeni (ör. "Kurban Bayramı 2. gün")
+function dueNote(cfg, p) {
+  const due = dueDateOf(cfg, p), base = dueDateOf({ ...cfg, holidays: new Map(), noFixed: true }, p);
+  for (let d = base; d < due; d += DAY) { const n = holidayName(cfg, d); if (n) return n; }
+  return '';
 }
 function trDate(ms) {
   const d = new Date(ms + IST);
@@ -2770,7 +2826,45 @@ async function api(request, env, url) {
 
     // ===================== sürücü hakedişleri =====================
     if (path === '/api/admin/payouts/config' && method === 'GET') {
-      return jsonC({ ok: true, config: await payoutCfg(env) }, 200, origin);
+      const { holidays, ...cfgOut } = await payoutCfg(env);
+      return jsonC({ ok: true, config: cfgOut }, 200, origin);
+    }
+    // resmî tatiller: sabit millî bayramlar + dinî bayramlar + elle eklenenler
+    if (path === '/api/admin/payouts/holidays' && method === 'GET') {
+      const y0 = new Date(Date.now() + IST).getUTCFullYear();
+      const years = [y0, y0 + 1];
+      const map = await holidayMap(env);
+      const list = [];
+      for (const y of years) for (const [md, name] of FIXED_HOLIDAYS) list.push({ day: y + '-' + md, name, kind: 'sabit' });
+      for (const h of map.values()) if (years.includes(Number(h.day.slice(0, 4))) || h.day >= y0 + '-01-01') list.push(h);
+      list.sort((a, b) => a.day < b.day ? -1 : 1);
+      const missing = years.filter(y => ![...map.values()].some(h => h.kind === 'dini' && h.day.startsWith(y + '-')));
+      return jsonC({ ok: true, holidays: list, missing_religious: missing }, 200, origin);
+    }
+    if ((path === '/api/admin/payouts/holidays/add' || path === '/api/admin/payouts/holidays/delete') && method === 'POST') {
+      const day = String(body.day || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || isNaN(Date.parse(day + 'T00:00:00Z')) || new Date(day + 'T00:00:00Z').toISOString().slice(0, 10) !== day) {
+        return jsonC({ ok: false, error: 'Tarih YYYY-AA-GG biçiminde olmalı' }, 400, origin);
+      }
+      if (FIXED_HOLIDAYS.some(x => x[0] === day.slice(5))) return jsonC({ ok: false, error: 'Millî bayramlar sabittir, değiştirilemez' }, 400, origin);
+      if (path.endsWith('/add')) {
+        const name = str(body.name, 80);
+        if (!name) return jsonC({ ok: false, error: 'Tatilin adını yaz' }, 400, origin);
+        const kind = body.kind === 'dini' ? 'dini' : 'elle';
+        await env.DB.prepare('INSERT INTO payout_holidays (day, name, kind, created) VALUES (?, ?, ?, ?) ON CONFLICT(day) DO UPDATE SET name = excluded.name, kind = excluded.kind')
+          .bind(day, name, kind, Date.now()).run();
+      } else {
+        await env.DB.prepare('DELETE FROM payout_holidays WHERE day = ?').bind(day).run();
+      }
+      // henüz ödenmemiş hakedişlerin ödeme günü yeni takvime göre yeniden hesaplanır
+      const cfgH = await payoutCfg(env);
+      const open = (await env.DB.prepare("SELECT id, period, period_start, period_end, due_date FROM payouts WHERE status IN ('taslak', 'onaylandi')").all()).results || [];
+      let moved = 0;
+      for (const o of open) {
+        const due = dueDateOf({ ...cfgH, period: o.period || cfgH.period }, { start: o.period_start, end: o.period_end });
+        if (due !== o.due_date) { await env.DB.prepare('UPDATE payouts SET due_date = ? WHERE id = ?').bind(due, o.id).run(); moved++; }
+      }
+      return jsonC({ ok: true, moved }, 200, origin);
     }
     if (path === '/api/admin/payouts/config' && method === 'POST') {
       const cur = await payoutCfg(env);
@@ -2809,7 +2903,7 @@ async function api(request, env, url) {
       const now = Date.now(), cur = periodOf(cfg, now);
       const periods = [];
       for (let p = cur, i = 0; i < (cfg.period === 'gunluk' ? 15 : 12); i++, p = prevPeriod(cfg, p)) {
-        periods.push({ start: p.start, end: p.end, label: periodLabel(p), due: dueDateOf(cfg, p), open: p.end > now });
+        periods.push({ start: p.start, end: p.end, label: periodLabel(p), due: dueDateOf(cfg, p), due_note: dueNote(cfg, p), open: p.end > now });
       }
       const monthStart = Date.UTC(new Date(now + IST).getUTCFullYear(), new Date(now + IST).getUTCMonth(), 1) - IST;
       const k = await env.DB.prepare(
@@ -2822,7 +2916,8 @@ async function api(request, env, url) {
            COALESCE(SUM(CASE WHEN status IN ('onaylandi','odendi','devredildi','tahsil_edildi') AND COALESCE(paid_at, approved_at) >= ? THEN stopaj END), 0) AS stopajMonth
          FROM payouts`
       ).bind(now - DAY, monthStart, monthStart).first();
-      return jsonC({ ok: true, config: cfg, periods, current: { start: cur.start, end: cur.end, label: periodLabel(cur), due: dueDateOf(cfg, cur) },
+      const { holidays: _h, ...cfgOut } = cfg;
+      return jsonC({ ok: true, config: cfgOut, periods, current: { start: cur.start, end: cur.end, label: periodLabel(cur), due: dueDateOf(cfg, cur) },
         payouts: rows.results || [], kpi: k }, 200, origin);
     }
     if (path === '/api/admin/payout' && method === 'GET') {
@@ -4014,7 +4109,7 @@ async function api(request, env, url) {
     const c = await calcPayout(env, drv, cfg, rides, num(carry && carry.n), 0, await payoutFees(env, drv.id, now + 1));
     delete c.lines; delete c.heldLines;
     return json({ ok: true, period: cfg.period, min_payout: cfg.min_payout,
-      current: { start: cur.start, end: cur.end, due: dueDateOf(cfg, cur), ...c }, payouts: list });
+      current: { start: cur.start, end: cur.end, due: dueDateOf(cfg, cur), due_note: dueNote(cfg, cur), ...c }, payouts: list });
   }
 
   // --- sürücü: son yolculuklar ---
