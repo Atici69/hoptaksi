@@ -282,6 +282,7 @@ nav button.on{background:var(--lime);color:var(--ink)}
 /* ===== Açılış ekranı: pelerinli taksi iner, yolcuyu alır, "vın!" diye gider ===== */
 #heroSplash{position:fixed;inset:0;z-index:9999;background:#FFF6E3;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;transition:opacity .35s ease}
 #heroSplash.bye{opacity:0;pointer-events:none}
+#heroSplash.wait,#heroSplash.wait *{animation-play-state:paused!important}
 #heroSplash svg.scene{width:min(100vw,520px);height:auto;display:block;overflow:visible}
 #heroSplash .tx{animation:spTx 2.3s cubic-bezier(.55,.05,.35,1) forwards}
 @keyframes spTx{0%{transform:translate(-260px,-220px) rotate(-16deg)}30%{transform:translate(0,0) rotate(6deg)}36%{transform:translate(14px,0) rotate(0)}50%{transform:translate(64px,0)}64%{transform:translate(64px,0)}72%{transform:translate(96px,0) rotate(-2deg)}100%{transform:translate(620px,0) rotate(-3deg)}}
@@ -372,7 +373,7 @@ function heroBaseLayer(map){
 <style>.map .lmap{position:absolute;inset:0;z-index:0}.map .badge{z-index:500}.leaflet-container{background:#EEF0EA;font-family:inherit}</style>
 </head>
 <body>
-<div id="heroSplash" role="img" aria-label="HeroTaksi açılıyor">
+<div id="heroSplash" class="wait" role="img" aria-label="HeroTaksi açılıyor">
 <svg class="scene" viewBox="0 0 520 300" aria-hidden="true">
   <path d="M-40 236 H560" stroke="#F2E3BF" stroke-width="14" stroke-linecap="round"/>
   <path d="M10 236 H70 M110 236 H170 M210 236 H270 M310 236 H370 M410 236 H470" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
@@ -412,8 +413,21 @@ function heroBaseLayer(map){
 (function(){
   var sp = document.getElementById('heroSplash'); if(!sp) return;
   var bye = function(){ if(!sp) return; sp.classList.add('bye'); var s = sp; sp = null; setTimeout(function(){ s.remove(); }, 400); };
-  var quick = false; try{ quick = sessionStorage.getItem('heroSplash') === '1'; sessionStorage.setItem('heroSplash', '1'); }catch(e){}
-  setTimeout(bye, quick ? 700 : 2900);
+  /* Uygulamada (APK) her açılışta tam animasyon; tarayıcıda aynı oturumdaki yenilemelerde kısa geç. */
+  var inApp = /HeroTaksi/.test(navigator.userAgent);
+  var quick = false; try{ quick = !inApp && sessionStorage.getItem('heroSplash') === '1'; sessionStorage.setItem('heroSplash', '1'); }catch(e){}
+  /* Animasyon sayfa tamamen yüklenince başlar: APK'nın yerel açılış perdesi o ana kadar önünde durur,
+     önceden başlarsa perdenin arkasında oynayıp biterdi. */
+  var started = false;
+  var go = function(){ if(started || !sp) return; started = true; sp.classList.remove('wait'); setTimeout(bye, quick ? 700 : 2900); };
+  /* APK'da yerel perdeyi kaldırmasını sayfa kendisi ister (eski sürümler haritanın eski karolarını bekliyordu),
+     perde kaybolurken animasyon başlar. Tarayıcıda hemen başlar. */
+  var ready = function(){
+    if(inApp){ try{ window.HopTaksi && window.HopTaksi.mapReady(); }catch(e){} setTimeout(go, 320); }
+    else setTimeout(go, 60);
+  };
+  if(document.readyState === 'complete') ready(); else window.addEventListener('load', ready);
+  setTimeout(ready, 8000);
   sp.addEventListener('click', bye);
 })();
 </script>
