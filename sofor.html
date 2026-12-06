@@ -668,7 +668,7 @@ function acceptRide(){
       S.ride.status = S.ride.status && S.ride.status !== 'searching' ? S.ride.status : 'accepted';
       S.verify = r.verify || null;
       if(r.nav) ME.nav = r.nav;
-      toast('Çağrı kabul edildi · kod ' + (r.verify||'----'));
+      toast('Çağrı kabul edildi · yolcuya git');
       sendLoc(true);
       render();
     } else if(r && r.__status === 401){
@@ -1160,8 +1160,7 @@ function viewRide(){
           + '<div class="krow"><span>Elinde kalacak · ' + netNote() + '</span><span class="v" style="color:var(--lime-ink)">' + tl(net) + '</span></div>')
     + '<div class="krow"><span>Yolcu</span><span class="v">' + esc(r.client || 'Yolcu') + '</span></div>'
     + '</div>'
-    + (S.verify ? '<div class="code"><div><div class="muted sm">Doğrulama kodu</div>'
-        + '<div class="muted sm" style="font-size:12.5px">Yolcuya sor, eşleşince başlat</div></div><b>' + esc(S.verify) + '</b></div>' : '')
+
     + '<button class="btn lime" data-act="navgo" style="margin-bottom:8px">🧭 ' + (pendingStop ? pendingStop + '. durağa' : ridingNow ? 'Varışa' : 'Yolcuya') + ' yol tarifi · ' + esc(NAVN[ME.nav] || 'Harita') + '</button>'
     + '<div class="row">' + (r.client_phone ? '<a class="btn ghost" style="text-decoration:none;text-align:center" href="tel:' + esc(r.client_phone) + '">Yolcuyu ara</a>' : '<button class="btn ghost" data-act="call">Yolcuyu ara</button>')
     + '<button class="btn ghost" data-act="msg">Mesaj</button></div>'

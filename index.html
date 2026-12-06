@@ -1005,7 +1005,7 @@ function driverCard(d){
     + driverAva(d, 'dava')
     + '<span class="dn"><b>'+esc(d.name)+'</b><small>★ '+Number(d.rating||4.9).toFixed(2)+' · doğrulanmış sürücü</small>'
     + '<small>'+esc(d.car || 'Taksi')+'</small></span>'
-    + '<span class="plate"><b>'+esc(d.plate)+'</b><small>Doğrulama kodu</small><b style="background:#FFD21F;margin-top:4px">'+esc(d.code)+'</b></span>'
+    + '<span class="plate"><b>'+esc(d.plate)+'</b><small>Plaka</small></span>'
     + '</div>';
 }
 /* yolculuk sırasında küçük sürücü satırı: fotoğraf, ad soyad, plaka */
@@ -1030,7 +1030,7 @@ function viewPickup(){
     + '<button class="btn ghost" style="margin-top:9px" data-act="midstop">+ Durak ekle</button>'
     + '<button class="btn red" style="margin-top:9px" data-act="cancel">'+cancelLabel('Yolculuğu iptal et')+'</button>'
     + cancelFeeNote()
-    + '<div class="sheetnote">Araca bindiğinde sürücüye 4 haneli kodu söyle.</div>';
+    + '<div class="sheetnote">Araca binmeden önce plakayı kontrol et.</div>';
 }
 
 function viewArrived(){
@@ -1038,8 +1038,6 @@ function viewArrived(){
   return '<div class="grab"></div>'
     + '<div class="center" style="margin-bottom:10px"><span class="tagline">Kahramanın geldi!</span></div>'
     + driverCard(d)
-    + '<div class="codebox"><div><small>Doğrulama kodu</small><b>'+d.code+'</b></div>'
-    + '<span style="font-size:26px">🚕</span></div>'
     + noshowNote()
     + '<button class="btn" data-act="start">Yolculuğa başla</button>'
     + '<button class="btn ghost" style="margin-top:9px" data-act="cancel">'+cancelLabel('İptal et')+'</button>';
@@ -1634,7 +1632,7 @@ function reqAreaHtml(){
   if(!st) return '<div class="center muted sm" style="padding:16px">Yeni çağrı bekleniyor…</div>';
   return '<div class="card" style="border-color:#F1DD9A">'
     + '<div class="krow"><span>Durum</span><span style="color:var(--lime-ink)">'+st[0]+'</span></div>'
-    + (dState.verify?'<div class="krow"><span>Yolcuya söyle</span><span style="letter-spacing:4px;color:var(--lime-ink)">'+dState.verify+'</span></div>':'')
+
     + '<div class="krow"><span>Yolcu</span><span>'+(r.client||'Yolcu')+'</span></div>'
     + '<div class="krow"><span>Güzergâh</span><span>'+r.pickup+' → '+r.dest_label+'</span></div>'
     + '<div class="krow"><span>Kazanç</span><span style="color:var(--lime-ink)">'+tl(r.fare||0)+'</span></div>'
