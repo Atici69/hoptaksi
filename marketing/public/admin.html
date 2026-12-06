@@ -87,6 +87,7 @@
     <p>Devam etmek için yönetici şifreni gir.</p>
     <label for="pw">Şifre</label>
     <input id="pw" type="password" placeholder="••••••••" autocomplete="current-password" required>
+    <label style="display:flex;align-items:center;gap:8px;margin:12px 0 0;font-weight:400;font-size:14px"><input type="checkbox" id="remember" checked style="width:auto"> Bu cihazda oturumu açık tut (7 gün)</label>
     <div class="err" id="err"></div>
     <button class="btn primary" type="submit" id="loginBtn">Giriş yap</button>
     <button class="linkbtn" type="button" id="forgotLink" style="display:block;margin:16px auto 0">Şifremi unuttum</button>
@@ -696,7 +697,26 @@
 
 <script>
 var API = 'https://app.herotaksi.com.tr';
-var TOKEN_KEY = 'hop_admin_token';
+var TOKEN_KEY = 'hop_admin_token', REMEMBER_KEY = 'hero_admin_remember';
+// Oturum: "açık tut" seçiliyse localStorage (telefonda sekme kapanıp açılınca, uygulamalar arası geçişte kalır), değilse sekmeye özel sessionStorage
+var TOKS = {
+  get: function(){ try{ return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY); }catch(e){ return null; } },
+  set: function(t, remember){ try{ if(remember){ localStorage.setItem(TOKEN_KEY, t); localStorage.setItem(REMEMBER_KEY, '1'); sessionStorage.removeItem(TOKEN_KEY); } else { sessionStorage.setItem(TOKEN_KEY, t); localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(REMEMBER_KEY); } }catch(e){} },
+  del: function(){ try{ localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(REMEMBER_KEY); sessionStorage.removeItem(TOKEN_KEY); }catch(e){} },
+  remembered: function(){ try{ return localStorage.getItem(REMEMBER_KEY) === '1'; }catch(e){ return false; } }
+};
+// Panel açıldıkça ve sayfaya geri dönüldükçe oturumu uzat (en fazla 10 dakikada bir)
+var lastRefresh = 0;
+async function refreshSession(){
+  var t = TOKS.get(); if(!t || Date.now() - lastRefresh < 600000) return;
+  lastRefresh = Date.now();
+  try{
+    var r = await fetch(API + '/api/admin/refresh', { method:'POST', headers:{ 'content-type':'application/json', 'x-admin-token': t }, body: JSON.stringify({ remember: TOKS.remembered() }) });
+    var d = await r.json().catch(function(){ return {}; });
+    if(r.ok && d.token) TOKS.set(d.token, TOKS.remembered());
+  }catch(e){}
+}
+document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') refreshSession(); });
 var STATE = null;
 
 function $(id){ return document.getElementById(id); }
@@ -721,22 +741,23 @@ function showLogin(msg){
 async function login(pw){
   var r = await fetch(API + '/api/admin/login', {
     method: 'POST', headers: {'content-type':'application/json'},
-    body: JSON.stringify({password: pw})
+    body: JSON.stringify({password: pw, remember: $('remember').checked})
   });
   var d = await r.json().catch(function(){ return {}; });
   if(!r.ok || !d.token) throw new Error(d.error || 'Giriş başarısız');
   if(d.must_change){ SETUP_TOKEN = d.token; return null; }
-  sessionStorage.setItem(TOKEN_KEY, d.token);
+  TOKS.set(d.token, $('remember').checked);
   return d.token;
 }
 
 async function load(){
-  var token = sessionStorage.getItem(TOKEN_KEY);
+  var token = TOKS.get();
   if(!token) return showLogin();
   var r = await fetch(API + '/api/admin/stats', {headers: {'x-admin-token': token}});
-  if(r.status === 401){ sessionStorage.removeItem(TOKEN_KEY); return showLogin('Oturum süresi doldu, tekrar giriş yap.'); }
+  if(r.status === 401){ TOKS.del(); return showLogin('Oturum süresi doldu, tekrar giriş yap.'); }
   if(!r.ok) throw new Error('Sunucu hatası');
   var d = await r.json();
+  refreshSession();
   STATE = d;
   render(d);
   var upd = $('lastUpd');
@@ -1113,18 +1134,18 @@ var DOCK = { ehliyet:'Ehliyet', sofor_karti:'Taksi şoför kartı', ruhsat:'Ara�
 var LOSTS = { yeni:'Yeni', iletildi:'Sürücüye iletildi', bulundu:'Bulundu', kapandi:'Kapandı' };
 var PAYL = { nakit:'Nakit', kart:'Kredi kartı', cuzdan:'Cüzdan', online:'Online' };
 var PAYST = { pending:'kart ödemesi bekleniyor', failed:'kart reddedildi', success:'ödendi' };
-function tok(){ return sessionStorage.getItem(TOKEN_KEY) || ''; }
+function tok(){ return TOKS.get() || ''; }
 async function aget(path){
   var r = await fetch(API + path, { headers: { 'x-admin-token': tok() } });
   var d = await r.json().catch(function(){ return {}; });
-  if(r.status === 401){ sessionStorage.removeItem(TOKEN_KEY); showLogin('Oturum süresi doldu, tekrar giriş yap.'); throw new Error('Oturum'); }
+  if(r.status === 401){ TOKS.del(); showLogin('Oturum süresi doldu, tekrar giriş yap.'); throw new Error('Oturum'); }
   if(!r.ok || !d.ok) throw new Error(d.error || 'İstek başarısız');
   return d;
 }
 async function apost(path, body){
   var r = await fetch(API + path, { method:'POST', headers: { 'content-type':'application/json', 'x-admin-token': tok() }, body: JSON.stringify(body) });
   var d = await r.json().catch(function(){ return {}; });
-  if(r.status === 401){ sessionStorage.removeItem(TOKEN_KEY); showLogin('Oturum süresi doldu, tekrar giriş yap.'); throw new Error('Oturum'); }
+  if(r.status === 401){ TOKS.del(); showLogin('Oturum süresi doldu, tekrar giriş yap.'); throw new Error('Oturum'); }
   if(!r.ok || !d.ok) throw new Error(d.error || 'Kaydedilemedi');
   return d;
 }
@@ -1809,7 +1830,7 @@ $('loginForm').addEventListener('submit', async function(e){
 });
 
 $('logout').addEventListener('click', function(){
-  sessionStorage.removeItem(TOKEN_KEY);
+  TOKS.del();
   showLogin('Çıkış yapıldı.');
 });
 
@@ -1830,7 +1851,7 @@ document.querySelectorAll('.sidebar nav a').forEach(function(a){
 });
 
 async function loadCfg(){
-  var token = sessionStorage.getItem(TOKEN_KEY);
+  var token = TOKS.get();
   if(!token) return;
   try{
     var r = await fetch(API + '/api/admin/settings', {headers: {'x-admin-token': token}});
@@ -1912,9 +1933,9 @@ $('iyzClear').addEventListener('click', async function(){
 });
 
 async function postAdmin(path, body){
-  var r = await fetch(API + path, { method:'POST', headers:{ 'content-type':'application/json', 'x-admin-token': sessionStorage.getItem(TOKEN_KEY) || '' }, body: JSON.stringify(body) });
+  var r = await fetch(API + path, { method:'POST', headers:{ 'content-type':'application/json', 'x-admin-token': TOKS.get() || '' }, body: JSON.stringify(body) });
   var d = await r.json().catch(function(){ return {}; });
-  if(r.status === 401){ sessionStorage.removeItem(TOKEN_KEY); showLogin('Oturum süresi doldu, tekrar giriş yap.'); }
+  if(r.status === 401){ TOKS.del(); showLogin('Oturum süresi doldu, tekrar giriş yap.'); }
   return d;
 }
 $('saveRec').addEventListener('click', async function(){
@@ -1974,13 +1995,13 @@ $('savepw').addEventListener('click', async function(){
   if(a !== b) return ($('pwmsg').textContent = 'Şifreler aynı değil.', $('pwmsg').style.color = 'var(--danger)');
   var r = await fetch(API + '/api/admin/password', {
     method: 'POST', headers: {'content-type':'application/json'},
-    body: JSON.stringify({token: sessionStorage.getItem(TOKEN_KEY), password: a})
+    body: JSON.stringify({token: TOKS.get(), password: a})
   });
   var d = await r.json().catch(function(){ return {}; });
   if(r.ok){
     $('pwmsg').textContent = 'Şifre güncellendi. Yeni şifreyle tekrar giriş yap.';
     $('pwmsg').style.color = 'var(--ok)';
-    sessionStorage.removeItem(TOKEN_KEY);
+    TOKS.del();
     setTimeout(function(){ showLogin('Yeni şifreyle giriş yap.'); }, 1400);
   } else {
     $('pwmsg').textContent = d.error || 'Kaydedilemedi';
