@@ -28,7 +28,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
   font-family:"Nunito",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;}
 button{font-family:inherit;border:0;background:none;color:inherit;cursor:pointer}
-svg{width:20px;height:20px;fill:currentColor;flex:none}
+svg:not(.leaflet-zoom-animated){width:20px;height:20px;fill:currentColor;flex:none}
 
 #map{position:absolute;inset:0;background:#EEF0EA;z-index:0}
 #mappin{position:absolute;left:50%;z-index:550;transform:translate(-50%,-100%);pointer-events:none;display:none;font-size:40px;line-height:1;filter:drop-shadow(0 6px 10px rgba(60,50,20,.12))}
@@ -39,7 +39,7 @@ body.pickmap #sheet{max-height:34vh}
 .leaflet-control-attribution{background:rgba(255,255,255,.85)!important;color:#9AA0A8!important;font-size:9px!important}
 .leaflet-control-attribution a{color:#737A85!important}
 /* yedek OSM karoları koyu temaya çevrilir; Positron vektör harita olduğu gibi (açık, sade) */
-.osm-base .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.6)}
+.osm-base .leaflet-tile-pane{filter:saturate(.55) brightness(1.04) sepia(.06)}   /* WebGL yoksa yedek OSM: kahraman temasıyla uyumlu açık, yumuşak ton */
 
 #brand{position:absolute;z-index:500;top:calc(14px + env(safe-area-inset-top));left:16px;
   display:flex;align-items:center;gap:7px;pointer-events:none}
@@ -2060,8 +2060,12 @@ function render(){
   } else {
     html = viewIdle();
   }
+  /* arama ekranı yeniden çizilirse (ör. konum yanıtı geldiğinde) yazılan metin kaybolmasın */
+  var oq = document.getElementById('q'), qv = oq ? oq.value : '', qf = oq && document.activeElement === oq;
   el.innerHTML = html;
   el.scrollTop = 0;
+  var nq = document.getElementById('q');
+  if(nq && qv){ nq.value = qv; var rb = document.getElementById('results'); if(rb) rb.innerHTML = resultsHtml(qv); if(qf) nq.focus(); }
   if(S.phase==='matching') startCountdown(S.rideExpiresIn || ACCEPT_SEC * 1000);
   else stopCountdown();
   if(S.phase==='search'){
