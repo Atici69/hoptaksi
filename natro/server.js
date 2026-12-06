@@ -211,6 +211,12 @@ export function start(port) {
     env.MAIL_HOOK = async (m) => fs.appendFileSync(E.MAIL_OUTBOX, JSON.stringify({ type: 'mail', ...m }) + '\n');
     if (E.SMS_TEST === '1') env.SMS_HOOK = async (m) => fs.appendFileSync(E.MAIL_OUTBOX, JSON.stringify({ type: 'sms', ...m }) + '\n');
   }
+  // Günlük hakediş zamanlayıcısı (Cloudflare cron karşılığı): 10 dakikada bir bakar, 03:00'te kapanan dilim bir kez kesilir
+  if (typeof worker.scheduled === 'function' && E.PAYOUT_CRON !== '0') {
+    const tick = () => worker.scheduled({ cron: 'natro' }, env, { waitUntil() {} }).catch(e => console.error('hakediş zamanlayıcısı:', e && e.message));
+    setTimeout(tick, 5000).unref();
+    setInterval(tick, 10 * 60 * 1000).unref();
+  }
   const server = http.createServer(makeHandler(env));
   server.listen(port, () => console.log('HeroTaksi çalışıyor · port ' + port + ' · veritabanı ' + DB_PATH));
   return server;

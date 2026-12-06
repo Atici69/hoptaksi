@@ -1217,13 +1217,21 @@ function viewEarn(){
 
 function neg2(n){ return Number(n||0) ? '−' + tl2(n) : tl2(0); }
 function tl2(n){ n = Number(n||0); return (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' ₺'; }
+// dönem etiketi: günlük dilimde saatle (07.12 03:00 – 08.12 03:00)
+function perLbl(a, b){
+  if(b - a === 86400000){
+    var t = function(ms){ return new Date(ms).toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit', timeZone:'Europe/Istanbul'}); };
+    return dmy(a) + ' ' + t(a) + ' – ' + dmy(b) + ' ' + t(b);
+  }
+  return dmy(a) + ' – ' + dmy(b - 1);
+}
 function dmy(ms){ return ms ? new Date(ms).toLocaleDateString('tr-TR', {day:'2-digit', month:'2-digit', year:'numeric', timeZone:'Europe/Istanbul'}) : '—'; }
 function viewPayouts(P){
   var c = P.current || {}, ST = { onaylandi:'Ödeme bekliyor', devredildi:'Sonraki döneme devretti', odendi:'Ödendi', tahsil_edildi:'Borç kapandı' };
   var PM = { iban:'IBAN', papara:'Papara', nakit:'Elden', mahsup:'Mahsup' };
-  var h = '<div class="card"><span class="pill lime">Sıradaki ödeme · ' + dmy(c.due) + '</span>'
+  var h = '<div class="card"><span class="pill lime">Sıradaki ödeme · ' + dmy(c.due) + '</span>' + (c.due_note ? '<div class="muted sm" style="margin-top:6px">' + String(c.due_note).replace(/[<>&"]/g,'') + ' nedeniyle ödeme ilk iş gününe kaydı.</div>' : '')
     + '<div class="big" style="margin-top:8px;color:' + (c.net < 0 ? 'var(--danger)' : 'var(--lime)') + '">' + tl2(c.net) + '</div>'
-    + '<div class="muted sm">' + dmy(c.start) + ' – ' + dmy(c.end - 1) + ' dönemi · ' + (c.trips||0) + ' yolculuk · tahmini</div>'
+    + '<div class="muted sm">' + perLbl(c.start, c.end) + ' dönemi · ' + (c.trips||0) + ' yolculuk · tahmini</div>'
     + '<div class="krow" style="margin-top:8px"><span>Kartla ödenen (HeroTaksi\'de)</span><span class="v">' + tl2(c.card) + '</span></div>'
     + '<div class="krow"><span>Nakit (sende)</span><span class="v">' + tl2(c.cash) + '</span></div>'
     + '<div class="krow"><span>Komisyon (%' + c.comm_rate + ')' + (c.comm_kdv_mode === 'haric' ? ' + KDV' : '') + '</span><span class="v" style="color:var(--danger)">' + neg2(c.commission + (c.comm_kdv_mode === 'haric' ? c.comm_kdv : 0)) + '</span></div>'
@@ -1239,7 +1247,7 @@ function viewPayouts(P){
         ? dmy(p.paid_at) + ' · ' + (PM[p.pay_method] || '') + (p.pay_to_account && p.status === 'odendi' ? ' ' + esc(p.pay_to_account) : '') + (p.pay_ref ? ' · dekont ' + esc(p.pay_ref) : '')
         : p.status === 'onaylandi' ? 'Ödeme tarihi ' + dmy(p.due_date) : '';
       return '<div style="padding:9px 0;border-top:1px solid var(--line)"><div class="krow" style="padding:0"><span><b>' + esc(p.no) + '</b></span><span class="v" style="font-weight:800;color:' + (p.net < 0 ? 'var(--danger)' : 'inherit') + '">' + tl2(p.net) + '</span></div>'
-        + '<div class="muted sm">' + dmy(p.period_start) + ' – ' + dmy(p.period_end - 1) + ' · ' + p.trips + ' yolculuk · stopaj ' + tl2(p.stopaj) + '</div>'
+        + '<div class="muted sm">' + perLbl(p.period_start, p.period_end) + ' · ' + p.trips + ' yolculuk · stopaj ' + tl2(p.stopaj) + '</div>'
         + '<div class="sm" style="margin-top:2px;color:' + (p.status === 'odendi' ? 'var(--ok,#3DDC97)' : 'var(--muted)') + '">' + (ST[p.status] || p.status) + (info ? ' · ' + info : '') + '</div>'
         + (p.fees ? '<div class="muted sm">İptal ücreti +' + tl2(p.fees) + '</div>' : '')
         + (p.adjust ? '<div class="muted sm">Düzeltme ' + tl2(p.adjust) + ' · ' + esc(p.adjust_note || '') + '</div>' : '') + '</div>';

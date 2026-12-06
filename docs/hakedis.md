@@ -5,8 +5,28 @@ yolculukların parasını her yolculukta değil, dönem kapanınca tek seferde a
 
 ## Akış
 
-1. **Dönem kapanır.** Varsayılan haftalık (pazartesi 00:00 – pazar 23:59, İstanbul saati). İki haftalık ve aylık da seçilebilir.
-2. **Taslak kesilir.** "Tüm sürücüler için taslak oluştur" ile her sürücüye bir hakediş açılır. Hakedişe o ana kadar tamamlanmış
+1. **Dönem kapanır.** Varsayılan **günlük**: İstanbul saatiyle gece 03:00'ten ertesi gece 03:00'e 24 saatlik dilim.
+   Dilimde tamamlanan yolculukların kazancı **ertesi gün** sürücünün bankasına gönderilir. Hafta sonu banka ödemesi
+   yapılmadığından **cuma, cumartesi ve pazar** dilimlerinin ödemesi **pazartesi** yapılır:
+
+   | Dilim (03:00 → 03:00) | Ödeme günü |
+   | --- | --- |
+   | Pazartesi → salı | Salı |
+   | Salı → çarşamba | Çarşamba |
+   | Çarşamba → perşembe | Perşembe |
+   | Perşembe → cuma | Cuma |
+   | Cuma → cumartesi | Pazartesi |
+   | Cumartesi → pazar | Pazartesi |
+   | Pazar → pazartesi | Pazartesi |
+
+   **Resmî tatil:** ödeme günü resmî tatile denk gelirse tatilden sonraki **ilk iş gününe** kayar (hafta sonu da atlanır).
+   Örn. 31 Aralık perşembe dilimi → 1 Ocak tatil → 4 Ocak pazartesi. Arife ve 28 Ekim yarım gün olduğundan ödeme günü sayılır.
+   Tatil listesi *Sürücü ödemeleri › Resmî tatiller* bölümünde: millî bayramlar sabit, 2026–2027 Ramazan ve Kurban Bayramı
+   günleri Diyanet takvimine göre hazır; sonraki yılların dinî bayramları Diyanet takvimi açıklanınca panelden eklenir (eksikse
+   panel uyarır). Tatil eklenip silinince ödenmemiş hakedişlerin ödeme günü yeniden hesaplanır.
+
+   Haftalık, iki haftalık ve aylık dönem de panelden seçilebilir; ödeme günü kuralı hepsinde geçerlidir.
+2. **Taslak kesilir.** Günlük dönemde taslaklar her gün 03:05'te kendiliğinden kesilir (Cloudflare cron `5 0 * * *`; Natro'da sunucu 10 dakikada bir bakar, `PAYOUT_CRON=0` kapatır). Onay bekleyen taslağı olan sürücü atlanır, yolculukları sonraki hakedişe girer. Elle de: "Tüm sürücüler için taslak oluştur" ile her sürücüye bir hakediş açılır. Hakedişe o ana kadar tamamlanmış
    ve henüz bir hakedişe girmemiş yolculuklar girer. Kart ödemesi onay bekleyen yolculuklar bir sonraki hakedişe kalır.
    Sürücü ayrılıyorsa sürücü kartından ya da "dönem bitmeden kes" seçeneğiyle erken kesilebilir.
 3. **Kontrol ve düzeltme.** Taslakta düzeltme (eksi olabilir, gerekçe zorunlu) girilebilir; sürücünün vergi ya da IBAN bilgisi
@@ -54,6 +74,7 @@ Net = kartla tahsil (ücret + bahşiş)
 | Uç | İş |
 | --- | --- |
 | `GET/POST /api/admin/payouts/config` | dönem, ödeme günü, en düşük tutar, stopaj, KDV ayarları |
+| `GET /api/admin/payouts/holidays` · `POST …/holidays/add` · `…/holidays/delete` | resmî tatil listesi (`day`, `name`) |
 | `GET /api/admin/payouts` | liste, özet, son 12 dönem |
 | `POST /api/admin/payouts/generate` | taslak kes (`period_start`, `driver_id`, `early`) |
 | `GET /api/admin/payout?id=` | hakediş + yolculuk satırları |

@@ -396,7 +396,7 @@
             <label>Hesap sahibi<input name="payout_name" maxlength="80"></label>
             <label class="pm-iban">IBAN<input name="iban" maxlength="40" placeholder="TR00 0000 0000 0000 0000 0000 00"></label>
             <label class="pm-papara">Papara numarası<input name="papara" maxlength="40" placeholder="Papara no ya da telefon"></label>
-            <label class="full">Ödeme notu<input name="payout_note" maxlength="200" placeholder="Örn. haftalık, pazartesi günleri"></label>
+            <label class="full">Ödeme notu<input name="payout_note" maxlength="200" placeholder="Örn. ödeme ertesi gün, hafta sonu pazartesi"></label>
             <div class="full" style="border-top:1px solid var(--line);padding-top:12px;font-weight:700">Vergi bilgileri</div>
             <label>Vergi durumu<select name="tax_type"><option value="basit">Basit usul (KDV yok)</option><option value="gercek">Gerçek usul · şahıs (KDV mükellefi)</option><option value="sirket">Şirket</option><option value="muaf">Stopajdan muaf</option></select></label>
             <label>VKN / TCKN<input name="tax_no" inputmode="numeric" maxlength="11" placeholder="10 ya da 11 hane"></label>
@@ -485,9 +485,10 @@
           </div>
           <form class="panel fgrid" id="fPayout" autocomplete="off">
             <h3 class="full" style="margin:0">Ödeme ve vergi ayarları</h3>
-            <label>Ödeme dönemi<select name="period"><option value="haftalik">Haftalık (pazartesi–pazar)</option><option value="iki_haftalik">İki haftada bir</option><option value="aylik">Aylık</option></select></label>
+            <label>Ödeme dönemi<select name="period"><option value="gunluk">Günlük (03:00–03:00, ertesi gün ödeme)</option><option value="haftalik">Haftalık (pazartesi–pazar)</option><option value="iki_haftalik">İki haftada bir</option><option value="aylik">Aylık</option></select></label>
             <label class="pw-week">Ödeme günü (dönem bitince)<select name="pay_weekday"><option value="0">Pazartesi</option><option value="1">Salı</option><option value="2">Çarşamba</option><option value="3">Perşembe</option><option value="4">Cuma</option><option value="5">Cumartesi</option><option value="6">Pazar</option></select></label>
             <label class="pw-month">Ödeme günü (sonraki ayın)<input name="pay_day" type="number" min="1" max="28"></label>
+            <div class="full hint pw-day">Günlük: İstanbul saatiyle 03:00'ten ertesi gün 03:00'e kadar tamamlanan yolculuklar bir hakediş olur. Ödeme ertesi gün bankaya gönderilir; cuma, cumartesi ve pazar günlerinin ödemesi pazartesi yapılır. Taslaklar her gün 03:05'te otomatik kesilir, onayı sen verirsin.</div>
             <label>En düşük ödeme tutarı (₺)<input name="min_payout" type="number" min="0" step="1"></label>
             <label>Gelir vergisi stopajı (%)<input name="stopaj_rate" type="number" min="0" max="50" step="0.01"></label>
             <label>Ücretlere dahil KDV (%) <small style="font-weight:400">· gerçek usul / şirket matrahı için</small><input name="fare_kdv" type="number" min="0" max="50" step="0.01"></label>
@@ -496,6 +497,17 @@
             <div class="full hint">Stopaj: 7524 sayılı Kanun ve 9284 sayılı Cumhurbaşkanı Kararı ile aracı hizmet sağlayıcılar, 1 Ocak 2025'ten bu yana hizmet sağlayıcılara yaptıkları ödemelerden %1 gelir / kurumlar vergisi keser; matrah KDV hariç tutardır. Yalnız HeroTaksi'nin sürücüye aktardığı kart tahsilatına uygulanır; nakit sürücüdedir. En düşük tutarın altındaki ya da eksi hakediş bir sonraki döneme devreder. Oranları muhasebecinle teyit et.</div>
             <div class="factions"><button class="btn primary" type="submit">Ayarları kaydet</button><span class="fmsg"></span></div>
           </form>
+          <div class="panel" id="holPanel">
+            <h3 style="margin:0 0 6px">Resmî tatiller</h3>
+            <p class="hint" style="margin:0 0 10px">Ödeme günü hafta sonuna ya da resmî tatile denk gelirse tatilden sonraki ilk iş gününe kayar. Millî bayramlar sabittir; dinî bayramları Diyanet takvimi açıklanınca buradan ekle. Arife ve 28 Ekim yarım gün olduğundan ödeme günü sayılır.</p>
+            <div class="fmsg" id="holWarn" style="margin-bottom:8px;color:var(--danger)"></div>
+            <div class="hscroll"><table class="table" style="min-width:0"><thead><tr><th>Tarih</th><th>Gün</th><th>Tatil</th><th></th></tr></thead><tbody id="holRows"></tbody></table></div>
+            <form id="fHol" class="fgrid" style="margin-top:12px" autocomplete="off">
+              <label>Tarih<input name="day" type="date" required></label>
+              <label>Adı<input name="name" maxlength="80" placeholder="Örn. Ramazan Bayramı 1. gün" required></label>
+              <div class="factions"><button class="btn sm" type="submit">Tatil ekle</button><span class="fmsg"></span></div>
+            </form>
+          </div>
         </div>
       </div>
 
@@ -825,7 +837,11 @@ var TAXL = { basit:'Basit usul', gercek:'Gerçek usul (şahıs)', sirket:'Şirke
 var WDAY = ['pazartesi','salı','çarşamba','perşembe','cuma','cumartesi','pazar'];
 function tl(n){ n = Number(n || 0); return (n < 0 ? '−' : '') + '₺' + Math.abs(n).toLocaleString('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2}); }
 function pDate(ms){ return ms ? new Date(ms).toLocaleDateString('tr-TR', {day:'2-digit', month:'2-digit', year:'numeric', timeZone:'Europe/Istanbul'}) : '—'; }
-function pPeriod(p){ return pDate(p.period_start) + ' – ' + pDate(p.period_end - 1); }
+function pTime(ms){ return new Date(ms).toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit', timeZone:'Europe/Istanbul'}); }
+function pPeriod(p){
+  if(p.period === 'gunluk') return pDate(p.period_start) + ' ' + pTime(p.period_start) + ' – ' + pDate(p.period_end) + ' ' + pTime(p.period_end);
+  return pDate(p.period_start) + ' – ' + pDate(p.period_end - 1);
+}
 function pStatus(p){
   var s = HKST[p.status] || [p.status, 'off'];
   var late = p.status === 'onaylandi' && p.due_date && p.due_date < Date.now() - 86400000;
@@ -839,6 +855,7 @@ function downloadCsv(name, csv){
 }
 function cycleText(c){
   if(!c) return '';
+  if(c.period === 'gunluk') return 'Günlük dönem (03:00–03:00) · ödeme ertesi gün, cuma–pazar kazancı pazartesi';
   return c.period === 'aylik' ? 'Aylık dönem · ödeme sonraki ayın ' + c.pay_day + '. günü'
     : (c.period === 'iki_haftalik' ? 'İki haftalık dönem' : 'Haftalık dönem (pazartesi–pazar)') + ' · ödeme dönem bitince ' + WDAY[c.pay_weekday];
 }
@@ -860,7 +877,7 @@ async function loadPayouts(){
   $('payCycle').textContent = cycleText(d.config) + ' · içinde bulunulan dönem ' + d.current.label + ', ödemesi ' + pDate(d.current.due) + '.';
   var gp = $('genPeriod'), keep = gp.value;
   gp.innerHTML = PAY.periods.map(function(p, i){
-    return '<option value="' + p.start + '">' + p.label + (p.open ? ' (açık dönem)' : i === 1 ? ' (son kapanan)' : '') + ' · ödeme ' + pDate(p.due) + '</option>';
+    return '<option value="' + p.start + '">' + p.label + (p.open ? ' (açık dönem)' : i === 1 ? ' (son kapanan)' : '') + ' · ödeme ' + pDate(p.due) + (p.due_note ? ' (' + esc(p.due_note) + ' nedeniyle)' : '') + '</option>';
   }).join('');
   gp.value = keep || (PAY.periods[1] && PAY.periods[1].start);
   var pf = $('pfPeriod'), pk = pf.value;
@@ -868,6 +885,7 @@ async function loadPayouts(){
   pf.value = pk;
   if(!$('taxMonth').value){ var t = new Date(); $('taxMonth').value = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); }
   fillPayCfg(d.config);
+  if(!PAY.holLoaded){ PAY.holLoaded = true; loadHolidays(); }
   renderPayList();
 }
 function renderPayList(){
@@ -939,8 +957,9 @@ function fillPayCfg(c){
   togglePayCfg();
 }
 function togglePayCfg(){
-  var m = $('fPayout').period.value === 'aylik';
-  document.querySelector('#fPayout .pw-week').classList.toggle('hidden', m);
+  var v = $('fPayout').period.value, m = v === 'aylik', g = v === 'gunluk';
+  document.querySelector('#fPayout .pw-week').classList.toggle('hidden', m || g);
+  document.querySelector('#fPayout .pw-day').classList.toggle('hidden', !g);
   document.querySelector('#fPayout .pw-month').classList.toggle('hidden', !m);
 }
 $('fPayout').addEventListener('input', function(e){ e.currentTarget.dataset.dirty = '1'; if(e.target.name === 'period') togglePayCfg(); });
@@ -950,6 +969,31 @@ $('fPayout').addEventListener('submit', async function(e){
     await apost('/api/admin/payouts/config', { period: f.period.value, pay_weekday: Number(f.pay_weekday.value), pay_day: Number(f.pay_day.value),
       min_payout: f.min_payout.value, stopaj_rate: f.stopaj_rate.value, fare_kdv: f.fare_kdv.value, comm_kdv: f.comm_kdv.value, comm_kdv_mode: f.comm_kdv_mode.value });
     delete f.dataset.dirty; fmsg(f, 'Kaydedildi. Yeni oranlar bundan sonra kesilen ve yeniden hesaplanan taslaklara uygulanır.', true); loadPayouts();
+  }catch(err){ fmsg(f, err.message); }
+});
+
+var HOLK = { sabit:'Millî bayram', dini:'Dinî bayram', elle:'Elle eklendi' };
+async function loadHolidays(){
+  try{
+    var d = await aget('/api/admin/payouts/holidays'), today = new Date().toISOString().slice(0, 10);
+    $('holWarn').textContent = d.missing_religious && d.missing_religious.length ? d.missing_religious.join(', ') + ' yılı dinî bayram tarihleri eksik. Diyanet takvimine göre ekle.' : '';
+    $('holRows').innerHTML = d.holidays.filter(function(h){ return h.day >= today; }).map(function(h){
+      var dt = new Date(h.day + 'T12:00:00Z');
+      return '<tr><td>' + h.day.split('-').reverse().join('.') + '</td><td>' + dt.toLocaleDateString('tr-TR', {weekday:'long', timeZone:'UTC'}) + '</td><td>' + esc(h.name) + ' <small style="color:var(--muted)">· ' + (HOLK[h.kind] || '') + '</small></td><td>'
+        + (h.kind === 'sabit' ? '' : '<button class="linkbtn" type="button" data-holdel="' + h.day + '">Sil</button>') + '</td></tr>';
+    }).join('');
+  }catch(e){}
+}
+$('holRows').addEventListener('click', async function(e){
+  var b = e.target.closest('[data-holdel]'); if(!b) return;
+  if(!confirm(b.dataset.holdel.split('-').reverse().join('.') + ' tatilden çıkarılsın mı?')) return;
+  try{ var r = await apost('/api/admin/payouts/holidays/delete', { day: b.dataset.holdel }); loadHolidays(); loadPayouts(); if(r.moved) alert(r.moved + ' hakedişin ödeme günü güncellendi.'); }catch(err){ alert(err.message); }
+});
+$('fHol').addEventListener('submit', async function(e){
+  e.preventDefault(); var f = e.target;
+  try{
+    var r = await apost('/api/admin/payouts/holidays/add', { day: f.day.value, name: f.name.value.trim(), kind: /ramazan|kurban/i.test(f.name.value) ? 'dini' : 'elle' });
+    f.reset(); fmsg(f, 'Eklendi' + (r.moved ? ' · ' + r.moved + ' hakedişin ödeme günü kaydı' : '') + '.', true); loadHolidays(); loadPayouts();
   }catch(err){ fmsg(f, err.message); }
 });
 
