@@ -1256,6 +1256,7 @@ function viewConfirm(){
     + '<span class="tag">'+ic('clock')+'~'+Math.round(S.dur)+' dk</span>'
     + '<span class="tag">'+ic('shield')+'Sigortalı yolculuk</span></div>';
 
+  h += whenHtml();   /* önce ne zaman: şimdi ya da rezervasyon */
   var est = fareEstimate(S.dist,S.dur,S.vehicle), rng = fareRange(S.dist,S.dur,S.vehicle);
   h += '<div class="card" style="text-align:left;padding:12px 14px">'
     + '<div class="krow"><span>Açılış ücreti</span><span>'+tl(est.open)+'</span></div>'
@@ -1265,7 +1266,6 @@ function viewConfirm(){
     + '<div class="krow total"><span>Tahmini tutar</span><span>'+tlr(rng)+'</span></div>'
     + '<div class="muted sm" style="margin-top:6px">'+est.t.name+' · İBB tarifesi '+TARIFF.updated+'</div></div>';
 
-  h += whenHtml();
   VEHICLES.forEach(function(v){
     var f = fareRange(S.dist,S.dur,v.id);
     h += '<button class="veh '+(S.vehicle===v.id?'on':'')+'" data-act="veh" data-id="'+v.id+'">'

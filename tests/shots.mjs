@@ -75,10 +75,7 @@ await PT.click('[data-act="pick"][data-id="ortakoy"]'); await sleep(7000);   // 
 await PT.click('[data-act="when"][data-id="later"]');
 await PT.ev(`(function(){var d=document.getElementById('whenDay'); d.value='1'; d.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(300);
 await PT.ev(`(function(){var t=document.getElementById('whenTime'); t.value='06:30'; t.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(500);
-await PT.ev(`(function(){var s=document.getElementById('sheet'), w=document.querySelector('.whenseg'); if(s&&w) s.scrollTop=w.offsetTop-14;})()`); await sleep(2500);
-console.log('  ℹ dom: ' + await PT.ev(`(function(){ var q=function(sel){ return Array.prototype.map.call(document.querySelectorAll(sel), function(e){ var r=e.getBoundingClientRect(); return [Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height), e.style.transform||'', getComputedStyle(e).display].join(','); }).join(' ; '); };
-  var sv=document.querySelector('.leaflet-overlay-pane svg'), pth=sv&&sv.querySelector('path');
-  return 'vbase=' + q('.hero-vbase') + ' | canvas=' + q('.hero-vbase canvas') + ' | ovsvg=' + q('.leaflet-overlay-pane svg') + ' | path=' + (pth? (pth.getAttribute('d')||'').length + ' stroke=' + pth.getAttribute('stroke') : 'yok') + ' | markers=' + q('.leaflet-marker-icon') + ' | tilepane=' + q('.leaflet-tile-pane') + ' | mappane=' + q('.leaflet-map-pane') + ' | body=' + document.body.className; })()`));
+await sleep(2500);
 await PT.shot(OUT + '/app-reserve.png');
 
 console.log('— Sürücü');
