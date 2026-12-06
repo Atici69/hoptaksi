@@ -66,7 +66,7 @@ async function tab(url, ls) {
   const ev = async x => (await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true })).result?.result?.value;
   const click = async sel => { const ok = await ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(e) e.click(); return !!e;})()`); await sleep(600); return ok; };
   const clean = () => ev(`(function(){var s=document.getElementById('heroSplash'); if(s) s.remove(); document.querySelectorAll('[data-act="noteok"]').forEach(function(b){b.click();}); var t=document.getElementById('toast'); if(t) t.style.display='none'; })()`);
-  const shot = async f => { await clean(); await sleep(400); const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });   // tam yeniden çizim (başsız GPU'da harita boşluğu kalmasın) fs.writeFileSync(f, Buffer.from(r.result.data, 'base64')); console.log('  ✓ ' + f); };
+  const shot = async f => { await clean(); await sleep(400); const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });   /* tam yeniden çizim: başsız GPU'da harita boşluğu kalmasın */ fs.writeFileSync(f, Buffer.from(r.result.data, 'base64')); console.log('  ✓ ' + f); };
   await sleep(6000);   // açılış animasyonu + vektör harita
   return { ev, click, shot, clean, netErr };
 }
