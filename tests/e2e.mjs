@@ -105,7 +105,7 @@ try {
   ok('çağrıda yolcuya uzaklık görünür', (await D.text()).includes('Yolcuya uzaklığın'));
   await D.shot('/tmp/e2e-4-surucu-cagri.png');
   await D.click('[data-act="accept"]'); await sleep(1500);
-  ok('sürücü çağrıyı kabul eder', (await D.ev('S.ride && S.ride.status')) === 'accepted');
+  ok('sürücü çağrıyı kabul eder', ['accepted', 'arriving', 'arrived'].includes(await D.ev('S.ride && S.ride.status')), await D.ev('S.ride && S.ride.status')); // binme noktasındaysa hemen "geldi" olur
   ok('yol tarifi seçilen navigasyonla (Yandex)', (await D.text()).includes('Yandex Navigasyon'));
   await sleep(3000);
   // Yolcu uygulaması gizli sekmede seyrek sorar; ekrana gelince hemen yeniler (gerçek kullanımdaki gibi öne getirilir)
