@@ -78,6 +78,7 @@ await PT.clean(); await sleep(2500); await PT.clean();
 await PT.shot(OUT + '/app-passenger.png');
 // Rezervasyonlarım (Yolculuklar sekmesi): onaylanmış ve bekleyen iki rezervasyon
 await PT.click('[data-act="tab"][data-tab="trips"]'); await sleep(2500);
+console.log('  ℹ öğeler: ' + await PT.ev(`(function(){ var o=[]; document.querySelectorAll('body *').forEach(function(e){ var r=e.getBoundingClientRect(); if(r.left<=200&&r.right>=200&&r.top<=170&&r.bottom>=170){ o.push(e.tagName+'#'+e.id+'.'+String(e.className&&e.className.baseVal!=null?e.className.baseVal:e.className).slice(0,30)+'['+[r.left,r.top,r.width,r.height].map(Math.round)+'] z='+getComputedStyle(e).zIndex+' bg='+getComputedStyle(e).backgroundColor+' op='+getComputedStyle(e).opacity); } }); return o.join(' | '); })()`));
 await PT.shot(OUT + '/app-reserve.png');
 
 console.log('— Sürücü');
