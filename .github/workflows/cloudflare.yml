@@ -48,10 +48,9 @@ jobs:
           mkdir -p _cf/app _cf/site
           cp sofor.html _cf/app/surucu.html
           cp index.html sofor.html kampanyalar.html gizlilik.html kullanim-kosullari.html mesafeli-sozlesme.html iptal-iade.html sifre-yenile.html sw.js manifest.webmanifest sofor.webmanifest _cf/app/
-          cp *.apk _cf/app/ 2>/dev/null || true
-          # eski bağlantılar çalışsın diye eski adlarla da
-          [ -f herotaksi.apk ] && cp herotaksi.apk _cf/app/hoptaksi.apk
-          [ -f herotaksi-surucu.apk ] && cp herotaksi-surucu.apk _cf/app/hoptaksi-sofor.apk && cp herotaksi-surucu.apk _cf/app/herotaksi-sofor.apk
+          # APK'lar /dl/ altına: /herotaksi.apk, /herotaksi-surucu.apk (ve eski adlar) sunucudan geçer, indirme sayılır
+          mkdir -p _cf/app/dl
+          cp herotaksi.apk herotaksi-surucu.apk _cf/app/dl/ 2>/dev/null || true
           cp -r brand _cf/app/brand
           cp -r marketing/public/. _cf/site/
           cp gizlilik.html kullanim-kosullari.html mesafeli-sozlesme.html iptal-iade.html _cf/site/

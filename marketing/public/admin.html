@@ -80,6 +80,24 @@
 .dangerzone b{color:var(--danger);width:100%}
 .dangerzone span{flex:1;min-width:220px;font-size:13px;color:var(--muted);line-height:1.45}
 .btn.danger{background:var(--danger);color:#fff;border:0}
+
+#siteDays .btn{padding:8px 14px;font-size:13px}
+.sitechart{display:flex;align-items:flex-end;gap:3px;height:190px;padding:8px 0 22px}
+.sitechart .sc{flex:1;min-width:4px;height:100%;display:flex;flex-direction:column;align-items:center}
+.sitechart .scb{flex:1;width:100%;display:flex;align-items:flex-end;gap:1px}
+.sitechart .scb i{flex:1;display:flex;flex-direction:column-reverse;border-radius:5px 5px 0 0;min-height:1px}
+.sitechart .scb i.v{background:#FFC928}
+.sitechart .scb i.d{background:#E8553B;overflow:hidden}
+.sitechart .scb i.d em{display:block;background:#1F1B2E;width:100%}
+.sitechart span{font-size:10px;color:var(--muted);height:14px;margin-top:5px;white-space:nowrap}
+.slegend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.slegend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.hbar{margin:0 0 10px}
+.hbar .hl{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:4px}
+.hbar .hl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar .ht{height:8px;background:#F6EBD2;border-radius:6px;overflow:hidden}
+.hbar .ht i{display:block;height:100%;background:linear-gradient(90deg,#FFC928,#E8553B);border-radius:6px}
+.vtag{font:700 12px ui-monospace,Menlo,monospace;background:#FFF1CC;border:1px solid #F2D58A;border-radius:6px;padding:2px 6px}
 </style>
 </head>
 <body>
@@ -126,6 +144,7 @@
       <a href="#odemeler" data-sec="odemeler">💸 Sürücü ödemeleri <span id="payBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px" title="Onay bekleyen taslak"></span></a>
       <a href="#basvurular" data-sec="basvurular">📝 Başvurular <span id="appBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px"></span></a>
       <a href="#yolculuklar" data-sec="yolculuklar">🚕 Yolculuklar</a>
+      <a href="#ziyaret" data-sec="ziyaret">📈 Site ve indirme</a>
       <a href="#ayarlar" data-sec="ayarlar">⚙️ Ayarlar</a>
     </nav>
     <div class="logout"><button class="linkbtn" id="logout">Çıkış yap</button><br><span id="whoami" style="font-size:12px">Yönetici</span></div>
@@ -622,6 +641,43 @@
           <tbody></tbody>
         </table>
       </div>
+    </section>
+
+    <section id="sec-ziyaret" class="hidden">
+      <div class="filters" id="siteDays" style="align-items:center">
+        <b style="margin-right:6px">Dönem:</b>
+        <button class="btn ghost" data-d="1" type="button">Bugün</button><button class="btn ghost" data-d="7" type="button">7 gün</button>
+        <button class="btn primary" data-d="30" type="button">30 gün</button><button class="btn ghost" data-d="90" type="button">90 gün</button><button class="btn ghost" data-d="365" type="button">1 yıl</button>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="lbl">Tekil ziyaretçi</div><div class="val" id="s-vis">—</div><div class="delta" id="s-vis-d"></div></div>
+        <div class="kpi"><div class="lbl">Sayfa görüntüleme</div><div class="val" id="s-views">—</div><div class="delta" id="s-views-d"></div></div>
+        <div class="kpi"><div class="lbl">APK indirme</div><div class="val" id="s-dl">—</div><div class="delta" id="s-dl-d"></div></div>
+        <div class="kpi"><div class="lbl">Siteden indirmeye dönüşüm</div><div class="val" id="s-conv">—</div><div class="delta" id="s-conv-d"></div></div>
+      </div>
+      <div class="panel"><h3>Günlük ziyaretçi ve indirme</h3><div id="siteChart" class="sitechart"></div>
+        <div class="slegend"><span><i style="background:#FFC928"></i>Tekil ziyaretçi</span><span><i style="background:#E8553B"></i>Yolcu APK</span><span><i style="background:#1F1B2E"></i>Sürücü APK</span></div></div>
+      <div class="grid3">
+        <div class="panel"><h3>Şehir · ziyaretçi</h3><div id="s-cities"></div></div>
+        <div class="panel"><h3>Şehir · indiren</h3><div id="s-dlcities"></div></div>
+        <div class="panel"><h3>Nereden geldiler</h3><div id="s-sources"></div></div>
+        <div class="panel"><h3>Cihaz</h3><div id="s-devices"></div></div>
+        <div class="panel"><h3>İşletim sistemi</h3><div id="s-os"></div></div>
+        <div class="panel"><h3>Tarayıcı</h3><div id="s-browsers"></div></div>
+        <div class="panel"><h3>Sayfalar</h3><div id="s-pages"></div></div>
+        <div class="panel"><h3>İndirme nereden</h3><div id="s-dlvia"></div></div>
+        <div class="panel"><h3>İndirenlerin telefonu</h3><div id="s-dlos"></div></div>
+      </div>
+      <div class="panel">
+        <h3>Son 7 günün ziyaretçileri <span style="font-weight:500;color:var(--muted);font-size:13px">· her satır bir kişi (o gün)</span></h3>
+        <div style="overflow-x:auto"><table class="table" id="tblVisitors">
+          <thead><tr><th>Kişi</th><th>Gün · saat</th><th>Şehir</th><th>Cihaz</th><th>Kaynak</th><th>Sayfa</th><th>İndirdi</th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+      <p class="hint" style="color:var(--muted);font-size:13px;line-height:1.6;margin:4px 2px 24px">Sayaç çerez kullanmaz, IP adresi saklanmaz. Aynı kişi aynı gün içinde tek sayılır (günlük değişen anonim iz); farklı günlerdeki ziyaretleri ayrı sayılır.
+        Şehir, bağlantının çıktığı yere göre yaklaşıktır (mobil hatta bazen yakın büyük şehir görünür). Yaş ve cinsiyet site ziyaretinden bilinemez.
+        "İndirme" APK dosyasının indirilmesidir; kurulumu değil. Uygulama içinden ya da QR ile inenler "doğrudan" görünebilir.</p>
     </section>
 
     <section id="sec-ayarlar" class="hidden">
@@ -1874,15 +1930,77 @@ $('logout').addEventListener('click', function(){
   showLogin('Çıkış yapıldı.');
 });
 
+/* ---------- site ziyaretçileri ve indirmeler ---------- */
+var SITE = { days: 30 };
+var SRC_TR = { site: 'Site düğmesi', qr: 'QR kod', 'surucu-ol': 'Sürücü ol sayfası', ucret: 'Ücret hesaplama', mail: 'E-posta', uygulama: 'Uygulama içi', 'baska-site': 'Başka site', dogrudan: 'Doğrudan bağlantı', '—': '—' };
+var PAGE_TR = { '/': 'Ana sayfa', '/surucu-ol': 'Sürücü ol', '/taksi-ucreti-hesaplama': 'Ücret hesaplama' };
+function nfmt(n){ return Number(n || 0).toLocaleString('tr-TR'); }
+function barsHtml(list, map, unit){
+  if(!list || !list.length) return '<p style="color:var(--muted);font-size:13px;margin:0">Henüz veri yok</p>';
+  var max = Math.max.apply(null, list.map(function(x){ return x.n; })) || 1;
+  return list.map(function(x){
+    var lbl = map && map[x.k] ? map[x.k] : x.k;
+    return '<div class="hbar"><div class="hl"><span>' + esc(lbl) + '</span><b>' + nfmt(x.n) + (unit ? ' ' + unit : '') + '</b></div><div class="ht"><i style="width:' + Math.max(3, Math.round(x.n / max * 100)) + '%"></i></div></div>';
+  }).join('');
+}
+async function loadSite(){
+  try{ var d = await aget('/api/admin/site-stats?days=' + SITE.days); }catch(e){ return; }
+  var t = d.totals || {}, td = d.today || {};
+  $('s-vis').textContent = nfmt(t.visitors); $('s-vis-d').textContent = 'bugün ' + nfmt(td.visitors);
+  $('s-views').textContent = nfmt(t.views); $('s-views-d').textContent = 'bugün ' + nfmt(td.views) + (t.visitors ? ' · kişi başı ' + (t.views / t.visitors).toLocaleString('tr-TR', {maximumFractionDigits: 1}) : '');
+  $('s-dl').textContent = nfmt(t.downloads); $('s-dl-d').textContent = 'yolcu ' + nfmt(t.dl_yolcu) + ' · sürücü ' + nfmt(t.dl_surucu) + ' · bugün ' + nfmt(td.downloads);
+  $('s-conv').textContent = t.visitors ? '%' + Math.round((t.converted || 0) / t.visitors * 100) : '—';
+  $('s-conv-d').textContent = nfmt(t.converted) + ' ziyaretçi indirdi · ' + nfmt(t.downloaders) + ' kişi indirdi';
+  // günlük grafik: eksik günler sıfırla
+  var byDay = {}; (d.daily || []).forEach(function(r){ byDay[r.day] = r; });
+  var days = [], start = new Date(d.from + 'T12:00:00');
+  for(var i = 0; i < d.days; i++){ var x = new Date(start.getTime() + i * 86400000); var k = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); days.push(byDay[k] || { day: k, visitors: 0, dl_yolcu: 0, dl_surucu: 0 }); }
+  var step = days.length > 120 ? 7 : 1, groups = [];
+  for(var j = 0; j < days.length; j += step){ var g = days.slice(j, j + step); groups.push({ day: g[0].day, visitors: g.reduce(function(a, r){ return a + (r.visitors || 0); }, 0), y: g.reduce(function(a, r){ return a + (r.dl_yolcu || 0); }, 0), s: g.reduce(function(a, r){ return a + (r.dl_surucu || 0); }, 0) }); }
+  var mx = Math.max.apply(null, groups.map(function(r){ return Math.max(r.visitors, r.y + r.s); }).concat([1]));
+  $('siteChart').innerHTML = groups.map(function(r, i){
+    var lbl = (groups.length <= 14 || i % Math.ceil(groups.length / 10) === 0) ? r.day.slice(8) + '.' + r.day.slice(5, 7) : '';
+    return '<div class="sc" title="' + r.day + ' · ' + r.visitors + ' ziyaretçi · ' + r.y + ' yolcu APK · ' + r.s + ' sürücü APK">'
+      + '<div class="scb"><i class="v" style="height:' + (r.visitors / mx * 100) + '%"></i><i class="d" style="height:' + ((r.y + r.s) / mx * 100) + '%"><em style="height:' + (r.y + r.s ? r.s / (r.y + r.s) * 100 : 0) + '%"></em></i></div><span>' + lbl + '</span></div>';
+  }).join('');
+  $('s-cities').innerHTML = barsHtml(d.cities, null, 'kişi');
+  $('s-dlcities').innerHTML = barsHtml(d.dl_cities, null, 'kişi');
+  $('s-sources').innerHTML = barsHtml(d.sources, { 'doğrudan': 'Doğrudan / yazarak' }, 'kişi');
+  $('s-devices').innerHTML = barsHtml(d.devices, null, 'kişi');
+  $('s-os').innerHTML = barsHtml(d.os, null, 'kişi');
+  $('s-browsers').innerHTML = barsHtml(d.browsers, null, 'kişi');
+  $('s-pages').innerHTML = barsHtml(d.pages, PAGE_TR, 'kişi');
+  $('s-dlvia').innerHTML = barsHtml(d.dl_via, SRC_TR, 'kişi');
+  $('s-dlos').innerHTML = barsHtml(d.dl_os, null, 'kişi');
+  var tb = $('tblVisitors').querySelector('tbody');
+  tb.innerHTML = (d.visitors || []).length ? d.visitors.map(function(v){
+    var t1 = new Date(v.first), t2 = new Date(v.last), hm = function(x){ return x.toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit'}); };
+    var dl = (v.dl || '').split(',').filter(Boolean).map(function(a){ return a === 'yolcu' ? '<span class="pill ok">Yolcu APK</span>' : '<span class="pill warn">Sürücü APK</span>'; }).join(' ');
+    var pages = (v.pages || '').split(',').filter(Boolean).map(function(p){ return PAGE_TR[p] || p; }).join(', ');
+    return '<tr><td><span class="vtag">#' + esc(v.vh) + '</span></td><td>' + esc(v.day.slice(8) + '.' + v.day.slice(5, 7)) + ' · ' + hm(t1) + (v.last - v.first > 60000 ? '–' + hm(t2) : '') + '</td>'
+      + '<td>' + esc([v.city, v.country && v.country !== 'TR' ? v.country : ''].filter(Boolean).join(' · ') || '—') + '</td>'
+      + '<td>' + esc(v.device + ' · ' + v.os + ' · ' + v.browser) + '</td><td>' + esc(v.source || 'doğrudan') + '</td>'
+      + '<td>' + esc(pages || '—') + (v.views > 1 ? ' <span style="color:var(--muted)">(' + v.views + ')</span>' : '') + '</td><td>' + (dl || '—') + '</td></tr>';
+  }).join('') : '<tr><td colspan="7" style="color:var(--muted)">Henüz ziyaretçi yok</td></tr>';
+}
+document.querySelectorAll('#siteDays [data-d]').forEach(function(b){
+  b.addEventListener('click', function(){
+    SITE.days = Number(b.getAttribute('data-d'));
+    document.querySelectorAll('#siteDays [data-d]').forEach(function(x){ x.className = 'btn ' + (x === b ? 'primary' : 'ghost'); });
+    loadSite();
+  });
+});
+
 document.querySelectorAll('.sidebar nav a').forEach(function(a){
   a.addEventListener('click', function(e){
     e.preventDefault();
     document.querySelectorAll('.sidebar nav a').forEach(function(x){ x.classList.remove('active'); });
     a.classList.add('active');
-    ['genel','yolcular','soforler','odemeler','basvurular','yolculuklar','ayarlar'].forEach(function(s){
+    ['genel','yolcular','soforler','odemeler','basvurular','yolculuklar','ziyaret','ayarlar'].forEach(function(s){
       $('sec-' + s).classList.toggle('hidden', s !== a.dataset.sec);
     });
     if(a.dataset.sec === 'ayarlar') loadCfg();
+    if(a.dataset.sec === 'ziyaret') loadSite();
     if(a.dataset.sec === 'soforler') loadDrivers();
     if(a.dataset.sec === 'odemeler'){ $('payDetail').classList.add('hidden'); $('payList').classList.remove('hidden'); loadPayouts(); }
     if(a.dataset.sec === 'yolcular'){ $('paxDetail').classList.add('hidden'); paxTab(PAX.tab); }

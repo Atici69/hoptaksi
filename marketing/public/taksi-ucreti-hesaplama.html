@@ -205,7 +205,7 @@
       <div><h3>Fiyatı gördün, şimdi taksini çağır</h3><p>HeroTaksi'de çağırmadan önce tahmini ücreti görürsün, sürücünü canlı izlersin.</p></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <a class="btn primary" href="https://app.herotaksi.com.tr/">Taksi çağır</a>
-        <a class="btn ghost" href="https://app.herotaksi.com.tr/herotaksi.apk">Android uygulamasını indir</a>
+        <a class="btn ghost" href="https://app.herotaksi.com.tr/herotaksi.apk?k=ucret">Android uygulamasını indir</a>
       </div>
     </div>
   </div>
@@ -460,5 +460,6 @@ fetch(API + '/api/tariff').then(function(r){ return r.json(); }).then(function(d
 }).catch(function(){});
 })();
 </script>
+<script>/* site sayacı: çerezsiz, anonim sayfa görüntüleme */(function(){try{var q=new URLSearchParams(location.search),b=JSON.stringify({p:location.pathname,r:document.referrer,u:q.get('utm_source')||q.get('ref')||'',l:navigator.language||''}),e='https://app.herotaksi.com.tr/api/stat';if(navigator.sendBeacon)navigator.sendBeacon(e,new Blob([b],{type:'text/plain'}));else fetch(e,{method:'POST',body:b,keepalive:true,mode:'no-cors'});}catch(x){}})();</script>
 </body>
 </html>

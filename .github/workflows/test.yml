@@ -34,6 +34,8 @@ jobs:
         run: node tests/reserve.mjs
       - name: Yönetici silme testleri
         run: node tests/admindelete.mjs
+      - name: Site sayacı testleri
+        run: node tests/sitestats.mjs
       - name: Çağrı dağıtımı
         run: node tests/dispatch.mjs
       - name: Ara durak
