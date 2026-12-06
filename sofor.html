@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0B0F14">
+<meta name="theme-color" content="#F7F5F0">
 <title>HeroTaksi Sürücü</title>
 <link rel="manifest" href="sofor.webmanifest">
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32">
@@ -20,9 +20,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#121821; --surf:#1A222C; --surf2:#232D39; --line:#2C3744;
-  --lime:#FFD43B; --lime-dim:#D9A800; --text:#E8EDF2; --muted:#9AA6B3;
-  --red:#F27C7C; --yellow:#FFC93C;
+  --bg:#F7F5F0; --surf:#FFFFFF; --surf2:#F2EFE8; --line:#E7E2D8;
+  --lime:#FFDB6E; --lime-dim:#E8B93A; --text:#23272F; --muted:#737A85; --lime-ink:#9A6A00;
+  --red:#E36464; --yellow:#F5C04A;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overflow:hidden;
@@ -35,19 +35,19 @@ b{font-weight:700}
 header{display:flex;align-items:center;gap:10px;padding:12px 14px 10px;border-bottom:1px solid var(--line);background:var(--bg)}
 .brand{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
 .logo{width:34px;height:34px;display:block;flex:none}
-.brand .word{font-weight:800;font-size:17px;letter-spacing:-.5px;color:#F5F7F2}
-.brand .word b{color:#FFD21F}
+.brand .word{font-weight:800;font-size:17px;letter-spacing:-.5px;color:#23272F}
+.brand .word b{color:var(--lime-ink)}
 .sub{font-size:12.5px;font-weight:700;letter-spacing:2px;color:var(--muted)}
 .online{display:flex;align-items:center;gap:8px;background:var(--surf);border:1px solid var(--line);
   border-radius:99px;padding:6px 8px 6px 12px}
 .online .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
 .online.on .dot{background:var(--lime);box-shadow:0 0 0 4px rgba(255, 210, 31,.14)}
 .online .lab{font-size:13px;font-weight:700;letter-spacing:0}
-.online.on .lab{color:var(--lime)}
+.online.on .lab{color:var(--lime-ink)}
 .switch{width:44px;height:26px;border-radius:99px;background:var(--surf2);position:relative;
   border:1px solid var(--line);transition:background .18s}
 .switch i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
-  background:#7b8896;transition:transform .18s,background .18s}
+  background:#9AA0A8;transition:transform .18s,background .18s}
 .online.on .switch{background:rgba(255, 210, 31,.18);border-color:rgba(255, 210, 31,.5)}
 .online.on .switch i{transform:translateX(18px);background:var(--lime)}
 
@@ -56,19 +56,19 @@ main{flex:1;overflow-y:auto;padding:12px 14px 96px;-webkit-overflow-scrolling:to
 .muted{color:var(--muted)}
 .sm{font-size:12.5px}
 .center{text-align:center}
-.card{background:var(--surf);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:22px;padding:14px;margin-bottom:12px}
 .krow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;font-size:14px}
-.krow+.krow{border-top:1px solid rgba(38,49,61,.55)}
+.krow+.krow{border-top:1px solid var(--line)}
 .krow .v{font-weight:700}
 .big{font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1.05}
 .big small{font-size:15px;font-weight:700;color:var(--muted);letter-spacing:0}
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 11px;
   font-size:10.5px;font-weight:800;letter-spacing:1.1px;text-transform:uppercase}
-.pill.lime{background:rgba(255, 210, 31,.14);color:var(--lime);border:1px solid rgba(255, 210, 31,.35)}
+.pill.lime{background:rgba(255, 210, 31,.14);color:var(--lime-ink);border:1px solid rgba(255, 210, 31,.35)}
 .pill.grey{background:var(--surf2);color:var(--muted);border:1px solid var(--line)}
-.pill.yel{background:rgba(255,201,60,.14);color:var(--yellow);border:1px solid rgba(255,201,60,.35)}
+.pill.yel{background:rgba(255,201,60,.14);color:var(--lime-ink);border:1px solid rgba(255,201,60,.35)}
 .pill.red{background:rgba(255,107,107,.14);color:var(--red);border:1px solid rgba(255,107,107,.35)}
-.btn{display:block;width:100%;padding:15px;border-radius:15px;font-size:15px;font-weight:800;
+.btn{display:block;width:100%;padding:15px;border-radius:999px;font-size:15px;font-weight:800;
   background:var(--surf2);color:var(--text);margin-top:10px;text-align:center}
 .btn.lime{background:var(--lime);color:#0B0F14}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:700}
@@ -78,23 +78,23 @@ main{flex:1;overflow-y:auto;padding:12px 14px 96px;-webkit-overflow-scrolling:to
 .row .btn{flex:1}
 .inp{width:100%;background:var(--surf2);border:1px solid var(--line);border-radius:13px;
   padding:12px 14px;color:var(--text);font-size:15px;font-weight:700;outline:none;margin-top:8px}
-.inp::placeholder{color:#7b8896;font-weight:600}
+.inp::placeholder{color:#9AA0A8;font-weight:600}
 .field{margin-top:10px}
 
 /* ---- harita ---- */
 .map{position:relative;height:196px;border-radius:20px;overflow:hidden;margin-bottom:12px;
   border:1px solid var(--line);background:
     radial-gradient(circle at 78% 18%,rgba(255, 210, 31,.10),transparent 55%),
-    repeating-linear-gradient(90deg,#111820 0 1px,transparent 1px 42px),
-    repeating-linear-gradient(0deg,#111820 0 1px,transparent 1px 42px),
-    linear-gradient(160deg,#16202b,#0d141b)}
+    repeating-linear-gradient(90deg,#E9E5DC 0 1px,transparent 1px 42px),
+    repeating-linear-gradient(0deg,#E9E5DC 0 1px,transparent 1px 42px),
+    linear-gradient(160deg,#F4F1EA,#ECE8DF)}
 .map svg{position:absolute;inset:0;width:100%;height:100%}
-.map .badge{position:absolute;top:10px;left:10px;background:rgba(11,15,20,.82);border:1px solid var(--line);
+.map .badge{position:absolute;top:10px;left:10px;background:rgba(255,255,255,.92);border:1px solid var(--line);
   border-radius:99px;padding:6px 11px;font-size:12.5px;font-weight:700;letter-spacing:0;backdrop-filter:blur(6px)}
 .map .car{position:absolute;width:34px;height:34px;border-radius:50%;background:var(--lime);
   color:#0B0F14;display:grid;place-items:center;font-weight:800;font-size:10.5px;letter-spacing:-.3px;
   box-shadow:0 6px 18px rgba(255, 210, 31,.35);transform:translate(-50%,-50%)}
-.map .tag{position:absolute;background:rgba(11,15,20,.86);border:1px solid var(--line);border-radius:10px;
+.map .tag{position:absolute;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:14px;
   padding:5px 9px;font-size:12.5px;font-weight:700;transform:translate(-50%,-140%);max-width:150px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
@@ -126,21 +126,21 @@ main{flex:1;overflow-y:auto;padding:12px 14px 96px;-webkit-overflow-scrolling:to
   animation:pulse 2.4s ease-out infinite}
 .pulse:after{animation-delay:1.2s}
 @keyframes pulse{0%{transform:scale(.7);opacity:.9}100%{transform:scale(1.5);opacity:0}}
-.pulse b{position:absolute;inset:0;display:grid;place-items:center;font-size:26px;color:var(--lime)}
+.pulse b{position:absolute;inset:0;display:grid;place-items:center;font-size:26px;color:var(--lime-ink)}
 
 /* ---- aktif yolculuk ---- */
 .statusbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .steps{display:flex;gap:6px;margin:12px 0 4px}
 .steps i{flex:1;height:4px;border-radius:2px;background:var(--surf2)}
 .steps i.on{background:var(--lime)}
-.code{background:var(--surf2);border:1px dashed var(--line);border-radius:14px;padding:12px;
+.code{background:var(--surf2);border:1px dashed var(--line);border-radius:22px;padding:12px;
   display:flex;justify-content:space-between;align-items:center;margin-top:10px}
-.code b{font-size:22px;letter-spacing:6px;color:var(--lime)}
+.code b{font-size:22px;letter-spacing:6px;color:var(--lime-ink)}
 
 /* ---- liste ---- */
 .trip{display:flex;gap:12px;align-items:center;padding:12px 0}
-.trip+.trip{border-top:1px solid rgba(38,49,61,.6)}
-.trip .ico{width:38px;height:38px;border-radius:12px;background:var(--surf2);display:grid;place-items:center;
+.trip+.trip{border-top:1px solid var(--line)}
+.trip .ico{width:38px;height:38px;border-radius:16px;background:var(--surf2);display:grid;place-items:center;
   font-size:15px;flex:none}
 .trip .mid{flex:1;min-width:0}
 .trip .mid b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -149,7 +149,7 @@ main{flex:1;overflow-y:auto;padding:12px 14px 96px;-webkit-overflow-scrolling:to
 
 /* ---- istatistik ---- */
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
-.stat{background:var(--surf);border:1px solid var(--line);border-radius:16px;padding:13px}
+.stat{background:var(--surf);border:1px solid var(--line);border-radius:20px;padding:13px}
 .stat b{display:block;font-size:22px;font-weight:800;letter-spacing:-.5px;margin-top:3px}
 .stat span{font-size:12.5px;font-weight:700;letter-spacing:0;color:var(--muted);text-transform:uppercase}
 .bars{display:flex;align-items:flex-end;gap:8px;height:92px;margin-top:6px}
@@ -159,60 +159,60 @@ main{flex:1;overflow-y:auto;padding:12px 14px 96px;-webkit-overflow-scrolling:to
 .bars span{font-size:9.5px;color:var(--muted);font-weight:700}
 
 /* ---- alt menü ---- */
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(15,20,26,.97);
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(255,255,255,.97);
   border-top:1px solid var(--line);padding:8px 6px calc(8px + env(safe-area-inset-bottom));backdrop-filter:blur(12px);z-index:20}
 nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;
   font-size:10.5px;font-weight:700;color:var(--muted)}
-nav button.on{color:var(--lime)}
+nav button.on{color:var(--lime-ink)}
 nav svg{width:21px;height:21px;fill:currentColor}
 .badge-n{position:absolute;transform:translate(12px,-6px);background:var(--lime);color:#0B0F14;
   border-radius:99px;font-size:9px;padding:1px 5px;font-weight:800}
-.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#eef3f7;color:#0b0f14;
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#2A2F38;color:#fff;
   padding:11px 16px;border-radius:13px;font-size:13px;font-weight:700;z-index:60;max-width:88%;
   text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 
 /* ---- giriş kapısı ---- */
-.gate{position:fixed;inset:0;background:rgba(11,15,20,.97);z-index:80;display:none;
+.gate{position:fixed;inset:0;background:rgba(247,245,240,.97);z-index:80;display:none;
   align-items:center;justify-content:center;padding:24px;backdrop-filter:blur(6px)}
 .gate.on{display:flex}
 .gate .box{width:100%;max-width:360px;background:var(--surf);border:1px solid var(--line);
   border-radius:20px;padding:22px}
 .gate h2{font-size:18px;margin:0 0 8px}
 .gate p{color:var(--muted);font-size:13px;margin:0 0 14px;line-height:1.55}
-.gate input{width:100%;padding:13px;border-radius:12px;background:var(--bg);border:1px solid var(--line);
+.gate input{width:100%;padding:13px;border-radius:16px;background:var(--bg);border:1px solid var(--line);
   color:var(--text);font-size:16px;margin-bottom:8px}
-.gate input:focus{outline:none;border-color:var(--lime)}
+.gate input:focus{outline:none;border-color:var(--lime-ink)}
 .pf label{display:block;font-size:13px;color:var(--muted);font-weight:700;margin:10px 0 5px}
-.pf input{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:inherit;font:inherit;font-size:16px}
-.pf input:focus{outline:none;border-color:var(--lime)}
+.pf input{width:100%;box-sizing:border-box;padding:12px;border-radius:16px;background:var(--bg);border:1px solid var(--line);color:inherit;font:inherit;font-size:16px}
+.pf input:focus{outline:none;border-color:var(--lime-ink)}
 .gate .err{color:var(--red);font-size:12.5px;min-height:17px;margin-bottom:6px}
 .gate .btn{margin-top:4px}
 .gate .linkbtn{display:block;margin:14px auto 0;color:var(--muted);font-size:13px;font-weight:700;text-decoration:underline}
-.gate .err.ok{color:var(--lime)}
+.gate .err.ok{color:var(--lime-ink)}
 
 /* ---- yolcu hakkında: şikâyet / bildirim penceresi ---- */
-.ov{position:fixed;inset:0;background:rgba(5,8,12,.72);z-index:70;display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(3px)}
+.ov{position:fixed;inset:0;background:rgba(35,39,47,.35);z-index:70;display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(3px)}
 .ov .sh{width:100%;max-width:520px;max-height:90vh;overflow-y:auto;background:var(--surf);border:1px solid var(--line);
   border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
 .ov .shhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .ov .shhead b{flex:1;font-size:16px}
 .ov .x{width:34px;height:34px;border-radius:50%;background:var(--surf2);font-size:18px;font-weight:800;color:var(--muted)}
-.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px;margin-bottom:12px}
-.seg button{flex:1;padding:10px 6px;border-radius:10px;font-size:13px;font-weight:800;color:var(--muted)}
+.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:22px;padding:4px;gap:4px;margin-bottom:12px}
+.seg button{flex:1;padding:10px 6px;border-radius:14px;font-size:13px;font-weight:800;color:var(--muted)}
 .seg button.on{background:var(--surf2);color:var(--text)}
 .seg button.on.warn{color:var(--red)}
 .chips{display:flex;flex-direction:column;gap:7px;margin:6px 0 10px}
 .chip{display:flex;align-items:center;gap:10px;text-align:left;padding:12px 13px;border-radius:13px;background:var(--bg);
   border:1px solid var(--line);font-size:14px;font-weight:700}
 .chip i{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none}
-.chip.on{border-color:var(--lime);background:rgba(255,210,31,.08)}
-.chip.on i{border-color:var(--lime);background:radial-gradient(circle,var(--lime) 45%,transparent 50%)}
+.chip.on{border-color:var(--lime-ink);background:rgba(255,210,31,.08)}
+.chip.on i{border-color:var(--lime-ink);background:radial-gradient(circle,var(--lime) 45%,transparent 50%)}
 .ta{width:100%;min-height:92px;background:var(--bg);border:1px solid var(--line);border-radius:13px;padding:12px;color:var(--text);
   font:inherit;font-size:15px;resize:vertical;outline:none}
-.ta:focus{border-color:var(--lime)}
+.ta:focus{border-color:var(--lime-ink)}
 .lbl{font-size:13px;font-weight:700;letter-spacing:0;color:var(--muted);text-transform:uppercase;margin-top:6px}
 .rlinks{display:flex;gap:14px;margin-top:5px}
-.rlinks button{font-size:13px;font-weight:700;color:var(--lime);padding:0}
+.rlinks button{font-size:13px;font-weight:700;color:var(--lime-ink);padding:0}
 .rlinks span{font-size:13px;font-weight:700}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -274,7 +274,7 @@ function heroBaseLayer(map){
   else { map.getContainer().classList.add('osm-base'); heroOsm().addTo(map); }
 }
 </script>
-<style>.map .lmap{position:absolute;inset:0;z-index:0}.map .badge{z-index:500}.leaflet-container{background:#121821;font-family:inherit}</style>
+<style>.map .lmap{position:absolute;inset:0;z-index:0}.map .badge{z-index:500}.leaflet-container{background:#EEF0EA;font-family:inherit}</style>
 </head>
 <body>
 <div id="app">
@@ -1112,15 +1112,15 @@ function viewRide(){
     + (ridingNow
         ? '<div class="krow" style="border:0;padding-bottom:2px"><span>Taksimetre tutarı (₺)</span><span class="v">sürücü girer</span></div>'
           + '<input id="meterIn" type="number" inputmode="decimal" min="0" step="1" placeholder="0" value="' + esc(S.meter) + '"'
-          + ' style="width:100%;padding:16px;margin:4px 0 6px;border-radius:14px;background:var(--bg);border:1px solid var(--line);'
+          + ' style="width:100%;padding:16px;margin:4px 0 6px;border-radius:22px;background:var(--bg);border:1px solid var(--line);'
           + 'color:var(--fg);font-size:30px;font-weight:700;text-align:center;letter-spacing:1px">'
           + '<div id="meterWarn" class="sm" style="color:var(--danger);font-weight:700;margin-bottom:6px"></div>'
           + '<div class="muted sm" style="margin-bottom:10px">Taksimetrede yazan tutarı yaz. Yolcu bu tutarı görüp ödemeyi onaylar.</div>'
-          + (r.end_req ? '<div class="card" style="border-color:var(--lime);padding:10px 12px;margin-bottom:10px;font-weight:700">🙋 Yolcu burada inmek istiyor. Taksimetre tutarını yazıp yolculuğu bitir.</div>' : '')
+          + (r.end_req ? '<div class="card" style="border-color:var(--lime-ink);padding:10px 12px;margin-bottom:10px;font-weight:700">🙋 Yolcu burada inmek istiyor. Taksimetre tutarını yazıp yolculuğu bitir.</div>' : '')
           + '<div id="tripLive">' + tripLiveHtml(r) + '</div>'
           + (r.end_req ? '' : '<label class="muted sm" style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" data-act="early"' + (early ? ' checked' : '') + '> Yolcu yolda indi · erken bitir (alt sınır ' + tl(r.meterFloor || 0) + ')</label>')
         : '<div class="krow"><span>Yolculuk tutarı</span><span class="v">' + tl(fare) + '</span></div>'
-          + '<div class="krow"><span>Elinde kalacak · ' + netNote() + '</span><span class="v" style="color:var(--lime)">' + tl(net) + '</span></div>')
+          + '<div class="krow"><span>Elinde kalacak · ' + netNote() + '</span><span class="v" style="color:var(--lime-ink)">' + tl(net) + '</span></div>')
     + '<div class="krow"><span>Yolcu</span><span class="v">' + esc(r.client || 'Yolcu') + '</span></div>'
     + '</div>'
     + (S.verify ? '<div class="code"><div><div class="muted sm">Doğrulama kodu</div>'
@@ -1193,7 +1193,7 @@ function viewIncoming(r){
   return '<div class="req">'
     + '<div class="reqhead"><span class="pill lime">Yeni çağrı</span>'
     + '<div class="ring"><svg width="58" height="58">'
-    + '<circle cx="29" cy="29" r="25" fill="none" stroke="#26313D" stroke-width="4"/>'
+    + '<circle cx="29" cy="29" r="25" fill="none" stroke="#E7E2D8" stroke-width="4"/>'
     + '<circle id="cdRing" cx="29" cy="29" r="25" fill="none" stroke="#FFD21F" stroke-width="4" stroke-linecap="round" '
     + 'stroke-dasharray="' + circ + '" stroke-dashoffset="' + (circ * (1 - pct)) + '"/></svg>'
     + '<span id="cdNum">' + secs + '</span></div></div>'
@@ -1218,11 +1218,11 @@ function viewSummary(){
     + '<div class="big">' + tl(s.base || 0) + '</div>'
     + '<div class="muted sm" style="margin-top:6px">Taksimetre tutarı</div>'
     + (s.tip ? '<div class="krow" style="text-align:left"><span>Bahşiş</span><span class="v">' + tl(s.tip) + '</span></div>' : '')
-    + '<div class="krow" style="text-align:left"><span>Elinde kalacak · ' + netNote() + '</span><span class="v" style="color:var(--lime)">' + tl(netOf(s.base||0) + (s.tip||0)) + '</span></div>'
+    + '<div class="krow" style="text-align:left"><span>Elinde kalacak · ' + netNote() + '</span><span class="v" style="color:var(--lime-ink)">' + tl(netOf(s.base||0) + (s.tip||0)) + '</span></div>'
     + '<div class="krow" style="text-align:left"><span>Ödeme</span><span class="v">'
     + (s.paid ? esc(payLabel(s.payment)) + ' · ' + (s.payment === 'kart' ? 'ödendi' : 'onaylandı')
        : s.payStatus === 'pending' ? 'Yolcu kartla ödüyor…' : 'Yolcunun onayı bekleniyor…') + '</span></div>'
-    + (s.paid && s.payment === 'kart' ? '<div class="card" style="border-color:var(--lime);text-align:left;font-size:13px;font-weight:700;margin:8px 0 0">💳 Ücret kartla ödendi. Yolcudan para alma; tutar hakedişine eklenir.</div>'
+    + (s.paid && s.payment === 'kart' ? '<div class="card" style="border-color:var(--lime-ink);text-align:left;font-size:13px;font-weight:700;margin:8px 0 0">💳 Ücret kartla ödendi. Yolcudan para alma; tutar hakedişine eklenir.</div>'
        : s.paid && s.payment === 'nakit' ? '<div class="card" style="text-align:left;font-size:13px;font-weight:700;margin:8px 0 0">💵 Yolcu nakit ödeyecek: ' + tl(s.fare + (s.extra||0)) + ' tahsil et.'
          + (s.extra ? '<div class="muted sm" style="font-weight:600;margin-top:4px">Taksimetre ' + tl(s.fare) + ' + yolcunun önceki iptal ücreti ' + tl(s.extra) + '. İptal ücreti HeroTaksi adına alınır, hakedişinden düşülür.</div>' : '') + '</div>' : '')
     + '<div class="krow" style="text-align:left"><span>Güzergâh</span><span class="v" style="max-width:60%;text-align:right">'
@@ -1249,7 +1249,7 @@ function viewEarn(){
       + '<div class="krow"><span>Komisyonsuz yolculuk</span><span class="v">' + (w.freeRides || 0) + '</span></div>'
       + (w.card ? '<div class="krow"><span>Kartla ödenen (hakedişine aktarılır)</span><span class="v">' + tl(w.card) + '</span></div>' : '')
       + '<div class="krow"><span>Komisyon (%' + w.rate + ' · ücret üzerinden)</span><span class="v" style="color:var(--danger)">−' + tl(w.commission) + '</span></div>'
-      + '<div class="krow" style="border-top:1px solid var(--line);margin-top:8px;padding-top:9px"><span><b>Net kazanç</b></span><span class="v" style="color:var(--lime);font-weight:700">' + tl(w.net) + '</span></div>'
+      + '<div class="krow" style="border-top:1px solid var(--line);margin-top:8px;padding-top:9px"><span><b>Net kazanç</b></span><span class="v" style="color:var(--lime-ink);font-weight:700">' + tl(w.net) + '</span></div>'
       + '<div class="muted sm" style="margin-top:8px">' + (w.freeLeft > 0 ? 'İlk ' + (w.freeRides + w.freeLeft) + ' yolculuğun komisyonsuz · ' + w.freeLeft + ' hakkın kaldı.' : 'Komisyon sabit %' + w.rate + '. Bahşişten komisyon alınmaz.') + '</div>'
       + '</div>';
   } else {
@@ -1367,7 +1367,7 @@ function viewAcc(){
   var PAYN = { iban:'Banka havalesi (IBAN)', papara:'Papara', nakit:'Elden nakit' };
   return '<div class="h1">Hesap</div>'
     + '<div class="card" style="display:flex;gap:14px;align-items:center">'
-    + '<div style="width:64px;height:64px;border-radius:50%;overflow:hidden;background:#1a2530;display:grid;place-items:center;font-size:26px;flex:none">'
+    + '<div style="width:64px;height:64px;border-radius:50%;overflow:hidden;background:var(--surf2);display:grid;place-items:center;font-size:26px;flex:none">'
     + (ME.photo ? '<img src="' + esc(ME.photo) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : '🙂') + '</div>'
     + '<div style="flex:1;min-width:0"><b>' + esc(ME.name || '—') + '</b>'
     + '<div class="muted sm" style="margin-top:4px">' + (ME.photo ? 'Yolcular seni bu fotoğraf, adın ve plakanla görür.' : '<span style="color:var(--danger)">Fotoğrafın yok.</span> Yolcular seni fotoğrafınla tanır; yöneticine net bir yüz fotoğrafı gönder.') + '</div></div></div>'
@@ -1477,7 +1477,7 @@ function tripLiveHtml(r){
     h += '<div class="card" style="padding:10px 12px;margin-bottom:10px">'
       + '<div class="krow"><span>Sistem ölçümü</span><span class="v">' + String(t.km).replace('.', ',') + ' km · ' + t.waitMin + ' dk bekleme</span></div>'
       + '<div class="krow"><span>Hesaplanan taksimetre</span><span class="v">~' + tl(t.fare) + '</span></div>'
-      + '<div class="krow" style="border:0"><span>Yazabileceğin en yüksek tutar</span><span class="v" style="color:var(--lime)">' + tl(rg.hi) + '</span></div>'
+      + '<div class="krow" style="border:0"><span>Yazabileceğin en yüksek tutar</span><span class="v" style="color:var(--lime-ink)">' + tl(rg.hi) + '</span></div>'
       + (t.gps ? '' : '<div class="muted sm" style="margin-top:4px">Konum gelmiyor · ölçüm için uygulamanın konum iznini açık tut.</div>')
       + '</div>';
   } else if(rg.lo){
