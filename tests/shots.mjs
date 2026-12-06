@@ -88,3 +88,4 @@ await DR.click('[data-act="tab"][data-v="res"]'); await sleep(2000);
 await DR.shot(OUT + '/app-driver-res.png');
 chrome.kill();
 process.exit(0);
+
