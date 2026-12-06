@@ -70,17 +70,12 @@ const PT = await tab(B + '/', { hop_ptok: P.tok, hop_puser: P.user });
 await PT.clean(); await sleep(2500); await PT.clean();
 await PT.shot(OUT + '/app-passenger.png');
 await PT.click('[data-act="search"]');
-await PT.ev(`(function(){var q=document.getElementById('q'); q.value='İstanbul Havalimanı'; q.dispatchEvent(new Event('input',{bubbles:true}));})()`); await sleep(800);
-await PT.click('[data-act="pick"][data-id="ist"]'); await sleep(7000);   // rota ve harita karoları
+await PT.ev(`(function(){var q=document.getElementById('q'); q.value='Ortaköy'; q.dispatchEvent(new Event('input',{bubbles:true}));})()`); await sleep(800);
+await PT.click('[data-act="pick"][data-id="ortakoy"]'); await sleep(7000);   // rota ve harita karoları
 await PT.click('[data-act="when"][data-id="later"]');
 await PT.ev(`(function(){var d=document.getElementById('whenDay'); d.value='1'; d.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(300);
 await PT.ev(`(function(){var t=document.getElementById('whenTime'); t.value='06:30'; t.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(500);
 await PT.ev(`(function(){var s=document.getElementById('sheet'), w=document.querySelector('.whenseg'); if(s&&w) s.scrollTop=w.offsetTop-14;})()`); await sleep(2500);
-console.log('  ℹ harita: ' + await PT.ev(`(function(){ try{
-  var c=document.querySelector('.hero-vbase'), cv=c&&c.querySelector('canvas'), r=c&&c.getBoundingClientRect(), m=document.getElementById('map'), mc=m.getBoundingClientRect();
-  var mp=document.querySelector('.leaflet-map-pane');
-  return JSON.stringify({cont:[mc.left,mc.top,mc.width,mc.height], vb:r&&[r.left,r.top,r.width,r.height], vbtf:c&&c.style.transform, cv:cv&&[cv.width,cv.height,cv.style.width,cv.style.height],
-    mp:mp&&mp.style.transform, osm:m.classList.contains('osm-base'), riding:document.body.className, zoomcls:m.className }); }catch(e){ return 'hata '+e.message; } })()`));
 await PT.shot(OUT + '/app-reserve.png');
 
 console.log('— Sürücü');
