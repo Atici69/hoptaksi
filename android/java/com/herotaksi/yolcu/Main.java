@@ -52,6 +52,8 @@ public class Main extends Activity {
         }
         @JavascriptInterface
         public void stopRide() { RideWatcherService.stop(Main.this); }
+        @JavascriptInterface
+        public void setLang(String l) { Lang.set(Main.this, l); }
     }
 
 
@@ -276,7 +278,7 @@ public class Main extends Activity {
         web.loadUrl(HOME);
 
         offline = new TextView(this);
-        offline.setText("Bağlantı kurulamadı.\n\nİnternetini kontrol edip\nuygulamayı yeniden aç.");
+        offline.setText(Lang.t(Main.this, "Bağlantı kurulamadı.\n\nİnternetini kontrol edip\nuygulamayı yeniden aç.", "Could not connect.\n\nCheck your internet\nand reopen the app.", "تعذّر الاتصال.\n\nتحقّق من الإنترنت\nوأعد فتح التطبيق."));
         offline.setTextColor(LIME);
         offline.setTextSize(16f);
         offline.setGravity(Gravity.CENTER);
@@ -321,7 +323,7 @@ public class Main extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
         TextView sub = new TextView(this);
-        sub.setText("harita yükleniyor…");
+        sub.setText(Lang.t(Main.this, "harita yükleniyor…", "loading map…", "جارٍ تحميل الخريطة…"));
         sub.setTextColor(MUTED);
         sub.setTextSize(13f);
         sub.setTypeface(Typeface.DEFAULT_BOLD);

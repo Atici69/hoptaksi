@@ -64,6 +64,8 @@ jobs:
         run: node tests/apply.mjs
       - name: Uçtan uca (Chrome)
         run: OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/e2e.mjs
+      - name: Dil seçeneği (Türkçe · English · العربية)
+        run: node tests/i18n.mjs
       - name: Ekran görüntüleri
         if: always()
         uses: actions/upload-artifact@v4

@@ -92,6 +92,8 @@ public class Main extends Activity {
             updateService(ctx);
         }
         @JavascriptInterface
+        public void setLang(String l){ Lang.set(ctx, l); }
+        @JavascriptInterface
         public boolean isOnline(){ return p().getBoolean("online", false); }
         @JavascriptInterface
         public void setMuted(boolean b){ p().edit().putBoolean("muted", b).apply(); }
@@ -350,7 +352,7 @@ public class Main extends Activity {
         web.loadUrl(HOME);
 
         offline = new TextView(this);
-        offline.setText("Bağlantı kurulamadı.\n\nİnternetini kontrol edip\nuygulamayı yeniden aç.");
+        offline.setText(Lang.t(Main.this, "Bağlantı kurulamadı.\n\nİnternetini kontrol edip\nuygulamayı yeniden aç.", "Could not connect.\n\nCheck your internet\nand reopen the app.", "تعذّر الاتصال.\n\nتحقّق من الإنترنت\nوأعد فتح التطبيق."));
         offline.setTextColor(LIME);
         offline.setTextSize(16f);
         offline.setGravity(Gravity.CENTER);
@@ -395,7 +397,7 @@ public class Main extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
         TextView sub = new TextView(this);
-        sub.setText("sürücü paneline bağlanılıyor…");
+        sub.setText(Lang.t(Main.this, "sürücü paneline bağlanılıyor…", "connecting to the driver panel…", "جارٍ الاتصال بلوحة السائق…"));
         sub.setTextColor(MUTED);
         sub.setTextSize(13f);
         sub.setTypeface(Typeface.DEFAULT_BOLD);
