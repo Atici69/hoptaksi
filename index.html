@@ -1625,10 +1625,10 @@ function reqAreaHtml(){
       + '<div class="btnrow" style="margin-top:12px"><button class="btn" data-act="daccept">Kabul et</button>'
       + '<button class="btn ghost" data-act="dskip">Geç</button></div></div>';
   }
-  var st={accepted:['Kabul edildi','Yolcuya yola çık','arriving'],
-          arriving:['Yolcuya gidiliyor','Yolcuya geldim','arrived'],
-          arrived:['Yolcu bekleniyor','Yolculuğu başlat','riding'],
-          riding:['Yolculuk sürüyor','Yolculuğu bitir','done']}[r.status];
+  var st={accepted:['Kabul edildi · yolcuya git','Yolculuğu başlat','riding'],
+          arriving:['Yolcuya gidiliyor','Yolculuğu başlat','riding'],
+          arrived:['Yolcunun yanındasın','Yolculuğu başlat','riding'],
+          riding:['Yolculuk sürüyor','Bitir','done']}[r.status];
   if(!st) return '<div class="center muted sm" style="padding:16px">Yeni çağrı bekleniyor…</div>';
   return '<div class="card" style="border-color:#F1DD9A">'
     + '<div class="krow"><span>Durum</span><span style="color:var(--lime-ink)">'+st[0]+'</span></div>'

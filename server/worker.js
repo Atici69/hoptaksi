@@ -1728,6 +1728,7 @@ function fareEstimate(dist, dur, vehicle) {
    İBB taksimetresi gibi: 12,5 km/sa altında süre, üstünde mesafe ücretlenir.
    Telefon arka plandayken (navigasyon) konum gelmezse aradaki boşluk kuş uçuşu × 1,3 yol katsayısıyla tamamlanır. */
 const ROAD_FACTOR = 1.3;
+const ARRIVE_M = 100;      // binme noktasına bu kadar yaklaşan sürücü "geldi" sayılır
 // Testlerde konum zamanı istekle verilir (yalnız yerel test sunucusunda TRIP_TEST=1)
 const clockOf = (env, body) => (env.TRIP_TEST === '1' && body && body.at ? num(body.at) : Date.now());
 const GAP_SEC = 90;        // bundan uzun konum boşluğu "kesinti" sayılır
@@ -2531,6 +2532,13 @@ async function api(request, env, url) {
       `UPDATE rides SET drv_lat = ?, drv_lon = ?, drv_at = ?
        WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding')`
     ).bind(lat, lon, now, d.id).run();
+    // Sürücü binme noktasına ARRIVE_M metre yaklaşınca yolculuk kendiliğinden "geldi" olur (sürücü uygulamasında ayrı adım yok);
+    // yolcu "Kahramanın geldi" görür, "yolcu gelmedi" iptali ve yolcu iptal ücreti bu andan sayılır.
+    const near = await env.DB.prepare("SELECT id, pickup_lat, pickup_lon FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving') LIMIT 1").bind(d.id).first();
+    if (near && near.pickup_lat != null && haversineKm(lat, lon, near.pickup_lat, near.pickup_lon) * 1000 <= ARRIVE_M && !(num(body.acc, 0) > 150)) {
+      await env.DB.prepare("UPDATE rides SET status = 'arrived', arrived_at = ?, updated = ? WHERE id = ? AND status IN ('accepted', 'arriving')")
+        .bind(now, now, near.id).run();
+    }
     // kabulde konum yoksa ilk konum başlangıç sayılır (yolcu iptal ücreti yüzdesi için)
     const ar = await env.DB.prepare("SELECT id, pickup_lat, pickup_lon FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving') AND accept_dist IS NULL LIMIT 1").bind(d.id).first();
     if (ar && ar.pickup_lat != null) {

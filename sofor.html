@@ -518,11 +518,14 @@ var S = {
   meter: '',
   profileOpen: false
 };
+/* Sürücü akışı 3 adım: Kabul et → Yolculuğu başlat → Bitir (taksimetre tutarı).
+   "Yolcuya geldim" adımı yok: sürücü binme noktasına ~100 m yaklaşınca sunucu kendiliğinden "geldi" işaretler
+   (yolcuya bildirim ve "yolcu gelmedi" iptali için). */
 var STEP = {
-  accepted: { label:'Yolcuya yola çık', next:'arriving', hint:'Yolcunun binme noktasına gidiyorsun', idx:0 },
-  arriving: { label:'Yolcuya geldim',    next:'arrived',  hint:'Yolcu araca biniyor · kodu kontrol et', idx:1 },
-  arrived:  { label:'Yolculuğu başlat',  next:'riding',   hint:'Yolcu doğrulama kodunu onayla',        idx:2 },
-  riding:   { label:'Yolculuğu bitir',   next:'done',     hint:'Varış noktasına yaklaştın',            idx:3 }
+  accepted: { label:'Yolculuğu başlat', next:'riding', hint:'Yolcuya git · yolcu binince başlat', idx:0 },
+  arriving: { label:'Yolculuğu başlat', next:'riding', hint:'Yolcuya git · yolcu binince başlat', idx:0 },
+  arrived:  { label:'Yolculuğu başlat', next:'riding', hint:'Yolcunun yanındasın · binince başlat', idx:1 },
+  riding:   { label:'Bitir',            next:'done',   hint:'Varışta taksimetre tutarını yaz ve bitir', idx:2 }
 };
 
 /* ================= veri ================= */
@@ -1143,7 +1146,7 @@ function viewRide(){
     + '<span class="muted sm">' + (r.code ? '#' + esc(r.code) : '') + '</span></div>'
     + mapHtml(r.pickup, r.dest_label, 'Yolculuk · ' + km(r.dist))
     + '<div class="card">'
-    + '<div class="steps">' + [0,1,2,3].map(function(i){ return '<i class="' + (i <= step.idx ? 'on':'') + '"></i>'; }).join('') + '</div>'
+    + '<div class="steps">' + [0,1,2].map(function(i){ return '<i class="' + (i <= step.idx ? 'on':'') + '"></i>'; }).join('') + '</div>'
     + '<div class="muted sm" style="margin-top:8px">' + esc(hint) + '</div>'
     + routeHtml(r)
     + (ridingNow
@@ -1167,7 +1170,7 @@ function viewRide(){
     + (pendingStop && !early ? '<button class="btn lime" data-act="stopdone" style="margin-bottom:8px"' + (S.busy ? ' disabled' : '') + '>✓ ' + pendingStop + '. durak bitti · '
         + (pendingStop < (r.stops||[]).length ? (pendingStop+1) + '. durağa geç' : 'varışa geç') + '</button>' : '')
     + '<button class="btn ' + (pendingStop && !early ? 'ghost' : 'lime') + '" data-act="next"' + (S.busy || (ridingNow && !(meterNum > 0)) ? ' disabled' : '') + '>'
-      + esc(ridingNow ? (early ? 'Yolculuğu burada bitir · tutarı gönder' : 'Yolculuğu bitir · tutarı gönder') : step.label) + '</button>'
+      + esc(ridingNow ? (early ? 'Burada bitir · tutarı gönder' : 'Bitir · tutarı gönder') : step.label) + '</button>'
     + (r.status === 'arrived' ? noshowHtml(r) : '')
     + (ridingNow ? '' : '<button class="btn ghost" data-act="dropride" style="margin-top:8px">Yolculuğu iptal et</button>')
     + '<div class="center muted sm" style="margin-top:10px">Yolcu bu ekranı canlı takip ediyor</div>';

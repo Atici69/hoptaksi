@@ -116,8 +116,10 @@ try {
   const live = await (await fetch(B + '/api/admin/driver?id=' + d.id, { headers: A })).json();
   ok('sürücünün canlı konumu sunucuya ve yolcuya gider', live.driver.last_lat != null && Math.abs(live.driver.last_lat - 41.0369) < 0.01, JSON.stringify([live.driver.last_lat, live.driver.last_lon]));
   await P.shot('/tmp/e2e-5-yolcu-surucu-yolda.png');
-  for (const want of ['arriving', 'arrived', 'riding']) { await D.click('[data-act="next"]'); await sleep(1200); }
+  ok('kabulden sonra tek adım: "Yolculuğu başlat"', (await D.ev(`document.querySelector('[data-act="next"]').textContent`)).includes('Yolculuğu başlat'));
+  await D.click('[data-act="next"]'); await sleep(1500);
   ok('sürücü yolculuğu başlatır', (await D.ev('S.ride && S.ride.status')) === 'riding');
+  ok('yolculukta düğme "Bitir"', (await D.ev(`document.querySelector('[data-act="next"]').textContent`)).includes('Bitir'));
   await P.send('Page.bringToFront'); await sleep(2500);
   ok('yolcu ekranı yolculuk sürüyor gösterir', (await P.text()).toLocaleUpperCase('tr').includes('YOLDASIN'));
   ok('yolculuk sırasında sürücü adı ve plakası görünür', (await P.text()).includes('Deneme Sürücü') && (await P.text()).includes('34 EE 299'));
