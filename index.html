@@ -346,9 +346,9 @@ body.riding #tabbar{display:none}
 @keyframes spSpeed{0%,70%{opacity:0;transform:translateX(30px)}80%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-40px)}}
 #heroSplash .vin{opacity:0;animation:spVin 2.3s ease forwards;transform-box:fill-box;transform-origin:center}
 @keyframes spVin{0%,70%{opacity:0;transform:scale(.4) rotate(-8deg)}78%{opacity:1;transform:scale(1.15) rotate(-6deg)}86%{transform:scale(1) rotate(-6deg)}100%{opacity:0;transform:scale(1.05) rotate(-6deg)}}
-#heroSplash .brandrow{display:flex;align-items:center;gap:10px;margin-top:8px;opacity:0;transform:translateY(12px);animation:spBrand .5s ease 1.95s forwards}
-#heroSplash .brandrow img{width:52px;height:52px}
-#heroSplash .brandrow b{font:800 38px/1 "Baloo 2","Nunito",sans-serif;color:#1F1B2E;letter-spacing:-.5px}
+#heroSplash .brandrow{display:flex;align-items:center;gap:12px;margin:0 0 72px;order:-1;opacity:0;transform:translateY(-10px);animation:spBrand .45s ease .1s forwards}
+#heroSplash .brandrow img{width:64px;height:64px}
+#heroSplash .brandrow b{font:800 44px/1 "Baloo 2","Nunito",sans-serif;color:#1F1B2E;letter-spacing:-.5px}
 #heroSplash .brandrow b i{font-style:normal;color:#E8553B}
 #heroSplash .slogan{margin-top:8px;font:700 16px "Nunito",sans-serif;color:#6B6276;opacity:0;animation:spBrand .5s ease 2.15s forwards}
 @keyframes spBrand{to{opacity:1;transform:none}}
@@ -402,7 +402,7 @@ body.riding #tabbar{display:none}
   /* Animasyon sayfa tamamen yüklenince başlar: APK'nın yerel açılış perdesi o ana kadar önünde durur,
      önceden başlarsa perdenin arkasında oynayıp biterdi. */
   var started = false;
-  var go = function(){ if(started || !sp) return; started = true; sp.classList.remove('wait'); setTimeout(bye, quick ? 700 : 2900); };
+  var go = function(){ if(started || !sp) return; started = true; sp.classList.remove('wait'); setTimeout(bye, quick ? 700 : 3300); };
   /* APK'da yerel perdeyi kaldırmasını sayfa kendisi ister (eski sürümler haritanın eski karolarını bekliyordu),
      perde kaybolurken animasyon başlar. Tarayıcıda hemen başlar. */
   var ready = function(){
