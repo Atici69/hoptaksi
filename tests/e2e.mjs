@@ -29,6 +29,12 @@ async function tab(url, geo = true) {
   const shot = async (f) => { const r = await send('Page.captureScreenshot', { format: 'png' }); (await import('node:fs')).writeFileSync(f, Buffer.from(r.result.data, 'base64')); };
   return { ev, click, text, shot, logs, send };
 }
+// Varış seçimi: arama kutusuna yazıp listeden İstanbul Havalimanı'nı seç (ana sayfadaki kısayollar kaldırıldı)
+const pickIst = async (T) => {
+  await T.click('[data-act="search"]'); await sleep(400);
+  await T.ev(`(function(){var q=document.getElementById('q'); q.value='İstanbul Havalimanı'; q.dispatchEvent(new Event('input',{bubbles:true}));})()`); await sleep(600);
+  await T.click('[data-act="pick"][data-id="ist"]');
+};
 const steps = []; const ok = (n, c, info = '') => { steps.push([n, !!c]); console.log((c ? '  ✓ ' : '  ✗ ') + n + (c ? '' : '  → ' + info)); };
 try {
   const A = await admin();
@@ -54,7 +60,7 @@ try {
   ok('konum yokken sahte konum gösterilmez', !nt.includes('Konumun') && !nt.includes('Gümüşsuyu'), nt.slice(0, 200));
   ok('konum yokken yardım ve "Haritadan seç" gösterilir', /Haritadan seç/.test(nt) && /konum/i.test(nt), nt.slice(0, 300));
   await N.shot('/tmp/e2e-0-konum-yok.png');
-  await N.click('[data-act="quick"][data-id="ist"]'); await sleep(500);
+  await pickIst(N); await sleep(500);
   await N.ev(`document.getElementById('meName')||0`);
   console.log('— Yolcu uygulaması');
   const P = await tab(B + '/');
@@ -75,7 +81,7 @@ try {
     await P.click('[data-act="pickok"]'); await sleep(800);
     ok('haritadan seçilen nokta alınış noktası olur', !(await P.text()).includes('Alınış noktasını seç') && !!(await P.ev(`!!document.querySelector('[data-act="search"]')`)));
   } else console.log('  (harita kütüphanesi yüklenemedi; haritadan seçim adımı atlandı)');
-  await P.click('[data-act="quick"][data-id="ist"]').catch(async e => { console.log((await P.text()).slice(0, 300)); throw e; }); await sleep(800);
+  await pickIst(P).catch(async e => { console.log((await P.text()).slice(0, 300)); throw e; }); await sleep(800);
   ok('üye girişi yokken çağrı engellenir, üyelik formu açılır', (await (async () => { await P.click('[data-act="order"]'); return !!(await P.ev(`!!document.getElementById('regEmail')`)); })()));
   ok('SMS ile giriş "yakında" olarak kapalı görünür', (await P.text()).includes('SMS kodu ile giriş · yakında'));
   ok('üyelik formu ad soyad ve telefon istemez', !(await P.ev(`!!(document.getElementById('regName')||document.getElementById('regPhone'))`)));
@@ -113,7 +119,7 @@ try {
   for (const want of ['arriving', 'arrived', 'riding']) { await D.click('[data-act="next"]'); await sleep(1200); }
   ok('sürücü yolculuğu başlatır', (await D.ev('S.ride && S.ride.status')) === 'riding');
   await P.send('Page.bringToFront'); await sleep(2500);
-  ok('yolcu ekranı yolculuk sürüyor gösterir', (await P.text()).includes('YOLCULUK SÜRÜYOR'));
+  ok('yolcu ekranı yolculuk sürüyor gösterir', (await P.text()).toLocaleUpperCase('tr').includes('YOLDASIN'));
   ok('yolculuk sırasında sürücü adı ve plakası görünür', (await P.text()).includes('Deneme Sürücü') && (await P.text()).includes('34 EE 299'));
   // araç yol alıyor; sürücü uygulaması ön planda (ayrıntılı ölçüm testi: tests/meter.mjs)
   await D.send('Page.bringToFront');
