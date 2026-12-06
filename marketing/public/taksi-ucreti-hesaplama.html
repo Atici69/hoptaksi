@@ -9,7 +9,7 @@
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="styles.css">
 <style>
@@ -24,7 +24,7 @@
 .field .inp:focus-within{border-color:var(--lime)}
 .field .dot{width:10px;height:10px;border-radius:50%;flex:none}
 .field input{flex:1;background:none;border:0;color:var(--text);font:inherit;font-size:15px;padding:13px 0;outline:none;min-width:0}
-.field .mini{background:none;border:0;color:var(--lime);font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;padding:4px 0}
+.field .mini{background:none;border:0;color:var(--accent);font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;padding:4px 0}
 .sugg{position:absolute;left:0;right:0;top:100%;z-index:1000;background:var(--card2);border:1px solid var(--line);border-radius:12px;margin-top:4px;overflow:hidden;box-shadow:var(--shadow)}
 .sugg button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);font:inherit;font-size:14px;padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--line)}
 .sugg button:last-child{border-bottom:0}
@@ -32,7 +32,7 @@
 .sugg small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .swap{display:flex;justify-content:flex-end;margin:-6px 0 6px}
 .swap button{background:var(--bg);border:1px solid var(--line);color:var(--muted);border-radius:999px;font:inherit;font-size:12px;font-weight:700;padding:5px 12px;cursor:pointer}
-.swap button:hover{color:var(--lime);border-color:var(--lime)}
+.swap button:hover{color:var(--accent);border-color:var(--lime)}
 .classes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:6px 0 16px}
 .classes button{background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--text);font:inherit;padding:10px 6px;cursor:pointer;text-align:center}
 .classes button b{display:block;font-size:13px}
@@ -40,10 +40,10 @@
 .classes button.on{border-color:var(--lime);background:rgba(255, 210, 31,.08)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 .chips button{background:none;border:1px dashed var(--line);color:var(--muted);border-radius:999px;font:inherit;font-size:12px;padding:5px 10px;cursor:pointer}
-.chips button:hover{color:var(--lime);border-color:var(--lime)}
+.chips button:hover{color:var(--accent);border-color:var(--lime)}
 .result{margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
 .result .big{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
-.result .big b{white-space:nowrap;font-size:38px;font-weight:900;color:var(--lime);letter-spacing:-.02em}
+.result .big b{white-space:nowrap;font-size:38px;font-weight:900;color:var(--accent);letter-spacing:-.02em}
 .result .big span{color:var(--muted);font-size:13px;text-align:right}
 .stats3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
 .stats3 div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px}
@@ -63,14 +63,14 @@
 .ttable th,.ttable td{padding:12px 10px;border-bottom:1px solid var(--line);text-align:right}
 .ttable th:first-child,.ttable td:first-child{text-align:left}
 .ttable th{color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
-.ttable td b{color:var(--lime)}
+.ttable td b{color:var(--accent)}
 .how{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 .how .box b{display:block;font-size:15px;margin-bottom:6px}
 .how .box span{color:var(--muted);font-size:13px;line-height:1.55}
 .faq details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:10px}
 .faq summary{cursor:pointer;font-weight:700;font-size:15px;list-style:none}
 .faq summary::-webkit-details-marker{display:none}
-.faq summary:after{content:"+";float:right;color:var(--lime);font-weight:900}
+.faq summary:after{content:"+";float:right;color:var(--accent);font-weight:900}
 .faq details[open] summary:after{content:"−"}
 .faq p{color:var(--muted);font-size:14px;line-height:1.65;margin:10px 0 0}
 .cta-band{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;background:linear-gradient(135deg,rgba(255, 210, 31,.12),rgba(123,224,255,.08));border:1px solid var(--line);border-radius:var(--r);padding:28px 30px}
@@ -280,7 +280,7 @@ function renderCompare(){
       + '<tr><td>Zaman tarifesi (saat)</td><td>'+tl2(t.perMin*60)+'</td></tr>'
       + '<tr><td>Minimum ücret</td><td>'+tl2(t.min)+'</td></tr></table></div>';
   }).join('');
-  $('tariff-src').innerHTML = 'Kaynak: <a href="'+esc(TARIFF.url)+'" target="_blank" rel="noopener" style="color:var(--lime)">'+esc(TARIFF.source)+'</a> · '+esc(TARIFF.updated)+' tarihinden geçerli. Taksimetre, araç hızı 12,50 km/saatin altına düştüğünde zaman tarifesine geçer. Tarife İBB Meclisi kararıyla değişebilir.';
+  $('tariff-src').innerHTML = 'Kaynak: <a href="'+esc(TARIFF.url)+'" target="_blank" rel="noopener" style="color:var(--accent)">'+esc(TARIFF.source)+'</a> · '+esc(TARIFF.updated)+' tarihinden geçerli. Taksimetre, araç hızı 12,50 km/saatin altına düştüğünde zaman tarifesine geçer. Tarife İBB Meclisi kararıyla değişebilir.';
   var ids = Object.keys(TARIFF.classes), kms = [3,5,10,15,20,30,40];
   $('dtable').innerHTML = '<tr><th>Mesafe</th>' + ids.map(function(id){ return '<th>'+esc(TARIFF.classes[id].name)+'</th>'; }).join('') + '</tr>'
     + kms.map(function(k){

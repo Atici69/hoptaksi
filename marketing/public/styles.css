@@ -1,24 +1,28 @@
 :root{
-  --bg:#0B0F14;
-  --bg2:#121821;
-  --card:#161D27;
-  --card2:#1C2532;
-  --line:#263040;
-  --text:#EAF0F6;
-  --muted:#9AA8B8;
-  --lime:#FFD21F;
-  --lime2:#F2BD00;
-  --danger:#FF5A6A;
-  --warn:#FFB020;
-  --ok:#3DDC97;
-  --shadow:0 20px 60px rgba(0,0,0,.45);
-  --r:18px;
-  --r2:12px;
+  /* Kahraman teması: krem zemin, sarı vurgu, mercan, mürekkep lacivert (uygulamalarla aynı) */
+  --bg:#FFF6E3;
+  --bg2:#FFEFCF;
+  --card:#FFFFFF;
+  --card2:#FFF9EC;
+  --line:#EFDDB4;
+  --text:#1F1B2E;
+  --muted:#6B6276;
+  --lime:#FFC928;
+  --lime2:#F5B700;
+  --accent:#D2472F;
+  --coral:#E8553B;
+  --ink:#1F1B2E;
+  --danger:#D63B4B;
+  --warn:#C77700;
+  --ok:#1C8A55;
+  --shadow:0 18px 44px rgba(31,27,46,.12);
+  --r:20px;
+  --r2:14px;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{
-  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  font-family:'Nunito',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
   background:var(--bg);color:var(--text);
   -webkit-font-smoothing:antialiased;overflow-x:hidden;
 }
@@ -37,12 +41,12 @@ img{max-width:100%;display:block}
 .btn.primary{background:var(--lime);color:#0B0F14;box-shadow:0 8px 24px rgba(255, 210, 31,.25)}
 .btn.primary:hover{background:var(--lime2)}
 .btn.ghost{background:transparent;color:var(--text);border-color:var(--line)}
-.btn.ghost:hover{border-color:var(--lime);color:var(--lime)}
+.btn.ghost:hover{border-color:var(--lime);color:var(--accent)}
 .btn.dark{background:var(--card);color:var(--text);border-color:var(--line)}
 .badge{
   display:inline-flex;align-items:center;gap:8px;padding:7px 14px;
   border-radius:999px;border:1px solid var(--line);background:rgba(255, 210, 31,.08);
-  color:var(--lime);font-size:13px;font-weight:600;
+  color:var(--accent);font-size:13px;font-weight:600;
 }
 .dot{width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 10px var(--lime)}
 nav.top{
@@ -98,7 +102,7 @@ h2{font-size:40px;margin:0 0 12px;font-weight:800;letter-spacing:-.01em}
 .camp .tag{position:absolute;top:18px;right:18px;background:var(--lime);color:#0B0F14;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px}
 .camp h3{margin:0 0 8px;font-size:22px}
 .camp p{margin:0 0 16px;color:var(--muted);font-size:14px}
-.camp .price{font-size:32px;font-weight:900;color:var(--lime)}
+.camp .price{font-size:32px;font-weight:900;color:var(--accent)}
 
 .download{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:48px;display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
 .download h2{margin-bottom:10px}
@@ -110,7 +114,7 @@ h2{font-size:40px;margin:0 0 12px;font-weight:800;letter-spacing:-.01em}
 
 .testimonials{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
 .quote{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:24px}
-.quote .stars{color:var(--lime);margin-bottom:10px}
+.quote .stars{color:var(--accent);margin-bottom:10px}
 .quote p{margin:0 0 14px;color:var(--text);font-size:14px;line-height:1.6}
 .quote .who{display:flex;align-items:center;gap:10px}
 .quote .who .av{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--lime),#FF9F1C);display:grid;place-items:center;font-weight:800;color:#0B0F14;font-size:13px}
@@ -132,18 +136,18 @@ footer .links{display:flex;gap:20px}
 .price-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:26px;align-items:start}
 .price-table{width:100%;border-collapse:collapse;font-size:15px}
 .price-table td{padding:14px 4px;border-bottom:1px solid var(--line)}
-.price-table td:last-child{text-align:right;font-weight:700;color:var(--lime)}
+.price-table td:last-child{text-align:right;font-weight:700;color:var(--accent)}
 .calc{background:linear-gradient(160deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:var(--r);padding:26px}
 .calc .line{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);padding:7px 0}
 .calc .total{display:flex;justify-content:space-between;font-size:20px;font-weight:800;border-top:1px solid var(--line);margin-top:10px;padding-top:14px}
-.calc .total b{color:var(--lime)}
+.calc .total b{color:var(--accent)}
 
 .pay{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
 .pay-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:24px}
 .pay-card .ic{font-size:24px;margin-bottom:12px}
 .pay-card h4{margin:0 0 6px;font-size:16px}
 .pay-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
-.pay-card .tagline{display:inline-block;margin-top:12px;font-size:11px;font-weight:700;color:var(--lime);border:1px solid rgba(255, 210, 31,.3);border-radius:999px;padding:3px 9px}
+.pay-card .tagline{display:inline-block;margin-top:12px;font-size:11px;font-weight:700;color:var(--accent);border:1px solid rgba(255, 210, 31,.3);border-radius:999px;padding:3px 9px}
 
 .trust{display:flex;gap:32px;flex-wrap:wrap;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:26px 30px}
 .trust div{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
@@ -155,7 +159,7 @@ footer .links{display:flex;gap:20px}
 .sidebar .brand{margin-bottom:28px}
 .sidebar nav a{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:10px;color:var(--muted);font-size:14px;font-weight:600;margin-bottom:4px}
 .sidebar nav a:hover{background:var(--card);color:var(--text)}
-.sidebar nav a.active{background:rgba(255, 210, 31,.12);color:var(--lime)}
+.sidebar nav a.active{background:rgba(255, 210, 31,.12);color:var(--accent)}
 .sidebar .logout{margin-top:auto;color:var(--muted);font-size:13px}
 .main{padding:28px 32px}
 .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
@@ -233,3 +237,47 @@ footer .links{display:flex;gap:20px}
   .topbar .user{display:none}
   .camp h3{padding-right:0;margin-top:22px}
 }
+
+
+/* =================== Kahraman teması (açık) — koyu temadan kalan sabit renkleri düzeltir =================== */
+h1,h2,h3,h4,.brand,.kpi .val,.camp .price,.hslider h1{font-family:'Baloo 2','Nunito',sans-serif}
+h1,h2{letter-spacing:-.01em}
+.grad{background:linear-gradient(135deg,var(--coral) 0%,#F08A24 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.btn{font-weight:800}
+.btn.primary{background:var(--lime);color:var(--ink);box-shadow:0 8px 0 rgba(31,27,46,.9);border:2px solid var(--ink)}
+.btn.primary:hover{background:var(--lime2);box-shadow:0 10px 0 rgba(31,27,46,.9)}
+.btn.ghost{background:#fff;color:var(--ink);border:2px solid var(--ink)}
+.btn.ghost:hover{border-color:var(--coral);color:var(--coral)}
+.btn.dark{background:var(--ink);color:#FFF6E3;border-color:var(--ink)}
+.badge{background:#FFF1CC;border-color:#F2D58A;color:#7A5300}
+.dot{background:var(--coral);box-shadow:0 0 10px rgba(232,85,59,.6)}
+nav.top{background:rgba(255,246,227,.86);border-bottom:1px solid var(--line)}
+.brand .tk{color:var(--coral)}
+nav.top .links a:hover{color:var(--coral)}
+section.alt{background:linear-gradient(180deg,var(--bg),var(--bg2))}
+.feature,.step,.quote,.pay-card,.trust,.kpi,.panel,.download,.dl-card{box-shadow:0 6px 0 rgba(31,27,46,.06)}
+.feature{border:2px solid var(--line)}
+.feature:hover{border-color:var(--ink)}
+.feature .ic{background:#FFF1CC}
+.step .n{color:rgba(232,85,59,.22)}
+.camp{background:linear-gradient(135deg,#fff,#FFF4D6);border:2px solid var(--line)}
+.camp .tag{color:var(--ink)}
+.dl-card{background:var(--bg)}
+.quote .who .av,.topbar .user .av{background:linear-gradient(135deg,var(--lime),var(--coral));color:var(--ink)}
+.phone{background:var(--ink);border:0}
+.floating{background:#fff}
+.hero .visual .glow{background:radial-gradient(circle,rgba(255,201,40,.35),transparent 60%)}
+.table tr:hover td{background:rgba(255,201,40,.07)}
+.pill.ok{background:rgba(28,138,85,.12)}
+.pill.warn{background:rgba(199,119,0,.12)}
+.pill.off{background:rgba(214,59,75,.12)}
+.sidebar{background:var(--ink);border-right:0;color:#FFF6E3}
+.sidebar .brand{color:#FFF6E3}
+.sidebar nav a{color:#CFC6B4}
+.sidebar nav a:hover{background:rgba(255,246,227,.08);color:#fff}
+.sidebar nav a.active{background:var(--lime);color:var(--ink)}
+.sidebar .logout{color:#CFC6B4}
+.bar{background:linear-gradient(180deg,var(--lime),rgba(255,201,40,.35))}
+footer{background:var(--ink);color:#CFC6B4;border-top:0}
+footer a:hover{color:var(--lime)}
+::selection{background:var(--lime);color:var(--ink)}

@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HeroTaksi Admin — Yönetim Paneli</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <style>
 .login-wrap{min-height:100vh;display:grid;place-items:center;padding:24px}
@@ -22,7 +22,7 @@
 .err{color:var(--danger);font-size:13px;min-height:18px;margin-bottom:8px}
 .hidden{display:none!important}
 .linkbtn{background:none;border:0;color:var(--muted);font-size:13px;cursor:pointer;padding:0}
-.linkbtn:hover{color:var(--lime)}
+.linkbtn:hover{color:var(--accent)}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
 .fgrid label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted);font-weight:600}
 .fgrid input,.fgrid select,.fgrid textarea{background:var(--bg);border:1px solid var(--line);color:var(--text);padding:10px 12px;border-radius:10px;font:inherit;font-size:14px}
@@ -34,7 +34,7 @@
 .fmsg{font-size:13px;color:var(--muted)}
 .dtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
 .dtabs button{background:var(--card);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
-.dtabs button.on{color:var(--lime);border-color:var(--lime);background:rgba(255, 210, 31,.08)}
+.dtabs button.on{color:var(--accent);border-color:var(--lime);background:rgba(255, 210, 31,.08)}
 .navopts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .navopts label{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px;cursor:pointer}
 .item{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
@@ -75,6 +75,11 @@
   .stmt td,.table td,.table th{color:#000!important;border-color:#ccc}
 }
 @media (max-width:700px){.fgrid,.navopts{grid-template-columns:1fr}.pbar>*{flex:1 1 100%}}
+
+.dangerzone{margin-top:18px;border:1.5px solid rgba(232,85,59,.45);background:rgba(232,85,59,.06);border-radius:14px;padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.dangerzone b{color:var(--danger);width:100%}
+.dangerzone span{flex:1;min-width:220px;font-size:13px;color:var(--muted);line-height:1.45}
+.btn.danger{background:var(--danger);color:#fff;border:0}
 </style>
 </head>
 <body>
@@ -154,7 +159,7 @@
       </div>
 
       <div class="grid3">
-        <div class="panel"><h3>Açık çağrılar</h3><div style="font-size:34px;font-weight:800;color:var(--lime)" id="k-active">—</div><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Şu an devam eden</p></div>
+        <div class="panel"><h3>Açık çağrılar</h3><div style="font-size:34px;font-weight:800;color:var(--accent)" id="k-active">—</div><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Şu an devam eden</p></div>
         <div class="panel"><h3>Bugünkü ciro</h3><div style="font-size:34px;font-weight:800" id="k-todayrev">—</div><p style="color:var(--muted);font-size:13px;margin:6px 0 0" id="k-todayrides">—</p></div>
         <div class="panel"><h3>İptal oranı</h3><div style="font-size:34px;font-weight:800" id="k-cancel">—</div><p style="color:var(--muted);font-size:13px;margin:6px 0 0">Tüm çağrılar içinde</p></div>
       </div>
@@ -231,6 +236,8 @@
             <label>Yeni şifre (boş bırakırsan değişmez)<input name="password" minlength="8" maxlength="200" autocomplete="new-password"></label>
             <label class="full">Not (yalnızca yöneticiler görür)<textarea name="note" rows="2" maxlength="1000"></textarea></label>
             <div class="factions"><button class="btn primary" type="submit">Kaydet</button><button class="linkbtn" type="button" data-cancel="fPaxEdit">Vazgeç</button><span class="fmsg"></span></div>
+            <div class="full dangerzone"><b>Üyeyi sil</b><span>Ad, e-posta, telefon, şifre ve kayıtlı kart silinir; oturumları kapanır, bekleyen rezervasyonları iptal olur. Yolculuk ve ödeme kayıtları muhasebe için "Silinmiş üye" adıyla kalır. Geri alınamaz.</span>
+              <button class="btn danger" type="button" id="paxDelete">Üyeyi sil</button></div>
           </form>
         </div>
         <div class="dtabs" id="pTabs">
@@ -327,6 +334,8 @@
             <label>Yeni şifre (boş bırakırsan değişmez)<input name="password" minlength="8" maxlength="100" autocomplete="new-password"></label>
             <label class="full">Not (yalnızca yöneticiler görür)<textarea name="note" rows="3" maxlength="1000"></textarea></label>
             <div class="factions"><button class="btn primary" type="submit">Kaydet</button><span class="fmsg"></span></div>
+            <div class="full dangerzone"><b>Sürücüyü sil</b><span>Giriş bilgileri, telefon, fotoğraf ve belgeler silinir; oturumu kapanır, araçları pasife alınır, üstlendiği rezervasyonlar havuza döner. Hakediş ödemesi için ad ve ödeme bilgisi; yolculuk ve hakediş kayıtları muhasebe için kalır. Geri alınamaz.</span>
+              <button class="btn danger" type="button" id="drvDelete">Sürücüyü sil</button></div>
           </form>
         </div>
 
@@ -1226,7 +1235,7 @@ async function refreshDriver(){
   p.iban.value = fmtIban(d.iban); p.papara.value = d.papara || ''; p.payout_note.value = d.payout_note || '';
   p.tax_type.value = d.tax_type || 'basit'; p.tax_no.value = d.tax_no || ''; p.tax_office.value = d.tax_office || ''; p.tax_title.value = d.tax_title || '';
   togglePay();
-  $('payoutSummary').innerHTML = 'Toplam ciro <b>' + money(s.fares + s.tips) + '</b> · komisyon <b>' + money(s.commission) + '</b> · sürücünün payı <b style="color:var(--lime)">' + money(s.net) + '</b>'
+  $('payoutSummary').innerHTML = 'Toplam ciro <b>' + money(s.fares + s.tips) + '</b> · komisyon <b>' + money(s.commission) + '</b> · sürücünün payı <b style="color:var(--accent)">' + money(s.net) + '</b>'
     + '<br>Kartla tahsil edilen (HeroTaksi hesabında, sürücüye aktarılacak): <b>' + money(s.card || 0) + '</b>'
     + '<br><small style="color:var(--muted)">İlk ' + d.free_rides + ' yolculuk komisyonsuz, sonrası ücret üzerinden %' + s.rate + '. Bahşişten komisyon alınmaz. Ücreti yolcudan sürücü tahsil ediyor; bu tutar komisyon alacağını gösterir.</small>';
   renderTrips(); renderLost(); renderVehicles(); renderDocs(); renderSettle(); renderDrvPayouts();
@@ -1256,7 +1265,7 @@ $('dPayGen').addEventListener('click', async function(){
 
 function renderSettle(){
   var s = DRV.data.summary, rows = DRV.data.settlements || [], b = s.balance || 0;
-  var txt = b > 0 ? 'HeroTaksi sürücüye <b style="color:var(--lime)">' + money(b) + '</b> borçlu'
+  var txt = b > 0 ? 'HeroTaksi sürücüye <b style="color:var(--accent)">' + money(b) + '</b> borçlu'
           : b < 0 ? 'Sürücü HeroTaksi\'ye <b style="color:var(--danger)">' + money(-b) + '</b> borçlu' : 'Hesap kapalı, borç yok';
   $('balanceBox').innerHTML = txt
     + '<br><small style="color:var(--muted)">Kartla tahsil ' + money(s.card || 0) + ' − komisyon ' + money(s.commission) + (s.taxes ? ' − vergi kesintisi ' + money(s.taxes) : '') + (s.adjust ? ' + düzeltme ' + money(s.adjust) : '') + ' − sürücüye ödenen ' + money(s.paidOut || 0) + ' + sürücüden alınan ' + money(s.paidIn || 0) + '</small>';
@@ -1431,6 +1440,18 @@ $('fDoc').addEventListener('submit', async function(e){
     await apost('/api/admin/document', { driver_id: DRV.cur, vehicle_id: f.vehicle_id.value, kind: f.kind.value, expires: f.expires.value, name: file.name, mime: x.mime, data: x.data });
     f.file.value = ''; f.expires.value = ''; fmsg(f, 'Yüklendi', true); await refreshDriver();
   }catch(err){ fmsg(f, err.message); }
+});
+
+$('drvDelete').addEventListener('click', async function(){
+  var d = DRV.data && DRV.data.driver; if(!d) return;
+  var typed = prompt(d.name + ' adlı sürücü KALICI olarak silinecek.\n\nGiriş bilgileri, telefonu, fotoğrafı ve belgeleri silinir; geri alınamaz.\n\nOnaylamak için SİL yaz:');
+  if(typed == null) return;
+  if(typed.trim().toLocaleUpperCase('tr-TR') !== 'SİL'){ alert('Onay yazısı eşleşmedi, silinmedi.'); return; }
+  try{
+    var r = await apost('/api/admin/driver/delete', { id: DRV.cur, confirm: true });
+    alert(d.name + ' silindi.' + (r.released ? ' ' + r.released + ' rezervasyon havuza döndü.' : '') + (r.open_payouts ? ' Ödenmemiş ' + r.open_payouts + ' hakedişi Hakedişler bölümünde duruyor.' : ''));
+    $('drvDetail').classList.add('hidden'); $('drvList').classList.remove('hidden'); loadDrivers();
+  }catch(err){ alert(err.message); }
 });
 
 async function saveDrv(form, fields){
@@ -1638,7 +1659,7 @@ function cmpItem(c, withPax){
     + (c.pickup ? ' · ' + esc(c.pickup) + ' → ' + esc(c.dest_label || '') : '') + ' · Şikâyet: ' + fdate(c.created) + '</small>'
     + (withPax ? '<small>Yolcu: <b style="color:var(--text)">' + esc(c.passenger_name || 'İsimsiz üye') + '</b> (' + esc(c.passenger_email || '—') + ')'
         + (c.passenger_status && c.passenger_status !== 'active' ? ' · <span style="color:var(--danger)">' + (PST[c.passenger_status] || [''])[0] + '</span>' : '')
-        + ' · <button class="linkbtn" type="button" data-a="pax" data-pid="' + esc(c.passenger_id) + '" style="color:var(--lime)">Yolcuyu aç →</button></small>' : '')
+        + ' · <button class="linkbtn" type="button" data-a="pax" data-pid="' + esc(c.passenger_id) + '" style="color:var(--accent)">Yolcuyu aç →</button></small>' : '')
     + '<div class="item" style="border:0;padding:10px 0 0"><div class="acts" style="flex:1">'
     + '<select>' + Object.keys(CMPST).map(function(k){ return '<option value="' + k + '"' + (k === c.status ? ' selected' : '') + '>' + CMPST[k][0] + '</option>'; }).join('') + '</select>'
     + '<input placeholder="Yönetici notu" value="' + esc(c.admin_note || '') + '" maxlength="1000" style="flex:1;min-width:160px">'
@@ -1702,6 +1723,17 @@ $('fPaxNotify').addEventListener('submit', async function(e){
     var r = await apost('/api/admin/passenger/notify', { id: PAX.cur, title: f.title.value, body: f.body.value, email: f.email.checked });
     f.reset(); fmsg(f, 'Gönderildi' + (r.mailed ? ' · e-posta da gitti' : ''), true); await refreshPax(); pTab('bildirim');
   }catch(err){ fmsg(f, err.message); }
+});
+$('paxDelete').addEventListener('click', async function(){
+  var nm = (PAX.data && PAX.data.passenger && PAX.data.passenger.name) || 'Bu üye';
+  var typed = prompt(nm + ' KALICI olarak silinecek.\n\nAdı, e-postası, telefonu, şifresi ve kayıtlı kartı silinir; bekleyen rezervasyonları iptal olur. Geri alınamaz.\n\nOnaylamak için SİL yaz:');
+  if(typed == null) return;
+  if(typed.trim().toLocaleUpperCase('tr-TR') !== 'SİL'){ alert('Onay yazısı eşleşmedi, silinmedi.'); return; }
+  try{
+    var r = await apost('/api/admin/passenger/delete', { id: PAX.cur, confirm: true });
+    alert(nm + ' silindi.' + (r.cancelled ? ' ' + r.cancelled + ' rezervasyon iptal edildi.' : ''));
+    $('paxDetail').classList.add('hidden'); paxTab(PAX.tab);
+  }catch(err){ alert(err.message); }
 });
 $('fPaxEdit').addEventListener('submit', async function(e){
   e.preventDefault(); var f = e.target;

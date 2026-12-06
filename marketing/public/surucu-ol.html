@@ -9,7 +9,7 @@
 <meta name="description" content="HeroTaksi sürücüsü ol: ilk 10 yolculuk komisyonsuz, sonrası sabit %8. Başvuru formunu doldur, belgelerini yükle.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <style>
 .apply{padding:56px 0 80px}
@@ -17,7 +17,7 @@
 .apply .lead{color:var(--muted);font-size:17px;max-width:640px;margin:0 0 26px}
 .perks{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 30px}
 .perk{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
-.perk b{display:block;font-size:22px;color:var(--lime)}
+.perk b{display:block;font-size:22px;color:var(--accent)}
 .perk span{color:var(--muted);font-size:13px}
 .req{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin:0 0 24px}
 .req h3{margin:0 0 10px;font-size:16px}
@@ -50,7 +50,7 @@ form.af{display:flex;flex-direction:column;gap:18px}
 .doc .th img{width:100%;height:100%;object-fit:cover}
 .doc b{display:block;font-size:14px}
 .doc small{display:block;color:var(--muted);font-size:12px;margin-top:2px;line-height:1.4}
-.doc .must{color:var(--lime);font-size:11px;font-weight:800;letter-spacing:.4px}
+.doc .must{color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.4px}
 .photo{display:flex;gap:16px;align-items:center}
 .photo .doc{flex:1}
 .ava{width:96px;height:96px;border-radius:50%;background:var(--bg);border:2px dashed var(--line);display:grid;place-items:center;font-size:34px;overflow:hidden;flex:none}
@@ -185,7 +185,7 @@ form.af{display:flex;flex-direction:column;gap:18px}
         <h2>Eklemek istediklerin</h2>
         <label class="f" style="margin-bottom:14px">Not (isteğe bağlı)<textarea name="message" rows="3" maxlength="1000" placeholder="Çalışma saatlerin, bölgen…"></textarea></label>
         <div class="chks">
-          <label class="chk"><input type="checkbox" name="kvkk"> <span><a href="https://app.herotaksi.com.tr/gizlilik" target="_blank" rel="noopener" style="color:var(--lime)">Aydınlatma metnini</a> okudum. Başvurumun değerlendirilmesi için kişisel verilerimin ve belgelerimin, <b>adli sicil kaydım dâhil</b> (özel nitelikli kişisel veri), işlenmesine açık rıza veriyorum.</span></label>
+          <label class="chk"><input type="checkbox" name="kvkk"> <span><a href="https://app.herotaksi.com.tr/gizlilik" target="_blank" rel="noopener" style="color:var(--accent)">Aydınlatma metnini</a> okudum. Başvurumun değerlendirilmesi için kişisel verilerimin ve belgelerimin, <b>adli sicil kaydım dâhil</b> (özel nitelikli kişisel veri), işlenmesine açık rıza veriyorum.</span></label>
           <label class="chk"><input type="checkbox" name="truth"> <span>Verdiğim bilgilerin ve belgelerin doğru ve güncel olduğunu beyan ederim.</span></label>
         </div>
       </div>
