@@ -62,4 +62,12 @@ check('komisyonsuz hak 1 azalır', me.summary && me.summary.freeLeft === 9 && me
 const det = await get('/api/admin/driver?id=' + winner.id, A);
 check('yönetici yolculuğu ve kayıp eşyayı görür', det.trips.length >= 1 && det.lost.length === 3);
 check('şifre özeti yöneticiye gönderilmez', !('pw' in det.driver));
+
+// Varış noktası tüm Türkiye olabilir: İstanbul Bahçelievler Şirinevler → Hatay Antakya merkez (~860 km kuş uçuşu, ~1.100 km yol)
+const far = await postRide({ ...ride(90), pickup: 'Şirinevler Meydanı, Bahçelievler', pickup_lat: 41.0006, pickup_lon: 28.8445,
+  dest_label: 'Antakya Merkez, Hatay', dest_lat: 36.2025, dest_lon: 36.1606, dist: 1105, dur: 720 });
+const farR = far.id ? (await get('/api/ride?id=' + far.id)).ride : null;
+check('İstanbul → Hatay Antakya çağrısı açılır', far.ok && farR && farR.dist > 1000, JSON.stringify(far));
+check('uzun yolculuğun tahmini ücreti mesafeyle hesaplanır', farR && farR.fare > 40000, farR && farR.fare);
+check('2.000 km üstü (ör. Londra) yine reddedilir', (await postRide({ ...ride(91), dest_lat: 51.507, dest_lon: -0.128, dist: 3000 })).status === 400);
 process.exit(summary() ? 1 : 0);
