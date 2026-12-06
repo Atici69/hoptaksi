@@ -395,8 +395,11 @@ async function ensure(env) {
   for (const col of ["card_user_key TEXT DEFAULT ''", "card_token TEXT DEFAULT ''", "card_last4 TEXT DEFAULT ''", "card_brand TEXT DEFAULT ''", 'card_saved_at INTEGER']) {
     try { await env.DB.prepare('ALTER TABLE passengers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
-  for (const col of ['fees REAL DEFAULT 0', 'fees_n INTEGER DEFAULT 0', 'fees_held REAL DEFAULT 0']) {
+  for (const col of ['fees REAL DEFAULT 0', 'fees_n INTEGER DEFAULT 0', 'fees_held REAL DEFAULT 0', "notified TEXT DEFAULT ''"]) {
     try { await env.DB.prepare('ALTER TABLE payouts ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  for (const col of ['notify_mail INTEGER DEFAULT 1', 'notify_sms INTEGER DEFAULT 1']) {
+    try { await env.DB.prepare('ALTER TABLE payout_config ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
   await env.DB.prepare(
     `CREATE TABLE IF NOT EXISTS fee_config (
@@ -1398,6 +1401,8 @@ async function payoutCfg(env) {
     fare_kdv: c.fare_kdv != null ? num(c.fare_kdv, 20) : 20,
     comm_kdv: c.comm_kdv != null ? num(c.comm_kdv, 20) : 20,
     comm_kdv_mode: c.comm_kdv_mode === 'haric' ? 'haric' : 'dahil',
+    notify_mail: c.notify_mail == null ? 1 : (c.notify_mail ? 1 : 0),   // sürücüye hakediş e-postası (Natro SMTP)
+    notify_sms: c.notify_sms == null ? 1 : (c.notify_sms ? 1 : 0),     // sürücüye hakediş SMS'i (Netgsm; panelde SMS açıksa)
     holidays: await holidayMap(env)
   };
 }
@@ -1604,6 +1609,52 @@ async function buildPayout(env, d, cfg, period, opts = {}) {
   for (const x of fees.held) await env.DB.prepare('UPDATE pax_charges SET collect_payout_id = ? WHERE id = ?').bind(id, x.id).run();
   for (const k of carries) await env.DB.prepare('UPDATE payouts SET carried_to = ? WHERE id = ?').bind(id, k.id).run();
   return id;
+}
+// Sürücüye hakediş bildirimi: e-posta (Natro SMTP) ve SMS (Netgsm, panelde SMS açıksa).
+// kind: 'onay' (tutar kesinleşti, ödeme günü) · 'odendi' (bankaya gönderildi). Aynı bildirim bir kez gider.
+function tlFmt(v) { return num(v).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'; }
+async function notifyPayout(env, cfg, p, kind) {
+  const sent = { mail: false, sms: false };
+  if (String(p.notified || '').split(',').includes(kind)) return sent;
+  const d = await env.DB.prepare('SELECT name, email, phone FROM drivers WHERE id = ?').bind(p.driver_id).first();
+  if (!d) return sent;
+  const first = (d.name || '').trim().split(/\s+/)[0];
+  const hi = first ? 'Merhaba ' + first + ',' : 'Merhaba,';
+  const per = periodLabel({ start: p.period_start, end: p.period_end });
+  const to = p.pay_to_method === 'papara' ? 'Papara hesabına' : p.pay_to_method === 'nakit' ? 'elden' : 'banka hesabına';
+  let subject, lines, sms;
+  if (kind === 'onay') {
+    const note = dueNote(cfg, { start: p.period_start, end: p.period_end });
+    subject = 'Hakedişin onaylandı · ' + tlFmt(p.net);
+    lines = [per + ' dönemi hakedişin onaylandı.', 'Net tutar: ' + tlFmt(p.net) + ' (' + p.no + ')',
+      'Ödeme tarihi: ' + trDate(p.due_date) + (note ? ' (' + note + ' nedeniyle ilk iş günü)' : '') + ', ' + to + ' gönderilecek.',
+      'Ayrıntılar sürücü uygulamasında, Hakedişlerim bölümünde.'];
+    sms = 'HeroTaksi: ' + per + ' hakedisin onaylandi. Net ' + tlFmt(p.net) + ', ' + trDate(p.due_date) + ' tarihinde ' + to + ' gonderilecek.';
+  } else {
+    subject = 'Hakediş ödemen gönderildi · ' + tlFmt(p.net);
+    lines = [per + ' dönemi hakedişin ' + to + ' gönderildi.', 'Tutar: ' + tlFmt(p.net) + ' (' + p.no + ')',
+      'Ödeme tarihi: ' + trDate(p.paid_at || Date.now()) + (p.pay_ref ? ' · Dekont no: ' + p.pay_ref : ''),
+      'Banka hesabına geçmesi bankana göre birkaç saat sürebilir.'];
+    sms = 'HeroTaksi: ' + tlFmt(p.net) + ' hakedisin ' + to + ' gonderildi (' + p.no + (p.pay_ref ? ', dekont ' + p.pay_ref : '') + ').';
+  }
+  if (cfg.notify_mail && d.email && mailReady(env)) {
+    const e = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    try {
+      sent.mail = !!(await sendMail(env, d.email, subject + ' · HeroTaksi', hi + '\n\n' + lines.join('\n') + '\n\nHeroTaksi',
+        '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0b0f14">' + MAIL_LOGO + '<p>' + e(hi) + '</p>' +
+        lines.map((l, i) => '<p' + (i === 1 ? ' style="font-size:18px;font-weight:800"' : '') + '>' + e(l) + '</p>').join('') +
+        '<p style="color:#667;font-size:13px">HeroTaksi · Şehrin kahramanı her yerde!</p></div>'));
+    } catch (err) { sent.mail = false; }
+  }
+  if (cfg.notify_sms && d.phone && await smsEnabled(env)) {
+    // SMS Türkçe karakter olmadan gönderilir (tek SMS ücreti); tutar ve tarih korunur
+    const plain = sms.replace(/[–—]/g, '-').replace(/[çÇğĞıİöÖşŞüÜ₺]/g, ch => ({ 'ç': 'c', 'Ç': 'C', 'ğ': 'g', 'Ğ': 'G', 'ı': 'i', 'İ': 'I', 'ö': 'o', 'Ö': 'O', 'ş': 's', 'Ş': 'S', 'ü': 'u', 'Ü': 'U', '₺': 'TL' }[ch])).replace(/[^\x20-\x7e]/g, '');
+    try { sent.sms = !!(await sendSms(env, String(d.phone).replace(/\D/g, '').replace(/^90/, '0'), plain)); } catch (err) { sent.sms = false; }
+  }
+  if (sent.mail || sent.sms) {
+    await env.DB.prepare('UPDATE payouts SET notified = ? WHERE id = ?').bind([String(p.notified || ''), kind].filter(Boolean).join(','), p.id).run();
+  }
+  return sent;
 }
 // Hakediş iptali: yolculuklar ve devirler serbest kalır, kesilen vergi kaydı silinir
 async function releasePayout(env, id) {
@@ -2877,15 +2928,17 @@ async function api(request, env, url) {
         stopaj_rate: n(body.stopaj_rate, 0, 50, cur.stopaj_rate),
         fare_kdv: n(body.fare_kdv, 0, 50, cur.fare_kdv),
         comm_kdv: n(body.comm_kdv, 0, 50, cur.comm_kdv),
-        comm_kdv_mode: body.comm_kdv_mode === 'haric' ? 'haric' : body.comm_kdv_mode === 'dahil' ? 'dahil' : cur.comm_kdv_mode
+        comm_kdv_mode: body.comm_kdv_mode === 'haric' ? 'haric' : body.comm_kdv_mode === 'dahil' ? 'dahil' : cur.comm_kdv_mode,
+        notify_mail: body.notify_mail != null ? (body.notify_mail ? 1 : 0) : cur.notify_mail,
+        notify_sms: body.notify_sms != null ? (body.notify_sms ? 1 : 0) : cur.notify_sms
       };
       await env.DB.prepare(
-        `INSERT INTO payout_config (id, period, pay_weekday, pay_day, min_payout, stopaj_rate, fare_kdv, comm_kdv, comm_kdv_mode, updated)
-         VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO payout_config (id, period, pay_weekday, pay_day, min_payout, stopaj_rate, fare_kdv, comm_kdv, comm_kdv_mode, notify_mail, notify_sms, updated)
+         VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET period = excluded.period, pay_weekday = excluded.pay_weekday, pay_day = excluded.pay_day,
            min_payout = excluded.min_payout, stopaj_rate = excluded.stopaj_rate, fare_kdv = excluded.fare_kdv, comm_kdv = excluded.comm_kdv,
-           comm_kdv_mode = excluded.comm_kdv_mode, updated = excluded.updated`
-      ).bind(c.period, c.pay_weekday, c.pay_day, c.min_payout, c.stopaj_rate, c.fare_kdv, c.comm_kdv, c.comm_kdv_mode, Date.now()).run();
+           comm_kdv_mode = excluded.comm_kdv_mode, notify_mail = excluded.notify_mail, notify_sms = excluded.notify_sms, updated = excluded.updated`
+      ).bind(c.period, c.pay_weekday, c.pay_day, c.min_payout, c.stopaj_rate, c.fare_kdv, c.comm_kdv, c.comm_kdv_mode, c.notify_mail, c.notify_sms, Date.now()).run();
       return jsonC({ ok: true, config: c }, 200, origin);
     }
     // liste + özet + seçilebilir dönemler
@@ -2997,7 +3050,8 @@ async function api(request, env, url) {
           await env.DB.prepare("INSERT INTO settlements (id, driver_id, dir, amount, method, note, created, payout_id) VALUES (?, ?, 'adj', ?, 'duzeltme', ?, ?, ?)")
             .bind(crypto.randomUUID(), p.driver_id, r2(p.adjust), p.no + ' düzeltme · ' + (p.adjust_note || ''), now, id).run();
         }
-        out.push({ id, no: p.no, status });
+        const n = status === 'onaylandi' ? await notifyPayout(env, cfg, await payoutById(id), 'onay') : { mail: false, sms: false };
+        out.push({ id, no: p.no, status, mailed: n.mail, sms: n.sms });
       }
       if (!out.length) return jsonC({ ok: false, error: 'Onaylanacak taslak hakediş yok' }, 400, origin);
       return jsonC({ ok: true, approved: out }, 200, origin);
@@ -3019,7 +3073,8 @@ async function api(request, env, url) {
         .bind(paid ? 'odendi' : 'tahsil_edildi', at, m, ref, Date.now(), p.id).run();
       await env.DB.prepare('INSERT INTO settlements (id, driver_id, dir, amount, method, note, created, payout_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
         .bind(crypto.randomUUID(), p.driver_id, paid ? 'out' : 'in', Math.abs(num(p.net)), m, p.no + (paid ? ' hakediş ödemesi' : ' sürücüden tahsilat') + (ref ? ' · ' + ref : ''), at, p.id).run();
-      return jsonC({ ok: true }, 200, origin);
+      const n = paid ? await notifyPayout(env, await payoutCfg(env), await payoutById(p.id), 'odendi') : { mail: false, sms: false };
+      return jsonC({ ok: true, mailed: n.mail, sms: n.sms }, 200, origin);
     }
     if (path === '/api/admin/payout/cancel' && method === 'POST') {
       const p = await payoutById(body.id);
