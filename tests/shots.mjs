@@ -38,7 +38,7 @@ await post('/api/ride', Object.assign({}, RIDE, { pickup: 'Nişantaşı', dest_l
 const W = await member('Elif Kaya', 'w');
 await post('/api/ride', Object.assign({}, RIDE, { pickup: 'Beşiktaş İskelesi', dest_label: 'Kadıköy Moda', pickup_lat: 41.0422, pickup_lon: 29.0067, dest_lat: 40.9840, dest_lon: 29.0270, sched_at: at(3, 19, 15) }), W.H);
 
-const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--remote-debugging-port=9344', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist',
+const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--remote-debugging-port=9344', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist',   /* başsız ortamda harita (WebGL) boşluksuz çizilsin */
   '--user-data-dir=/tmp/cdp-shots-' + T, '--window-size=390,844', '--lang=tr-TR', 'about:blank'], { stdio: 'ignore', env: Object.assign({}, process.env, { TZ: 'Europe/Istanbul', LANG: 'tr_TR.UTF-8' }) });
 for (let i = 0; i < 40; i++) { try { await fetch('http://127.0.0.1:9344/json/version'); break; } catch (e) { await sleep(500); } }
 let id = 0;
@@ -66,7 +66,7 @@ async function tab(url, ls) {
   const ev = async x => (await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true })).result?.result?.value;
   const click = async sel => { const ok = await ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(e) e.click(); return !!e;})()`); await sleep(600); return ok; };
   const clean = () => ev(`(function(){var s=document.getElementById('heroSplash'); if(s) s.remove(); document.querySelectorAll('[data-act="noteok"]').forEach(function(b){b.click();}); var t=document.getElementById('toast'); if(t) t.style.display='none'; })()`);
-  const shot = async f => { await clean(); await sleep(400); const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });   /* tam yeniden çizim: başsız GPU'da harita boşluğu kalmasın */ fs.writeFileSync(f, Buffer.from(r.result.data, 'base64')); console.log('  ✓ ' + f); };
+  const shot = async f => { await clean(); await sleep(400); const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); fs.writeFileSync(f, Buffer.from(r.result.data, 'base64')); console.log('  ✓ ' + f); };
   await sleep(6000);   // açılış animasyonu + vektör harita
   return { ev, click, shot, clean, netErr };
 }
@@ -76,10 +76,14 @@ await post('/api/ride', Object.assign({}, RIDE, { pickup: 'Sıraselviler Cd.', d
 const PT = await tab(B + '/', { hop_ptok: P.tok, hop_puser: P.user });
 await PT.clean(); await sleep(2500); await PT.clean();
 await PT.shot(OUT + '/app-passenger.png');
-// Rezervasyonlarım (Yolculuklar sekmesi): onaylanmış ve bekleyen iki rezervasyon
-const PT2 = await tab(B + '/', { hop_ptok: P.tok, hop_puser: P.user });   /* taze sekme: başsız GPU'da uzun süren sayfada harita boşluğu olabiliyor */
-await PT2.clean(); await PT2.click('[data-act="tab"][data-tab="trips"]'); await sleep(1500);
-await PT2.shot(OUT + '/app-reserve.png');
+// Rezervasyon: varış seç, "Rezervasyon"a geç, yarın 06:30
+await PT.click('[data-act="search"]');
+await PT.ev(`(function(){var q=document.getElementById('q'); q.value='Ortaköy'; q.dispatchEvent(new Event('input',{bubbles:true}));})()`); await sleep(800);
+await PT.click('[data-act="pick"][data-id="ortakoy"]'); await sleep(5000);   // rota ve harita karoları
+await PT.click('[data-act="when"][data-id="later"]');
+await PT.ev(`(function(){var d=document.getElementById('whenDay'); d.value='1'; d.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(300);
+await PT.ev(`(function(){var t=document.getElementById('whenTime'); t.value='06:30'; t.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(2500);
+await PT.shot(OUT + '/app-reserve.png');
 
 console.log('— Sürücü');
 const DT = await tab(B + '/sofor', { hop_dtok: D1.tok, hop_online: true, hop_sound: false });
