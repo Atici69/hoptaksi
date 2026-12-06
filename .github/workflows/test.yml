@@ -48,6 +48,8 @@ jobs:
         run: node tests/payment.mjs
       - name: Ödeme (kredi kartı / iyzico, anahtarlar panelden)
         run: node tests/iyzico.mjs
+      - name: Yolcu bakiyesi ve yükleme kampanyaları
+        run: node tests/wallet.mjs
       - name: Yolcu gelmedi iptal ücreti ve cari hesap
         run: node tests/noshow.mjs
       - name: Yolcu iptal ücreti (sürücü geldi / yolun %75'i)

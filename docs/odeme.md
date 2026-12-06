@@ -26,7 +26,8 @@ Yolcu yolculuk sonunda iki yöntemden birini seçer:
 
 - Kart reddedilirse ya da yolcu vazgeçerse aynı ekrana döner; tekrar deneyebilir ya da nakde geçebilir.
 - Her deneme yeni bir fatura numarası (`invoice_id`) alır; nakde geçilince bekleyen kart denemesinin bağı kesilir.
-- **İlk yolculuk kampanyası** (%20, en fazla 100 ₺) yalnız kredi kartıyla ödenen ilk yolculukta kendiliğinden düşülür.
+- **İlk yolculuk kampanyası** (%20, en fazla 100 ₺) uygulamadan (kredi kartı ya da bakiye) ödenen ilk yolculukta kendiliğinden düşülür.
+  Bakiye yükleme kampanyasından kazanılan yolculuk indirimiyle birleşmez, büyük olan uygulanır (`docs/bakiye.md`).
   Farkı HeroTaksi karşılar; sürücünün taksimetre tutarı ve kazancı değişmez.
 - Kartla tahsil edilen tutar HeroTaksi'nin Sipay hesabına geçer; sürücü ayrıntısında ve sürücünün Kazanç ekranında
   "kartla ödenen (hakedişine aktarılır)" olarak görünür. Sürücüye aktarım sürücünün ödeme yöntemine (IBAN / Papara) göre yapılır.

@@ -113,8 +113,8 @@ td b{color:var(--lime)}
     <a class="back" href="index.html">← Uygulamaya dön</a>
   </div>
 
-  <h1>İki kampanya, <span class="grad">sade ve net</span></h1>
-  <p class="lead">Biri yolcular, biri sürücüler için. Gizli şart yok, kademeli tablo yok.</p>
+  <h1>Kampanyalar, <span class="grad">sade ve net</span></h1>
+  <p class="lead">Yolculara hoş geldin indirimi ve Hero Cüzdan hediyeleri, sürücülere komisyonsuz başlangıç. Gizli şart yok.</p>
 
   <div class="tabs" role="tablist">
     <button class="tab on" data-t="yolcu" role="tab">🧍 Yolcu</button>
@@ -134,10 +134,26 @@ td b{color:var(--lime)}
       <h4>Koşullar</h4>
       <ul>
         <li>İndirim taksimetre tutarının %20'si kadardır, en fazla 100 ₺.</li>
-        <li>Yalnızca uygulamadan kredi kartıyla ödenen ilk yolculukta geçerlidir; kod girmene gerek yok, ödeme ekranında kendiliğinden düşülür.</li>
+        <li>Yalnızca uygulamadan (kredi kartı ya da Hero Cüzdan) ödenen ilk yolculukta geçerlidir; kod girmene gerek yok, ödeme ekranında kendiliğinden düşülür.</li>
         <li>Her yolcu bir kez kullanabilir. Köprü, otoyol ve bahşiş indirime dahil değildir.</li>
         <li>İndirim farkını HeroTaksi karşılar; sürücünün kazancı azalmaz.</li>
       </ul>
+    </div>
+    <div id="cuzdan" class="hide">
+      <h2 class="h2">👛 Hero Cüzdan: bakiye yükle, hediye kazan</h2>
+      <p class="sub">Uygulamada Ödeme › Hero Cüzdan › Bakiye yükle. Yüklediğin tutara uyan kampanya kendiliğinden uygulanır.</p>
+      <div class="grid" id="walletCamps"></div>
+      <div class="rules">
+        <h4>Hero Cüzdan koşulları</h4>
+        <ul>
+          <li>Bakiye kredi kartıyla, lisanslı ödeme kuruluşunun (iyzico ya da Sipay) güvenli sayfasında yüklenir; yalnız HeroTaksi yolculuklarında kullanılır.</li>
+          <li>Yükleme tutarını geçmeyen en yüksek eşikli kampanya uygulanır; kampanyalar birleşmez.</li>
+          <li>Yolculuk sonunda “Cüzdan”ı seçince tutar anında düşülür; önce hediye bakiye kullanılır.</li>
+          <li>Kampanya yolculuk indirimi, uygulamadan (bakiye ya da kart) ödenen yolculuklarda geçerlidir; ilk yolculuk indirimiyle birleşmez, büyük olan uygulanır.</li>
+          <li>Kullanılmayan yüklenen bakiyenin iadesi istenebilir. Hediye bakiye ve indirim hakları iade edilmez, nakde çevrilmez.</li>
+          <li>İndirim ve hediyeleri HeroTaksi karşılar; sürücünün kazancı azalmaz.</li>
+        </ul>
+      </div>
     </div>
   </section>
 
@@ -179,6 +195,20 @@ td b{color:var(--lime)}
     b.addEventListener('click', function(){ show(b.dataset.t); if(history.replaceState) history.replaceState(null, '', '#' + b.dataset.t); });
   });
   if(location.hash === '#surucu' || location.hash === '#sofor') show('surucu');
+  // bakiye yükleme kampanyaları sunucudan (yönetim panelinden yönetilir)
+  function esc(v){ return String(v == null ? '' : v).replace(/[&<>"]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+  function tl(n){ return Number(n || 0).toLocaleString('tr-TR') + ' ₺'; }
+  fetch('/api/wallet/campaigns', { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(d){
+    if(!d || !d.ok || !d.enabled || !d.campaigns.length) return;
+    document.getElementById('walletCamps').innerHTML = d.campaigns.map(function(c){
+      var tags = (c.bonus || c.bonus_pct ? '<span class="tag">Hediye bakiye</span>' : '') + (c.disc_rides ? '<span class="tag alt">Yolculuk indirimi</span>' : '') + (c.once ? '<span class="tag warn">Bir kez</span>' : '');
+      return '<div class="camp"><span class="amt">' + tl(c.min_amount) + '</span><div class="ic">🎁</div><div class="tags">' + tags + '</div>'
+        + '<h3>' + esc(c.title) + '</h3><p>' + esc(c.summary) + '</p>'
+        + (c.ends_at ? '<div class="fine">Son gün: ' + new Date(c.ends_at - 1).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) + '</div>' : '') + '</div>';
+    }).join('');
+    document.getElementById('cuzdan').classList.remove('hide');
+    if(location.hash === '#cuzdan') document.getElementById('cuzdan').scrollIntoView();
+  }).catch(function(){});
   document.querySelectorAll('.copy').forEach(function(b){
     b.addEventListener('click', function(){
       var c = b.dataset.code;

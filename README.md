@@ -34,7 +34,7 @@ Sürücüler bekleyenleri "Rezerv." sekmesinde görüp önceden üstlenir. Saati
 ## Sınırlar
 
 Yolcular e-posta + şifreyle üye olur; sürücü, yolcu ve yönetici "Şifremi unuttum" ile e-postadan şifre yeniler
-(ayrıntı: `docs/uyelik.md`). SMS ile giriş hazır ama kapalı. E-postalar panelden girilen posta kutusundan (Natro Kurumsal E-posta, SMTP) gider: `docs/eposta.md`. Ödeme nakit ya da uygulamadan kredi kartıyla (iyzico ya da Sipay); iyzico anahtarları yönetim panelinden girilir (ayrıntı: `docs/odeme.md`).
+(ayrıntı: `docs/uyelik.md`). SMS ile giriş hazır ama kapalı. E-postalar panelden girilen posta kutusundan (Natro Kurumsal E-posta, SMTP) gider: `docs/eposta.md`. Ödeme nakit, uygulamadan kredi kartıyla (iyzico ya da Sipay) ya da uygulama bakiyesinden; iyzico anahtarları yönetim panelinden girilir (ayrıntı: `docs/odeme.md`).
 
 ## Güvenlik ve hesap notları
 
@@ -50,6 +50,10 @@ Yolcular e-posta + şifreyle üye olur; sürücü, yolcu ve yönetici "Şifremi 
 - **Yolcu gelmedi iptal ücreti:** sürücü "geldim" dedikten 5 dk sonra, binme noktasına 250 m yakınken "Yolcu gelmedi" ile iptal eder;
   yolcuya 90 ₺ yansır. Kayıtlı kart varsa (iyzico kart saklama) otomatik çekilir, yoksa yolcunun cari hesabına borç yazılır; borç Ödeme
   ekranından ya da sonraki yolculukta ödenir. Tahsil edilen ücret bekleyen sürücünün hakedişine eklenir. Ayrıntı: `docs/iptal-ucreti.md`.
+- **Hero Cüzdan (yolcu bakiyesi) ve kampanyaları:** yolcu Hero Cüzdan’a kartla bakiye yükler, yolculuğu bakiyeden öder. Yükleme tutarına göre kampanya
+  kendiliğinden uygulanır: hediye bakiye (sabit ya da %) ve/veya sonraki N yolculukta %X indirim. Kampanyalar, sınırlar ve yolcu
+  bakiyeleri: Yönetim › *Hero Cüzdan*. Bakiyeyle ödenen yolculuk kartla ödenmiş gibi hakedişe girer; indirim ve hediyeyi
+  HeroTaksi karşılar. Ayrıntı: `docs/bakiye.md`.
 - **Sürücü hesaplaşması:** Yönetim › Sürücü › *Ödeme ve hesap*. Bakiye = kartla tahsil − komisyon − vergi kesintisi ± düzeltme − sürücüye ödenen + sürücüden alınan.
 - **APK imza anahtarı:** `docs/apk-imza.md`.
 

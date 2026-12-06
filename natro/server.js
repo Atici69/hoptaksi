@@ -133,7 +133,7 @@ export function start(port) {
     SIPAY_APP_ID: E.SIPAY_APP_ID, SIPAY_APP_SECRET: E.SIPAY_APP_SECRET, SIPAY_MERCHANT_KEY: E.SIPAY_MERCHANT_KEY, SIPAY_BASE_URL: E.SIPAY_BASE_URL,
     IYZICO_API_KEY: E.IYZICO_API_KEY, IYZICO_SECRET_KEY: E.IYZICO_SECRET_KEY, IYZICO_BASE_URL: E.IYZICO_BASE_URL };
   // Testlerde iyzico taklidi (yalnızca TRIP_TEST=1 ve IYZICO_TEST=1): ödeme formu açılır ve ödeme başarılı sayılır;
-  // sepette 13 ₺ bahşiş varsa kart reddedilmiş gibi davranır. Gizli anahtar "yanlis" ile başlıyorsa imza hatası verir.
+  // sepette 13 ₺ bahşiş ya da 1313 ₺ bakiye yükleme varsa kart reddedilmiş gibi davranır. Gizli anahtar "yanlis" ile başlıyorsa imza hatası verir.
   if (E.TRIP_TEST === '1' && E.IYZICO_TEST === '1') {
     const forms = new Map();
     env.IYZICO_HOOK = async (uri, body, keys) => {
@@ -154,7 +154,7 @@ export function start(port) {
       }
       const f = forms.get(body.token);
       if (!f) return { status: 'failure', errorMessage: 'Geçersiz token' };
-      if (f.basketItems.some(x => x.id === 'bahsis' && Number(x.price) === 13)) return { status: 'success', paymentStatus: 'FAILURE', errorMessage: 'Kart reddedildi', basketId: f.basketId };
+      if (f.basketItems.some(x => (x.id === 'bahsis' && Number(x.price) === 13) || (x.id === 'bakiye' && Number(x.price) === 1313))) return { status: 'success', paymentStatus: 'FAILURE', errorMessage: 'Kart reddedildi', basketId: f.basketId };
       // e-postasında "kartkaydet" geçen yolcu ödeme formunda "kartımı kaydet"i işaretlemiş sayılır
       const save = /kartkaydet/.test((f.buyer && f.buyer.email) || '');
       return { status: 'success', paymentStatus: 'SUCCESS', fraudStatus: 1, paymentId: 'P' + Date.now(), paidPrice: Number(f.paidPrice), basketId: f.basketId,
@@ -187,7 +187,7 @@ export function start(port) {
         const l = links.get(body.invoice_id);
         if (unhash(body.hash_key) !== body.invoice_id + '|' + env.SIPAY_MERCHANT_KEY) return { status_code: 68, transaction_status: '', message: 'Invalid hash key', invoice_id: body.invoice_id };
         if (!l || body.merchant_key !== env.SIPAY_MERCHANT_KEY) return { status_code: 32, transaction_status: 'Failed', message: 'Invalid invoice id', invoice_id: body.invoice_id };
-        if (l.inv.items.some(x => x.name === 'Sürücü bahşişi' && Number(x.price) === 13)) {
+        if (l.inv.items.some(x => (x.name === 'Sürücü bahşişi' && Number(x.price) === 13) || (/^Bakiye yükleme/.test(x.name) && Number(x.price) === 1313))) {
           return { status_code: 41, transaction_status: 'Failed', message: 'Kart reddedildi', invoice_id: body.invoice_id, order_id: l.order, transaction_amount: Number(l.inv.total) };
         }
         return { status_code: 100, transaction_status: 'Completed', invoice_id: body.invoice_id, order_id: l.order, transaction_amount: Number(l.inv.total), transaction_type: 'Auth' };

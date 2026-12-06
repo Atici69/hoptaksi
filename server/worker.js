@@ -488,6 +488,7 @@ async function ensure(env) {
       from_name TEXT DEFAULT 'HeroTaksi', from_addr TEXT DEFAULT '', updated INTEGER
     )`
   ).run();
+  await ensureWallet(env);
   schemaReady = true;
 }
 
@@ -896,7 +897,7 @@ async function sendSms(env, phone, text) {
 // /api/pay/sipay/return adresine döndürür; sunucu sonucu Sipay'den (checkstatus) sorgulayıp tutar eşleşirse onaylar.
 // Gerekli gizli değişkenler: SIPAY_APP_ID, SIPAY_APP_SECRET, SIPAY_MERCHANT_KEY.
 // SIPAY_BASE_URL: test için https://provisioning.sipay.com.tr (varsayılan), canlı için https://app.sipay.com.tr
-const PAYMENTS = ['nakit', 'kart'];
+const PAYMENTS = ['nakit', 'kart', 'bakiye'];
 const PROMO_PCT = 20, PROMO_MAX = 100; // ilk yolculuk kampanyası (yalnız kartla ödemede, farkı HeroTaksi karşılar)
 function sipayReady(env) { return !!(typeof env.SIPAY_HOOK === 'function' || (env.SIPAY_APP_ID && env.SIPAY_APP_SECRET && env.SIPAY_MERCHANT_KEY)); }
 function sipayBase(env) { return String(env.SIPAY_BASE_URL || 'https://provisioning.sipay.com.tr').replace(/\/+$/, ''); }
@@ -1013,13 +1014,18 @@ async function iyzicoCallback(request, env, url) {
     const pp = await env.DB.prepare("SELECT * FROM pax_payments WHERE pay_ref = ? AND provider = 'iyzico'").bind(token).first();
     if (!pp) return back(false, '', 'Ödeme kaydı bulunamadı');
     const debtBack = (ok, msg) => Response.redirect(appUrl(env) + '/?odeme=' + (ok ? 'ok' : 'hata') + '&borc=1' + (msg ? '&m=' + encodeURIComponent(String(msg).slice(0, 160)) : ''), 303);
-    if (pp.status === 'success') return debtBack(true);
+    if (pp.status === 'success') return pp.kind === 'bakiye' ? topupBack(env, true) : debtBack(true);
     let dd;
     try { dd = await iyzicoCall(env, (await payCfg(env)).iyzico, '/payment/iyzipos/checkoutform/auth/ecom/detail', { locale: 'tr', conversationId: pp.id, token }); }
     catch (e) { dd = { status: 'failure', errorMessage: 'Ödeme sağlayıcısına ulaşılamadı' }; }
     const okD = dd && dd.status === 'success' && dd.paymentStatus === 'SUCCESS' && String(dd.fraudStatus) !== '-1' &&
       (!dd.basketId || dd.basketId === pp.id) && Math.abs(Number(dd.paidPrice) - num(pp.amount)) < 0.01;
     const whyD = okD ? '' : ((dd && (dd.errorMessage || (dd.paymentStatus && dd.paymentStatus !== 'SUCCESS' ? 'Ödeme onaylanmadı' : ''))) || 'Ödeme doğrulanamadı');
+    if (pp.kind === 'bakiye') {
+      await finishTopup(env, pp, okD, String((dd && dd.paymentId) || ''), whyD);
+      if (okD) await rememberCard(env, pp.passenger_id, dd);
+      return topupBack(env, okD, whyD);
+    }
     await finishDebtPayment(env, token, 'iyzico', okD, String((dd && dd.paymentId) || ''), whyD, dd);
     return debtBack(okD, whyD);
   }
@@ -1036,8 +1042,9 @@ async function iyzicoCallback(request, env, url) {
     await env.DB.prepare("UPDATE rides SET pay_status = 'failed', pay_error = ?, updated = ? WHERE id = ? AND paid = 0").bind(String(why).slice(0, 300), now, row.id).run();
     return back(false, row.id, why);
   }
-  await env.DB.prepare("UPDATE rides SET paid = 1, pay_status = 'success', pay_id = ?, pay_at = ?, pay_error = '', updated = ? WHERE id = ? AND paid = 0")
+  const upI = await env.DB.prepare("UPDATE rides SET paid = 1, pay_status = 'success', pay_id = ?, pay_at = ?, pay_error = '', updated = ? WHERE id = ? AND paid = 0")
     .bind(String(d.paymentId || ''), now, now, row.id).run();
+  if (upI.meta && upI.meta.changes && row.perk_id) await usePerk(env, row.perk_id);
   // yolculuğa eklenen önceki iptal ücretleri kapanır; kart saklandıysa kaydedilir
   if (row.debt_ids) await settleCharges(env, parseIds(row.debt_ids), 'sonraki_kart', { provider: 'iyzico', pay_id: String(d.paymentId || ''), ride: row.id });
   await rememberCard(env, row.passenger_id, d);
@@ -1059,6 +1066,249 @@ async function promoFor(env, passengerId, rideId) {
   return !(r && r.n);
 }
 function promoAmount(fare) { return Math.min(PROMO_MAX, Math.round(num(fare) * PROMO_PCT / 100)); }
+
+// ===================== yolcu bakiyesi (cüzdan) ve yükleme kampanyaları =====================
+// Yolcu uygulamadan kartla bakiye yükler (iyzico / Sipay ödeme sayfası ya da iyzico'da kayıtlı kart).
+// Bakiye iki kısımdır: "yüklenen" (yolcunun ödediği para, iade edilebilir) ve "hediye" (kampanyadan, HeroTaksi karşılar,
+// iade edilmez). Yolculuk bakiyeden ödenirken önce hediye bakiye kullanılır.
+// Kampanya, yükleme tutarı bir eşiği (min_amount) geçince uygulanır; yolcunun yüklediği tutara uyan en yüksek eşikli kampanya seçilir:
+//   - hediye bakiye: sabit tutar (bonus) ve/veya yükleme tutarının yüzdesi (bonus_pct, en fazla bonus_max)
+//   - yolculuk indirimi: sonraki disc_rides yolculukta %disc_pct (yolculuk başı en fazla disc_max ₺), disc_days gün geçerli
+// Yolculuk indirimi uygulamadan ödenen (bakiye ya da kart) yolculuklarda geçerlidir; ilk yolculuk indirimiyle birleşmez, büyük olan uygulanır.
+// Bakiyeyle ödenen yolculuk kartla ödenmiş gibi HeroTaksi'de tahsil edilmiş sayılır: sürücü taksimetre tutarının tamamını hakedişinde alır,
+// indirim ve hediye bakiye farkını HeroTaksi karşılar.
+async function ensureWallet(env) {
+  for (const col of ['wallet_cash REAL DEFAULT 0', 'wallet_bonus REAL DEFAULT 0']) {
+    try { await env.DB.prepare('ALTER TABLE passengers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  for (const col of ["perk_id TEXT DEFAULT ''", 'perk_disc REAL DEFAULT 0', 'wallet_cash REAL DEFAULT 0', 'wallet_bonus REAL DEFAULT 0']) {
+    try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  for (const col of ["kind TEXT DEFAULT 'borc'", "campaign_id TEXT DEFAULT ''", "grant_json TEXT DEFAULT ''"]) {
+    try { await env.DB.prepare('ALTER TABLE pax_payments ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS wallet_config (
+      id INTEGER PRIMARY KEY, enabled INTEGER DEFAULT 1, min_topup REAL DEFAULT 100, max_topup REAL DEFAULT 5000,
+      max_balance REAL DEFAULT 10000, presets TEXT DEFAULT '[250,500,1000]', updated INTEGER
+    )`
+  ).run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS wallet_campaigns (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, note TEXT DEFAULT '', min_amount REAL NOT NULL,
+      bonus REAL DEFAULT 0, bonus_pct REAL DEFAULT 0, bonus_max REAL DEFAULT 0,
+      disc_pct REAL DEFAULT 0, disc_rides INTEGER DEFAULT 0, disc_max REAL DEFAULT 0, disc_days INTEGER DEFAULT 30,
+      once INTEGER DEFAULT 0, active INTEGER DEFAULT 1, deleted INTEGER DEFAULT 0, starts_at INTEGER, ends_at INTEGER,
+      created INTEGER, updated INTEGER
+    )`
+  ).run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS wallet_tx (
+      id TEXT PRIMARY KEY, passenger_id TEXT NOT NULL, kind TEXT NOT NULL, cash REAL DEFAULT 0, bonus REAL DEFAULT 0,
+      ride_id TEXT DEFAULT '', ride_code TEXT DEFAULT '', ref TEXT DEFAULT '', campaign_id TEXT DEFAULT '',
+      title TEXT DEFAULT '', note TEXT DEFAULT '', by TEXT DEFAULT '', created INTEGER
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_wtx_pax ON wallet_tx(passenger_id, created)').run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS pax_perks (
+      id TEXT PRIMARY KEY, passenger_id TEXT NOT NULL, campaign_id TEXT DEFAULT '', ref TEXT DEFAULT '', title TEXT DEFAULT '',
+      pct REAL NOT NULL, max_per_ride REAL DEFAULT 0, rides_total INTEGER NOT NULL, rides_left INTEGER NOT NULL,
+      expires_at INTEGER, created INTEGER, updated INTEGER
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_perk_pax ON pax_perks(passenger_id)').run();
+  // örnek kampanyalar (yönetim paneli › Bakiye ve kampanyalar'dan değiştirilir, kapatılır ya da silinir)
+  const mig = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('bakiye-kampanya-ornek', Date.now()).run();
+  if (mig.meta && mig.meta.changes) {
+    const now = Date.now();
+    const seed = [
+      ['300 ₺ yükle, 20 ₺ hediye', 300, 20, 0, 0, 0, 0],
+      ['500 ₺ yükle, 50 ₺ hediye', 500, 50, 0, 0, 0, 0],
+      ['1.000 ₺ yükle, 100 ₺ hediye + 5 yolculukta %10 indirim', 1000, 100, 10, 5, 50, 30]
+    ];
+    for (const [title, min, bonus, dp, dr, dm, dd] of seed) {
+      await env.DB.prepare(
+        `INSERT INTO wallet_campaigns (id, title, min_amount, bonus, disc_pct, disc_rides, disc_max, disc_days, active, created, updated)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
+      ).bind(crypto.randomUUID(), title, min, bonus, dp, dr, dm, dd || 30, now, now).run();
+    }
+  }
+}
+async function walletCfg(env) {
+  const c = await env.DB.prepare('SELECT * FROM wallet_config WHERE id = 1').first() || {};
+  let presets = [];
+  try { presets = JSON.parse(c.presets || '[250,500,1000]'); } catch (e) { presets = []; }
+  presets = (Array.isArray(presets) ? presets : []).map(x => Math.round(num(x))).filter(x => x > 0).slice(0, 6);
+  return {
+    enabled: c.enabled == null ? true : !!c.enabled,
+    min_topup: c.min_topup != null ? num(c.min_topup, 100) : 100,
+    max_topup: c.max_topup != null ? num(c.max_topup, 5000) : 5000,
+    max_balance: c.max_balance != null ? num(c.max_balance, 10000) : 10000,
+    presets: presets.length ? presets : [250, 500, 1000]
+  };
+}
+const trMoney = v => num(v).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + ' ₺';
+// Kampanyanın yolcuya gösterilen tek satırlık özeti
+function campaignSummary(c) {
+  const parts = [];
+  if (num(c.bonus) > 0) parts.push('+' + trMoney(c.bonus) + ' hediye bakiye');
+  if (num(c.bonus_pct) > 0) parts.push('yüklediğinin %' + num(c.bonus_pct) + "'i kadar hediye" + (num(c.bonus_max) > 0 ? ' (en fazla ' + trMoney(c.bonus_max) + ')' : ''));
+  if (num(c.disc_pct) > 0 && num(c.disc_rides) > 0) {
+    parts.push('sonraki ' + num(c.disc_rides) + ' yolculukta %' + num(c.disc_pct) + ' indirim' +
+      (num(c.disc_max) > 0 ? ' (yolculuk başı en fazla ' + trMoney(c.disc_max) + ')' : '') + ' · ' + num(c.disc_days || 30) + ' gün geçerli');
+  }
+  return trMoney(c.min_amount) + ' ve üzeri yüklemede ' + parts.join(' + ');
+}
+function publicCampaign(c) {
+  return { id: c.id, title: c.title, note: c.note || '', min_amount: num(c.min_amount), bonus: num(c.bonus), bonus_pct: num(c.bonus_pct),
+    bonus_max: num(c.bonus_max), disc_pct: num(c.disc_pct), disc_rides: num(c.disc_rides), disc_max: num(c.disc_max), disc_days: num(c.disc_days || 30),
+    once: !!c.once, ends_at: c.ends_at || null, summary: campaignSummary(c) };
+}
+// Şu an geçerli kampanyalar; yolcu verilirse "yolcu başına bir kez" kampanyalardan kullandıkları çıkarılır
+async function liveCampaigns(env, paxId, now) {
+  now = now || Date.now();
+  const rows = (await env.DB.prepare(
+    `SELECT * FROM wallet_campaigns WHERE active = 1 AND deleted = 0 AND (starts_at IS NULL OR starts_at <= ?) AND (ends_at IS NULL OR ends_at > ?)
+     ORDER BY min_amount ASC`
+  ).bind(now, now).all()).results || [];
+  if (!paxId || !rows.some(c => c.once)) return rows;
+  const used = (await env.DB.prepare(
+    "SELECT DISTINCT campaign_id FROM pax_payments WHERE passenger_id = ? AND kind = 'bakiye' AND status = 'success' AND campaign_id != ''"
+  ).bind(paxId).all()).results || [];
+  const u = new Set(used.map(x => x.campaign_id));
+  return rows.filter(c => !(c.once && u.has(c.id)));
+}
+// Yükleme tutarına uyan kampanya: eşiği tutarı geçmeyenlerin en yüksek eşiklisi (eşitse hediyesi büyük olan)
+function grantFor(list, amount) {
+  let best = null;
+  for (const c of list) {
+    if (num(c.min_amount) > amount) continue;
+    if (!best || num(c.min_amount) > num(best.min_amount) || (num(c.min_amount) === num(best.min_amount) && bonusOf(c, amount) > bonusOf(best, amount))) best = c;
+  }
+  if (!best) return null;
+  const disc = num(best.disc_pct) > 0 && num(best.disc_rides) > 0;
+  return { campaign_id: best.id, title: best.title, bonus: bonusOf(best, amount),
+    disc_pct: disc ? num(best.disc_pct) : 0, disc_rides: disc ? Math.round(num(best.disc_rides)) : 0,
+    disc_max: disc ? num(best.disc_max) : 0, disc_days: disc ? clampInt(best.disc_days, 1, 365, 30) : 0 };
+}
+function bonusOf(c, amount) {
+  let pct = r2(amount * num(c.bonus_pct) / 100);
+  if (num(c.bonus_max) > 0) pct = Math.min(pct, num(c.bonus_max));
+  return r2(num(c.bonus) + pct);
+}
+async function walletTx(env, t) {
+  await env.DB.prepare(
+    `INSERT INTO wallet_tx (id, passenger_id, kind, cash, bonus, ride_id, ride_code, ref, campaign_id, title, note, by, created)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(crypto.randomUUID(), t.pax, t.kind, r2(t.cash || 0), r2(t.bonus || 0), t.ride || '', t.code || '', t.ref || '', t.campaign || '',
+    str(t.title, 120), str(t.note, 300), t.by || '', Date.now()).run();
+}
+async function walletCredit(env, paxId, cash, bonus) {
+  await env.DB.prepare(
+    'UPDATE passengers SET wallet_cash = ROUND(COALESCE(wallet_cash, 0) + ?, 2), wallet_bonus = ROUND(COALESCE(wallet_bonus, 0) + ?, 2) WHERE id = ?'
+  ).bind(r2(cash), r2(bonus), paxId).run();
+}
+// Bakiyeden düşer (önce hediye, sonra yüklenen); yetmiyorsa hiçbir şey düşmez
+async function walletDebit(env, paxId, amount) {
+  amount = r2(amount);
+  const p = await env.DB.prepare('SELECT COALESCE(wallet_cash, 0) AS cash, COALESCE(wallet_bonus, 0) AS bonus FROM passengers WHERE id = ?').bind(paxId).first();
+  if (!p) return { ok: false, balance: 0 };
+  const balance = r2(num(p.cash) + num(p.bonus));
+  const bonus = r2(Math.min(num(p.bonus), amount)), cash = r2(amount - bonus);
+  if (cash > num(p.cash) + 0.001) return { ok: false, balance };
+  const r = await env.DB.prepare(
+    `UPDATE passengers SET wallet_bonus = ROUND(COALESCE(wallet_bonus, 0) - ?, 2), wallet_cash = ROUND(COALESCE(wallet_cash, 0) - ?, 2)
+     WHERE id = ? AND COALESCE(wallet_bonus, 0) >= ? - 0.001 AND COALESCE(wallet_cash, 0) >= ? - 0.001`
+  ).bind(bonus, cash, paxId, bonus, cash).run();
+  if (!r.meta || !r.meta.changes) return { ok: false, balance };
+  return { ok: true, cash, bonus };
+}
+async function activePerks(env, paxId, now) {
+  return (await env.DB.prepare(
+    'SELECT * FROM pax_perks WHERE passenger_id = ? AND rides_left > 0 AND (expires_at IS NULL OR expires_at > ?) ORDER BY expires_at ASC'
+  ).bind(paxId, now || Date.now()).all()).results || [];
+}
+function perkAmount(p, fare) {
+  let d = Math.round(num(fare) * num(p.pct) / 100);
+  if (num(p.max_per_ride) > 0) d = Math.min(d, num(p.max_per_ride));
+  return Math.max(0, d);
+}
+// Uygulamadan (bakiye ya da kart) ödenen yolculuğun indirimi: ilk yolculuk indirimi ile yolculuk indirimi hakkının büyüğü
+async function rideDiscount(env, paxId, rideId, fare) {
+  const promo = (await promoFor(env, paxId, rideId)) ? promoAmount(fare) : 0;
+  let perk = null, pd = 0;
+  for (const p of await activePerks(env, paxId)) { const a = perkAmount(p, fare); if (a > pd) { pd = a; perk = p; } }
+  if (perk && pd > promo) return { discount: pd, perk_id: perk.id, kind: 'perk', title: perk.title, pct: num(perk.pct) };
+  return { discount: promo, perk_id: '', kind: promo ? 'ilk' : '', pct: PROMO_PCT };
+}
+async function usePerk(env, perkId) {
+  if (!perkId) return;
+  await env.DB.prepare('UPDATE pax_perks SET rides_left = rides_left - 1, updated = ? WHERE id = ? AND rides_left > 0').bind(Date.now(), perkId).run();
+}
+async function walletOf(env, paxId) {
+  const p = await env.DB.prepare('SELECT COALESCE(wallet_cash, 0) AS cash, COALESCE(wallet_bonus, 0) AS bonus FROM passengers WHERE id = ?').bind(paxId).first() || {};
+  const perks = (await activePerks(env, paxId)).map(x => ({ id: x.id, title: x.title, pct: num(x.pct), max: num(x.max_per_ride),
+    rides_left: x.rides_left, rides_total: x.rides_total, expires_at: x.expires_at }));
+  return { cash: r2(p.cash), bonus: r2(p.bonus), total: r2(num(p.cash) + num(p.bonus)), perks };
+}
+// Yükleme ödemesi tamamlandı: bakiyeyi ve kampanya haklarını bir kez yaz
+async function finishTopup(env, pp, ok, payId, err) {
+  const now = Date.now();
+  if (!ok) {
+    await env.DB.prepare("UPDATE pax_payments SET status = 'failed', error = ?, updated = ? WHERE id = ? AND status = 'pending'").bind(String(err || '').slice(0, 300), now, pp.id).run();
+    return false;
+  }
+  const up = await env.DB.prepare("UPDATE pax_payments SET status = 'success', pay_id = ?, error = '', updated = ? WHERE id = ? AND status != 'success'")
+    .bind(payId || '', now, pp.id).run();
+  if (!up.meta || !up.meta.changes) return true;   // zaten işlendi
+  let g = null;
+  try { g = pp.grant_json ? JSON.parse(pp.grant_json) : null; } catch (e) { g = null; }
+  const amount = r2(pp.amount), bonus = g ? r2(g.bonus) : 0;
+  await walletCredit(env, pp.passenger_id, amount, bonus);
+  await walletTx(env, { pax: pp.passenger_id, kind: 'yukleme', cash: amount, ref: pp.id, title: 'Hero Cüzdan\'a yükleme · kartla', note: pp.provider });
+  if (bonus > 0) await walletTx(env, { pax: pp.passenger_id, kind: 'hediye', bonus, ref: pp.id, campaign: g.campaign_id, title: 'Kampanya hediyesi · ' + g.title });
+  if (g && g.disc_pct > 0 && g.disc_rides > 0) {
+    await env.DB.prepare(
+      `INSERT INTO pax_perks (id, passenger_id, campaign_id, ref, title, pct, max_per_ride, rides_total, rides_left, expires_at, created, updated)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(crypto.randomUUID(), pp.passenger_id, g.campaign_id, pp.id, g.title, g.disc_pct, g.disc_max || 0, g.disc_rides, g.disc_rides,
+      now + g.disc_days * 86400000, now, now).run();
+  }
+  return true;
+}
+function topupBack(env, ok, msg) {
+  return Response.redirect(appUrl(env) + '/?odeme=' + (ok ? 'ok' : 'hata') + '&bakiye=1' + (msg ? '&m=' + encodeURIComponent(String(msg).slice(0, 160)) : ''), 303);
+}
+// Kartla tek kalemlik ödeme sayfası açar (iyzico Ödeme Formu ya da Sipay ödeme bağlantısı)
+async function startCardPage(env, pc, u, ipAddr, o) {
+  if (pc.provider === 'iyzico') {
+    const b = iyzBuyer(u, ipAddr, '');
+    const reqI = { locale: 'tr', conversationId: o.pid, price: money2(o.amount), paidPrice: money2(o.amount), currency: 'TRY', basketId: o.pid,
+      paymentGroup: 'PRODUCT', callbackUrl: appUrl(env) + '/api/pay/iyzico/callback', enabledInstallments: [1], buyer: b.buyer, billingAddress: b.billingAddress,
+      basketItems: [{ id: o.item, name: o.label, category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(o.amount) }] };
+    let ri;
+    try { ri = await iyzicoCall(env, pc.iyzico, '/payment/iyzipos/checkoutform/initialize/auth/ecom', reqI); } catch (e) { ri = null; }
+    if (!ri || ri.status !== 'success' || !ri.token || !ri.paymentPageUrl) return { error: 'Ödeme başlatılamadı: ' + ((ri && ri.errorMessage) || 'bilinmeyen hata') };
+    return { url: ri.paymentPageUrl, ref: ri.token };
+  }
+  const invoiceId = o.prefix + Date.now().toString(36) + randHex(3);
+  const back = appUrl(env) + '/api/pay/sipay/return';
+  const invoice = { invoice_id: invoiceId, invoice_description: 'HeroTaksi ' + o.label, total: money2(o.amount), discount: 0, coupon: null,
+    return_url: back + '?r=ok', cancel_url: back + '?r=iptal', response_method: 'POST',
+    items: [{ name: o.label, price: money2(o.amount), quantity: 1, description: o.desc || o.label }],
+    bill_address1: 'İstanbul', bill_city: 'İstanbul', bill_country: 'Türkiye', bill_email: u.email, bill_phone: u.phone || '' };
+  const parts = String(u.name || '').trim().split(/\s+/).filter(Boolean);
+  let r;
+  try {
+    r = await sipay(env, '/ccpayment/purchase/link', { merchant_key: env.SIPAY_MERCHANT_KEY || '', invoice: JSON.stringify(invoice), currency_code: 'TRY',
+      name: parts.slice(0, -1).join(' ') || parts[0] || 'HeroTaksi', surname: parts.length > 1 ? parts[parts.length - 1] : 'Yolcu',
+      bill_address1: 'İstanbul', bill_city: 'İstanbul', bill_country: 'Türkiye', bill_email: u.email, bill_phone: u.phone || '',
+      max_installment: 1, order_type: 0, app_lang: 'tr' });
+  } catch (e) { r = null; }
+  if (!r || !r.status || Number(r.status_code) !== 100 || !r.link) return { error: 'Ödeme başlatılamadı: ' + ((r && r.success_message) || 'bilinmeyen hata') };
+  return { url: r.link, ref: invoiceId };
+}
 // ===================== iptal ücreti (yolcu gelmedi) · yolcu cari hesabı =====================
 // Sürücü binme noktasına gelip "geldim" dedikten sonra en az wait_min dakika bekler ve yolcu gelmezse
 // "Yolcu gelmedi" ile iptal eder. Sürücü binme noktasına max_dist metreden yakın olmalıdır.
@@ -1159,7 +1409,7 @@ async function chargeSavedCard(env, pax, ch, addr, ipAddr) {
     locale: 'tr', conversationId: ch.id, price, paidPrice: price, currency: 'TRY', installment: 1, basketId: ch.id,
     paymentChannel: 'WEB', paymentGroup: 'PRODUCT', paymentCard: { cardUserKey: pax.card_user_key, cardToken: pax.card_token },
     buyer: b.buyer, billingAddress: b.billingAddress,
-    basketItems: [{ id: 'iptal', name: ch.title || 'İptal ücreti', category1: 'Ulaşım', itemType: 'VIRTUAL', price }]
+    basketItems: [{ id: ch.item || 'iptal', name: ch.title || 'İptal ücreti', category1: 'Ulaşım', itemType: 'VIRTUAL', price }]
   };
   let d;
   try { d = await iyzicoCall(env, cfg.iyzico, '/payment/auth', req); } catch (e) { d = { status: 'failure', errorMessage: 'Ödeme sağlayıcısına ulaşılamadı' }; }
@@ -1221,7 +1471,7 @@ async function sipayReturn(request, env, url) {
   if (!row) {
     pp = await env.DB.prepare("SELECT * FROM pax_payments WHERE pay_ref = ? AND provider = 'sipay'").bind(invoice).first();
     if (!pp) return back(false, '', 'Ödeme kaydı bulunamadı');
-    if (pp.status === 'success') return Response.redirect(appUrl(env) + '/?odeme=ok&borc=1', 303);
+    if (pp.status === 'success') return pp.kind === 'bakiye' ? topupBack(env, true) : Response.redirect(appUrl(env) + '/?odeme=ok&borc=1', 303);
     row = { id: '', charged: pp.amount, paid: 0 };
   }
   if (row.paid) return back(true, row.id);
@@ -1238,6 +1488,10 @@ async function sipayReturn(request, env, url) {
   const now = Date.now();
   if (pp) {
     const whyP = paidOk ? '' : (f.r === 'iptal' ? 'Ödeme iptal edildi' : (d && (d.original_bank_error_description || d.reason || d.message || d.status_description)) || 'Ödeme doğrulanamadı');
+    if (pp.kind === 'bakiye') {
+      await finishTopup(env, pp, paidOk, String((d && (d.order_id || d.transaction_id)) || ''), whyP);
+      return topupBack(env, paidOk, whyP);
+    }
     await finishDebtPayment(env, invoice, 'sipay', paidOk, String((d && (d.order_id || d.transaction_id)) || ''), whyP);
     return Response.redirect(appUrl(env) + '/?odeme=' + (paidOk ? 'ok' : 'hata') + '&borc=1' + (whyP ? '&m=' + encodeURIComponent(String(whyP).slice(0, 160)) : ''), 303);
   }
@@ -1249,8 +1503,9 @@ async function sipayReturn(request, env, url) {
       .bind(pending ? 'pending' : 'failed', String(why).slice(0, 300), now, row.id).run();
     return back(false, row.id, why);
   }
-  await env.DB.prepare("UPDATE rides SET paid = 1, pay_status = 'success', pay_id = ?, pay_at = ?, pay_error = '', updated = ? WHERE id = ? AND paid = 0")
+  const upS = await env.DB.prepare("UPDATE rides SET paid = 1, pay_status = 'success', pay_id = ?, pay_at = ?, pay_error = '', updated = ? WHERE id = ? AND paid = 0")
     .bind(String(d.order_id || d.transaction_id || ''), now, now, row.id).run();
+  if (upS.meta && upS.meta.changes && row.perk_id) await usePerk(env, row.perk_id);
   if (row.debt_ids) await settleCharges(env, parseIds(row.debt_ids), 'sonraki_kart', { provider: 'sipay', pay_id: String(d.order_id || d.transaction_id || ''), ride: row.id });
   return back(true, row.id);
 }
@@ -1325,7 +1580,7 @@ async function driverSummary(env, d) {
   const all = await env.DB.prepare(
     `SELECT COUNT(*) AS trips, COALESCE(SUM(fare), 0) AS fares, COALESCE(SUM(tip), 0) AS tips,
             COALESCE(AVG(CASE WHEN stars > 0 THEN stars END), 0) AS rating,
-            COALESCE(SUM(CASE WHEN payment = 'kart' AND paid = 1 THEN fare + tip ELSE 0 END), 0) AS card
+            COALESCE(SUM(CASE WHEN payment IN ('kart', 'bakiye') AND paid = 1 THEN fare + tip ELSE 0 END), 0) AS card
      FROM rides WHERE status = 'done' AND driver_id = ?`
   ).bind(d.id).first();
   const free = num(d.free_rides, FREE_RIDES);
@@ -1556,14 +1811,14 @@ async function calcPayout(env, d, cfg, rides, carryIn, adjust, fees) {
   let fares = 0, tips = 0, card = 0, cash = 0, discount = 0, commRaw = 0, cardTrips = 0, freeTrips = 0;
   const lines = [];
   for (const r of rides) {
-    const f = num(r.fare), t = num(r.tip), isCard = r.payment === 'kart' && r.paid;
+    const f = num(r.fare), t = num(r.tip), isCard = (r.payment === 'kart' || r.payment === 'bakiye') && r.paid;
     const isFree = (idx.has(r.id) ? idx.get(r.id) : 0) < free;
     const c = isFree ? 0 : f * COMMISSION_RATE / 100;
     fares += f; tips += t; commRaw += c;
     if (isFree) freeTrips++;
     if (isCard) { card += f + t; cardTrips++; discount += num(r.discount); } else cash += f + t;
     lines.push({ id: r.id, code: r.code, ts: r.ts, route: [r.pickup, r.dest_label].filter(Boolean).join(' → '),
-      fare: f, tip: t, payment: isCard ? 'kart' : 'nakit', discount: isCard ? num(r.discount) : 0, commission: r2(c), free: isFree });
+      fare: f, tip: t, payment: isCard ? (r.payment === 'bakiye' ? 'bakiye' : 'kart') : 'nakit', discount: isCard ? num(r.discount) : 0, commission: r2(c), free: isFree });
   }
   const commission = Math.round(commRaw);
   const kr = cfg.comm_kdv / 100;
@@ -2392,6 +2647,12 @@ async function api(request, env, url) {
   const ipAddr = request.headers.get('cf-connecting-ip') || 'x';
 
   // Hangi giriş yolları açık (uygulama SMS düğmesini buna göre gösterir)
+  // yükleme kampanyaları (tanıtım sayfası ve giriş yapmamış yolcu için)
+  if (path === '/api/wallet/campaigns' && method === 'GET') {
+    const wc = await walletCfg(env);
+    return jsonC({ ok: true, enabled: wc.enabled, min: wc.min_topup, max: wc.max_topup, presets: wc.presets,
+      campaigns: wc.enabled ? (await liveCampaigns(env)).map(publicCampaign) : [] }, 200, origin);
+  }
   if (path === '/api/auth/options' && method === 'GET') {
     return jsonC({ ok: true, email: true, sms: await smsEnabled(env), mail: mailReady(env), card: await cardReady(env) }, 200, origin);
   }
@@ -2441,8 +2702,59 @@ async function api(request, env, url) {
     if (path === '/api/p/me' && method === 'GET') {
       const first = await promoFor(env, u.id, '');
       const debt = await paxDebt(env, u.id);
+      const wc = await walletCfg(env);
       return json({ ok: true, passenger: publicPassenger(u), promo: first ? { pct: PROMO_PCT, max: PROMO_MAX, card: await cardReady(env) } : null,
-        debt: debt.total, card: savedCard(u) });
+        debt: debt.total, card: savedCard(u), wallet: wc.enabled ? await walletOf(env, u.id) : null });
+    }
+    // --- bakiye: tutar, hediye bakiye, yolculuk indirimi hakları, kampanyalar, hareketler ---
+    if (path === '/api/p/wallet' && method === 'GET') {
+      const wc = await walletCfg(env);
+      const pc = await payCfg(env);
+      const hist = await env.DB.prepare(
+        'SELECT kind, cash, bonus, ride_code, title, note, created FROM wallet_tx WHERE passenger_id = ? ORDER BY created DESC LIMIT 40'
+      ).bind(u.id).all();
+      return json({ ok: true, enabled: wc.enabled, cfg: { min: wc.min_topup, max: wc.max_topup, max_balance: wc.max_balance, presets: wc.presets },
+        wallet: await walletOf(env, u.id), campaigns: (await liveCampaigns(env, u.id)).map(publicCampaign),
+        history: hist.results || [], card: savedCard(u), cardPay: !!pc.provider, savedPay: !!(savedCard(u) && pc.iyzico.ready) });
+    }
+    // bakiye yükle: kayıtlı kart varsa doğrudan çekilir, yoksa ödeme sayfası açılır; kampanya yükleme anında belirlenir
+    if (path === '/api/p/wallet/topup' && method === 'POST') {
+      const wc = await walletCfg(env);
+      if (!wc.enabled) return json({ ok: false, error: 'Hero Cüzdan şu an kapalı.' }, 503);
+      const pc = await payCfg(env);
+      if (!pc.provider) return json({ ok: false, error: 'Kartla ödeme şu an kapalı; bakiye yüklenemiyor.' }, 503);
+      const amount = Math.round(num(body.amount));
+      if (!(amount >= wc.min_topup && amount <= wc.max_topup)) {
+        return json({ ok: false, error: 'Yükleme tutarı ' + trMoney(wc.min_topup) + ' ile ' + trMoney(wc.max_topup) + ' arasında olmalı.' }, 400);
+      }
+      if (await limited(env, 'topup:' + u.id, 12, 3600000)) return json({ ok: false, error: 'Çok fazla yükleme denemesi. Biraz sonra tekrar dene.' }, 429);
+      const wl = await walletOf(env, u.id);
+      const g = grantFor(await liveCampaigns(env, u.id), amount);
+      if (wl.total + amount + (g ? g.bonus : 0) > wc.max_balance + 0.001) {
+        return json({ ok: false, error: 'Bakiyen en fazla ' + trMoney(wc.max_balance) + ' olabilir. Şu an ' + trMoney(wl.total) + '.' }, 400);
+      }
+      // istemci kampanyayı gösterip onaylattıysa ve bu arada değiştiyse yeniden onay ister
+      if (body.campaign_id !== undefined && String(body.campaign_id || '') !== (g ? g.campaign_id : '')) {
+        return json({ ok: false, needConfirm: true, grant: g, error: 'Kampanya değişti; yeni koşulları kontrol edip yeniden onayla.' }, 409);
+      }
+      const now = Date.now();
+      const pid = 'bakiye-' + crypto.randomUUID();
+      const label = 'Bakiye yükleme ' + trMoney(amount) + ' · Hero Cüzdan';
+      const ins = (provider, ref, status) => env.DB.prepare(
+        `INSERT INTO pax_payments (id, passenger_id, provider, pay_ref, amount, charge_ids, status, kind, campaign_id, grant_json, created, updated)
+         VALUES (?, ?, ?, ?, ?, '', ?, 'bakiye', ?, ?, ?, ?)`
+      ).bind(pid, u.id, provider, ref, amount, status, g ? g.campaign_id : '', g ? JSON.stringify(g) : '', now, now).run();
+      if (body.saved && savedCard(u) && pc.iyzico.ready) {
+        const res = await chargeSavedCard(env, u, { id: pid, amount, title: label, item: 'bakiye' }, '', ipAddr);
+        if (!res.ok) return json({ ok: false, error: 'Kayıtlı karttan çekilemedi: ' + res.error }, 402);
+        await ins('iyzico', res.pay_id, 'pending');
+        await finishTopup(env, { id: pid, passenger_id: u.id, amount, provider: 'iyzico', grant_json: g ? JSON.stringify(g) : '' }, true, res.pay_id);
+        return json({ ok: true, paid: true, amount, grant: g, wallet: await walletOf(env, u.id) });
+      }
+      const st = await startCardPage(env, pc, u, ipAddr, { pid, amount, label, item: 'bakiye', prefix: 'HTW-', desc: 'Hero Cüzdan bakiyesi' });
+      if (st.error) return json({ ok: false, error: st.error }, 502);
+      await ins(pc.provider, st.ref, 'pending');
+      return json({ ok: true, url: st.url, amount, grant: g });
     }
     // --- cari hesap: iptal ücretleri, açık borç, kayıtlı kart ---
     if (path === '/api/p/account' && method === 'GET') {
@@ -3683,6 +3995,7 @@ async function api(request, env, url) {
         `SELECT code FROM rides WHERE passenger_id = ? AND status IN ('searching', 'accepted', 'arriving', 'arrived', 'riding') LIMIT 1`
       ).bind(id).first();
       if (act) return jsonC({ ok: false, error: 'Üyenin süren bir yolculuğu var (#' + act.code + '). Yolculuk bitince ya da iptal edilince silebilirsin.' }, 409, origin);
+      if (num(p.wallet_cash) > 0.001) return jsonC({ ok: false, error: 'Üyenin ' + trMoney(p.wallet_cash) + ' yüklenmiş bakiyesi var. Önce iade edip Hero Cüzdan sekmesinden "İade edildi" olarak düş.' }, 409, origin);
       const now = Date.now();
       const res = await env.DB.prepare("UPDATE rides SET status = 'cancelled', updated = ? WHERE passenger_id = ? AND status = 'scheduled'").bind(now, id).run();
       await env.DB.prepare(
@@ -3718,6 +4031,131 @@ async function api(request, env, url) {
     }
 
     // ===================== yönetim paneli: yolcular (üyeler) =====================
+    // ===================== yönetim: bakiye ve yükleme kampanyaları =====================
+    if (path === '/api/admin/wallet' && method === 'GET') {
+      const cfg = await walletCfg(env);
+      const camps = (await env.DB.prepare('SELECT * FROM wallet_campaigns WHERE deleted = 0 ORDER BY min_amount ASC').all()).results || [];
+      const use = (await env.DB.prepare(
+        `SELECT p.campaign_id AS id, COUNT(*) AS n, COALESCE(SUM(p.amount), 0) AS amount FROM pax_payments p
+         WHERE p.kind = 'bakiye' AND p.status = 'success' AND p.campaign_id != '' GROUP BY p.campaign_id`
+      ).all()).results || [];
+      const bon = (await env.DB.prepare("SELECT campaign_id AS id, COALESCE(SUM(bonus), 0) AS bonus FROM wallet_tx WHERE kind = 'hediye' GROUP BY campaign_id").all()).results || [];
+      const um = new Map(use.map(x => [x.id, x])), bm = new Map(bon.map(x => [x.id, x.bonus]));
+      const now = Date.now();
+      const tot = await env.DB.prepare(
+        `SELECT COALESCE(SUM(wallet_cash), 0) AS cash, COALESCE(SUM(wallet_bonus), 0) AS bonus,
+                COALESCE(SUM(CASE WHEN COALESCE(wallet_cash, 0) + COALESCE(wallet_bonus, 0) > 0 THEN 1 ELSE 0 END), 0) AS holders
+         FROM passengers WHERE status != 'deleted'`
+      ).first();
+      const t30 = await env.DB.prepare(
+        "SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS amount FROM pax_payments WHERE kind = 'bakiye' AND status = 'success' AND updated >= ?"
+      ).bind(now - 30 * 86400000).first();
+      const spent = await env.DB.prepare(
+        "SELECT COUNT(*) AS n, COALESCE(SUM(wallet_cash + wallet_bonus), 0) AS amount, COALESCE(SUM(perk_disc), 0) AS perk FROM rides WHERE payment = 'bakiye' AND paid = 1 AND updated >= ?"
+      ).bind(now - 30 * 86400000).first();
+      const g30 = await env.DB.prepare("SELECT COALESCE(SUM(bonus), 0) AS b FROM wallet_tx WHERE kind = 'hediye' AND created >= ?").bind(now - 30 * 86400000).first();
+      const perks = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(rides_left), 0) AS rides FROM pax_perks WHERE rides_left > 0 AND (expires_at IS NULL OR expires_at > ?)').bind(now).first();
+      const recent = (await env.DB.prepare(
+        `SELECT p.id, p.passenger_id, p.provider, p.pay_ref, p.amount, p.status, p.error, p.grant_json, p.created, p.updated, x.name, x.email
+         FROM pax_payments p LEFT JOIN passengers x ON x.id = p.passenger_id WHERE p.kind = 'bakiye' ORDER BY p.created DESC LIMIT 60`
+      ).all()).results || [];
+      return jsonC({ ok: true, cfg, campaigns: camps.map(c => ({ ...publicCampaign(c), active: !!c.active, starts_at: c.starts_at || null,
+          uses: um.has(c.id) ? um.get(c.id).n : 0, topped: um.has(c.id) ? um.get(c.id).amount : 0, given: r2(bm.get(c.id) || 0),
+          live: !!c.active && (!c.starts_at || c.starts_at <= now) && (!c.ends_at || c.ends_at > now) })),
+        totals: { cash: r2(tot && tot.cash), bonus: r2(tot && tot.bonus), holders: (tot && tot.holders) || 0,
+          topups30: { n: t30.n || 0, amount: r2(t30.amount) }, spent30: { n: spent.n || 0, amount: r2(spent.amount), perk: r2(spent.perk) },
+          bonus30: r2(g30 && g30.b), perks: { n: perks.n || 0, rides: perks.rides || 0 } },
+        recent: recent.map(r => { let g = null; try { g = r.grant_json ? JSON.parse(r.grant_json) : null; } catch (e) { g = null; } const { grant_json, ...o } = r; return { ...o, grant: g }; }),
+        card: await cardStatus(env) }, 200, origin);
+    }
+    if (path === '/api/admin/wallet/config' && method === 'POST') {
+      const cur = await walletCfg(env);
+      const min = body.min_topup != null ? Math.round(num(body.min_topup)) : cur.min_topup;
+      const max = body.max_topup != null ? Math.round(num(body.max_topup)) : cur.max_topup;
+      const maxBal = body.max_balance != null ? Math.round(num(body.max_balance)) : cur.max_balance;
+      if (!(min >= 10 && min <= 100000)) return jsonC({ ok: false, error: 'En az yükleme 10 ₺ ile 100.000 ₺ arasında olmalı' }, 400, origin);
+      if (!(max >= min && max <= 100000)) return jsonC({ ok: false, error: 'En fazla yükleme en az yüklemeden küçük olamaz (en çok 100.000 ₺)' }, 400, origin);
+      if (!(maxBal >= max && maxBal <= 200000)) return jsonC({ ok: false, error: 'En yüksek bakiye, en fazla yüklemeden küçük olamaz (en çok 200.000 ₺)' }, 400, origin);
+      let presets = Array.isArray(body.presets) ? body.presets : cur.presets;
+      presets = [...new Set(presets.map(x => Math.round(num(x))).filter(x => x >= min && x <= max))].sort((a, b) => a - b).slice(0, 6);
+      if (!presets.length) return jsonC({ ok: false, error: 'Hazır tutarlardan en az biri en az / en fazla yükleme arasında olmalı' }, 400, origin);
+      const enabled = body.enabled == null ? cur.enabled : !!body.enabled;
+      await env.DB.prepare(
+        `INSERT INTO wallet_config (id, enabled, min_topup, max_topup, max_balance, presets, updated) VALUES (1, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled, min_topup = excluded.min_topup, max_topup = excluded.max_topup,
+           max_balance = excluded.max_balance, presets = excluded.presets, updated = excluded.updated`
+      ).bind(enabled ? 1 : 0, min, max, maxBal, JSON.stringify(presets), Date.now()).run();
+      return jsonC({ ok: true, cfg: await walletCfg(env) }, 200, origin);
+    }
+    if (path === '/api/admin/wallet/campaign' && method === 'POST') {
+      const id = str(body.id, 60);
+      const old = id ? await env.DB.prepare('SELECT * FROM wallet_campaigns WHERE id = ? AND deleted = 0').bind(id).first() : null;
+      if (id && !old) return jsonC({ ok: false, error: 'Kampanya bulunamadı' }, 404, origin);
+      const v = (k, d) => body[k] !== undefined ? body[k] : (old ? old[k] : d);
+      const c = {
+        title: str(v('title', ''), 80), note: str(v('note', ''), 300), min_amount: Math.round(num(v('min_amount', 0))),
+        bonus: r2(num(v('bonus', 0))), bonus_pct: r2(num(v('bonus_pct', 0))), bonus_max: r2(num(v('bonus_max', 0))),
+        disc_pct: r2(num(v('disc_pct', 0))), disc_rides: Math.round(num(v('disc_rides', 0))), disc_max: r2(num(v('disc_max', 0))),
+        disc_days: Math.round(num(v('disc_days', 30))), once: v('once', 0) ? 1 : 0, active: v('active', 1) ? 1 : 0,
+        starts_at: v('starts_at', null) ? num(v('starts_at', null)) : null, ends_at: v('ends_at', null) ? num(v('ends_at', null)) : null
+      };
+      const bad = c.title.length < 3 ? 'Kampanya adını yaz (en az 3 harf)'
+        : !(c.min_amount >= 1 && c.min_amount <= 100000) ? 'Yükleme eşiği 1 ₺ ile 100.000 ₺ arasında olmalı'
+        : !(c.bonus >= 0 && c.bonus <= 50000) ? 'Hediye bakiye 0–50.000 ₺ olmalı'
+        : !(c.bonus_pct >= 0 && c.bonus_pct <= 100) ? 'Hediye yüzdesi 0–100 olmalı'
+        : !(c.bonus_max >= 0) ? 'Hediye üst sınırı geçersiz'
+        : !(c.disc_pct >= 0 && c.disc_pct <= 100) ? 'İndirim yüzdesi 0–100 olmalı'
+        : !(c.disc_rides >= 0 && c.disc_rides <= 100) ? 'İndirimli yolculuk sayısı 0–100 olmalı'
+        : !(c.disc_max >= 0) ? 'Yolculuk başı indirim üst sınırı geçersiz'
+        : (c.disc_pct > 0 && c.disc_rides > 0 && !(c.disc_days >= 1 && c.disc_days <= 365)) ? 'İndirim geçerlilik süresi 1–365 gün olmalı'
+        : (c.disc_pct > 0) !== (c.disc_rides > 0) ? 'Yolculuk indirimi için hem yüzde hem yolculuk sayısı gir'
+        : !(c.bonus > 0 || c.bonus_pct > 0 || (c.disc_pct > 0 && c.disc_rides > 0)) ? 'Kampanya bir şey kazandırmalı: hediye bakiye ya da yolculuk indirimi'
+        : (c.starts_at && c.ends_at && c.ends_at <= c.starts_at) ? 'Bitiş tarihi başlangıçtan sonra olmalı' : '';
+      if (bad) return jsonC({ ok: false, error: bad }, 400, origin);
+      if (!c.disc_days) c.disc_days = 30;
+      const now = Date.now(), cid = old ? old.id : crypto.randomUUID();
+      if (old) {
+        await env.DB.prepare(
+          `UPDATE wallet_campaigns SET title = ?, note = ?, min_amount = ?, bonus = ?, bonus_pct = ?, bonus_max = ?, disc_pct = ?, disc_rides = ?, disc_max = ?,
+             disc_days = ?, once = ?, active = ?, starts_at = ?, ends_at = ?, updated = ? WHERE id = ?`
+        ).bind(c.title, c.note, c.min_amount, c.bonus, c.bonus_pct, c.bonus_max, c.disc_pct, c.disc_rides, c.disc_max, c.disc_days, c.once, c.active,
+          c.starts_at, c.ends_at, now, cid).run();
+      } else {
+        await env.DB.prepare(
+          `INSERT INTO wallet_campaigns (id, title, note, min_amount, bonus, bonus_pct, bonus_max, disc_pct, disc_rides, disc_max, disc_days, once, active,
+             starts_at, ends_at, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(cid, c.title, c.note, c.min_amount, c.bonus, c.bonus_pct, c.bonus_max, c.disc_pct, c.disc_rides, c.disc_max, c.disc_days, c.once, c.active,
+          c.starts_at, c.ends_at, now, now).run();
+      }
+      const row = await env.DB.prepare('SELECT * FROM wallet_campaigns WHERE id = ?').bind(cid).first();
+      return jsonC({ ok: true, campaign: { ...publicCampaign(row), active: !!row.active } }, 200, origin);
+    }
+    if (path === '/api/admin/wallet/campaign/delete' && method === 'POST') {
+      // kayıt silinmez (geçmiş yüklemeler kampanyaya bağlı), yalnız listeden kalkar; verilmiş haklar geçerli kalır
+      const r = await env.DB.prepare('UPDATE wallet_campaigns SET deleted = 1, active = 0, updated = ? WHERE id = ? AND deleted = 0').bind(Date.now(), str(body.id, 60)).run();
+      if (!r.meta || !r.meta.changes) return jsonC({ ok: false, error: 'Kampanya bulunamadı' }, 404, origin);
+      return jsonC({ ok: true }, 200, origin);
+    }
+    // yolcu bakiyesi düzeltme / iade: + ekler, − düşer; gerekçe zorunlu, bakiye eksiye düşemez
+    if (path === '/api/admin/passenger/wallet' && method === 'POST') {
+      const id = str(body.id, 60);
+      const p = await env.DB.prepare('SELECT id, status, COALESCE(wallet_cash, 0) AS cash, COALESCE(wallet_bonus, 0) AS bonus FROM passengers WHERE id = ?').bind(id).first();
+      if (!p || p.status === 'deleted') return jsonC({ ok: false, error: 'Yolcu bulunamadı' }, 404, origin);
+      const cash = r2(body.cash), bonus = r2(body.bonus), note = str(body.note, 300);
+      const kind = body.kind === 'iade' ? 'iade' : 'duzeltme';
+      if (!cash && !bonus) return jsonC({ ok: false, error: 'Tutar gir' }, 400, origin);
+      if (Math.abs(cash) > 100000 || Math.abs(bonus) > 100000) return jsonC({ ok: false, error: 'Tutar çok büyük' }, 400, origin);
+      if (note.length < 3) return jsonC({ ok: false, error: 'Gerekçeyi yaz' }, 400, origin);
+      if (kind === 'iade' && !(cash < 0 && !bonus)) return jsonC({ ok: false, error: 'İade yalnız yüklenen bakiyeden düşülür (hediye bakiye iade edilmez)' }, 400, origin);
+      const r = await env.DB.prepare(
+        `UPDATE passengers SET wallet_cash = ROUND(COALESCE(wallet_cash, 0) + ?, 2), wallet_bonus = ROUND(COALESCE(wallet_bonus, 0) + ?, 2)
+         WHERE id = ? AND COALESCE(wallet_cash, 0) + ? >= -0.001 AND COALESCE(wallet_bonus, 0) + ? >= -0.001`
+      ).bind(cash, bonus, id, cash, bonus).run();
+      if (!r.meta || !r.meta.changes) return jsonC({ ok: false, error: 'Bakiye eksiye düşemez (yüklenen ' + trMoney(p.cash) + ', hediye ' + trMoney(p.bonus) + ')' }, 400, origin);
+      await walletTx(env, { pax: id, kind, cash, bonus, title: kind === 'iade' ? 'Bakiye iadesi' : 'Yönetici düzeltmesi', note, by: 'yonetici' });
+      return jsonC({ ok: true, wallet: await walletOf(env, id) }, 200, origin);
+    }
+
     if (path === '/api/admin/passengers' && method === 'GET') {
       const rows = await env.DB.prepare(
         `SELECT p.id, p.name, p.email, p.phone, p.status, p.status_reason, p.created, p.updated,
@@ -3761,7 +4199,15 @@ async function api(request, env, url) {
                 COALESCE(SUM(CASE WHEN status = 'done' THEN fare + tip ELSE 0 END), 0) AS spent
          FROM rides WHERE passenger_id = ?`
       ).bind(id).first();
+      const wtx = await env.DB.prepare(
+        'SELECT kind, cash, bonus, ride_code, title, note, by, created FROM wallet_tx WHERE passenger_id = ? ORDER BY created DESC LIMIT 100'
+      ).bind(id).all();
+      const wperks = await env.DB.prepare('SELECT title, pct, max_per_ride, rides_total, rides_left, expires_at, created FROM pax_perks WHERE passenger_id = ? ORDER BY created DESC LIMIT 30').bind(id).all();
+      const wtop = await env.DB.prepare(
+        "SELECT provider, amount, status, error, grant_json, created FROM pax_payments WHERE passenger_id = ? AND kind = 'bakiye' ORDER BY created DESC LIMIT 30"
+      ).bind(id).all();
       return jsonC({ ok: true, passenger: pub, rides: rides.results || [], complaints: complaints.results || [], charges: charges.results || [],
+        wallet: { ...(await walletOf(env, id)), tx: wtx.results || [], perks: wperks.results || [], topups: wtop.results || [] },
         notifications: notes.results || [], summary: sum, mailReady: mailReady(env),
         complaintReasons: COMPLAINT_REASONS, notifyReasons: NOTIFY_REASONS }, 200, origin);
     }
@@ -4448,7 +4894,7 @@ async function api(request, env, url) {
     const payment = str(body.payment, 10);
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
-    if (!PAYMENTS.includes(payment)) return json({ ok: false, error: 'Ödeme yöntemi seçilmedi (nakit ya da kredi kartı)' }, 400);
+    if (!PAYMENTS.includes(payment)) return json({ ok: false, error: 'Ödeme yöntemi seçilmedi (nakit, kredi kartı ya da bakiye)' }, 400);
     if (row.status !== 'done') return json({ ok: false, error: 'Tutar henüz girilmedi' }, 409);
     if (row.paid) return json({ ok: true, already: true, payment: row.payment });
     const tip = Math.round(num(body.tip));
@@ -4461,13 +4907,48 @@ async function api(request, env, url) {
     if (payment === 'nakit') {
       // bekleyen bir kart ödemesi varsa bağlantısı kesilir (sonradan gelen kart sonucu bu yolculuğu ödenmiş saymaz)
       const up = await env.DB.prepare(
-        `UPDATE rides SET tip = ?, stars = ?, payment = 'nakit', paid = 1, discount = 0, charged = ?, extra_due = ?, debt_ids = ?, pay_ref = NULL, pay_provider = '', pay_status = '', updated = ? WHERE id = ? AND paid = 0`
+        `UPDATE rides SET tip = ?, stars = ?, payment = 'nakit', paid = 1, discount = 0, perk_id = '', perk_disc = 0, charged = ?, extra_due = ?, debt_ids = ?, pay_ref = NULL, pay_provider = '', pay_status = '', updated = ? WHERE id = ? AND paid = 0`
       ).bind(tip, stars, num(row.fare) + tip + debt.total, debt.total, debt.total ? debtIds : '', Date.now(), id).run();
       // nakit: önceki iptal ücretini bu yolculuğun sürücüsü elden alır (HeroTaksi adına; hakedişinden düşülür)
       if (debt.total && up.meta && up.meta.changes) {
         await settleCharges(env, debt.items.map(x => x.id), 'sonraki_nakit', { collector: row.driver_id || '', ride: row.id });
       }
       return json({ ok: true, payment, extra_due: debt.total });
+    }
+    // ---- bakiye: yolcunun uygulama bakiyesinden anında düşülür ----
+    if (payment === 'bakiye') {
+      const pgW = await paxGate(env, request, body, 'Hero Cüzdan ile ödemek için üye girişi yap');
+      if (pgW.res) return pgW.res;
+      const paxW = pgW.u;
+      if (row.passenger_id !== paxW.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
+      if (!(await walletCfg(env)).enabled) return json({ ok: false, error: 'Hero Cüzdan şu an kapalı. Nakit ya da kart seçebilirsin.' }, 503);
+      const rd = await rideDiscount(env, paxW.id, row.id, row.fare);
+      const fareW = num(row.fare);
+      const ride = r2(Math.max(1, fareW - rd.discount));
+      const totalW = r2(ride + tip + debt.total);
+      const deb = await walletDebit(env, paxW.id, totalW);
+      if (!deb.ok) {
+        return json({ ok: false, wallet: true, error: 'Hero Cüzdan bakiyen yetmiyor: ' + trMoney(totalW) + ' gerekli, bakiyen ' + trMoney(deb.balance) + '. Bakiye yükleyebilir ya da başka yöntem seçebilirsin.',
+          need: totalW, balance: deb.balance, short: r2(totalW - deb.balance) }, 402);
+      }
+      const nowW = Date.now();
+      const upW = await env.DB.prepare(
+        `UPDATE rides SET tip = ?, stars = ?, payment = 'bakiye', paid = 1, pay_provider = '', pay_ref = NULL, pay_id = '', pay_status = 'success', pay_error = '', pay_at = ?,
+           discount = ?, perk_id = ?, perk_disc = ?, charged = ?, extra_due = ?, debt_ids = ?, wallet_cash = ?, wallet_bonus = ?, updated = ? WHERE id = ? AND paid = 0`
+      ).bind(tip, stars, nowW, rd.discount, rd.perk_id, rd.kind === 'perk' ? rd.discount : 0, totalW, debt.total, debt.total ? debtIds : '',
+        deb.cash, deb.bonus, nowW, id).run();
+      if (!upW.meta || !upW.meta.changes) {
+        // bu arada başka yoldan ödendi: düşülen bakiye geri yazılır
+        await walletCredit(env, paxW.id, deb.cash, deb.bonus);
+        return json({ ok: true, already: true });
+      }
+      await walletTx(env, { pax: paxW.id, kind: 'yolculuk', cash: -deb.cash, bonus: -deb.bonus, ride: row.id, code: row.code,
+        title: 'Yolculuk #' + row.code + (debt.total ? ' + önceki iptal ücreti' : ''), note: rd.discount ? (rd.kind === 'perk' ? 'Kampanya indirimi ' : 'İlk yolculuk indirimi ') + rd.discount + ' ₺' : '' });
+      if (rd.perk_id) await usePerk(env, rd.perk_id);
+      if (debt.total) await settleCharges(env, debt.items.map(x => x.id), 'sonraki_bakiye', { ride: row.id });
+      const wl = await walletOf(env, paxW.id);
+      return json({ ok: true, payment: 'bakiye', paid: true, discount: rd.discount, discount_kind: rd.kind, charged: totalW, extra_due: debt.total,
+        used: { cash: deb.cash, bonus: deb.bonus }, wallet: wl });
     }
     // ---- kart ----
     const pg = await paxGate(env, request, body, 'Kartla ödemek için üye girişi yap');
@@ -4476,7 +4957,8 @@ async function api(request, env, url) {
     if (row.passenger_id !== pax.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
     const pcfg = await payCfg(env);
     if (!pcfg.provider) return json({ ok: false, card: false, error: 'Kartla ödeme şu an kapalı. Nakit seçebilirsin.' }, 503);
-    const discount = (await promoFor(env, pax.id, row.id)) ? promoAmount(row.fare) : 0;
+    const rdK = await rideDiscount(env, pax.id, row.id, row.fare);
+    const discount = rdK.discount;
     const fare = num(row.fare);
     const nameParts = String(pax.name || '').trim().split(/\s+/).filter(Boolean);
     const first = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : (nameParts[0] || 'HeroTaksi');
@@ -4507,9 +4989,9 @@ async function api(request, env, url) {
         return json({ ok: false, error: 'Kart ödemesi başlatılamadı: ' + ((ri && ri.errorMessage) || 'bilinmeyen hata') + '. Nakit seçebilirsin.' }, 502);
       }
       await env.DB.prepare(
-        `UPDATE rides SET tip = ?, stars = ?, payment = 'kart', pay_provider = 'iyzico', discount = ?, charged = ?, extra_due = ?, debt_ids = ?, pay_ref = ?, pay_id = '', pay_status = 'pending', pay_error = '', updated = ? WHERE id = ? AND paid = 0`
-      ).bind(tip, stars, discount, iTotal, debt.total, debt.total ? debtIds : '', ri.token, Date.now(), id).run();
-      return json({ ok: true, payment: 'kart', provider: 'iyzico', url: ri.paymentPageUrl, discount, charged: iTotal, extra_due: debt.total });
+        `UPDATE rides SET tip = ?, stars = ?, payment = 'kart', pay_provider = 'iyzico', discount = ?, perk_id = ?, perk_disc = ?, charged = ?, extra_due = ?, debt_ids = ?, pay_ref = ?, pay_id = '', pay_status = 'pending', pay_error = '', updated = ? WHERE id = ? AND paid = 0`
+      ).bind(tip, stars, discount, rdK.perk_id, rdK.kind === 'perk' ? discount : 0, iTotal, debt.total, debt.total ? debtIds : '', ri.token, Date.now(), id).run();
+      return json({ ok: true, payment: 'kart', provider: 'iyzico', url: ri.paymentPageUrl, discount, discount_kind: rdK.kind, charged: iTotal, extra_due: debt.total });
     }
     // kalemler: taksimetre (indirim düşülmüş) + bahşiş; toplam kalemlerin toplamıdır
     const items = [{ name: 'Taksi yolculuğu #' + row.code, price: money2(Math.max(1, fare - discount)), quantity: 1, description: str(row.pickup, 60) + ' → ' + str(row.dest_label, 60) }];
@@ -4537,9 +5019,9 @@ async function api(request, env, url) {
       return json({ ok: false, error: 'Kart ödemesi başlatılamadı: ' + ((r && r.success_message) || 'bilinmeyen hata') + '. Nakit seçebilirsin.' }, 502);
     }
     await env.DB.prepare(
-      `UPDATE rides SET tip = ?, stars = ?, payment = 'kart', pay_provider = 'sipay', discount = ?, charged = ?, extra_due = ?, debt_ids = ?, pay_ref = ?, pay_id = ?, pay_status = 'pending', pay_error = '', updated = ? WHERE id = ? AND paid = 0`
-    ).bind(tip, stars, discount, total, debt.total, debt.total ? debtIds : '', invoiceId, String(r.order_id || ''), Date.now(), id).run();
-    return json({ ok: true, payment: 'kart', provider: 'sipay', url: r.link, discount, charged: total, extra_due: debt.total });
+      `UPDATE rides SET tip = ?, stars = ?, payment = 'kart', pay_provider = 'sipay', discount = ?, perk_id = ?, perk_disc = ?, charged = ?, extra_due = ?, debt_ids = ?, pay_ref = ?, pay_id = ?, pay_status = 'pending', pay_error = '', updated = ? WHERE id = ? AND paid = 0`
+    ).bind(tip, stars, discount, rdK.perk_id, rdK.kind === 'perk' ? discount : 0, total, debt.total, debt.total ? debtIds : '', invoiceId, String(r.order_id || ''), Date.now(), id).run();
+    return json({ ok: true, payment: 'kart', provider: 'sipay', url: r.link, discount, discount_kind: rdK.kind, charged: total, extra_due: debt.total });
   }
 
   // --- iptal ---
@@ -4599,7 +5081,7 @@ async function api(request, env, url) {
     let idx = num(before && before.n), fares = 0, tips = 0, commission = 0, freeRides = 0, card = 0;
     for (const r of list) {
       idx++;
-      if (r.payment === 'kart' && r.paid) card += num(r.fare) + num(r.tip);
+      if ((r.payment === 'kart' || r.payment === 'bakiye') && r.paid) card += num(r.fare) + num(r.tip);
       fares += num(r.fare); tips += num(r.tip);
       if (idx <= free) freeRides++;
       else commission += num(r.fare) * COMMISSION_RATE / 100;

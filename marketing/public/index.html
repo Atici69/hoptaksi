@@ -127,7 +127,7 @@
 <section class="hero hslider" aria-roledescription="slayt gösterisi" aria-label="HeroTaksi tanıtım">
   <div class="slides" id="slides">
 
-    <article class="slide on" aria-roledescription="slayt" aria-label="1 / 3">
+    <article class="slide on" aria-roledescription="slayt" aria-label="1 / 4">
       <div class="container grid">
         <div class="copy">
           <span class="badge"><span class="dot"></span> Türkiye'nin yeni taksi uygulaması</span>
@@ -193,12 +193,39 @@
       </div>
     </article>
 
-    <article class="slide" aria-roledescription="slayt" aria-label="2 / 3">
+    <article class="slide" aria-roledescription="slayt" aria-label="2 / 4">
+      <div class="container grid">
+        <div class="copy">
+          <span class="badge"><span class="dot"></span> Yeni · Hero Cüzdan</span>
+          <h1>Bakiye yükle, <span class="yel">hediye kazan</span></h1>
+          <p class="lead" id="walletLead">Hero Cüzdan'a bakiye yükle, yüklediğin tutara göre hediye bakiye ve indirimli yolculuklar kazan. Yolculuk sonunda tek dokunuşla cüzdanından öde.</p>
+          <div class="actions">
+            <a class="btn primary" href="#indir">Uygulamayı indir</a>
+            <a class="btn ghost" href="https://app.herotaksi.com.tr/kampanyalar.html#cuzdan">Cüzdan kampanyaları</a>
+          </div>
+        </div>
+        <div class="scene s3">
+          <div class="ring"></div>
+          <svg class="bigmark" viewBox="0 0 200 200" aria-hidden="true">
+<circle cx="100" cy="100" r="96" fill="#FFD21F"/>
+<rect x="34" y="62" width="132" height="92" rx="18" fill="#1F1B2E" stroke="#0B0F14" stroke-width="5"/>
+<path d="M44 62 L136 36 Q148 33 151 45 L155 62 Z" fill="#E8553B" stroke="#0B0F14" stroke-width="5" stroke-linejoin="round"/>
+<rect x="116" y="90" width="58" height="36" rx="12" fill="#FFD21F" stroke="#0B0F14" stroke-width="5"/>
+<circle cx="134" cy="108" r="7" fill="#0B0F14"/>
+<text x="74" y="118" text-anchor="middle" font-family="Baloo 2, Nunito, sans-serif" font-weight="900" font-size="34" fill="#FFD21F">₺</text>
+</svg>
+          <div class="pill p1" id="wPill1"><b>+50 ₺</b> 500 ₺ yükleyene hediye</div>
+          <div class="pill p2" id="wPill2"><b>%10</b> 5 yolculukta indirim</div>
+        </div>
+      </div>
+    </article>
+
+    <article class="slide" aria-roledescription="slayt" aria-label="3 / 4">
       <div class="container grid">
         <div class="copy">
           <span class="badge"><span class="dot"></span> Yolcu kampanyası</span>
           <h1>İlk yolculuğuna <span class="yel">%20 indirim</span></h1>
-          <p class="lead">Yeni üyelere ilk yolculukta %20 indirim, en fazla 100 ₺. İlk yolculuğunu uygulamadan kredi kartıyla öde, indirim kendiliğinden düşülsün.</p>
+          <p class="lead">Yeni üyelere ilk yolculukta %20 indirim, en fazla 100 ₺. İlk yolculuğunu uygulamadan (kart ya da Hero Cüzdan) öde, indirim kendiliğinden düşülsün.</p>
           <div class="actions">
             <a class="btn primary" href="#indir">Uygulamayı indir</a>
             <a class="btn ghost" href="https://app.herotaksi.com.tr/kampanyalar.html">Kampanya koşulları</a>
@@ -228,7 +255,7 @@
       </div>
     </article>
 
-    <article class="slide" aria-roledescription="slayt" aria-label="3 / 3">
+    <article class="slide" aria-roledescription="slayt" aria-label="4 / 4">
       <div class="container grid">
         <div class="copy">
           <span class="badge"><span class="dot"></span> Sürücü kampanyası</span>
@@ -277,6 +304,7 @@
       <button type="button" class="on" aria-label="1. slayt"></button>
       <button type="button" aria-label="2. slayt"></button>
       <button type="button" aria-label="3. slayt"></button>
+      <button type="button" aria-label="4. slayt"></button>
     </div>
     <button class="arrow" type="button" id="sNext" aria-label="Sonraki slayt">›</button>
   </div>
@@ -354,10 +382,11 @@
 <section id="odeme" class="alt">
   <div class="container">
     <h2>Ödeme yöntemleri</h2>
-    <p class="section-lead">Nakit ya da kredi kartı — yolculuk sonunda hangisi işine geliyorsa.</p>
+    <p class="section-lead">Nakit, kredi kartı ya da Hero Cüzdan — yolculuk sonunda hangisi işine geliyorsa.</p>
     <div class="pay">
       <div class="pay-card"><div class="ic">💵</div><h4>Nakit</h4><p>Yolculuk sonunda taksimetre tutarını sürücüye elden öde. Ek ücret yok.</p><span class="tagline">Elden</span></div>
       <div class="pay-card"><div class="ic">💳</div><h4>Kredi kartı</h4><p>Yolculuk sonunda uygulamadan öde. Lisanslı ödeme kuruluşu güvencesiyle, 3D Secure; kart bilgin HeroTaksi'de saklanmaz.</p><span class="tagline">Uygulamadan</span></div>
+      <div class="pay-card"><div class="ic">👛</div><h4>Hero Cüzdan</h4><p>Önceden bakiye yükle, yolculuk sonunda tek dokunuşla öde. Yüklediğin tutara göre hediye bakiye ve indirimli yolculuk kazan.</p><span class="tagline">Yeni · hediyeli</span></div>
     </div>
   </div>
 </section>
@@ -365,9 +394,10 @@
 <section id="kampanyalar">
   <div class="container">
     <h2>Kampanyalar</h2>
-    <p class="section-lead">Biri yolcular, biri sürücüler için. Gizli şart yok.</p>
+    <p class="section-lead">Yolculara hoş geldin indirimi ve Hero Cüzdan hediyeleri, sürücülere komisyonsuz başlangıç. Gizli şart yok.</p>
     <div class="campaigns">
-      <div class="camp"><span class="tag">YOLCU</span><h3>İlk yolculuğuna %20 indirim</h3><p>En fazla 100 ₺ · ilk yolculuğu uygulamadan kredi kartıyla ödeyince kendiliğinden uygulanır.</p><div class="price">%20</div></div>
+      <div class="camp"><span class="tag">YOLCU</span><h3>İlk yolculuğuna %20 indirim</h3><p>En fazla 100 ₺ · ilk yolculuğu uygulamadan (kart ya da Hero Cüzdan) ödeyince kendiliğinden uygulanır.</p><div class="price">%20</div></div>
+      <div class="camp" id="walletCamp"><span class="tag">HERO CÜZDAN</span><h3>Bakiye yükle, hediye kazan</h3><p id="walletCampText">500 ₺ yükleyene 50 ₺ hediye, 1.000 ₺ yükleyene 100 ₺ hediye + 5 yolculukta %10 indirim.</p><div class="price">🎁</div></div>
       <div class="camp"><span class="tag">SÜRÜCÜ</span><h3>İlk 10 yolculuk komisyonsuz</h3><p>Kazancının tamamı sende. Sonrasında sabit %8 komisyon; bahşişten komisyon alınmaz.</p><div class="price">%0</div></div>
     </div>
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:26px">
@@ -459,6 +489,23 @@
   root.addEventListener('touchend',function(e){ if(x0==null) return; var dx=e.changedTouches[0].clientX-x0; if(Math.abs(dx)>50) go(cur+(dx<0?1:-1)); x0=null; });
   document.addEventListener('visibilitychange',function(){ if(document.hidden) clearInterval(timer); else restart(); });
   restart();
+})();
+</script>
+<script>/* Hero Cüzdan kampanyaları yönetim panelinden gelir; ulaşılamazsa sayfadaki varsayılan metin kalır */
+(function(){
+  function tl(n){ return Number(n||0).toLocaleString('tr-TR') + ' ₺'; }
+  fetch('https://app.herotaksi.com.tr/api/wallet/campaigns', { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(d){
+    if(!d || !d.ok) return;
+    var cs = d.enabled ? d.campaigns : [];
+    var box = document.getElementById('walletCampText');
+    if(!cs.length){ return; }
+    box.textContent = cs.slice(0, 3).map(function(c){ return c.summary; }).join(' · ');
+    var gift = cs.filter(function(c){ return c.bonus > 0; }).sort(function(a, b){ return a.min_amount - b.min_amount; })[Math.min(1, cs.length - 1)] || cs[0];
+    var disc = cs.filter(function(c){ return c.disc_pct > 0 && c.disc_rides > 0; })[0];
+    if(gift && gift.bonus) document.getElementById('wPill1').innerHTML = '<b>+' + tl(gift.bonus) + '</b> ' + tl(gift.min_amount) + ' yükleyene hediye';
+    if(disc) document.getElementById('wPill2').innerHTML = '<b>%' + disc.disc_pct + '</b> ' + disc.disc_rides + ' yolculukta indirim';
+    else document.getElementById('wPill2').innerHTML = '<b>' + cs.length + '</b> cüzdan kampanyası';
+  }).catch(function(){});
 })();
 </script>
 <script>/* site sayacı: çerezsiz, anonim sayfa görüntüleme */(function(){try{var q=new URLSearchParams(location.search),b=JSON.stringify({p:location.pathname,r:document.referrer,u:q.get('utm_source')||q.get('ref')||'',l:navigator.language||''}),e='https://app.herotaksi.com.tr/api/stat';if(navigator.sendBeacon)navigator.sendBeacon(e,new Blob([b],{type:'text/plain'}));else fetch(e,{method:'POST',body:b,keepalive:true,mode:'no-cors'});}catch(x){}})();</script>
