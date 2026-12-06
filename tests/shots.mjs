@@ -46,9 +46,15 @@ async function tab(url, ls) {
   const t = await (await fetch('http://127.0.0.1:9344/json/new?about:blank', { method: 'PUT' })).json();
   const ws = new WebSocket(t.webSocketDebuggerUrl); const pend = {};
   await new Promise(r => ws.onopen = r);
-  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; } };
+  const netErr = [];
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; }
+    if (m.method === 'Network.loadingFailed') netErr.push('FAIL ' + (m.params.errorText || '') + ' ' + (reqs[m.params.requestId] || ''));
+    if (m.method === 'Network.requestWillBeSent') reqs[m.params.requestId] = m.params.request.url.slice(0, 90);
+    if (m.method === 'Network.responseReceived' && m.params.response.status >= 400) netErr.push(m.params.response.status + ' ' + m.params.response.url.slice(0, 90));
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') netErr.push('console: ' + JSON.stringify(m.params.args.map(a => a.value || a.description)).slice(0, 200)); };
+  const reqs = {};
   const send = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
-  await send('Page.enable'); await send('Runtime.enable');
+  await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable');
   await send('Browser.grantPermissions', { origin: B, permissions: ['geolocation'] });
   await send('Emulation.setGeolocationOverride', { latitude: TAKSIM.lat, longitude: TAKSIM.lon, accuracy: 10 });
   await send('Emulation.setTimezoneOverride', { timezoneId: 'Europe/Istanbul' });
@@ -62,7 +68,7 @@ async function tab(url, ls) {
   const clean = () => ev(`(function(){var s=document.getElementById('heroSplash'); if(s) s.remove(); document.querySelectorAll('[data-act="noteok"]').forEach(function(b){b.click();}); var t=document.getElementById('toast'); if(t) t.style.display='none'; })()`);
   const shot = async f => { await clean(); await sleep(400); const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(f, Buffer.from(r.result.data, 'base64')); console.log('  ✓ ' + f); };
   await sleep(6000);   // açılış animasyonu + vektör harita
-  return { ev, click, shot, clean };
+  return { ev, click, shot, clean, netErr };
 }
 
 console.log('— Yolcu');
@@ -78,6 +84,7 @@ await PT.ev(`(function(){var t=document.getElementById('whenTime'); t.value='06:
 await sleep(2500);
 await PT.ev(`window.dispatchEvent(new Event('resize'))`); await sleep(4000);   // harita karolarını tazele
 await PT.shot(OUT + '/app-reserve.png');
+console.log('  ℹ ağ: ' + PT.netErr.slice(0, 15).join(' || '));
 
 console.log('— Sürücü');
 const DT = await tab(B + '/sofor', { hop_dtok: D1.tok, hop_online: true, hop_sound: false });
