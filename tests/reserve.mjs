@@ -113,4 +113,8 @@ await post('/api/admin/fees', { res_enabled: true }, A);
 const on = await post('/api/ride', Object.assign(ride(9), { sched_at: Date.now() + 3 * 3600000 }), Q);
 check('yeni ücret uygulanır', on.ok && on.res_fee === 45, JSON.stringify(on));
 await post('/api/admin/fees', { res_fee: 30 }, A);
+
+// Temizlik: çağrıya düşmüş rezervasyon ve açık yolculuklar sonraki testlerin (e2e) sürücülerine düşmesin
+for (const [id, H] of [[r5.id, Q], [busy.id, P], [on.id, Q]]) await post('/api/ride/cancel', { id }, H);
+check('temizlik: açık çağrı kalmaz', (await get('/api/ride?id=' + r5.id)).ride.status === 'cancelled');
 process.exit(summary() ? 1 : 0);
