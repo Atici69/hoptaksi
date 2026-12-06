@@ -33,6 +33,21 @@ check('boş mesaj reddedilir', (await post('/api/ride/msg', { id: r.id, text: ' 
 const long = await post('/api/ride/msg', { id: r.id, text: 'a'.repeat(1000) }, P);
 check('uzun mesaj 300 karaktere kırpılır', long.ok && long.msg.body.length === 300);
 
+console.log('— Denetim: küfür / hakaret ve mesajla iptal');
+for (const t of ['amk', 's i k t i r', 'Salak mısın', 'lan neredesin', '0r0spu']) {
+  const x = await post('/api/ride/msg', { id: r.id, text: t }, P);
+  check('engellenir (küfür): ' + t, x.status === 422 && x.blocked === 'kufur', JSON.stringify(x));
+}
+for (const t of ['İptal ediyorum', 'iptal et', 'yolculuğu bitir', 'gelmiyorum', 'vazgeçtim', 'başka taksiye bindim']) {
+  const x = await post('/api/ride/msg', { id: r.id, text: t }, D.H);
+  check('engellenir (iptal): ' + t, x.status === 422 && x.blocked === 'iptal', JSON.stringify(x));
+}
+for (const t of ['Geliyorum, 1 dk', 'Kapının önündeyim', 'Beni görebiliyor musun?', 'Trafikteyim, 5 dk', 'Neredesiniz?', 'Malzemeleri bagaja koyabilir miyiz', 'Bitişik binadayım']) {
+  const x = await post('/api/ride/msg', { id: r.id, text: t }, P);
+  check('geçer: ' + t, x.ok, JSON.stringify(x));
+}
+check('engellenen mesaj kaydedilmez', !(await get('/api/ride/msgs?id=' + r.id, P)).msgs.some(m => /iptal|salak|amk/i.test(m.body)));
+
 console.log('— Hız sınırı');
 let lim = 0;
 for (let i = 0; i < 25; i++) { const x = await post('/api/ride/msg', { id: r.id, text: 'hızlı ' + i }, D.H); if (x.status === 429) lim++; }
@@ -40,11 +55,13 @@ check('dakikada 20 mesajdan fazlası engellenir', lim > 0, lim);
 
 console.log('— Yolculuk bitince');
 await post('/api/ride/status', { id: r.id, status: 'riding' }, D.H);
-check('yolculuk sırasında yazılır', (await post('/api/ride/msg', { id: r.id, text: 'Yoldayız' }, P)).ok);
+const ridingTry = await post('/api/ride/msg', { id: r.id, text: 'Yoldayız' }, P);
+check('yolculuk başlayınca yazılamaz', ridingTry.status === 409 && /başladı/.test(ridingTry.error), JSON.stringify(ridingTry));
+check('yolculuk sırasında geçmiş okunur, yazma kapalı', (await get('/api/ride/msgs?id=' + r.id, D.H)).open === false);
 const cur = (await get('/api/ride?id=' + r.id)).ride;
 await post('/api/ride/status', { id: r.id, status: 'done', fare: cur.est || cur.fare }, D.H);
 const after = await get('/api/ride/msgs?id=' + r.id, P);
-check('bittikten sonra geçmiş okunur ama yazma kapalı', after.ok && after.open === false && after.msgs.length > 2);
+check('bittikten sonra geçmiş okunur ama yazma kapalı', after.ok && after.open === false && after.msgs.length >= 2);
 check('bittikten sonra yazılamaz', (await post('/api/ride/msg', { id: r.id, text: 'son' }, P)).status === 409);
 
 console.log('— Aynı telefonda iki rol');

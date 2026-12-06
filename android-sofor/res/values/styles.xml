@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="hop_bg">#0B0F14</color>
+    <color name="hop_bg">#FFF6E3</color>
+    <color name="hop_ink">#1F1B2E</color>
     <color name="hop_lime">#FFD21F</color>
 
     <style name="AppTheme" parent="@android:style/Theme.NoTitleBar">
         <item name="android:windowBackground">@color/hop_bg</item>
-        <item name="android:statusBarColor">@color/hop_bg</item>
+        <item name="android:statusBarColor">@color/hop_ink</item>
         <item name="android:navigationBarColor">@color/hop_bg</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>

@@ -321,9 +321,86 @@ body.riding #tabbar{display:none}
 #chatOv .cform input:focus{border-color:#E8553B}
 #chatOv .cform button{width:52px;height:52px;border-radius:50%;border:0;background:#E8553B;color:#fff;font-size:20px;cursor:pointer;flex:none}
 #chatOv .cnote{text-align:center;color:#6B6276;font:600 12.5px "Nunito",sans-serif;margin-top:8px}
+
+/* ===== Açılış ekranı: pelerinli taksi iner, yolcuyu alır, "vın!" diye gider ===== */
+#heroSplash{position:fixed;inset:0;z-index:9999;background:#FFF6E3;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;transition:opacity .35s ease}
+#heroSplash.bye{opacity:0;pointer-events:none}
+#heroSplash svg.scene{width:min(100vw,520px);height:auto;display:block;overflow:visible}
+#heroSplash .tx{animation:spTx 2.3s cubic-bezier(.55,.05,.35,1) forwards}
+@keyframes spTx{0%{transform:translate(-260px,-220px) rotate(-16deg)}30%{transform:translate(0,0) rotate(6deg)}36%{transform:translate(14px,0) rotate(0)}50%{transform:translate(64px,0)}64%{transform:translate(64px,0)}72%{transform:translate(96px,0) rotate(-2deg)}100%{transform:translate(620px,0) rotate(-3deg)}}
+#heroSplash .cape{animation:spCape .45s ease-in-out infinite alternate;transform-origin:44px 50px;transform-box:view-box}
+@keyframes spCape{from{transform:skewX(0) scaleY(1)}to{transform:skewX(-14deg) scaleY(.92)}}
+#heroSplash .wheel{animation:spWheel .3s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes spWheel{to{transform:rotate(360deg)}}
+#heroSplash .pax{animation:spPax 2.3s ease forwards;transform-box:fill-box;transform-origin:bottom center}
+@keyframes spPax{0%,50%{opacity:1;transform:none}56%{transform:translateY(-6px)}62%,100%{opacity:0;transform:translate(-16px,4px) scale(.6)}}
+#heroSplash .wave{animation:spWave .5s ease-in-out 3 alternate;transform-box:fill-box;transform-origin:bottom left}
+@keyframes spWave{to{transform:rotate(-28deg)}}
+#heroSplash .puff{opacity:0;animation:spPuff 2.3s ease-out forwards;transform-box:fill-box;transform-origin:center}
+#heroSplash .puff.p2{animation-name:spPuff2}#heroSplash .puff.p3{animation-name:spPuff3}
+@keyframes spPuff{0%,66%{opacity:0;transform:scale(.3)}72%{opacity:.95;transform:scale(1)}100%{opacity:0;transform:translate(-30px,-14px) scale(1.7)}}
+@keyframes spPuff2{0%,72%{opacity:0;transform:scale(.3)}78%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:translate(-26px,-18px) scale(1.6)}}
+@keyframes spPuff3{0%,79%{opacity:0;transform:scale(.3)}85%{opacity:.85;transform:scale(1)}100%{opacity:0;transform:translate(-22px,-12px) scale(1.5)}}
+#heroSplash .speed{opacity:0;animation:spSpeed 2.3s ease forwards}
+@keyframes spSpeed{0%,70%{opacity:0;transform:translateX(30px)}80%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-40px)}}
+#heroSplash .vin{opacity:0;animation:spVin 2.3s ease forwards;transform-box:fill-box;transform-origin:center}
+@keyframes spVin{0%,70%{opacity:0;transform:scale(.4) rotate(-8deg)}78%{opacity:1;transform:scale(1.15) rotate(-6deg)}86%{transform:scale(1) rotate(-6deg)}100%{opacity:0;transform:scale(1.05) rotate(-6deg)}}
+#heroSplash .brandrow{display:flex;align-items:center;gap:10px;margin-top:8px;opacity:0;transform:translateY(12px);animation:spBrand .5s ease 1.95s forwards}
+#heroSplash .brandrow img{width:52px;height:52px}
+#heroSplash .brandrow b{font:800 38px/1 "Baloo 2","Nunito",sans-serif;color:#1F1B2E;letter-spacing:-.5px}
+#heroSplash .brandrow b i{font-style:normal;color:#E8553B}
+#heroSplash .slogan{margin-top:8px;font:700 16px "Nunito",sans-serif;color:#6B6276;opacity:0;animation:spBrand .5s ease 2.15s forwards}
+@keyframes spBrand{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#heroSplash *{animation-duration:.01s!important;animation-delay:0s!important}#heroSplash .tx{transform:translate(64px,0)}}
 </style>
 </head>
 <body>
+<div id="heroSplash" role="img" aria-label="HeroTaksi açılıyor">
+<svg class="scene" viewBox="0 0 520 300" aria-hidden="true">
+  <path d="M-40 236 H560" stroke="#F2E3BF" stroke-width="14" stroke-linecap="round"/>
+  <path d="M10 236 H70 M110 236 H170 M210 236 H270 M310 236 H370 M410 236 H470" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+  <g class="pax">
+    <circle cx="352" cy="150" r="11" fill="#1F1B2E"/>
+    <path d="M340 204 V172 a12 12 0 0 1 24 0 V204" fill="#5CC9B8" stroke="#1F1B2E" stroke-width="3"/>
+    <path class="wave" d="M364 176 L382 158" stroke="#1F1B2E" stroke-width="5" stroke-linecap="round"/>
+    <path d="M344 204 V226 M360 204 V226" stroke="#1F1B2E" stroke-width="5" stroke-linecap="round"/>
+    <rect x="320" y="200" width="16" height="22" rx="4" fill="#E8553B" stroke="#1F1B2E" stroke-width="2.5"/>
+  </g>
+  <g class="speed" stroke="#1F1B2E" stroke-width="4" stroke-linecap="round" opacity=".7">
+    <path d="M150 176 H200"/><path d="M130 196 H190"/><path d="M160 214 H205"/>
+  </g>
+  <circle class="puff" cx="236" cy="216" r="15" fill="#D8D0BF"/>
+  <circle class="puff p2" cx="212" cy="208" r="12" fill="#DFD8C8"/>
+  <circle class="puff p3" cx="194" cy="216" r="10" fill="#E6E0D2"/>
+  <g class="tx">
+    <g transform="translate(140 146)">
+      <path class="cape" d="M38 40 C8 30 -6 60 -2 82 C18 68 30 72 44 62 Z" fill="#E8553B" stroke="#1F1B2E" stroke-width="2.5"/>
+      <rect x="36" y="38" width="96" height="36" rx="14" fill="#FFC928" stroke="#1F1B2E" stroke-width="3.5"/>
+      <path d="M56 38 L66 20 H106 L118 38" fill="#FFE27A" stroke="#1F1B2E" stroke-width="3.5" stroke-linejoin="round"/>
+      <rect x="74" y="8" width="24" height="12" rx="3" fill="#1F1B2E"/><text x="86" y="17.5" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="8" fill="#FFC928">HERO</text>
+      <path d="M70 24 H86 V36 H64 Z" fill="#CFE6F2" stroke="#1F1B2E" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M90 24 H104 L112 36 H90 Z" fill="#CFE6F2" stroke="#1F1B2E" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M44 52 H126" stroke="#1F1B2E" stroke-width="2" stroke-dasharray="4 5"/>
+      <circle cx="128" cy="52" r="4" fill="#FFF6E3" stroke="#1F1B2E" stroke-width="1.5"/>
+      <g class="wheel"><circle cx="58" cy="76" r="11" fill="#1F1B2E"/><path d="M58 68 V84 M50 76 H66" stroke="#FFF6E3" stroke-width="2.5"/></g>
+      <g class="wheel"><circle cx="112" cy="76" r="11" fill="#1F1B2E"/><path d="M112 68 V84 M104 76 H120" stroke="#FFF6E3" stroke-width="2.5"/></g>
+    </g>
+  </g>
+  <g class="vin"><text x="300" y="120" text-anchor="middle" font-family="'Baloo 2',Nunito,sans-serif" font-weight="800" font-size="54" fill="#E8553B" stroke="#1F1B2E" stroke-width="2.5" paint-order="stroke">vın!</text></g>
+</svg>
+<div class="brandrow"><img src="brand/hero-mark.svg" alt=""><b>hero<i>taksi</i></b></div>
+<div class="slogan">Şehrin kahramanı her yerde!</div>
+</div>
+<script>
+(function(){
+  var sp = document.getElementById('heroSplash'); if(!sp) return;
+  var bye = function(){ if(!sp) return; sp.classList.add('bye'); var s = sp; sp = null; setTimeout(function(){ s.remove(); }, 400); };
+  var quick = false; try{ quick = sessionStorage.getItem('heroSplash') === '1'; sessionStorage.setItem('heroSplash', '1'); }catch(e){}
+  setTimeout(bye, quick ? 700 : 2900);
+  sp.addEventListener('click', bye);
+})();
+</script>
+
 <div id="map"></div>
 <div id="mappin">📍</div>
 <div id="brand"><img class="mark" src="brand/hero-mark.svg" alt="HeroTaksi" width="36" height="36"><span class="word">hero<b>taksi</b></span></div>
@@ -603,7 +680,7 @@ function checkRide(){
    sayı artınca mesajlar çekilir. Sohbet kapalıyken gelen mesaj bildirim + titreşimle duyurulur. */
 var CHAT = { rid:null, open:false, list:[], n:0, seen:0, writable:true, sending:false };
 var CHAT_QUICK = ['Geliyorum, 1 dk','Kapının önündeyim','Beni görebiliyor musun?','Teşekkürler!'];
-function chatRid(){ return (S.rideId && ['accepted','arriving','arrived','riding','done'].indexOf(S.rideStatus) > -1) ? S.rideId : null; }
+function chatRid(){ return (S.rideId && ['accepted','arriving','arrived'].indexOf(S.rideStatus) > -1) ? S.rideId : null; }
 function chatReset(rid){ CHAT.rid = rid; CHAT.list = []; CHAT.n = 0; CHAT.seen = store.get('chatseen_' + rid, 0) || 0; CHAT.writable = true; }
 function chatUnread(){ return Math.max(0, CHAT.list.filter(function(m){ return m.sender !== 'p'; }).length - CHAT.seen); }
 function chatBadge(){ var u = chatUnread(); return u ? '<span class="cbadge">' + u + '</span>' : ''; }
@@ -649,7 +726,7 @@ function chatPaint(){
   if(f) f.classList.toggle('off', !CHAT.writable);
 }
 function chatOpen(){
-  var rid = chatRid(); if(!rid){ toast('Mesajlaşma yolculuk sürerken açık'); return; }
+  var rid = chatRid(); if(!rid){ toast('Mesajlaşma yolculuk başlayana kadar açık'); return; }
   if(CHAT.rid !== rid) chatReset(rid);
   CHAT.open = true;
   var ov = document.getElementById('chatOv');
@@ -660,7 +737,7 @@ function chatOpen(){
       + '<div id="chatList" class="clist"></div>'
       + '<div class="cquick">' + CHAT_QUICK.map(function(t){ return '<button type="button" data-chat="quick">' + esc(t) + '</button>'; }).join('') + '</div>'
       + '<form id="chatForm" class="cform"><input id="chatIn" maxlength="300" autocomplete="off" placeholder="Mesaj yaz…" aria-label="Mesaj"><button type="submit" aria-label="Gönder">➤</button></form>'
-      + '<div class="cnote">Yolculuk bitince mesajlaşma kapanır.</div></div>';
+      + '<div class="cnote">Yolculuk başlayınca mesajlaşma kapanır.</div></div>';
     document.body.appendChild(ov);
     ov.addEventListener('click', function(e){
       var b = e.target.closest('[data-chat]');
@@ -678,7 +755,7 @@ function chatClose(){ CHAT.open = false; var ov = document.getElementById('chatO
 function chatSend(text){
   text = String(text || '').trim(); var rid = chatRid();
   if(!text || !rid || CHAT.sending) return;
-  if(!CHAT.writable){ toast('Yolculuk bittiği için mesajlaşma kapandı'); return; }
+  if(!CHAT.writable){ toast('Yolculuk başladığı için mesajlaşma kapandı'); return; }
   CHAT.sending = true;
   api('/ride/msg', { method:'POST', body:{ id: rid, text: text, as: 'p' } }).then(function(r){
     CHAT.sending = false;
@@ -693,6 +770,7 @@ function chatSend(text){
 function applyRide(ride){
   if(!ride) return;
   chatTick(ride);
+  if(CHAT.open && ['accepted','arriving','arrived'].indexOf(ride.status) < 0){ chatClose(); toast('Yolculuk başladı · mesajlaşma kapandı'); }
   S.rideStatus = ride.status;
   S.endReq = !!ride.end_req;
   if(ride.trip){
@@ -1236,7 +1314,6 @@ function viewTrip(){
     + driverMini(S.driver)
     + '<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="midstop">+ Durak ekle</button>'
     + (S.endReq ? '<button class="btn ghost" disabled>İnme isteğin iletildi</button>' : '<button class="btn ghost" data-act="endreq">Burada ineceğim</button>') + '</div>'
-    + '<button class="btn ghost" data-act="msg" style="margin-top:8px">Mesaj'+chatBadge()+'</button>'
     + '<div class="btnrow" style="margin-top:8px"><button class="btn ghost" data-act="share">Yolculuğu paylaş</button>'
     + '<button class="btn red" data-act="sos">Acil durum</button></div>'
     + '<div class="sheetnote">Yolculuk bilgilerini yakınlarınla paylaşabilir, acil durumda 112\'yi tek dokunuşla arayabilirsin.</div>';
