@@ -66,7 +66,7 @@ async function tab(url, ls) {
   const ev = async x => (await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true })).result?.result?.value;
   const click = async sel => { const ok = await ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(e) e.click(); return !!e;})()`); await sleep(600); return ok; };
   const clean = () => ev(`(function(){var s=document.getElementById('heroSplash'); if(s) s.remove(); document.querySelectorAll('[data-act="noteok"]').forEach(function(b){b.click();}); var t=document.getElementById('toast'); if(t) t.style.display='none'; })()`);
-  const shot = async f => { await clean(); await sleep(400); const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(f, Buffer.from(r.result.data, 'base64')); console.log('  ✓ ' + f); };
+  const shot = async f => { await clean(); await sleep(400); const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });   // tam yeniden çizim (başsız GPU'da harita boşluğu kalmasın) fs.writeFileSync(f, Buffer.from(r.result.data, 'base64')); console.log('  ✓ ' + f); };
   await sleep(6000);   // açılış animasyonu + vektör harita
   return { ev, click, shot, clean, netErr };
 }
@@ -78,7 +78,6 @@ await PT.clean(); await sleep(2500); await PT.clean();
 await PT.shot(OUT + '/app-passenger.png');
 // Rezervasyonlarım (Yolculuklar sekmesi): onaylanmış ve bekleyen iki rezervasyon
 await PT.click('[data-act="tab"][data-tab="trips"]'); await sleep(2500);
-console.log('  ℹ öğeler: ' + await PT.ev(`(function(){ var o=[]; document.querySelectorAll('body *').forEach(function(e){ var r=e.getBoundingClientRect(); if(r.left<=200&&r.right>=200&&r.top<=170&&r.bottom>=170){ o.push(e.tagName+'#'+e.id+'.'+String(e.className&&e.className.baseVal!=null?e.className.baseVal:e.className).slice(0,30)+'['+[r.left,r.top,r.width,r.height].map(Math.round)+'] z='+getComputedStyle(e).zIndex+' bg='+getComputedStyle(e).backgroundColor+' op='+getComputedStyle(e).opacity); } }); return o.join(' | '); })()`));
 await PT.shot(OUT + '/app-reserve.png');
 
 console.log('— Sürücü');
