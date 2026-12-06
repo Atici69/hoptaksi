@@ -28,7 +28,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
   font-family:"Nunito",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;}
 button{font-family:inherit;border:0;background:none;color:inherit;cursor:pointer}
-svg:not(.leaflet-zoom-animated){width:20px;height:20px;fill:currentColor;flex:none}
+svg:where(:not(.leaflet-zoom-animated)){width:20px;height:20px;fill:currentColor;flex:none}
 
 #map{position:absolute;inset:0;background:#EEF0EA;z-index:0}
 #mappin{position:absolute;left:50%;z-index:550;transform:translate(-50%,-100%);pointer-events:none;display:none;font-size:40px;line-height:1;filter:drop-shadow(0 6px 10px rgba(60,50,20,.12))}

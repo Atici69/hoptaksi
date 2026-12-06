@@ -76,6 +76,7 @@ await PT.click('[data-act="when"][data-id="later"]');
 await PT.ev(`(function(){var d=document.getElementById('whenDay'); d.value='1'; d.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(300);
 await PT.ev(`(function(){var t=document.getElementById('whenTime'); t.value='06:30'; t.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(500);
 await PT.ev(`(function(){var s=document.getElementById('sheet'), w=document.querySelector('.whenseg'); if(s&&w) s.scrollTop=w.offsetTop-14;})()`); await sleep(2500);
+console.log('  ℹ nokta: ' + await PT.ev(`(function(){ var pts=[[200,170],[200,120],[60,200]], o=[]; pts.forEach(function(p){ var a=document.elementsFromPoint(p[0],p[1]).slice(0,4).map(function(e){ var r=e.getBoundingClientRect(); return e.tagName+'.'+String(e.className&&e.className.baseVal!=null?e.className.baseVal:e.className).slice(0,50)+'['+[Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)]+']'; }); o.push(p+': '+a.join(' < ')); }); return o.join(' || '); })()`));
 await PT.shot(OUT + '/app-reserve.png');
 
 console.log('— Sürücü');
@@ -88,4 +89,3 @@ await DR.click('[data-act="tab"][data-v="res"]'); await sleep(2000);
 await DR.shot(OUT + '/app-driver-res.png');
 chrome.kill();
 process.exit(0);
-
