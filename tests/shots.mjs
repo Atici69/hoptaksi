@@ -72,19 +72,13 @@ async function tab(url, ls) {
 }
 
 console.log('— Yolcu');
+await post('/api/ride', Object.assign({}, RIDE, { pickup: 'Sıraselviler Cd.', dest_label: 'Kadıköy Moda', dist: 8.6, dur: 26, dest_lat: 40.9840, dest_lon: 29.0270, sched_at: at(2, 19, 0) }), P.H);
 const PT = await tab(B + '/', { hop_ptok: P.tok, hop_puser: P.user });
 await PT.clean(); await sleep(2500); await PT.clean();
 await PT.shot(OUT + '/app-passenger.png');
-await PT.click('[data-act="search"]');
-await PT.ev(`(function(){var q=document.getElementById('q'); q.value='Ortaköy'; q.dispatchEvent(new Event('input',{bubbles:true}));})()`); await sleep(800);
-await PT.click('[data-act="pick"][data-id="ortakoy"]'); await sleep(7000);   // rota ve harita karoları
-await PT.click('[data-act="when"][data-id="later"]');
-await PT.ev(`(function(){var d=document.getElementById('whenDay'); d.value='1'; d.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(300);
-await PT.ev(`(function(){var t=document.getElementById('whenTime'); t.value='06:30'; t.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(500);
-await sleep(2500);
-await PT.ev(`window.dispatchEvent(new Event('resize'))`); await sleep(4000);   // harita karolarını tazele
+// Rezervasyonlarım (Yolculuklar sekmesi): onaylanmış ve bekleyen iki rezervasyon
+await PT.click('[data-act="tab"][data-tab="trips"]'); await sleep(2500);
 await PT.shot(OUT + '/app-reserve.png');
-console.log('  ℹ ağ: ' + PT.netErr.slice(0, 15).join(' || '));
 
 console.log('— Sürücü');
 const DT = await tab(B + '/sofor', { hop_dtok: D1.tok, hop_online: true, hop_sound: false });
