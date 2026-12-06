@@ -1309,7 +1309,7 @@
 "Şu an sürücü bulunamadı":"No driver found right now",
 "Şu an çağrı almıyorsun":"You're not receiving requests right now",
 "Şu anki konumum":"My current location",
-"şeffaf":"transparent",
+"şeffaf":"are transparent",
 "‹ Ödeme":"‹ Payment",
 "← Uygulamaya dön":"← Back to the app",
 "⇅ Yer değiştir":"⇅ Swap",
