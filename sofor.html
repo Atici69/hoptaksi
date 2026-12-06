@@ -17,7 +17,7 @@
 <meta name="description" content="HeroTaksi sürücü uygulaması — çağrı al, yolculuğu yönet, kazancını takip et.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#F7F5F0; --surf:#FFFFFF; --surf2:#F2EFE8; --line:#E7E2D8;
@@ -214,6 +214,43 @@ nav svg{width:21px;height:21px;fill:currentColor}
 .rlinks{display:flex;gap:14px;margin-top:5px}
 .rlinks button{font-size:13px;font-weight:700;color:var(--lime-ink);padding:0}
 .rlinks span{font-size:13px;font-weight:700}
+
+/* ================= HERO · kahraman teması (sürücü) =================
+   Koyu mürdüm başlık ve menü, krem zemin, beyaz kartlar, sarı ana düğme, mercan uyarılar. */
+:root{
+  --bg:#FFF6E3; --surf:#FFFFFF; --surf2:#FFF6E3; --line:#F2E3BF;
+  --lime:#FFC928; --lime-dim:#F2B705; --yellow:#FFC928; --lime-ink:#9A6A00; --coral:#E8553B; --coral-ink:#C2412A;
+  --text:#1F1B2E; --muted:#6B6276; --ink:#1F1B2E; --red:#E8553B;
+  --pastel-y:#FFE7A3; --pastel-b:#D7ECF7; --pastel-g:#E9F5E2;
+}
+.h1,.big,.price,.gate h2,.brand .word,.stat b{font-family:"Baloo 2","Nunito",sans-serif}
+header{background:var(--ink);border-bottom:0;color:#FFF6E3;border-radius:0 0 26px 26px;padding:14px 16px}
+.brand .word{color:#FFF6E3;font-size:20px;font-weight:800;letter-spacing:-.2px}
+.brand .word b{color:var(--lime)}
+header .muted,header small{color:#CFC6DA}
+.h1{font-size:24px;font-weight:800;line-height:1.1}
+.big{font-weight:800;letter-spacing:-.3px}
+.card,.stat{border:2px solid var(--line);border-radius:26px;box-shadow:0 6px 18px rgba(80,55,10,.06)}
+.stat span{text-transform:none;font-size:13px}
+.stat b{font-size:26px}
+.btn{border-radius:999px;font-family:"Baloo 2","Nunito",sans-serif;font-size:18px;font-weight:800;padding:14px}
+.btn.lime{background:var(--lime);color:var(--ink);box-shadow:0 10px 24px rgba(255,201,40,.32)}
+.btn.ghost{background:#fff;border:2px solid var(--line);color:var(--ink);font-family:"Nunito",sans-serif;font-size:15px}
+.btn.red{background:#fff;color:var(--coral-ink);border:2px solid #F3C9C0;font-family:"Nunito",sans-serif;font-size:15px}
+.pill.lime{background:var(--coral);color:#fff;border:0;font-weight:800}
+.req{background:var(--bg);border:3px solid var(--ink);border-radius:30px;padding:18px;margin-bottom:12px;box-shadow:0 12px 28px rgba(31,27,46,.14)}
+.reqhead .pill.lime{font-family:"Baloo 2",sans-serif;font-size:20px;padding:8px 14px 8px 10px;gap:8px}
+.reqhead .pill.lime::before{content:"";width:22px;height:22px;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z'/%3E%3Cpath d='M10 20a2 2 0 0 0 4 0'/%3E%3C/svg%3E");animation:bellRing 1.2s ease-in-out infinite;transform-origin:50% 10%}
+@keyframes bellRing{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg)}40%{transform:rotate(12deg)}60%{transform:rotate(-6deg)}}
+.price{font-size:32px;font-weight:800}
+.req .btn.lime{font-size:20px;min-height:60px}
+nav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));border-radius:24px;background:var(--ink)!important;border:0;padding:6px 8px;box-shadow:0 10px 28px rgba(31,27,46,.28)}
+nav button{color:#E9E2F2;border-radius:18px;font-weight:700}
+nav button.on{background:var(--lime);color:var(--ink)}
+.gate{background:var(--ink)}
+.gate .box{background:var(--bg);border:0;border-radius:30px}
+.gate input{background:#fff;border:2px solid var(--line)}
+@media (prefers-reduced-motion:reduce){.reqhead .pill.lime::before{animation:none}}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
@@ -1044,7 +1081,7 @@ function viewReq(){
   if(S.ride) return viewRide();
   return mapHtml(null, null, 'Konumun')
     + '<div class="wait"><div class="pulse"><b>hero</b></div>'
-    + '<div class="h1" style="margin-bottom:4px">Yeni çağrı bekleniyor</div>'
+    + '<div class="h1" style="margin-bottom:4px">Kahraman göreve hazır!</div>'
     + '<div class="muted sm">' + (S.sound ? 'Çevrimiçisin · çağrı gelince telefon çalar' : 'Çevrimiçisin · ses kapalı, çağrı titreşimle gelir') + '</div>'
     + (S.noVehicle ? '<div class="muted sm" style="color:var(--danger);margin-top:8px">Hesabına araç tanımlı değil; çağrı gelmez. Yöneticinden aracını eklemesini iste.</div>'
        : S.located === false ? '<div class="muted sm" style="color:var(--warn,#FFC24B);margin-top:8px">Konumun alınamıyor. Konum iznini aç; yakınındaki çağrılar önce sana gelsin.</div>' + locBtn() : '')
@@ -1191,10 +1228,10 @@ function viewIncoming(r){
   var circ = 2 * Math.PI * 25;
   var fare = r.fare || 0;
   return '<div class="req">'
-    + '<div class="reqhead"><span class="pill lime">Yeni çağrı</span>'
+    + '<div class="reqhead"><span class="pill lime">Yeni çağrı!</span>'
     + '<div class="ring"><svg width="58" height="58">'
     + '<circle cx="29" cy="29" r="25" fill="none" stroke="#E7E2D8" stroke-width="4"/>'
-    + '<circle id="cdRing" cx="29" cy="29" r="25" fill="none" stroke="#FFD21F" stroke-width="4" stroke-linecap="round" '
+    + '<circle id="cdRing" cx="29" cy="29" r="25" fill="none" stroke="#FFC928" stroke-width="5" stroke-linecap="round" '
     + 'stroke-dasharray="' + circ + '" stroke-dashoffset="' + (circ * (1 - pct)) + '"/></svg>'
     + '<span id="cdNum">' + secs + '</span></div></div>'
     + '<div class="price">' + tl(fare) + '<small>Tahmini net kazancın ' + tl(netOf(fare)) + ' · ' + netNote() + '</small></div>'
@@ -1203,7 +1240,7 @@ function viewIncoming(r){
     + '<div class="krow"><span>Yolculuk mesafe / süre</span><span class="v">' + km(r.dist) + ' · ' + dk(r.dur) + '</span></div>'
     + '<div class="krow"><span>Yolcu</span><span class="v">' + esc(r.client || 'Yolcu') + '</span></div>'
     + '<div class="row" style="margin-top:12px"><button class="btn red" data-act="reject">Reddet</button>'
-    + '<button class="btn lime" data-act="accept"' + (S.busy ? ' disabled' : '') + '>Kabul et</button></div>'
+    + '<button class="btn lime" data-act="accept"' + (S.busy ? ' disabled' : '') + '>Kabul et, yola çık</button></div>'
     + '</div>'
     + mapHtml(r.pickup, r.dest_label, 'Çağrı · ' + km(r.dist));
 }
@@ -1290,7 +1327,7 @@ function viewPayouts(P){
   var c = P.current || {}, ST = { onaylandi:'Ödeme bekliyor', devredildi:'Sonraki döneme devretti', odendi:'Ödendi', tahsil_edildi:'Borç kapandı' };
   var PM = { iban:'IBAN', papara:'Papara', nakit:'Elden', mahsup:'Mahsup' };
   var h = '<div class="card"><span class="pill lime">Sıradaki ödeme · ' + dmy(c.due) + '</span>' + (c.due_note ? '<div class="muted sm" style="margin-top:6px">' + String(c.due_note).replace(/[<>&"]/g,'') + ' nedeniyle ödeme ilk iş gününe kaydı.</div>' : '')
-    + '<div class="big" style="margin-top:8px;color:' + (c.net < 0 ? 'var(--danger)' : 'var(--lime)') + '">' + tl2(c.net) + '</div>'
+    + '<div class="big" style="margin-top:8px;color:' + (c.net < 0 ? 'var(--danger)' : 'var(--ink)') + '">' + tl2(c.net) + '</div>'
     + '<div class="muted sm">' + perLbl(c.start, c.end) + ' dönemi · ' + (c.trips||0) + ' yolculuk · tahmini</div>'
     + '<div class="krow" style="margin-top:8px"><span>Kartla ödenen (HeroTaksi\'de)</span><span class="v">' + tl2(c.card) + '</span></div>'
     + '<div class="krow"><span>Nakit (sende)</span><span class="v">' + tl2(c.cash) + '</span></div>'

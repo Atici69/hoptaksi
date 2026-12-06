@@ -113,7 +113,7 @@ try {
   for (const want of ['arriving', 'arrived', 'riding']) { await D.click('[data-act="next"]'); await sleep(1200); }
   ok('sürücü yolculuğu başlatır', (await D.ev('S.ride && S.ride.status')) === 'riding');
   await P.send('Page.bringToFront'); await sleep(2500);
-  ok('yolcu ekranı yolculuk sürüyor gösterir', (await P.text()).includes('YOLCULUK SÜRÜYOR'));
+  ok('yolcu ekranı yolculuk sürüyor gösterir', (await P.text()).toLocaleUpperCase('tr').includes('YOLDASIN'));
   ok('yolculuk sırasında sürücü adı ve plakası görünür', (await P.text()).includes('Deneme Sürücü') && (await P.text()).includes('34 EE 299'));
   // araç yol alıyor; sürücü uygulaması ön planda (ayrıntılı ölçüm testi: tests/meter.mjs)
   await D.send('Page.bringToFront');

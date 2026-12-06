@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#F7F5F0; --surf:#FFFFFF; --surf2:#F2EFE8; --line:#E7E2D8;
@@ -174,7 +174,7 @@ body.riding #tabbar{display:none}
 .codebox b{font-size:22px;letter-spacing:5px;color:var(--lime-ink)}
 
 .progress{height:6px;border-radius:6px;background:#ECE7DC;overflow:hidden;margin:14px 0 8px}
-.progress i{display:block;height:100%;background:linear-gradient(90deg,#8fd12a,var(--lime));
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--coral),var(--lime));
   border-radius:6px;transition:width .2s linear}
 .eta{display:flex;justify-content:space-between;align-items:baseline;margin-top:4px}
 .eta b{font-size:26px;font-weight:800}
@@ -237,6 +237,63 @@ body.riding #tabbar{display:none}
 .dot i{display:block;width:14px;height:14px;border-radius:50%;background:var(--lime);
   border:3px solid #0B0F14;box-shadow:0 0 0 3px rgba(255, 210, 31,.35)}
 .dot.b i{background:var(--yellow);border-radius:4px;box-shadow:0 0 0 3px rgba(255,201,60,.3)}
+
+/* ================= HERO · kahraman teması =================
+   Krem zemin, taksi sarısı, pelerin mercanı, koyu mürdüm. Başlıklar Baloo 2, metin Nunito. */
+:root{
+  --bg:#FFF6E3; --surf:#FFFFFF; --surf2:#FFF6E3; --line:#F2E3BF;
+  --lime:#FFC928; --yellow:#FFC928; --lime-ink:#9A6A00; --coral:#E8553B; --coral-ink:#C2412A;
+  --text:#1F1B2E; --muted:#6B6276; --ink:#1F1B2E; --red:#E8553B;
+  --pastel-y:#FFE7A3; --pastel-c:#FFD9CF; --pastel-b:#D7ECF7; --pastel-g:#E9F5E2;
+}
+.hfont,.big,.section-title,#brand .word{font-family:"Baloo 2","Nunito",sans-serif}
+#brand{pointer-events:none}
+#brand .word{font-weight:800;font-size:21px;letter-spacing:-.2px;color:var(--ink);background:#fff;border-radius:999px;padding:4px 14px 4px 10px;margin-left:-6px;box-shadow:0 6px 18px rgba(80,55,10,.12);text-shadow:none}
+#brand .word b{color:var(--coral)}
+#sheet{border-radius:36px 36px 0 0;border-top:0;box-shadow:0 -12px 40px rgba(80,55,10,.12);bottom:84px}
+.grab{width:44px;height:5px;border-radius:5px;background:#EFE6D2}
+/* yüzen koyu alt menü */
+#tabbar{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));height:64px;border-radius:24px;background:var(--ink);border:0;padding:0 8px;align-items:center;gap:4px;box-shadow:0 10px 28px rgba(31,27,46,.28)}
+#tabbar button{color:#E9E2F2;font-size:11px;font-weight:700;height:48px;border-radius:18px;transition:background .2s,color .2s}
+#tabbar button.on{background:var(--lime);color:var(--ink)}
+#tabbar button.on svg{fill:var(--ink)}
+/* başlık ve karşılama */
+.herohead{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:2px 0 14px}
+.herohead h2{margin:0;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:26px;line-height:1.05;letter-spacing:-.2px}
+.herohead p{margin:6px 0 0;font-size:14.5px;font-weight:600;color:var(--muted)}
+.herotaxi{width:104px;height:70px;flex:none;animation:heroFly 3.2s ease-in-out infinite}
+.herotaxi .cape{animation:heroCape 1.6s ease-in-out infinite;transform-origin:44px 50px}
+@keyframes heroFly{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-7px) rotate(2deg)}}
+@keyframes heroCape{0%,100%{transform:skewX(0)}50%{transform:skewX(-9deg)}}
+/* arama ve kısayollar */
+.searchbox{background:var(--surf2);border:2px solid var(--line);border-radius:22px;min-height:58px;font-weight:700;font-size:16px;color:var(--muted)}
+.searchbox svg{color:var(--coral)}
+.row2{gap:10px}
+.pill{border:0;border-radius:20px;min-height:64px;font-size:14px;font-weight:800;color:var(--ink);background:var(--pastel-y);flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;padding:10px 14px;text-align:left}
+.pill+.pill{background:var(--pastel-b)}
+.pill svg{color:var(--ink)}
+.iconbtn{background:#fff;border:2px solid var(--line);width:44px;height:44px}
+.avatar{width:44px;height:44px;background:var(--pastel-y);border:2px solid var(--lime);font-family:"Baloo 2",sans-serif;font-weight:800;color:var(--ink)}
+.pulse{background:var(--coral);box-shadow:0 0 0 0 rgba(232,85,59,.5)}
+.section-title{text-transform:none;font-size:18px;font-weight:800;color:var(--ink);letter-spacing:0}
+/* düğmeler */
+.btn{border-radius:999px;background:var(--lime);color:var(--ink);font-family:"Baloo 2",sans-serif;font-weight:800;font-size:18px;box-shadow:0 10px 24px rgba(255,201,40,.32)}
+.btn.ghost{background:#fff;color:var(--ink);border:2px solid var(--line);box-shadow:none;font-family:"Nunito",sans-serif;font-size:15px}
+.btn.red{background:#fff;color:var(--coral-ink);border:2px solid #F3C9C0;box-shadow:none;font-family:"Nunito",sans-serif;font-size:15px}
+.btn[data-act="order"]{background:var(--coral);color:#fff;font-size:20px;min-height:62px;box-shadow:0 12px 26px rgba(232,85,59,.35)}
+/* kartlar ve taksi seçimi */
+.card,.receipt,.driver{border:2px solid var(--line);border-radius:26px;box-shadow:0 6px 18px rgba(80,55,10,.06)}
+.veh{border:2px solid var(--line);background:#fff;border-radius:24px;min-height:74px;padding:12px 14px}
+.veh.on{border:3px solid var(--ink);background:var(--pastel-y)}
+.veh .vi{width:52px;height:52px;border-radius:18px;background:var(--pastel-y)}
+.veh.on .vi{background:var(--lime)}
+.veh .vi svg{width:34px;height:22px}
+.veh .vm b{font-size:16px;font-weight:800}
+.veh .vp{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:16.5px}
+.big{font-weight:800;font-size:24px;line-height:1.1}
+.chip.on{background:var(--lime);color:var(--ink);border-color:var(--lime)}
+.tagline{font-family:"Baloo 2",sans-serif;font-size:15px;font-weight:800;text-transform:none;background:var(--pastel-y);border:0;color:var(--ink);padding:6px 14px}
+@media (prefers-reduced-motion:reduce){.herotaxi,.herotaxi .cape{animation:none}}
 </style>
 </head>
 <body>
@@ -347,10 +404,10 @@ var PLACES = [
 ];
 
 var VEHICLES = [
-  {id:'standart', name:'Sarı taksi',    desc:'4 kişilik · standart', mult:1.00, eta:'', ico:'🚕'},
-  {id:'konfor',   name:'Turkuaz taksi', desc:'4 kişilik · geniş araç', mult:1.15, eta:'', ico:'🚙'},
-  {id:'xl',       name:'8+1 taksi',     desc:'8 kişilik · bagajlı', mult:1.30, eta:'', ico:'🚐'},
-  {id:'luks',     name:'Lüks taksi',    desc:'4 kişilik · siyah taksi', mult:1.70, eta:'', ico:'🚘'}
+  {id:'standart', name:'Sarı Kahraman',    desc:'Sarı taksi · 4 kişi', mult:1.00, eta:'', ico:'<svg viewBox="0 0 34 22" aria-hidden="true"><rect x="2" y="7" width="30" height="10" rx="4" fill="#FFF6E3" stroke="#1F1B2E" stroke-width="2"/><path d="M8 7l3-5h12l3 5" fill="#FFF6E3" stroke="#1F1B2E" stroke-width="2"/><circle cx="9" cy="18" r="3" fill="#1F1B2E"/><circle cx="25" cy="18" r="3" fill="#1F1B2E"/></svg>'},
+  {id:'konfor',   name:'Turkuaz Kahraman', desc:'Turkuaz taksi · 4 kişi, geniş', mult:1.15, eta:'', ico:'<svg viewBox="0 0 34 22" aria-hidden="true"><rect x="2" y="7" width="30" height="10" rx="4" fill="#5CC9B8" stroke="#1F1B2E" stroke-width="2"/><path d="M8 7l3-5h12l3 5" fill="#5CC9B8" stroke="#1F1B2E" stroke-width="2"/><circle cx="9" cy="18" r="3" fill="#1F1B2E"/><circle cx="25" cy="18" r="3" fill="#1F1B2E"/></svg>'},
+  {id:'xl',       name:'Büyük Kahraman',   desc:'8+1 taksi · bagajlı', mult:1.30, eta:'', ico:'<svg viewBox="0 0 34 22" aria-hidden="true"><rect x="2" y="7" width="30" height="10" rx="4" fill="#8D7FD6" stroke="#1F1B2E" stroke-width="2"/><path d="M8 7l3-5h12l3 5" fill="#8D7FD6" stroke="#1F1B2E" stroke-width="2"/><circle cx="9" cy="18" r="3" fill="#1F1B2E"/><circle cx="25" cy="18" r="3" fill="#1F1B2E"/></svg>'},
+  {id:'luks',     name:'Lüks Kahraman',    desc:'Siyah taksi · 4 kişi', mult:1.70, eta:'', ico:'<svg viewBox="0 0 34 22" aria-hidden="true"><rect x="2" y="7" width="30" height="10" rx="4" fill="#3A3550" stroke="#1F1B2E" stroke-width="2"/><path d="M8 7l3-5h12l3 5" fill="#3A3550" stroke="#1F1B2E" stroke-width="2"/><circle cx="9" cy="18" r="3" fill="#1F1B2E"/><circle cx="25" cy="18" r="3" fill="#1F1B2E"/></svg>'}
 ];
 
 /* ödeme: nakit (sürücüye elden) ya da kredi kartı (uygulamadan, iyzico / Sipay 3D Secure ödeme sayfası) */
@@ -786,6 +843,16 @@ function locHelpHtml(){
     + '<div class="btnrow">'+btn+'<button class="btn ghost" data-act="mappick0">Haritadan seç</button></div></div>';
 }
 
+var HERO_TAXI = '<svg class="herotaxi" viewBox="0 0 150 100" role="img" aria-label="Pelerinli kahraman taksi">'
+  + '<path class="cape" d="M38 40 C10 34 2 58 4 78 C20 66 30 70 44 62 Z" fill="#E8553B"/>'
+  + '<rect x="36" y="38" width="96" height="36" rx="14" fill="#FFC928" stroke="#1F1B2E" stroke-width="3.5"/>'
+  + '<path d="M56 38 L66 20 H106 L118 38" fill="#FFE27A" stroke="#1F1B2E" stroke-width="3.5" stroke-linejoin="round"/>'
+  + '<rect x="76" y="10" width="20" height="10" rx="3" fill="#1F1B2E"/>'
+  + '<path d="M70 24 H86 V36 H64 Z" fill="#CFE6F2" stroke="#1F1B2E" stroke-width="2.5" stroke-linejoin="round"/>'
+  + '<path d="M90 24 H104 L112 36 H90 Z" fill="#CFE6F2" stroke="#1F1B2E" stroke-width="2.5" stroke-linejoin="round"/>'
+  + '<circle cx="58" cy="76" r="11" fill="#1F1B2E"/><circle cx="58" cy="76" r="4.5" fill="#FFF6E3"/>'
+  + '<circle cx="112" cy="76" r="11" fill="#1F1B2E"/><circle cx="112" cy="76" r="4.5" fill="#FFF6E3"/>'
+  + '<circle cx="128" cy="52" r="4" fill="#FFF6E3"/></svg>';
 function viewIdle(){
   var recent = S.trips.slice(0,3);
   var h = '<div class="grab"></div>'
@@ -793,6 +860,8 @@ function viewIdle(){
     + '<div class="loc" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="pulse"></span>'+esc(PICKUP.label)+'</div></button>'
     + '<button class="iconbtn" data-act="locate" title="Konumumu bul" style="margin-right:8px">◎</button>'
     + '<div class="avatar">'+esc(initials(S.me.name))+'</div></div>'
+    + '<div class="herohead"><div><h2>'+(S.me && S.me.name ? 'Merhaba '+esc(String(S.me.name).split(' ')[0])+'!<br>' : 'Merhaba!<br>')+'Nereye uçuyoruz?</h2>'
+    + '<p>Kahramanın birkaç dakikada kapında.</p></div>' + HERO_TAXI + '</div>'
     + locHelpHtml()
     + noshowCard()
     + '<button class="searchbox" data-act="search">'+ic('search')+'<span>Nereye gitmek istersin?</span></button>'
@@ -901,7 +970,7 @@ function viewConfirm(){
     + '<span class="pi">'+ic(pay.ico)+'</span>'
     + '<span style="flex:1"><b>'+pay.name+'</b><small>'+sub+'</small></span>'
     + '<span class="ch">Değiştir</span></button>'
-    + '<button class="btn" data-act="order">HeroTaksi Çağır · tahmini '+tl(fareFor(S.dist,S.dur,S.vehicle))+'</button>'
+    + '<button class="btn" data-act="order">Kahramanı çağır · ~'+tl(fareFor(S.dist,S.dur,S.vehicle))+'</button>'
     + '<div class="sheetnote">Fiyat aralığı İBB taksimetre tarifesine göre hesaplanır; alt sınır akıcı, üst sınır yoğun trafik içindir. Ödeyeceğin tutar taksimetrede yazan tutardır.</div>';
   return h;
 }
@@ -914,7 +983,7 @@ function multOf(id){
 function viewMatching(){
   return '<div class="grab"></div><div class="center">'
     + '<div class="spinner"></div>'
-    + '<div class="big">Sürücü aranıyor…</div>'
+    + '<div class="big">Kahramanın aranıyor…</div>'
     + '<div class="muted sm">Çağrı sunucuya düştü, sürücü panelinde görünüyor</div>'
     + (S.rideCode ? '<div class="muted sm" style="margin-top:14px">Çağrı kodu</div>'
         + '<div style="font-size:30px;font-weight:800;letter-spacing:7px;color:var(--lime-ink)">'+S.rideCode+'</div>' : '')
@@ -954,7 +1023,7 @@ function driverMini(d){
 function viewPickup(){
   var d=S.driver;
   return '<div class="grab"></div>'
-    + '<div class="center" style="margin-bottom:8px"><span class="tagline">SÜRÜCÜN YOLDA</span></div>'
+    + '<div class="center" style="margin-bottom:8px"><span class="tagline">Kahramanın yolda</span></div>'
     + '<div class="eta"><div><div class="muted sm">Tahmini varış</div><b id="etaVal">2 dk</b></div>'
     + '<div style="text-align:right"><div class="muted sm">Plaka</div><b style="font-size:17px">'+d.plate+'</b></div></div>'
     + '<div class="progress"><i id="prog" style="width:4%"></i></div>'
@@ -970,7 +1039,7 @@ function viewPickup(){
 function viewArrived(){
   var d=S.driver;
   return '<div class="grab"></div>'
-    + '<div class="center" style="margin-bottom:10px"><span class="tagline">SÜRÜCÜN GELDİ</span></div>'
+    + '<div class="center" style="margin-bottom:10px"><span class="tagline">Kahramanın geldi!</span></div>'
     + driverCard(d)
     + '<div class="codebox"><div><small>Doğrulama kodu</small><b>'+d.code+'</b></div>'
     + '<span style="font-size:26px">🚕</span></div>'
@@ -1040,7 +1109,7 @@ function tripStopsHtml(){
 }
 function viewTrip(){
   return '<div class="grab"></div>'
-    + '<div class="center" style="margin-bottom:8px"><span class="tagline">YOLCULUK SÜRÜYOR</span></div>'
+    + '<div class="center" style="margin-bottom:8px"><span class="tagline">Kahramanınla yoldasın</span></div>'
     + '<div class="eta"><div><div class="muted sm">Kalan süre</div><b id="etaVal">'+Math.round(S.dur)+' dk</b></div>'
     + '<div style="text-align:right"><div class="muted sm">Ücret</div><b style="color:var(--lime-ink)">taksimetrede</b></div></div>'
     + '<div class="progress"><i id="prog" style="width:2%"></i></div>'
