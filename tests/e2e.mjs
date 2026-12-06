@@ -58,6 +58,11 @@ try {
   await N.ev(`document.getElementById('meName')||0`);
   console.log('— Yolcu uygulaması');
   const P = await tab(B + '/');
+  // Taban harita: OpenFreeMap Positron (vektör) çizildi mi, yoksa yedek OSM karolarına mı düştü? (bilgi amaçlı, testi düşürmez)
+  await sleep(4000);
+  console.log('  ℹ harita: ' + await P.ev(`(function(){var c=document.getElementById('map'); if(!c) return 'yok';
+    var v=c.querySelector('.hero-vbase canvas'); return (window.maplibregl?'maplibre yüklü':'maplibre YOK') + ' · webgl=' + heroWebGL()
+      + ' · ' + (c.classList.contains('osm-base') ? 'YEDEK OSM' : v ? 'Positron vektör (' + v.width + 'x' + v.height + ')' : 'vektör katman yok'); })()`));
   await sleep(1500);
   const it = await P.text();
   ok('telefon konumu alınır', !it.includes('Konum alınıyor') && !it.includes('Alınış noktasını seç'), it.slice(0, 160));

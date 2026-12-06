@@ -213,7 +213,64 @@ nav svg{width:21px;height:21px;fill:currentColor}
 .rlinks span{font-size:12px;font-weight:800}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+/* Taban harita: OpenFreeMap "Positron" vektör harita (her yakınlaştırmada keskin, ücretsiz, anahtarsız).
+   Leaflet'in altına MapLibre ile çizilir; Leaflet işaretleri ve rotalar üstünde kalır.
+   WebGL yoksa ya da harita 8 sn içinde yüklenemezse eski OpenStreetMap karolarına döner. */
+var HERO_STYLE = 'https://tiles.openfreemap.org/styles/positron';
+function heroWebGL(){ try{ var c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl'))); }catch(e){ return false; } }
+function heroOsm(){ return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'&copy; OpenStreetMap katkıcıları' }); }
+var HeroVector = (window.L && L.Layer) ? L.Layer.extend({
+  getAttribution: function(){ return '&copy; OpenFreeMap &copy; OpenMapTiles &copy; OpenStreetMap'; },
+  onAdd: function(map){
+    var self = this, s = map.getSize(), c = this._c = L.DomUtil.create('div', 'hero-vbase');
+    c.style.cssText = 'position:absolute;left:0;top:0;width:' + s.x + 'px;height:' + s.y + 'px;pointer-events:none';
+    map.getPane('tilePane').appendChild(c);
+    var ct = map.getCenter();
+    this._gl = new maplibregl.Map({ container: c, style: HERO_STYLE, interactive: false, attributionControl: false,
+      center: [ct.lng, ct.lat], zoom: Math.max(0, map.getZoom() - 1), fadeDuration: 0 });
+    this._ok = false;
+    this._gl.once('load', function(){ self._ok = true; });
+    this._gl.on('error', function(){ if(!self._ok) self._fail(); });
+    this._timer = setTimeout(function(){ if(!self._ok) self._fail(); }, 8000);
+    map.on('move zoom zoomend viewreset', this._sync, this);
+    map.on('resize', this._resize, this);
+    this._sync();
+  },
+  onRemove: function(map){
+    clearTimeout(this._timer);
+    map.off('move zoom zoomend viewreset', this._sync, this);
+    map.off('resize', this._resize, this);
+    try{ this._gl.remove(); }catch(e){}
+    L.DomUtil.remove(this._c);
+  },
+  _sync: function(){
+    var m = this._map; if(!m || !this._gl) return;
+    L.DomUtil.setPosition(this._c, m.containerPointToLayerPoint([0, 0]));
+    var ct = m.getCenter();
+    this._gl.jumpTo({ center: [ct.lng, ct.lat], zoom: Math.max(0, m.getZoom() - 1) }); // Leaflet 256 px, MapLibre 512 px karo
+  },
+  _resize: function(){
+    var s = this._map.getSize();
+    this._c.style.width = s.x + 'px'; this._c.style.height = s.y + 'px';
+    this._gl.resize(); this._sync();
+  },
+  _fail: function(){
+    var m = this._map; if(!m || this._failed) return;
+    this._failed = true;
+    m.removeLayer(this);
+    if(m.getContainer()) m.getContainer().classList.add('osm-base');
+    heroOsm().addTo(m);
+  }
+}) : null;
+function heroBaseLayer(map){
+  if(HeroVector && window.maplibregl && heroWebGL()){ new HeroVector().addTo(map); }
+  else { map.getContainer().classList.add('osm-base'); heroOsm().addTo(map); }
+}
+</script>
 <style>.map .lmap{position:absolute;inset:0;z-index:0}.map .badge{z-index:500}.leaflet-container{background:#121821;font-family:inherit}</style>
 </head>
 <body>
@@ -896,7 +953,7 @@ function initMap(){
   if(!box || !window.L) return;
   var r = S.ride || {};
   LMAP = L.map(box, { zoomControl:false, attributionControl:false, dragging:true, scrollWheelZoom:false });
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19 }).addTo(LMAP);
+  heroBaseLayer(LMAP);
   var pts = [];
   if(r.pickup_lat != null){ L.marker([r.pickup_lat, r.pickup_lon], { icon: pinIcon('#FFD21F','A') }).addTo(LMAP); pts.push([r.pickup_lat, r.pickup_lon]); }
   (r.stops || []).forEach(function(x, i){
