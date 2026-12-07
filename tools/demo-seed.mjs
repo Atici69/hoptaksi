@@ -11,8 +11,11 @@ const USER_HASH = 'pbkdf2$10000$6c8ee91a6df99c0f725564485e2e27f4$b90deaafa95724a
 if (process.argv.includes('--sifre')) {
   const t = Date.now();
   console.log(`INSERT INTO admin (id, hash, updated) VALUES (1, '${ADMIN_HASH}', ${t}) ON CONFLICT(id) DO UPDATE SET hash = excluded.hash, updated = excluded.updated;`);
-  console.log(`UPDATE drivers SET pw = '${USER_HASH}', tok_ver = COALESCE(tok_ver, 0) + 1 WHERE email LIKE '%@demo.herotaksi.com.tr' AND pw <> '${USER_HASH}';`);
-  console.log(`UPDATE passengers SET pw = '${USER_HASH}', tok_ver = COALESCE(tok_ver, 0) + 1 WHERE email LIKE '%@demo.herotaksi.com.tr' AND pw <> '${USER_HASH}';`);
+  // tanıtımda kullanılan kısa giriş adresleri: surucu@herotaksi.com.tr ve yolcu@herotaksi.com.tr
+  console.log("UPDATE drivers SET email = 'surucu@herotaksi.com.tr' WHERE id = 'demo-drv-001';");
+  console.log("UPDATE passengers SET email = 'yolcu@herotaksi.com.tr' WHERE id = 'demo-pax-001';");
+  console.log(`UPDATE drivers SET pw = '${USER_HASH}', tok_ver = COALESCE(tok_ver, 0) + 1 WHERE id LIKE 'demo-%' AND pw <> '${USER_HASH}';`);
+  console.log(`UPDATE passengers SET pw = '${USER_HASH}', tok_ver = COALESCE(tok_ver, 0) + 1 WHERE id LIKE 'demo-%' AND pw <> '${USER_HASH}';`);
   process.exit(0);
 }
 
@@ -54,7 +57,7 @@ DRIVERS.forEach((d, i) => {
   const did = id('drv', i + 1), created = NOW - (40 - i * 3) * D;
   const spot = pick(SPOTS);
   ins('drivers', {
-    id: did, name: d[0], email: `surucu${i + 1}@demo.herotaksi.com.tr`, phone: `0555 01${i} ${String(20 + i * 7).padStart(2, '0')} ${String(30 + i * 5).padStart(2, '0')}`,
+    id: did, name: d[0], email: i === 0 ? 'surucu@herotaksi.com.tr' : `surucu${i + 1}@demo.herotaksi.com.tr`, phone: `0555 01${i} ${String(20 + i * 7).padStart(2, '0')} ${String(30 + i * 5).padStart(2, '0')}`,
     pw: USER_HASH, status: i === 7 ? 'passive' : 'active', nav: pick(['google', 'yandex', 'waze']),
     payout_method: d[7], payout_name: d[0], iban: d[7] === 'iban' ? `TR00 0000 0000 0000 0000 00${String(i + 10).padStart(2, '0')} 00` : '',
     papara: d[7] === 'papara' ? `19${String(10000000 + i * 7331)}` : '', payout_note: '', note: i === 7 ? 'Belge yenilemesi bekleniyor (örnek)' : '',
@@ -72,7 +75,7 @@ PAX.forEach((n, i) => {
   const created = NOW - int(1, 38) * D - int(0, 20) * H;
   const cash = i % 4 === 0 ? [250, 500, 1000][i % 3] : 0;
   ins('passengers', {
-    id: id('pax', i + 1), name: n, email: `yolcu${i + 1}@demo.herotaksi.com.tr`, phone: `0555 2${String(i).padStart(2, '0')} ${10 + i} ${40 + i}`,
+    id: id('pax', i + 1), name: n, email: i === 0 ? 'yolcu@herotaksi.com.tr' : `yolcu${i + 1}@demo.herotaksi.com.tr`, phone: `0555 2${String(i).padStart(2, '0')} ${10 + i} ${40 + i}`,
     phone_verified: 0, pw: USER_HASH, status: i === 11 ? 'blocked' : 'active', tok_ver: 0, created, updated: created,
     note: i === 11 ? 'Ödeme yapmadan ayrıldı (örnek kayıt)' : '', status_reason: i === 11 ? 'Ödeme sorunu' : '', status_at: i === 11 ? NOW - 2 * D : null,
     wallet_cash: cash, wallet_bonus: cash ? cash / 10 : 0, card_last4: i % 3 === 0 ? String(4000 + i * 37).slice(-4) : '', card_brand: i % 3 === 0 ? 'VISA' : ''
