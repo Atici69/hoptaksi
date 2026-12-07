@@ -199,8 +199,17 @@
     for (var i = 0; i < els.length; i++) { var v = els[i].textContent, o = tr(v); if (o !== v) els[i].textContent = o; }
   }
 
+  /* uygulama ekran görüntüleri: seçilen dildeki kopyası (x.png → x-en.png) */
+  function langImgs() {
+    var els = document.querySelectorAll('img[data-hero-img]');
+    for (var i = 0; i < els.length; i++) {
+      var s = els[i].getAttribute('src') || '';
+      if (!/-(en|ar)\.png$/.test(s)) els[i].setAttribute('src', s.replace(/\.png$/, '-' + lang + '.png'));
+    }
+  }
+
   onReady(function () {
-    dict(); addCss(); swapDocs(); svgTexts();
+    dict(); addCss(); swapDocs(); svgTexts(); langImgs();
     document.title = tr(document.title);
     walk(document.head); walk(document.body); fillPickers();
     var busy = false;
