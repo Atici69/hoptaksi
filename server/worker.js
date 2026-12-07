@@ -645,6 +645,10 @@ async function noteFail(env, key) { await bump(env, 'f:' + key, FAIL_WINDOW); }
 async function clearFails(env, key) { await env.DB.prepare('DELETE FROM rate_hits WHERE k = ?').bind('f:' + key).run(); }
 
 
+// ---- Demo sunucu (demo-app.toml › DEMO = "1"): herkese açık demoda paylaşılan girişler ve ayarlar değiştirilemez ----
+const DEMO_LOCKED = ['/api/admin/password', '/api/admin/recovery', '/api/admin/mail', '/api/admin/sms', '/api/admin/payment', '/api/admin/payment/test',
+  '/api/driver/password', '/api/driver/profile', '/api/driver/delete-request', '/api/p/password', '/api/p/profile', '/api/p/account', '/api/p/account/delete'];
+
 // ---- "Yakında" dönemi: uygulama ekranları tarayıcıdan açılmaz (WEB_GATE=1, yalnızca app.toml) ----
 // Android/iOS uygulamaları (kullanıcı aracısında HeroTaksi) ve demo şifresiyle giriş yapmış tarayıcı (ht_gate çerezi,
 // herotaksi.com.tr/_giris ile alınır; imza site.toml'daki GATE_HASH'ten) etkilenmez. Yasal sayfalar, şifre yenileme,
@@ -2547,6 +2551,9 @@ export default {
       if (path.startsWith('/api/')) {
         if (request.method === 'OPTIONS') {
           return new Response(null, { status: 204, headers: corsHeaders(request.headers.get('Origin')) });
+        }
+        if (env.DEMO === '1' && request.method === 'POST' && DEMO_LOCKED.includes(path)) {
+          return jsonC({ ok: false, error: 'Bu işlem demoda kapalı.' }, 403, request.headers.get('Origin'));
         }
         await ensure(env);
         await mailCfg(env);   // mailReady() eşzamanlı; panelden girilen SMTP ayarı önbelleğe alınır

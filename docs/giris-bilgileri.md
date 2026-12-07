@@ -8,7 +8,7 @@
 
 **`demo-hero`** (hepsi küçük harf)
 
-Demo sitesinin girişinde büyük/küçük harf fark etmez. Demo panel ve demo uygulama girişlerinde küçük harfle yazılır.
+Demo panel ve demo uygulama girişlerinde küçük harfle yazılır. Gerçek panelin ilk kapısında (herotaksi.com.tr/_giris) büyük/küçük harf fark etmez.
 
 ## Adresler
 
@@ -16,7 +16,7 @@ Demo sitesinin girişinde büyük/küçük harf fark etmez. Demo panel ve demo u
 | --- | --- | --- |
 | Herkese açık ana sayfa ("Yakında") | https://herotaksi.com.tr | — |
 | Gizli indirme sayfası (yolcu + sürücü, Android + iPhone) | https://herotaksi.com.tr/indir-te6au9 | — (bağlantıyı bilen açar) |
-| Demo site | https://demo.herotaksi.com.tr | şifre: `demo-hero` |
+| Demo tanıtım sayfası | https://demo.herotaksi.com.tr | şifresiz, herkese açık |
 | Demo yönetim paneli (örnek veriler) | https://demo.herotaksi.com.tr/admin.html | şifre: `demo-hero` |
 | Demo yolcu uygulaması | https://demo-app.herotaksi.com.tr | `yolcu@herotaksi.com.tr` · `demo-hero` |
 | Demo sürücü uygulaması | https://demo-app.herotaksi.com.tr/sofor | `surucu@herotaksi.com.tr` · `demo-hero` |

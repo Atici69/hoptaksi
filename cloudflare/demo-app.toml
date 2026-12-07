@@ -7,6 +7,10 @@ compatibility_date = "2026-11-29"
 account_id = "51ac27e7aae8f840f7f8869e429f0b8f"
 workers_dev = true
 
+# Demo kısıtları: yönetici şifresi, e-posta/SMS/ödeme ayarları demodan değiştirilemez (server/worker.js › DEMO_LOCKED)
+[vars]
+DEMO = "1"
+
 [assets]
 directory = "../_cf/demoapp"
 binding = "ASSETS"

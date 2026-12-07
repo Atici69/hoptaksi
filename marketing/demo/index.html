@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>HeroTaksi — Tanıtım</title>
+<link rel="icon" href="/brand/favicon-32.png" sizes="32x32">
+<meta name="theme-color" content="#0B0F14">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0B0F14;--y:#FFD21F;--muted:#9fb0c4;--line:#ffffff14;--card:#121a25}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:#fff;font-family:Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55}
+a{color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 clamp(18px,5vw,48px)}
+header{position:sticky;top:0;z-index:10;background:#0B0F14e6;backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:68px}
+header img{height:38px;display:block}
+header nav{display:flex;gap:22px;font-weight:700;font-size:15px}
+header nav a{text-decoration:none;color:var(--muted)}
+header nav a:hover{color:#fff}
+.badge{display:inline-flex;align-items:center;gap:8px;background:#FFD21F1a;color:var(--y);border:1px solid #FFD21F44;border-radius:999px;padding:6px 14px;font-weight:800;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.hero{background:radial-gradient(110% 80% at 75% 0%,#22324a 0%,#0f1722 55%,var(--bg) 100%);padding:70px 0 60px}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+h1{font-family:"Baloo 2",Nunito,sans-serif;font-size:clamp(40px,6vw,64px);line-height:1.03;margin:18px 0 16px;letter-spacing:-.02em}
+h1 span,.y{color:var(--y)}
+.lead{font-size:19px;color:var(--muted);margin:0 0 28px;max-width:560px}
+.btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:800;padding:14px 22px;border-radius:14px;font-size:16px}
+.btn.pri{background:var(--y);color:var(--bg)}
+.btn.sec{border:1px solid #ffffff2a;color:#fff}
+.actions{display:flex;gap:12px;flex-wrap:wrap}
+.phones{position:relative;height:460px}
+.phones img{position:absolute;width:210px;border-radius:30px;border:6px solid #1c2633;box-shadow:0 30px 70px #000a}
+.phones img:nth-child(1){left:6%;top:30px;transform:rotate(-6deg)}
+.phones img:nth-child(2){right:6%;top:0;transform:rotate(5deg)}
+section{padding:70px 0}
+section.alt{background:#0e141c;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+h2{font-family:"Baloo 2",Nunito,sans-serif;font-size:clamp(30px,4vw,42px);line-height:1.1;margin:10px 0 10px}
+.sub{color:var(--muted);margin:0 0 36px;max-width:640px;font-size:17px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px}
+.card .ic{width:46px;height:46px;border-radius:14px;background:#FFD21F1f;display:grid;place-items:center;font-size:22px;margin-bottom:14px}
+.card h3{margin:0 0 6px;font-size:18px}
+.card p{margin:0;color:var(--muted);font-size:15px}
+.shots{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.shots figure{margin:0;text-align:center}
+.shots img{width:100%;border-radius:24px;border:5px solid #1c2633;box-shadow:0 18px 40px #0008}
+.shots figcaption{margin-top:12px;font-weight:700;color:var(--muted);font-size:14px}
+.try .card{display:flex;flex-direction:column}
+.try .card .btn{margin-top:18px;justify-content:center}
+.cred{margin-top:12px;background:#0B0F14;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;color:#d8e1ec}
+.cred code{color:var(--y);font-weight:800;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;counter-reset:s}
+.steps .card{position:relative;padding-top:56px}
+.steps .card:before{counter-increment:s;content:counter(s);position:absolute;left:24px;top:18px;width:30px;height:30px;border-radius:50%;background:var(--y);color:var(--bg);font-weight:900;display:grid;place-items:center}
+.list{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.list li{display:flex;gap:10px;color:#d8e1ec}
+.list li:before{content:"✓";color:var(--y);font-weight:900}
+footer{padding:36px 0;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:center}
+footer img{height:30px}
+@media (max-width:900px){.hero .wrap{grid-template-columns:1fr}.phones{height:380px}.phones img{width:170px}.grid3,.steps{grid-template-columns:1fr 1fr}.shots{grid-template-columns:1fr 1fr}header nav{display:none}}
+@media (max-width:560px){.grid3,.grid2,.steps{grid-template-columns:1fr}.phones{height:330px}.phones img{width:150px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <img src="/brand/herotaksi-logo.svg" alt="HeroTaksi">
+    <nav>
+      <a href="#ozellikler">Özellikler</a>
+      <a href="#ekranlar">Ekranlar</a>
+      <a href="#panel">Yönetim</a>
+      <a href="#dene">Demoyu dene</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <span class="badge">Ürün tanıtımı</span>
+      <h1>Sarı taksi için <span>uçtan uca</span> çağrı platformu</h1>
+      <p class="lead">HeroTaksi; yolcu uygulaması, sürücü uygulaması ve yönetim panelinden oluşan, yayına hazır bir taksi çağırma sistemidir. İBB tarifesiyle çalışır, taksicilerle aynı tarafta durur.</p>
+      <div class="actions">
+        <a class="btn pri" href="#dene">Demoyu dene</a>
+        <a class="btn sec" href="#ozellikler">Özellikleri gör</a>
+      </div>
+    </div>
+    <div class="phones" aria-hidden="true">
+      <img src="/assets/app-passenger.png" alt="">
+      <img src="/assets/app-driver-offer.png" alt="">
+    </div>
+  </div>
+</div>
+
+<section id="ozellikler">
+  <div class="wrap">
+    <span class="badge">Özellikler</span>
+    <h2>Yolcu için kolay, sürücü için adil</h2>
+    <p class="sub">Türkiye'deki taksi işleyişine göre tasarlandı: resmî tarife, taksimetre, nakit ve kart ödemesi, günlük sürücü ödemesi.</p>
+    <div class="grid3">
+      <div class="card"><div class="ic">⚡</div><h3>Hızlı eşleşme</h3><p>Çağrı en yakın uygun sürücüye iletilir; kabul etmezse sıradakine geçer.</p></div>
+      <div class="card"><div class="ic">📍</div><h3>Canlı takip</h3><p>Yolcu, sürücünün konumunu ve plakasını haritada canlı görür.</p></div>
+      <div class="card"><div class="ic">🧾</div><h3>İBB tarifesi ve fiyat aralığı</h3><p>Tahmini ücret, resmî tarifeye göre fiyat aralığı olarak gösterilir.</p></div>
+      <div class="card"><div class="ic">🛡️</div><h3>Taksimetre kontrolü</h3><p>Sistem yolculuğu kendisi ölçer; tarifenin üstündeki tutar kabul edilmez.</p></div>
+      <div class="card"><div class="ic">📅</div><h3>Rezervasyon</h3><p>30 dakika ile 7 gün arası ileri tarihli yolculuk; sürücü önceden üstlenir.</p></div>
+      <div class="card"><div class="ic">🛑</div><h3>Ara durak</h3><p>Yolculuk öncesinde ya da sırasında durak eklenir, rota güncellenir.</p></div>
+      <div class="card"><div class="ic">💳</div><h3>Nakit, kart ve Hero Cüzdan</h3><p>Kartla ödeme (iyzico / Sipay) ve kampanyalı bakiye yükleme.</p></div>
+      <div class="card"><div class="ic">💬</div><h3>Çevirili mesajlaşma</h3><p>Yolcu ve sürücü kendi dilinde yazar; mesaj karşı tarafın diline çevrilir.</p></div>
+      <div class="card"><div class="ic">🌍</div><h3>Türkçe, İngilizce, Arapça</h3><p>Uygulamalar ve site üç dilde; turist ve yabancı yolcuya hazır.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="ekranlar">
+  <div class="wrap">
+    <span class="badge">Ekranlar</span>
+    <h2>Uygulamadan görüntüler</h2>
+    <p class="sub">Android ve iPhone'da aynı deneyim. Sürücü uygulaması ayrı bir uygulama olarak gelir.</p>
+    <div class="shots">
+      <figure><img src="/assets/app-passenger.png" alt="Yolcu ana ekranı" loading="lazy"><figcaption>Yolcu · taksi çağır</figcaption></figure>
+      <figure><img src="/assets/app-reserve.png" alt="Rezervasyon" loading="lazy"><figcaption>Yolcu · rezervasyon</figcaption></figure>
+      <figure><img src="/assets/app-driver-offer.png" alt="Sürücü çağrı ekranı" loading="lazy"><figcaption>Sürücü · gelen çağrı</figcaption></figure>
+      <figure><img src="/assets/app-driver-res.png" alt="Sürücü rezervasyonlar" loading="lazy"><figcaption>Sürücü · rezervasyonlar</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="nasil">
+  <div class="wrap">
+    <span class="badge">Nasıl çalışır</span>
+    <h2>Dört adımda yolculuk</h2>
+    <p class="sub">Yolcunun çağrısından sürücünün ödemesine kadar her adım sistemde.</p>
+    <div class="steps">
+      <div class="card"><h3>Çağrı</h3><p>Yolcu nereden nereye gideceğini seçer, fiyat aralığını görür.</p></div>
+      <div class="card"><h3>Eşleşme</h3><p>Yakındaki sürücü kabul eder; yolcu sürücüyü ve plakayı görür.</p></div>
+      <div class="card"><h3>Yolculuk</h3><p>Sürücü yolculuğu başlatır; sistem mesafeyi ve bekleme süresini ölçer.</p></div>
+      <div class="card"><h3>Ödeme</h3><p>Nakit, kart ya da bakiye. Sürücü hakedişi ertesi gün hesabına geçer.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="panel">
+  <div class="wrap grid2" style="align-items:center">
+    <div>
+      <span class="badge">Yönetim paneli</span>
+      <h2>Tüm operasyon tek ekranda</h2>
+      <p class="sub" style="margin-bottom:20px">Sürücüler, yolcular, yolculuklar ve ödemeler web tabanlı yönetim panelinden takip edilir.</p>
+      <ul class="list">
+        <li>Sürücü başvuruları, belgeler ve araç bilgileri</li>
+        <li>Yolcu yönetimi: aktif, pasif, engelle, bildirim gönder</li>
+        <li>Günlük sürücü hakedişi, vergi kesintisi ve banka ödeme listesi</li>
+        <li>Şikâyetler, kayıp eşya ve iptal ücretleri</li>
+        <li>Kampanyalar ve Hero Cüzdan</li>
+        <li>Site ziyaretçi ve indirme istatistikleri</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 style="font-size:20px">Altyapı</h3>
+      <ul class="list" style="margin-top:12px">
+        <li>Bulut altyapı, sunucu bakımı gerektirmez</li>
+        <li>Android ve iPhone uygulamaları hazır</li>
+        <li>Kartla ödeme entegrasyonu (iyzico / Sipay)</li>
+        <li>E-posta ile üyelik ve şifre yenileme</li>
+        <li>KVKK, kullanım koşulları ve mesafeli satış metinleri</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="dene">
+  <div class="wrap try">
+    <span class="badge">Demoyu dene</span>
+    <h2>Canlı demo</h2>
+    <p class="sub">Demo ayrı bir sunucuda, örnek verilerle çalışır. Gerçek kullanıcı bilgisi içermez; yapılan işlemler gerçek sisteme dokunmaz.</p>
+    <div class="grid3">
+      <div class="card">
+        <div class="ic">🖥️</div><h3>Yönetim paneli</h3>
+        <p>Sürücüler, yolcular, yolculuklar, hakedişler ve istatistikler.</p>
+        <div class="cred">Şifre: <code>demo-hero</code></div>
+        <a class="btn pri" href="/admin.html">Paneli aç</a>
+      </div>
+      <div class="card">
+        <div class="ic">🙋</div><h3>Yolcu uygulaması</h3>
+        <p>Taksi çağır, rezervasyon yap, sürücüyle mesajlaş.</p>
+        <div class="cred">E-posta: <code>yolcu@herotaksi.com.tr</code><br>Şifre: <code>demo-hero</code></div>
+        <a class="btn sec" href="https://demo-app.herotaksi.com.tr/" target="_blank" rel="noopener">Yolcu uygulamasını aç</a>
+      </div>
+      <div class="card">
+        <div class="ic">🚕</div><h3>Sürücü uygulaması</h3>
+        <p>Çağrı al, yolculuğu yönet, kazancını gör.</p>
+        <div class="cred">E-posta: <code>surucu@herotaksi.com.tr</code><br>Şifre: <code>demo-hero</code></div>
+        <a class="btn sec" href="https://demo-app.herotaksi.com.tr/sofor" target="_blank" rel="noopener">Sürücü uygulamasını aç</a>
+      </div>
+    </div>
+    <p class="sub" style="margin-top:22px;font-size:15px">İpucu: yolcu ve sürücü uygulamasını iki ayrı pencerede açıp birinden çağrı oluşturun, diğerinden kabul edin.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <img src="/brand/herotaksi-logo.svg" alt="HeroTaksi">
+    <span>İletişim: <a href="mailto:info@herotaksi.com.tr">info@herotaksi.com.tr</a></span>
+  </div>
+</footer>
+</body>
+</html>

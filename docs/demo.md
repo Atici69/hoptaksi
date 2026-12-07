@@ -5,13 +5,14 @@
 | `herotaksi.com.tr` (ve `www`) | Herkes: **Yakında** sayfası (TR / EN / AR). Yasal sayfalar (`/gizlilik`, `/kullanim-kosullari`, `/mesafeli-sozlesme`, `/iptal-iade`) açık. Diğer her adres ana sayfaya döner. |
 | `herotaksi.com.tr/admin.html` | **Gerçek** yönetim paneli. Önce demo şifresi, sonra panelin kendi yönetici şifresi. |
 | `herotaksi.com.tr/indir-te6au9` | **Gizli indirme sayfası**: yolcu ve sürücü uygulaması, Android (APK) ve iPhone (Safari › Ana Ekrana Ekle). Yalnızca bağlantıyı bilen açar, arama motorlarına kapalı. Adres: `cloudflare/site.toml` › `DOWNLOAD_PATH`. İndirmeler panelde "indir" kaynağıyla sayılır. |
-| `demo.herotaksi.com.tr` | Demo şifresiyle: tanıtım sitesinin tamamı ve **demo** yönetim paneli (`/admin.html`). Arama motorlarına kapalı (`noindex`). |
+| `demo.herotaksi.com.tr` | **Herkese açık**, şifresiz tanıtım sayfası (`marketing/demo/index.html`): logo, özellikler, ekranlar, demo girişleri; indirme düğmesi yok. `/admin.html` → **demo** yönetim paneli (kendi girişi: `demo-hero`). Arama motorlarına kapalı (`noindex`). |
 | `demo-app.herotaksi.com.tr` | Demo sunucu: canlıyla aynı kod, ayrı veritabanı (`herotaksi-demo-db`) ve **uydurma** örnek veriler. Demo yolcu (`/`) ve sürücü (`/sofor`) uygulamaları da burada çalışır. |
 | `app.herotaksi.com.tr` | Android/iOS uygulamaları ve API eskisi gibi çalışır. Tarayıcıdan açılan yolcu/sürücü ekranları ana sayfaya yönlenir (demo şifresiyle girmiş tarayıcı hariç). Yasal sayfalar, şifre yenileme, hesap silme, APK indirme açık. iPhone kurulumu indirme sayfasındaki bağlantıyla (`?kur=1`) yapılır; ana ekran simgesi de bu adresle açıldığı için engellenmez. Bu düzenlemeden önce ana ekrana eklenmiş iPhone simgeleri "Yakında" sayfasına düşerse indirme sayfasından yeniden eklenmeli. Kapatmak: `cloudflare/app.toml` › `WEB_GATE = "0"`. |
 
 ## Giriş
 
-- Demo kapısı: `https://demo.herotaksi.com.tr` → şifre sorulur. Giriş 30 gün hatırlanır ve tüm `*.herotaksi.com.tr` adreslerinde geçerlidir. Çıkış: `/_cikis`.
+- Demo kapısı (yalnızca gerçek panel ve tarayıcıdan app.herotaksi.com.tr için): `https://herotaksi.com.tr/_giris` → şifre. Giriş 30 gün hatırlanır, tüm `*.herotaksi.com.tr` adreslerinde geçerlidir. Çıkış: `/_cikis`.
+- Demo sunucuda (`DEMO = "1"`) yönetici şifresi, e-posta/SMS/ödeme ayarları ve demo hesaplarının şifre/profil/silme işlemleri kapalıdır; herkese açık demoyu kimse kilitleyemez. Diğer her işlem yalnızca demo veritabanını değiştirir.
 - Demo şifresi değişince: `GATE_HASH` (site.toml + app.toml) ve `tools/demo-seed.mjs` özetleri güncellenir; yayın akışı demo yöneticisini ve demo hesaplarını kendiliğinden yeni şifreye geçirir (sıfırlama gerekmez).
 - Demo yönetim paneli, tanıtım hesapları **`surucu@herotaksi.com.tr`** (sürücü) ve **`yolcu@herotaksi.com.tr`** (yolcu) — diğer örnek hesaplar `surucu2@demo.herotaksi.com.tr` … ve `yolcu2@demo.herotaksi.com.tr` … **aynı demo şifresiyle** girer.
 - Demo panel ekranın sol altında "DEMO · örnek veriler" etiketi taşır; gerçek panelde bu etiket yoktur.

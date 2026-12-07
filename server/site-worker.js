@@ -3,8 +3,8 @@
    herotaksi.com.tr / www  → herkese "Yakında" sayfası (_yakinda/). Yasal sayfalar açık kalır.
                              /admin.html (gerçek yönetim paneli) yalnızca demo şifresiyle açılır.
    herotaksi.com.tr<DOWNLOAD_PATH> → gizli indirme sayfası (yalnızca bağlantıyı bilen açar; arama motorlarına kapalı).
-   demo.herotaksi.com.tr   → tam tanıtım sitesi ve DEMO yönetim paneli (_demo/), yalnızca demo şifresiyle.
-                             Demo panel örnek verili ayrı sunucuya (demo-app.herotaksi.com.tr) bağlıdır.
+   demo.herotaksi.com.tr   → herkese açık tanıtım sayfası (marketing/demo) ve DEMO yönetim paneli (_demo/admin.html).
+                             Demo panel örnek verili ayrı sunucuya (demo-app.herotaksi.com.tr) bağlıdır; şifresiz kapı yok.
 
    Şifre: GATE_HASH (pbkdf2$iter$salt$hash, site.toml [vars]). Doğru girişte imzalı çerez (30 gün)
    .herotaksi.com.tr alan adına yazılır; app.herotaksi.com.tr de aynı çerezi tanır (bkz. server/worker.js webGate). */
@@ -143,11 +143,13 @@ export default {
     }
     if (path.startsWith('/brand/')) return asset(request, env, path);
 
-    // --- demo.herotaksi.com.tr: her şey şifreli ---
+    // --- demo.herotaksi.com.tr: herkese açık tanıtım sayfası + örnek verili demo paneli (indirme yok) ---
+    // Demo panelinin kendi girişi var (demo-app sunucusu, şifre demo-hero); gerçek veriye dokunmaz.
     if (demo) {
-      if (!(await gateOk(request, env))) return redirect('/_giris?next=' + encodeURIComponent(path + url.search));
-      if (path.startsWith('/_demo/') || path.startsWith('/_yakinda/') || path.startsWith('/_indir/')) return redirect('/');
-      return asset(request, env, '/_demo' + path, { noindex: true });
+      if (path === '/' || path === '/index.html') return asset(request, env, '/_demo/index.html', { noindex: true });
+      if (path === '/admin' || path === '/admin.html') return asset(request, env, '/_demo/admin.html', { noindex: true });
+      if (path.startsWith('/assets/') && !path.includes('..')) return asset(request, env, '/_demo' + path, { noindex: true });
+      return redirect('/');
     }
 
     // --- gizli indirme sayfası (DOWNLOAD_PATH, site.toml): yolcu/sürücü · Android/iPhone ---
