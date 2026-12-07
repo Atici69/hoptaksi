@@ -1,0 +1,50 @@
+name: Demo akış ekranları
+
+# demo.herotaksi.com.tr › "Canlı akış": yolcu ve sürücü uygulamasının adım adım ekran görüntülerini
+# gerçek uygulamadan üretir (tools/demo-akis.mjs) ve marketing/demo/akis/ altına işler.
+on:
+  push:
+    paths: ['tools/demo-akis.mjs', '.github/workflows/demo-akis.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: demo-akis-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  akis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Sunucuları başlat
+        run: |
+          bash natro/build.sh "$RUNNER_TEMP/ht"
+          cd "$RUNNER_TEMP/ht/app"
+          TRIP_TEST=1 RIDE_IP_LIMIT=1000 REG_IP_LIMIT=1000 ADMIN_PASSWORD=testpass123 DB_PATH="$RUNNER_TEMP/a.db" PORT=3911 nohup node app.cjs > "$RUNNER_TEMP/server.log" 2>&1 &
+          cd "$GITHUB_WORKSPACE/marketing/public" && nohup python3 -m http.server 8090 > /dev/null 2>&1 &
+          sleep 3
+      - name: Ekranları çek
+        run: rm -rf marketing/demo/akis && TZ=Europe/Istanbul timeout 600 node tools/demo-akis.mjs
+      - name: Sunucu günlüğü
+        if: always()
+        run: tail -40 "$RUNNER_TEMP/server.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-akis
+          path: marketing/demo/akis
+      - name: Dala işle
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add marketing/demo/akis
+          git diff --cached --quiet || git commit -m "Demo akış ekranları yenilendi"
+          git push origin "HEAD:${{ github.ref_name }}"
