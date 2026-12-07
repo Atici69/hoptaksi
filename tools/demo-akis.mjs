@@ -66,11 +66,11 @@ async function tab(url, ls, pos) {
 const activeRide = async () => ((await get('/api/p/ride', PH)).ride) || null;
 
 console.log('— Sürücü: giriş, başvuru, profil');
-const DL = await tab(B + '/sofor', {});
-await DL.shot('surucu', 'giris', 'Giriş', 'Sürücü uygulaması açılır; e-posta ve şifreyle giriş yapılır.');
 const AP = await tab(SITE + '/surucu-ol.html', {});
 await AP.ev('window.scrollTo(0, 0)');
-await AP.shot('surucu', 'basvuru', 'Sürücü başvurusu', 'Ehliyet, şoför kartı, araç ve plaka bilgileriyle başvuru yapılır; belgeler yüklenir.');
+await AP.shot('surucu', 'basvuru', 'Üye ol (başvuru)', 'Ehliyet, şoför kartı, araç ve plaka bilgileriyle başvurulur; belgeler yüklenir, onaylanınca hesap açılır.');
+const DL = await tab(B + '/sofor', {});
+await DL.shot('surucu', 'giris', 'Giriş', 'Onaylanan sürücü e-posta ve şifresiyle giriş yapar.');
 // sürücü fotoğrafı (çizim avatar)
 const AV = await tab('data:text/html,' + encodeURIComponent(`<body style="margin:0;background:#FFD21F"><svg width="390" height="390" viewBox="0 0 200 200"><rect width="200" height="200" fill="#FFD21F"/><circle cx="100" cy="86" r="42" fill="#F2C9A0"/><path d="M58 80 C58 36 142 36 142 80 Z" fill="#0B0F14"/><rect x="58" y="70" width="84" height="12" fill="#FFD21F"/><path d="M56 82 Q100 92 148 80 L150 88 Q100 102 54 90 Z" fill="#0B0F14"/><ellipse cx="84" cy="92" rx="6" ry="4" fill="#fff"/><ellipse cx="116" cy="92" rx="6" ry="4" fill="#fff"/><path d="M86 110 Q100 120 114 110" stroke="#0B0F14" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M30 200 Q36 140 100 134 Q164 140 170 200 Z" fill="#26364a"/><path d="M88 136 L100 156 L112 136 Z" fill="#fff"/></svg></body>`), {});
 const av = await AV.send('Page.captureScreenshot', { format: 'jpeg', quality: 85, clip: { x: 0, y: 0, width: 390, height: 390, scale: 0.6 } });
@@ -87,7 +87,10 @@ await DT.shot('surucu', 'cevrimici', 'Çevrim içi', 'Artık yakındaki çağrı
 
 console.log('— Yolcu: giriş, ana ekran, rota, çağrı');
 const PL = await tab(B + '/', {});
-await PL.shot('yolcu', 'giris', 'Giriş / üye ol', 'Yolcu e-posta ve şifreyle saniyeler içinde üye olur.');
+await PL.click('[data-act="tab"][data-tab="acc"]'); await sleep(800);
+await PL.click('[data-act="authmode"][data-v="register"]'); await sleep(800);
+await PL.ev(`(function(){var e=document.getElementById('regEmail'); if(e) e.value='ayse@ornek.com';})()`);
+await PL.shot('yolcu', 'giris', 'Üye ol', 'Yolcu yalnızca e-posta ve şifreyle saniyeler içinde üye olur.');
 const PT = await tab(B + '/', { hop_ptok: P.token, hop_puser: P.passenger });
 await PT.clean(); await sleep(2500); await PT.clean();
 await PT.shot('yolcu', 'ana', 'Ana ekran', 'Konum otomatik bulunur; "Nereye?" ile başlanır.');
@@ -134,7 +137,16 @@ ride = await activeRide();
 const fare = ride ? Math.max(230, Math.round(ride.fare || 0)) : 400;
 await DT.ev(`(function(){var m=document.getElementById('meterIn'); if(!m) return false; m.value='${fare}'; m.dispatchEvent(new Event('input',{bubbles:true})); return true;})()`); await sleep(800);
 await DT.shot('surucu', 'taksimetre', 'Taksimetre tutarı', 'Varışta taksimetredeki tutar yazılır; sistem ölçtüğü yolla karşılaştırır.');
-await DT.click('[data-act="next"]'); await sleep(3500);
+const nexts = await DT.ev(`document.querySelectorAll('[data-act="next"]').length`);
+await DT.ev(`(function(){var b=document.querySelectorAll('[data-act="next"]'); b[b.length-1].scrollIntoView(); b[b.length-1].click();})()`); await sleep(4000);
+let st = await activeRide();
+console.log('  bitir düğmesi: ' + nexts + ' · durum: ' + (st ? st.status : 'yok') + ' · uyarı: ' + await DT.ev(`(function(){var w=document.getElementById('meterWarn'); var t=document.getElementById('toast'); return (w?w.textContent:'')+' | '+(t?t.textContent:'');})()`));
+if (st && st.status !== 'done') {
+  const r = await post('/api/ride/status', { id: st.id, status: 'done', fare, lat: ORTAKOY.lat, lon: ORTAKOY.lon }, DH);
+  console.log('  API ile bitir: ' + JSON.stringify(r).slice(0, 200));
+  await sleep(4000);
+}
+await DT.ev('window.scrollTo(0,0)');
 await DT.shot('surucu', 'bitti', 'Yolculuk bitti', 'Ödeme yöntemi ve kazanç özeti görünür.');
 
 console.log('— Ödeme ve puan');
