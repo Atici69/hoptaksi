@@ -1255,7 +1255,7 @@
 "İndirim farkını HeroTaksi karşılar, sürücünün kazancı azalmaz.":"تتحمّل HeroTaksi قيمة الخصم ولا تنقص أرباح السائق.",
 "İndirim taksimetre tutarının %20'si kadardır, en fazla 100 ₺.":"الخصم 20% من مبلغ العدّاد، حتى 100 ₺.",
 "İnme isteğin iletildi":"تم إرسال طلب النزول",
-"İptal":"ملغاة",
+"İptal":"إلغاء",
 "İptal edildi":"تم الإلغاء",
 "İptal edilemedi":"تعذّر الإلغاء",
 "İptal et":"إلغاء",
@@ -1555,7 +1555,8 @@
 "Ön bilgilendirme formu":"نموذج المعلومات المسبقة",
 "İptal ve iade koşulları":"شروط الإلغاء والاسترداد",
 "Şikâyet et":"تقديم شكوى"};
-(window.HERO_I18N_RX=window.HERO_I18N_RX||{}).ar=[["× en fazla (\\d+)","× حتى $1"],
+(window.HERO_I18N_RX=window.HERO_I18N_RX||{}).ar=[["Sürücü yolun %(\\d+)'ini gidene ya da gelene kadar iptal ücretsiz · şu an %(\\d+)","الإلغاء مجاني حتى يصل السائق أو يقطع $1% من الطريق · الآن $2%"],
+["× en fazla (\\d+)","× حتى $1"],
 ["\\. Bildirimin yöneticiye ve sürücüne iletilir\\.",". يُرسَل بلاغك إلى الإدارة وإلى سائقك."],
 ["Sistem yolculuğu ([\\d.,]+) km ve (\\d+) dk bekleme olarak ölçtü \\(taksimetre ~(\\d[\\d.]*) ₺\\)\\. En fazla (\\d[\\d.]*) ₺ yazabilirsin\\.","قاس النظام الرحلة $1 كم و$2 د انتظار (العدّاد ~$3 ₺). يمكنك إدخال $4 ₺ كحد أقصى."],
 ["En fazla (\\d[\\d.]*(?:,\\d+)? ₺) girebilirsin","يمكنك إدخال $1 كحد أقصى"],

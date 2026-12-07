@@ -1255,7 +1255,7 @@
 "İndirim farkını HeroTaksi karşılar, sürücünün kazancı azalmaz.":"HeroTaksi covers the discount; the driver's earnings don't go down.",
 "İndirim taksimetre tutarının %20'si kadardır, en fazla 100 ₺.":"The discount is 20% of the taximeter amount, up to 100 ₺.",
 "İnme isteğin iletildi":"Your drop-off request was sent",
-"İptal":"Cancelled",
+"İptal":"Cancel",
 "İptal edildi":"Cancelled",
 "İptal edilemedi":"Couldn't cancel",
 "İptal et":"Cancel",
@@ -1555,7 +1555,8 @@
 "Ön bilgilendirme formu":"Pre-information form",
 "İptal ve iade koşulları":"Cancellation and refund terms",
 "Şikâyet et":"Report"};
-(window.HERO_I18N_RX=window.HERO_I18N_RX||{}).en=[["× en fazla (\\d+)","× up to $1"],
+(window.HERO_I18N_RX=window.HERO_I18N_RX||{}).en=[["Sürücü yolun %(\\d+)'ini gidene ya da gelene kadar iptal ücretsiz · şu an %(\\d+)","Cancellation is free until the driver arrives or covers $1% of the way · now $2%"],
+["× en fazla (\\d+)","× up to $1"],
 ["\\. Bildirimin yöneticiye ve sürücüne iletilir\\.",". Your report goes to the admin and your driver."],
 ["Sistem yolculuğu ([\\d.,]+) km ve (\\d+) dk bekleme olarak ölçtü \\(taksimetre ~(\\d[\\d.]*) ₺\\)\\. En fazla (\\d[\\d.]*) ₺ yazabilirsin\\.","The system measured the ride as $1 km and $2 min waiting (taximeter ~$3 ₺). You can enter at most $4 ₺."],
 ["En fazla (\\d[\\d.]*(?:,\\d+)? ₺) girebilirsin","You can enter at most $1"],
