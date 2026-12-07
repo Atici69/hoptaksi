@@ -215,6 +215,9 @@ jobs:
             wrangler d1 execute herotaksi-demo-db --remote --file ../_cf/demo-seed.sql -c demo-app.toml
             echo "Demo verileri yüklendi: $(head -1 ../_cf/demo-seed.sql)" >> "$GITHUB_STEP_SUMMARY"
           fi
+          # Demo şifresi değiştiyse (tools/demo-seed.mjs) demo yöneticisi ve demo hesapları yeni şifreye geçer
+          node ../tools/demo-seed.mjs --sifre > ../_cf/demo-sifre.sql
+          wrangler d1 execute herotaksi-demo-db --remote --file ../_cf/demo-sifre.sql -c demo-app.toml
 
       - name: Tanıtım sitesi + yönetim paneli
         run: cd cloudflare && wrangler deploy -c site.toml

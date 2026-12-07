@@ -4,8 +4,17 @@
    Tüm kişiler, plakalar, IBAN'lar ve telefonlar UYDURMADIR. Tarihler çalıştırıldığı ana göre üretilir.
    Şifre özetleri (düz şifre depoda yok): demo yöneticisi, demo sürücüleri ve demo yolcuları aynı demo şifresiyle girer. */
 
-const ADMIN_HASH = 'pbkdf2$10000$0b45f5e60aeb9257f654dd2d4d491a14$839ded553cf57679995cfcc3a8287ad5e2a4866fcdcfae844009a914e5027ae9';
-const USER_HASH = 'pbkdf2$10000$1f0c494f73739a2d1ccf5be9ef5e2e88$afea8015baf8f6fb3a0aff549427a346ba41d1946cbd0514d05040f0a152c460';
+const ADMIN_HASH = 'pbkdf2$10000$10250d8ec909ae35bd3d775fb9b97523$d94f8ccd50412d71d929a6f7d6bfa5e6538d3cb596628d9228c8e637a4151a67';
+const USER_HASH = 'pbkdf2$10000$6c8ee91a6df99c0f725564485e2e27f4$b90deaafa95724a5eee0762f60f7e68e9efb71a88ef91942d74e2bc2b8b63ad5';
+
+// --sifre: yalnızca demo yöneticisi ve demo hesaplarının şifre özetlerini günceller (her yayında çalışır)
+if (process.argv.includes('--sifre')) {
+  const t = Date.now();
+  console.log(`INSERT INTO admin (id, hash, updated) VALUES (1, '${ADMIN_HASH}', ${t}) ON CONFLICT(id) DO UPDATE SET hash = excluded.hash, updated = excluded.updated;`);
+  console.log(`UPDATE drivers SET pw = '${USER_HASH}', tok_ver = COALESCE(tok_ver, 0) + 1 WHERE email LIKE '%@demo.herotaksi.com.tr' AND pw <> '${USER_HASH}';`);
+  console.log(`UPDATE passengers SET pw = '${USER_HASH}', tok_ver = COALESCE(tok_ver, 0) + 1 WHERE email LIKE '%@demo.herotaksi.com.tr' AND pw <> '${USER_HASH}';`);
+  process.exit(0);
+}
 
 let seed = 20261207;
 const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);

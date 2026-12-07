@@ -12,6 +12,7 @@
 ## Giriş
 
 - Demo kapısı: `https://demo.herotaksi.com.tr` → şifre sorulur. Giriş 30 gün hatırlanır ve tüm `*.herotaksi.com.tr` adreslerinde geçerlidir. Çıkış: `/_cikis`.
+- Demo şifresi değişince: `GATE_HASH` (site.toml + app.toml) ve `tools/demo-seed.mjs` özetleri güncellenir; yayın akışı demo yöneticisini ve demo hesaplarını kendiliğinden yeni şifreye geçirir (sıfırlama gerekmez).
 - Demo yönetim paneli, demo sürücüleri (`surucu1@demo.herotaksi.com.tr` … `surucu8@…`) ve demo yolcuları (`yolcu1@demo.herotaksi.com.tr` … `yolcu16@…`) **aynı demo şifresiyle** girer.
 - Demo panel ekranın sol altında "DEMO · örnek veriler" etiketi taşır; gerçek panelde bu etiket yoktur.
 
