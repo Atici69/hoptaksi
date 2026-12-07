@@ -187,6 +187,8 @@ td b{color:var(--lime)}
   <div class="foot">Kampanyalar 30 Kasım 2026 itibarıyla geçerlidir; koşullar değişirse bu sayfada duyurulur. Sorular için <a href="mailto:yakupatici34@gmail.com">yakupatici34@gmail.com</a> · <a href="gizlilik.html">Gizlilik ve KVKK</a></div>
 </div>
 <script>
+/* tarih ve saat seçilen dilde yazılır */
+var LOC = ({en:'en-GB', ar:'ar-u-nu-latn'})[(window.HeroI18n && window.HeroI18n.lang) || 'tr'] || 'tr-TR';
 (function(){
   function show(t){
     document.querySelectorAll('.tab').forEach(function(b){ b.classList.toggle('on', b.dataset.t === t); });
@@ -206,7 +208,7 @@ td b{color:var(--lime)}
       var tags = (c.bonus || c.bonus_pct ? '<span class="tag">Hediye bakiye</span>' : '') + (c.disc_rides ? '<span class="tag alt">Yolculuk indirimi</span>' : '') + (c.once ? '<span class="tag warn">Bir kez</span>' : '');
       return '<div class="camp"><span class="amt">' + tl(c.min_amount) + '</span><div class="ic">🎁</div><div class="tags">' + tags + '</div>'
         + '<h3>' + esc(c.title) + '</h3><p>' + esc(c.summary) + '</p>'
-        + (c.ends_at ? '<div class="fine">Son gün: ' + new Date(c.ends_at - 1).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) + '</div>' : '') + '</div>';
+        + (c.ends_at ? '<div class="fine">Son gün: ' + new Date(c.ends_at - 1).toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }) + '</div>' : '') + '</div>';
     }).join('');
     document.getElementById('cuzdan').classList.remove('hide');
     if(location.hash === '#cuzdan') document.getElementById('cuzdan').scrollIntoView();

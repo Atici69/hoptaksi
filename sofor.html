@@ -270,6 +270,8 @@ nav button.on{background:var(--lime);color:var(--ink)}
 #chatOv .cmsg.me .cb{background:#FFC928;border-color:#FFC928;border-bottom-right-radius:6px}
 #chatOv .cmsg.them .cb{border-bottom-left-radius:6px}
 #chatOv .cmsg small{font:600 11.5px "Nunito",sans-serif;color:#6B6276;margin:3px 6px 0}
+#chatOv .ctr{align-self:flex-start;margin:4px 6px 0;padding:0;border:0;background:none;font:700 12px "Nunito",sans-serif;color:#6B6276;cursor:pointer;text-align:start}
+#chatOv button.ctr{text-decoration:underline;min-height:28px}
 #chatOv .cempty{margin:auto;text-align:center;color:#6B6276;font:600 14px/1.5 "Nunito",sans-serif;padding:20px}
 #chatOv .cquick{display:flex;gap:8px;overflow-x:auto;padding:6px 0 10px}
 #chatOv .cquick button{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:2px solid #F2E3BF;background:#fff;font:700 14px "Nunito",sans-serif;color:#1F1B2E;cursor:pointer}
@@ -491,8 +493,10 @@ function dk(n){ return Math.round(Number(n)||0) + ' dk'; }
 function hm(ts){
   if(!ts) return '—';
   var d = new Date(ts);
-  return d.toLocaleString('tr-TR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+  return d.toLocaleString(LOC,{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
 }
+/* tarih ve saat seçilen dilde yazılır */
+var LOC = ({en:'en-GB', ar:'ar-u-nu-latn'})[(window.HeroI18n && window.HeroI18n.lang) || 'tr'] || 'tr-TR';
 var store = {
   get: function(k, d){ try{ var v = localStorage.getItem('hop_'+k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
   set: function(k, v){ try{ localStorage.setItem('hop_'+k, JSON.stringify(v)); }catch(e){} }
@@ -566,9 +570,10 @@ function api(path, opts){
                           function(){ return { ok:false, __status:r.status }; });
   });
 }
-function toast(msg){
+function toast(msg, raw){
   var t = document.createElement('div');
-  t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
+  t.className = 'toast'; if(raw) t.setAttribute('translate', 'no');   /* raw: mesaj metni, sözlükle çevrilmez */
+  t.textContent = msg; document.body.appendChild(t);
   setTimeout(function(){ t.remove(); }, 2600);
 }
 /* Çağrı sesi: yüksek, dolgun ve çağrı bekledikçe tekrarlanan zil.
@@ -718,7 +723,12 @@ var SKIP = {};
 /* ================= Uygulama içi mesajlaşma (yolcu ↔ sürücü) =================
    Yolculuk kabul edildiğinden bitene kadar yazılır. Sunucu yolculuk kaydında yalnız mesaj sayısını verir;
    sayı artınca mesajlar çekilir. Sohbet kapalıyken gelen mesaj bildirim + titreşimle duyurulur. */
-var CHAT = { rid:null, open:false, list:[], n:0, seen:0, writable:true, sending:false };
+var CHAT = { rid:null, open:false, list:[], n:0, seen:0, writable:true, sending:false, orig:{}, retry:0 };
+/* Mesaj çevirisi: uygulamanın dili sunucuya bildirilir; karşı tarafın mesajı bu dile çevrilmiş gelir (m.tr).
+   Çeviri yoksa ya da "orijinali göster" seçildiyse yazıldığı hâliyle gösterilir. */
+function chatLang(){ return (window.HeroI18n && window.HeroI18n.lang) || 'tr'; }
+function chatT(s){ return (window.HeroI18n && window.HeroI18n.t) ? window.HeroI18n.t(s) : s; }
+function chatText(m){ return (m.tr && !CHAT.orig[m.id]) ? m.tr : m.body; }
 var CHAT_QUICK = ['Geldim, bekliyorum','Trafikteyim, 5 dk','Neredesiniz?','Tamam, teşekkürler'];
 function chatRid(){ return (S.ride && S.ride.id && ['accepted','arriving','arrived'].indexOf(S.ride.status) > -1) ? S.ride.id : null; }
 function chatReset(rid){ CHAT.rid = rid; CHAT.list = []; CHAT.n = 0; CHAT.seen = store.get('chatseen_' + rid, 0) || 0; CHAT.writable = true; }
@@ -726,17 +736,20 @@ function chatUnread(){ return Math.max(0, CHAT.list.filter(function(m){ return m
 function chatBadge(){ var u = chatUnread(); return u ? '<span class="cbadge">' + u + '</span>' : ''; }
 function chatLoad(notify){
   var rid = chatRid(); if(!rid) return;
-  api('/ride/msgs?as=d&id=' + encodeURIComponent(rid)).then(function(r){
+  api('/ride/msgs?as=d&lang=' + chatLang() + '&id=' + encodeURIComponent(rid)).then(function(r){
     if(!r || !r.ok || chatRid() !== rid) return;
     var before = CHAT.list.length;
     CHAT.list = r.msgs || []; CHAT.n = CHAT.list.length; CHAT.writable = !!r.open;
     var fresh = CHAT.list.slice(before).filter(function(m){ return m.sender !== 'd'; });
     if(CHAT.open) chatMarkSeen();
     else if(notify && fresh.length){
-      toast('Yolcu: ' + fresh[fresh.length - 1].body);
+      toast(chatT('Yolcu') + ': ' + chatText(fresh[fresh.length - 1]), true);
       try{ if(navigator.vibrate) navigator.vibrate([120, 80, 120]); }catch(e){}
     }
     chatPaint(); chatBadgeRefresh();
+    /* çevirisi sonraki yoklamaya kalan mesaj varsa kısa süre sonra yeniden sor */
+    clearTimeout(CHAT.retry);
+    if(CHAT.list.some(function(m){ return m.tr_wait; })) CHAT.retry = setTimeout(function(){ chatLoad(false); }, 1500);
   }).catch(function(){});
 }
 function chatTick(ride){
@@ -758,8 +771,13 @@ function chatTime(ms){ var d = new Date(ms); return ('0' + d.getHours()).slice(-
 function chatPaint(){
   var box = document.getElementById('chatList'); if(!box) return;
   box.innerHTML = CHAT.list.length ? CHAT.list.map(function(m){
-    var mine = m.sender === 'd';
-    return '<div class="cmsg ' + (mine ? 'me' : 'them') + '"><div class="cb">' + esc(m.body) + '</div><small>' + chatTime(m.created) + '</small></div>';
+    var mine = m.sender === 'd', txt = mine ? m.body : chatText(m);
+    var foreign = !mine && m.lang && m.lang !== chatLang(), note = '';
+    if(foreign && m.tr) note = '<button type="button" class="ctr" data-chat="orig" data-id="' + esc(m.id) + '">🌐 ' + (CHAT.orig[m.id] ? chatT('Çeviriyi göster') : chatT('Çevrildi · orijinali göster')) + '</button>';
+    else if(foreign && m.tr_wait) note = '<span class="ctr">🌐 ' + chatT('Çevriliyor…') + '</span>';
+    else if(foreign) note = '<span class="ctr">🌐 ' + chatT('Çevrilemedi · orijinal metin') + '</span>';
+    return '<div class="cmsg ' + (mine ? 'me' : 'them') + '"><div class="cb" translate="no" dir="auto" lang="' + esc(txt === m.body ? (m.lang || '') : chatLang()) + '">' + esc(txt) + '</div>'
+      + note + '<small>' + chatTime(m.created) + '</small></div>';
   }).join('') : '<div class="cempty">Henüz mesaj yok. Aşağıdaki hazır mesajlardan birine dokunabilir ya da yazabilirsin.</div>';
   box.scrollTop = box.scrollHeight;
   var f = document.getElementById('chatForm');
@@ -783,6 +801,7 @@ function chatOpen(){
       var b = e.target.closest('[data-chat]');
       if(e.target === ov || (b && b.dataset.chat === 'close')){ chatClose(); return; }
       if(b && b.dataset.chat === 'quick') chatSend(b.textContent);
+      if(b && b.dataset.chat === 'orig'){ CHAT.orig[b.dataset.id] = !CHAT.orig[b.dataset.id]; chatPaint(); }
     });
     ov.querySelector('#chatForm').addEventListener('submit', function(e){
       e.preventDefault(); var i = document.getElementById('chatIn'); chatSend(i.value);
@@ -797,7 +816,7 @@ function chatSend(text){
   if(!text || !rid || CHAT.sending) return;
   if(!CHAT.writable){ toast('Yolculuk başladığı için mesajlaşma kapandı'); return; }
   CHAT.sending = true;
-  api('/ride/msg', { method:'POST', body:{ id: rid, text: text, as: 'd' } }).then(function(r){
+  api('/ride/msg', { method:'POST', body:{ id: rid, text: text, as: 'd', lang: chatLang() } }).then(function(r){
     CHAT.sending = false;
     if(r && r.ok && r.msg){
       CHAT.list.push(r.msg); CHAT.n = CHAT.list.length;
@@ -1383,7 +1402,7 @@ function viewRide(){
   var meterOk = meterNum > 0 && meterNum <= 100000
     && (!meterLo || meterNum >= meterLo) && (!meterHi || meterNum <= meterHi);
   var hint = pendingStop ? pendingStop + '. durağa gidiyorsun · yolcu inip binince "durak bitti"ye bas' : step.hint;
-  return '<div class="statusbar"><span class="pill lime">' + esc((pendingStop ? pendingStop + '. durak' : step.label).toUpperCase()) + '</span>'
+  return '<div class="statusbar"><span class="pill lime">' + esc(chatT(pendingStop ? pendingStop + '. durak' : step.label).toLocaleUpperCase(LOC)) + '</span>'
     + '<span class="muted sm">' + (r.code ? '#' + esc(r.code) : '') + '</span></div>'
     + mapHtml(r.pickup, r.dest_label, 'Yolculuk · ' + km(r.dist))
     + '<div class="card">'
@@ -1561,12 +1580,12 @@ function tl2(n){ n = Number(n||0); return (n < 0 ? '−' : '') + Math.abs(n).toL
 // dönem etiketi: günlük dilimde saatle (07.12 03:00 – 08.12 03:00)
 function perLbl(a, b){
   if(b - a === 86400000){
-    var t = function(ms){ return new Date(ms).toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit', timeZone:'Europe/Istanbul'}); };
+    var t = function(ms){ return new Date(ms).toLocaleTimeString(LOC, {hour:'2-digit', minute:'2-digit', timeZone:'Europe/Istanbul'}); };
     return dmy(a) + ' ' + t(a) + ' – ' + dmy(b) + ' ' + t(b);
   }
   return dmy(a) + ' – ' + dmy(b - 1);
 }
-function dmy(ms){ return ms ? new Date(ms).toLocaleDateString('tr-TR', {day:'2-digit', month:'2-digit', year:'numeric', timeZone:'Europe/Istanbul'}) : '—'; }
+function dmy(ms){ return ms ? new Date(ms).toLocaleDateString(LOC, {day:'2-digit', month:'2-digit', year:'numeric', timeZone:'Europe/Istanbul'}) : '—'; }
 function viewPayouts(P){
   var c = P.current || {}, ST = { onaylandi:'Ödeme bekliyor', devredildi:'Sonraki döneme devretti', odendi:'Ödendi', tahsil_edildi:'Borç kapandı' };
   var PM = { iban:'IBAN', papara:'Papara', nakit:'Elden', mahsup:'Mahsup' };
@@ -1693,8 +1712,8 @@ var RES = { open:[], mine:[], at:0, busy:false, err:'' };
 function resWhenD(ms){
   var d = new Date(ms), t0 = new Date(); t0.setHours(0,0,0,0);
   var diff = Math.round((new Date(ms).setHours(0,0,0,0) - t0.getTime())/86400000);
-  return (diff===0 ? 'Bugün' : diff===1 ? 'Yarın' : d.toLocaleDateString('tr-TR',{weekday:'long', day:'numeric', month:'short'}))
-    + ' ' + d.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+  return (diff===0 ? 'Bugün' : diff===1 ? 'Yarın' : d.toLocaleDateString(LOC,{weekday:'long', day:'numeric', month:'short'}))
+    + ' ' + d.toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'});
 }
 function loadRes(show){
   if(!DTOKEN) return;

@@ -313,6 +313,8 @@ body.riding #tabbar{display:none}
 #chatOv .cmsg.me .cb{background:#FFC928;border-color:#FFC928;border-bottom-right-radius:6px}
 #chatOv .cmsg.them .cb{border-bottom-left-radius:6px}
 #chatOv .cmsg small{font:600 11.5px "Nunito",sans-serif;color:#6B6276;margin:3px 6px 0}
+#chatOv .ctr{align-self:flex-start;margin:4px 6px 0;padding:0;border:0;background:none;font:700 12px "Nunito",sans-serif;color:#6B6276;cursor:pointer;text-align:start}
+#chatOv button.ctr{text-decoration:underline;min-height:28px}
 #chatOv .cempty{margin:auto;text-align:center;color:#6B6276;font:600 14px/1.5 "Nunito",sans-serif;padding:20px}
 #chatOv .cquick{display:flex;gap:8px;overflow-x:auto;padding:6px 0 10px}
 #chatOv .cquick button{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:2px solid #F2E3BF;background:#fff;font:700 14px "Nunito",sans-serif;color:#1F1B2E;cursor:pointer}
@@ -591,6 +593,8 @@ var DRIVERS = [
 ];
 
 /* ---------- depolama ---------- */
+/* tarih ve saat seçilen dilde yazılır */
+var LOC = ({en:'en-GB', ar:'ar-u-nu-latn'})[(window.HeroI18n && window.HeroI18n.lang) || 'tr'] || 'tr-TR';
 var store = {
   get:function(k,d){ try{ var v=localStorage.getItem('hop_'+k); return v?JSON.parse(v):d; }catch(e){ return d; } },
   set:function(k,v){ try{ localStorage.setItem('hop_'+k, JSON.stringify(v)); }catch(e){} }
@@ -663,7 +667,7 @@ function loadNotes(){
 }
 var NOTE_SEEN = {};
 function noteFrom(n){ return n.sender === 'driver' ? 'Sürücün ' + (n.sender_name || '') : 'HeroTaksi'; }
-function noteWhen(ms){ return new Date(ms).toLocaleString('tr-TR', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}); }
+function noteWhen(ms){ return new Date(ms).toLocaleString(LOC, {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}); }
 function showNote(n){
   NOTE_SEEN[n.id] = 1;
   if(document.getElementById('noteOv')) return;
@@ -718,7 +722,12 @@ function checkRide(){
 /* ================= Uygulama içi mesajlaşma (yolcu ↔ sürücü) =================
    Yolculuk kabul edildiğinden bitene kadar yazılır. Sunucu yolculuk kaydında yalnız mesaj sayısını verir;
    sayı artınca mesajlar çekilir. Sohbet kapalıyken gelen mesaj bildirim + titreşimle duyurulur. */
-var CHAT = { rid:null, open:false, list:[], n:0, seen:0, writable:true, sending:false };
+var CHAT = { rid:null, open:false, list:[], n:0, seen:0, writable:true, sending:false, orig:{}, retry:0 };
+/* Mesaj çevirisi: uygulamanın dili sunucuya bildirilir; karşı tarafın mesajı bu dile çevrilmiş gelir (m.tr).
+   Çeviri yoksa ya da "orijinali göster" seçildiyse yazıldığı hâliyle gösterilir. */
+function chatLang(){ return (window.HeroI18n && window.HeroI18n.lang) || 'tr'; }
+function chatT(s){ return (window.HeroI18n && window.HeroI18n.t) ? window.HeroI18n.t(s) : s; }
+function chatText(m){ return (m.tr && !CHAT.orig[m.id]) ? m.tr : m.body; }
 var CHAT_QUICK = ['Geliyorum, 1 dk','Kapının önündeyim','Beni görebiliyor musun?','Teşekkürler!'];
 function chatRid(){ return (S.rideId && ['accepted','arriving','arrived'].indexOf(S.rideStatus) > -1) ? S.rideId : null; }
 function chatReset(rid){ CHAT.rid = rid; CHAT.list = []; CHAT.n = 0; CHAT.seen = store.get('chatseen_' + rid, 0) || 0; CHAT.writable = true; }
@@ -726,17 +735,20 @@ function chatUnread(){ return Math.max(0, CHAT.list.filter(function(m){ return m
 function chatBadge(){ var u = chatUnread(); return u ? '<span class="cbadge">' + u + '</span>' : ''; }
 function chatLoad(notify){
   var rid = chatRid(); if(!rid) return;
-  api('/ride/msgs?as=p&id=' + encodeURIComponent(rid)).then(function(r){
+  api('/ride/msgs?as=p&lang=' + chatLang() + '&id=' + encodeURIComponent(rid)).then(function(r){
     if(!r || !r.ok || chatRid() !== rid) return;
     var before = CHAT.list.length;
     CHAT.list = r.msgs || []; CHAT.n = CHAT.list.length; CHAT.writable = !!r.open;
     var fresh = CHAT.list.slice(before).filter(function(m){ return m.sender !== 'p'; });
     if(CHAT.open) chatMarkSeen();
     else if(notify && fresh.length){
-      toast('Kahramanın: ' + fresh[fresh.length - 1].body);
+      toast(chatT('Kahramanın') + ': ' + chatText(fresh[fresh.length - 1]), true);
       try{ if(navigator.vibrate) navigator.vibrate([120, 80, 120]); }catch(e){}
     }
     chatPaint(); chatBadgeRefresh();
+    /* çevirisi sonraki yoklamaya kalan mesaj varsa kısa süre sonra yeniden sor */
+    clearTimeout(CHAT.retry);
+    if(CHAT.list.some(function(m){ return m.tr_wait; })) CHAT.retry = setTimeout(function(){ chatLoad(false); }, 1500);
   }).catch(function(){});
 }
 function chatTick(ride){
@@ -758,8 +770,13 @@ function chatTime(ms){ var d = new Date(ms); return ('0' + d.getHours()).slice(-
 function chatPaint(){
   var box = document.getElementById('chatList'); if(!box) return;
   box.innerHTML = CHAT.list.length ? CHAT.list.map(function(m){
-    var mine = m.sender === 'p';
-    return '<div class="cmsg ' + (mine ? 'me' : 'them') + '"><div class="cb">' + esc(m.body) + '</div><small>' + chatTime(m.created) + '</small></div>';
+    var mine = m.sender === 'p', txt = mine ? m.body : chatText(m);
+    var foreign = !mine && m.lang && m.lang !== chatLang(), note = '';
+    if(foreign && m.tr) note = '<button type="button" class="ctr" data-chat="orig" data-id="' + esc(m.id) + '">🌐 ' + (CHAT.orig[m.id] ? chatT('Çeviriyi göster') : chatT('Çevrildi · orijinali göster')) + '</button>';
+    else if(foreign && m.tr_wait) note = '<span class="ctr">🌐 ' + chatT('Çevriliyor…') + '</span>';
+    else if(foreign) note = '<span class="ctr">🌐 ' + chatT('Çevrilemedi · orijinal metin') + '</span>';
+    return '<div class="cmsg ' + (mine ? 'me' : 'them') + '"><div class="cb" translate="no" dir="auto" lang="' + esc(txt === m.body ? (m.lang || '') : chatLang()) + '">' + esc(txt) + '</div>'
+      + note + '<small>' + chatTime(m.created) + '</small></div>';
   }).join('') : '<div class="cempty">Henüz mesaj yok. Aşağıdaki hazır mesajlardan birine dokunabilir ya da yazabilirsin.</div>';
   box.scrollTop = box.scrollHeight;
   var f = document.getElementById('chatForm');
@@ -783,6 +800,7 @@ function chatOpen(){
       var b = e.target.closest('[data-chat]');
       if(e.target === ov || (b && b.dataset.chat === 'close')){ chatClose(); return; }
       if(b && b.dataset.chat === 'quick') chatSend(b.textContent);
+      if(b && b.dataset.chat === 'orig'){ CHAT.orig[b.dataset.id] = !CHAT.orig[b.dataset.id]; chatPaint(); }
     });
     ov.querySelector('#chatForm').addEventListener('submit', function(e){
       e.preventDefault(); var i = document.getElementById('chatIn'); chatSend(i.value);
@@ -797,7 +815,7 @@ function chatSend(text){
   if(!text || !rid || CHAT.sending) return;
   if(!CHAT.writable){ toast('Yolculuk başladığı için mesajlaşma kapandı'); return; }
   CHAT.sending = true;
-  api('/ride/msg', { method:'POST', body:{ id: rid, text: text, as: 'p' } }).then(function(r){
+  api('/ride/msg', { method:'POST', body:{ id: rid, text: text, as: 'p', lang: chatLang() } }).then(function(r){
     CHAT.sending = false;
     if(r && r.ok && r.msg){
       CHAT.list.push(r.msg); CHAT.n = CHAT.list.length;
@@ -1185,8 +1203,8 @@ function resSchedMs(){
 function resWhen(ms){
   var d = new Date(ms), t0 = new Date(); t0.setHours(0,0,0,0);
   var diff = Math.round((new Date(ms).setHours(0,0,0,0) - t0.getTime())/86400000);
-  var day = diff===0 ? 'Bugün' : diff===1 ? 'Yarın' : d.toLocaleDateString('tr-TR',{weekday:'long'});
-  return day+' '+d.toLocaleDateString('tr-TR',{day:'numeric',month:'short'})+' · '+d.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+  var day = diff===0 ? 'Bugün' : diff===1 ? 'Yarın' : d.toLocaleDateString(LOC,{weekday:'long'});
+  return day+' '+d.toLocaleDateString(LOC,{day:'numeric',month:'short'})+' · '+d.toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'});
 }
 function whenHtml(){
   var c = resCfg();
@@ -1197,7 +1215,7 @@ function whenHtml(){
   var opts = '';
   for(var i=0;i<=c.max_days;i++){
     var d = new Date(); d.setDate(d.getDate()+i);
-    opts += '<option value="'+i+'"'+(i===(S.whenDay||0)?' selected':'')+'>'+(i===0?'Bugün':i===1?'Yarın':d.toLocaleDateString('tr-TR',{weekday:'short'}))+', '+d.toLocaleDateString('tr-TR',{day:'numeric',month:'short'})+'</option>';
+    opts += '<option value="'+i+'"'+(i===(S.whenDay||0)?' selected':'')+'>'+(i===0?'Bugün':i===1?'Yarın':d.toLocaleDateString(LOC,{weekday:'short'}))+', '+d.toLocaleDateString(LOC,{day:'numeric',month:'short'})+'</option>';
   }
   h += '<div class="whenpick"><select id="whenDay" aria-label="Gün">'+opts+'</select>'
     + '<input id="whenTime" type="time" step="300" value="'+esc(S.whenTime||'')+'" aria-label="Saat"></div>'
@@ -1414,7 +1432,7 @@ function noshowNote(){
   if(!c || !c.fee) return '';
   var until = S.arrivedAt ? new Date(S.arrivedAt + c.wait_min*60000) : null;
   return '<div class="card" style="border-color:rgba(255,210,31,.35);font-size:13px;line-height:1.55;padding:12px 14px">⏱️ Sürücün seni bekliyor. '
-    + (until ? '<b>'+until.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+'</b>\'e kadar ' : c.wait_min+' dakika içinde ')
+    + (until ? '<b>'+until.toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'})+'</b>\'e kadar ' : c.wait_min+' dakika içinde ')
     + 'araca binmezsen sürücü çağrıyı iptal edebilir ve <b>'+tl(c.fee)+' iptal ücreti</b> yansır'
     + (S.card ? ' (kayıtlı kartından çekilir).' : ' (cari hesabına yazılır).') + '</div>';
 }
@@ -1502,7 +1520,7 @@ function viewDone(){
     + '</div>'
     + '<button class="btn" data-act="finish"'+(S.paying || short > 0?' disabled':'')+'>'+(S.paying?(S.pay==='bakiye'?'Ödeniyor…':'Ödeme sayfası açılıyor…'):(S.pay==='kart'?'Kartla öde · '+tl(total):S.pay==='bakiye'?'Cüzdanla öde · '+tl(total):'Onayla · '+tl(total)+' nakit öde'))+'</button>'
     + '<div class="sheetnote">Tutarı sürücü taksimetreden girdi. '
-    + (S.pay==='kart' ? 'Kart bilgini lisanslı ödeme kuruluşunun güvenli sayfasında, 3D Secure ile girersin; HeroTaksi kart bilgini görmez ve saklamaz. Ödeyerek <a href="mesafeli-sozlesme.html" style="color:var(--lime-ink)">ön bilgilendirme formunu</a> ve <a href="iptal-iade.html" style="color:var(--lime-ink)">iptal/iade koşullarını</a> kabul etmiş olursun.'
+    + (S.pay==='kart' ? 'Kart bilgini lisanslı ödeme kuruluşunun güvenli sayfasında, 3D Secure ile girersin; HeroTaksi kart bilgini görmez ve saklamaz. Ödeyerek şunları kabul etmiş olursun: <a href="mesafeli-sozlesme.html" style="color:var(--lime-ink)">Ön bilgilendirme formu</a> · <a href="iptal-iade.html" style="color:var(--lime-ink)">İptal ve iade koşulları</a>.'
         + (disc ? ' İndirim farkını HeroTaksi karşılar, sürücünün kazancı azalmaz.' : '')
        : S.pay==='bakiye' ? 'Tutar Hero Cüzdan bakiyenden anında düşülür; önce hediye bakiyen kullanılır. Sürücü ücretin tamamını alır'+(disc ? ', indirim farkını HeroTaksi karşılar' : '')+'.'
          + (debt ? ' Önceki iptal ücreti de cüzdanından ödenir ve cari hesabın kapanır.' : '')
@@ -1665,7 +1683,7 @@ function acctHtml(){
   if(debt > 0){
     h += '<div class="card" style="border-color:var(--red)">'
       + '<div class="krow" style="padding:0"><span style="font-size:14px;color:inherit"><b>Ödenmemiş iptal ücreti</b></span><span style="font-size:22px;font-weight:800;color:var(--red)">'+tl(debt)+'</span></div>'
-      + (a && a.open ? a.open.map(function(x){ return '<div class="krow"><span>'+esc(x.title || 'İptal ücreti')+'<br><small class="muted">'+new Date(x.created).toLocaleString('tr-TR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})
+      + (a && a.open ? a.open.map(function(x){ return '<div class="krow"><span>'+esc(x.title || 'İptal ücreti')+'<br><small class="muted">'+new Date(x.created).toLocaleString(LOC,{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})
           + (x.error ? ' · karttan çekilemedi' : '')+'</small></span><span>'+tl(x.amount)+'</span></div>'; }).join('') : '')
       + (S.acctErr ? '<div class="sm" style="color:var(--red);font-weight:700;margin:8px 0 0">'+esc(S.acctErr)+'</div>' : '')
       + (card && a && a.autoCharge ? '<button class="btn" style="margin-top:12px" data-act="debtpay" data-v="saved"'+(S.acctBusy?' disabled':'')+'>'+(S.acctBusy?'İşleniyor…':'Kayıtlı kartla öde · '+esc(cardName(card)))+'</button>' : '')
@@ -1683,7 +1701,7 @@ function acctHtml(){
   var hist = (a && a.history || []).filter(function(x){ return x.status==='odendi'; }).slice(0, 5);
   if(hist.length){
     h += '<div class="card" style="padding-top:8px;padding-bottom:8px"><div class="muted sm" style="margin-bottom:2px">Geçmiş</div>'
-      + hist.map(function(x){ return '<div class="krow"><span>'+esc(x.title || 'İptal ücreti')+'<br><small class="muted">'+esc(CHM[x.method] || 'Ödendi')+' · '+new Date(x.paid_at || x.created).toLocaleDateString('tr-TR')+'</small></span><span>'+tl(x.amount)+'</span></div>'; }).join('')
+      + hist.map(function(x){ return '<div class="krow"><span>'+esc(x.title || 'İptal ücreti')+'<br><small class="muted">'+esc(CHM[x.method] || 'Ödendi')+' · '+new Date(x.paid_at || x.created).toLocaleDateString(LOC)+'</small></span><span>'+tl(x.amount)+'</span></div>'; }).join('')
       + '</div>';
   }
   return h;
@@ -1758,7 +1776,7 @@ function grantOf(a){
 }
 function perkText(p){
   return p.rides_left+' yolculukta %'+p.pct+' indirim'+(p.max ? ' (en fazla '+tl(p.max)+')' : '')
-    + (p.expires_at ? ' · son gün '+new Date(p.expires_at).toLocaleDateString('tr-TR',{day:'numeric',month:'long'}) : '');
+    + (p.expires_at ? ' · son gün '+new Date(p.expires_at).toLocaleDateString(LOC,{day:'numeric',month:'long'}) : '');
 }
 var WTXL = { yukleme:'Cüzdana yükleme', hediye:'Kampanya hediyesi', yolculuk:'Yolculuk', iade:'Bakiye iadesi', duzeltme:'Düzeltme' };
 function walletHtml(){
@@ -1788,7 +1806,7 @@ function walletHtml(){
           return '<button class="card" data-act="topopen" data-v="'+c.min_amount+'" style="display:block;width:100%;text-align:left;margin-top:4px">'
             + '<div class="payrow" style="margin:0;border:0;background:none;padding:0"><span class="pi" style="color:var(--lime-ink)">'+ic('gift')+'</span>'
             + '<span style="flex:1"><b>'+esc(c.title)+'</b><small>'+esc(c.summary)+(c.once ? ' · yalnız bir kez' : '')
-            + (c.ends_at ? ' · son gün '+new Date(c.ends_at - 1).toLocaleDateString('tr-TR',{day:'numeric',month:'long'}) : '')+'</small></span><span class="ch">Yükle</span></div></button>';
+            + (c.ends_at ? ' · son gün '+new Date(c.ends_at - 1).toLocaleDateString(LOC,{day:'numeric',month:'long'}) : '')+'</small></span><span class="ch">Yükle</span></div></button>';
         }).join('');
   }
   var hist = (d.history || []).slice(0, 6);
@@ -1797,7 +1815,7 @@ function walletHtml(){
       + hist.map(function(x){
           var a = Math.round(((x.cash||0) + (x.bonus||0))*100)/100;
           return '<div class="krow"><span>'+esc(x.kind==='yolculuk' ? (x.title || 'Yolculuk') : (WTXL[x.kind] || x.title))
-            + '<br><small class="muted">'+new Date(x.created).toLocaleString('tr-TR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})
+            + '<br><small class="muted">'+new Date(x.created).toLocaleString(LOC,{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})
             + (x.note && x.kind!=='yukleme' ? ' · '+esc(x.note) : '')+'</small></span><span style="font-weight:800;color:'+(a<0?'inherit':'var(--lime-ink)')+'">'+(a>0?'+':'')+tl(a)+'</span></div>';
         }).join('') + '</div>';
   }
@@ -1926,7 +1944,7 @@ function viewAuth(){
     h += '<input id="regEmail" type="email" maxlength="120" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="E-posta" style="'+INP+'">'
       + '<input id="regPw" type="password" maxlength="200" autocomplete="new-password" placeholder="Şifre (en az 8 karakter)" style="'+INP+'">'
       + '<label class="sm muted" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0 0"><input id="regKvkk" type="checkbox" style="margin-top:2px">'
-      + '<span><a href="kullanim-kosullari.html" style="color:var(--lime-ink)">Kullanım koşullarını</a> ve <a href="gizlilik.html" style="color:var(--lime-ink)">gizlilik politikasını</a> okudum, kabul ediyorum.</span></label>'
+      + '<span>Okudum ve kabul ediyorum: <a href="kullanim-kosullari.html" style="color:var(--lime-ink)">Kullanım koşulları</a> · <a href="gizlilik.html" style="color:var(--lime-ink)">Gizlilik politikası</a></span></label>'
       + authMsgHtml() + '<button class="btn" data-act="register">Üye ol</button>';
   } else if(m==='forgot'){
     h += '<b>Şifremi unuttum</b><div class="muted sm" style="margin:6px 0 8px">Üye olurken yazdığın e-postayı gir, şifreni yenilemen için bir bağlantı gönderelim.</div>'
@@ -2332,8 +2350,9 @@ function render(){
   renderTabs();
 }
 
-function toast(msg){
+function toast(msg, raw){
   var t = document.getElementById('toast');
+  if(raw) t.setAttribute('translate', 'no'); else t.removeAttribute('translate');   /* raw: mesaj metni, sözlükle çevrilmez */
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(t._h);
@@ -2682,8 +2701,8 @@ function tripEntry(total){
   return {
     destId: S.dest.id, destName: S.dest.name, rideId: S.rideId,
     dest: {id:S.dest.id, name:S.dest.name, addr:S.dest.addr, lat:S.dest.lat, lon:S.dest.lon},
-    when: now.toLocaleDateString('tr-TR',{day:'2-digit',month:'short'}) + ' ' +
-          now.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}),
+    when: now.toLocaleDateString(LOC,{day:'2-digit',month:'short'}) + ' ' +
+          now.toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'}),
     fare: total, dist: S.dist, star: S.star || 5, pay: S.pay
   };
 }
