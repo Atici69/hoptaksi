@@ -148,6 +148,8 @@ export default {
     if (demo) {
       if (path === '/' || path === '/index.html') return asset(request, env, '/_demo/index.html', { noindex: true });
       if (path === '/admin' || path === '/admin.html') return asset(request, env, '/_demo/admin.html', { noindex: true });
+      // panel stili (admin.html → styles.css); yoksa ana sayfaya yönlenip panel stilsiz açılıyordu
+      if (path === '/styles.css') return asset(request, env, '/_demo/styles.css');
       if ((path.startsWith('/assets/') || path.startsWith('/akis/')) && !path.includes('..')) return asset(request, env, '/_demo' + path, { noindex: true });
       return redirect('/');
     }
