@@ -2,10 +2,12 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// Sitedeki sayfayı tam ekran gösteren ince WebView kabuğu.
+/// Sitedeki sayfayı tam ekran gösteren web görünümü + yerel köprü (NativeBridge).
 struct WebView: UIViewRepresentable {
     let startURL: URL
     @ObservedObject var state: WebState
+
+    static let cream = UIColor(red: 255 / 255, green: 246 / 255, blue: 227 / 255, alpha: 1)
 
     func makeCoordinator() -> Coordinator {
         Coordinator(state: state)
@@ -15,16 +17,22 @@ struct WebView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.defaultWebpagePreferences.allowsContentJavaScript = true
+        config.applicationNameForUserAgent = state.bridge.role == .driver ? "HeroTaksiSurucu-iOS/1.1" : "HeroTaksi-iOS/1.1"
+        config.userContentController.addUserScript(state.bridge.userScript)
+        config.userContentController.add(state.bridge, name: "hero")
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         webView.scrollView.contentInsetAdjustmentBehavior = .never
-        webView.scrollView.bounces = true
+        webView.scrollView.bounces = false
         webView.isOpaque = false
-        webView.backgroundColor = UIColor(red: 11 / 255, green: 15 / 255, blue: 20 / 255, alpha: 1)
-        webView.scrollView.backgroundColor = webView.backgroundColor
+        webView.backgroundColor = WebView.cream
+        webView.scrollView.backgroundColor = WebView.cream
         webView.allowsBackForwardNavigationGestures = true
+        state.bridge.webView = webView
+        let st = state
+        st.bridge.onPageReady = { [weak st] in st?.pageReady() }
 
         context.coordinator.load(startURL, in: webView)
         return webView
@@ -48,27 +56,37 @@ struct WebView: UIViewRepresentable {
         func load(_ url: URL, in webView: WKWebView) {
             state.isLoading = true
             state.loadFailed = false
-            var request = URLRequest(url: url)
-            request.cachePolicy = .useProtocolCachePolicy
-            webView.load(request)
+            webView.load(URLRequest(url: url, cachePolicy: .useProtocolCachePolicy))
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            state.isLoading = false
             state.loadFailed = false
+            // Sayfa kendi açılış animasyonunu gösterir; köprü "hazır" demezse en geç 1,5 sn sonra açılır
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.state.pageReady() }
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            state.isLoading = false
-            state.loadFailed = (error as NSError).code != NSURLErrorCancelled
+            fail(error)
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            state.isLoading = false
-            state.loadFailed = (error as NSError).code != NSURLErrorCancelled
+            fail(error)
         }
 
-        // tel:, whatsapp:, mailto:, maps: gibi bağlantıları sistem uygulamasında aç.
+        private func fail(_ error: Error) {
+            let code = (error as NSError).code
+            if code == NSURLErrorCancelled { return }
+            state.isLoading = false
+            state.loadFailed = true
+        }
+
+        // Web içeriği çökerse sayfayı yeniden yükle
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            webView.reload()
+        }
+
+        // tel:, whatsapp:, mailto:, harita ve navigasyon bağlantıları sistem uygulamasında açılır;
+        // sitenin dışındaki adresler Safari'de açılır.
         func webView(_ webView: WKWebView,
                      decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -77,33 +95,73 @@ struct WebView: UIViewRepresentable {
                 return
             }
             let scheme = url.scheme?.lowercased() ?? ""
-            if ["tel", "mailto", "sms", "whatsapp", "maps"].contains(scheme) {
-                UIApplication.shared.open(url)
-                decisionHandler(.cancel)
-                return
-            }
             if scheme == "http" || scheme == "https" {
+                let host = url.host?.lowercased() ?? ""
+                let own = host.hasSuffix("herotaksi.com.tr") || host.hasSuffix("iyzipay.com") || host.hasSuffix("iyzico.com")
+                    || host.hasSuffix("sipay.com.tr") || navigationAction.targetFrame?.isMainFrame == false
+                if !own && navigationAction.navigationType == .linkActivated {
+                    UIApplication.shared.open(url)
+                    decisionHandler(.cancel)
+                    return
+                }
                 decisionHandler(.allow)
                 return
             }
-            if UIApplication.shared.canOpenURL(url) {
-                UIApplication.shared.open(url)
+            if scheme == "about" || scheme == "blob" || scheme == "data" {
+                decisionHandler(.allow)
+                return
             }
+            UIApplication.shared.open(url)   // tel, mailto, sms, whatsapp, maps, comgooglemaps, yandexnavi, waze …
             decisionHandler(.cancel)
         }
 
-        // window.open / target=_blank bağlantıları aynı ekranda aç.
+        // window.open / target=_blank: sitenin sayfaları aynı ekranda, diğerleri Safari'de
         func webView(_ webView: WKWebView,
                      createWebViewWith configuration: WKWebViewConfiguration,
                      for navigationAction: WKNavigationAction,
                      windowFeatures: WKWindowFeatures) -> WKWebView? {
-            if navigationAction.targetFrame == nil,
-               let url = navigationAction.request.url,
-               let scheme = url.scheme?.lowercased(),
-               scheme == "http" || scheme == "https" {
-                webView.load(URLRequest(url: url))
+            if let url = navigationAction.request.url {
+                let host = url.host?.lowercased() ?? ""
+                if host.hasSuffix("herotaksi.com.tr") { webView.load(URLRequest(url: url)) }
+                else { UIApplication.shared.open(url) }
             }
             return nil
+        }
+
+        // alert / confirm / prompt (WKWebView kendiliğinden göstermez)
+        private func present(_ alert: UIAlertController) {
+            var top = UIApplication.shared.connectedScenes
+                .compactMap { ($0 as? UIWindowScene)?.windows.first { $0.isKeyWindow } }
+                .first?.rootViewController
+            while let p = top?.presentedViewController { top = p }
+            top?.present(alert, animated: true)
+        }
+
+        func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                     initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+            let b = state.bridge
+            let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: b.t("Tamam", "OK", "حسنًا"), style: .default) { _ in completionHandler() })
+            present(a)
+        }
+
+        func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                     initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+            let b = state.bridge
+            let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: b.t("Vazgeç", "Cancel", "إلغاء"), style: .cancel) { _ in completionHandler(false) })
+            a.addAction(UIAlertAction(title: b.t("Tamam", "OK", "حسنًا"), style: .default) { _ in completionHandler(true) })
+            present(a)
+        }
+
+        func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
+                     initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+            let b = state.bridge
+            let a = UIAlertController(title: nil, message: prompt, preferredStyle: .alert)
+            a.addTextField { $0.text = defaultText }
+            a.addAction(UIAlertAction(title: b.t("Vazgeç", "Cancel", "إلغاء"), style: .cancel) { _ in completionHandler(nil) })
+            a.addAction(UIAlertAction(title: b.t("Tamam", "OK", "حسنًا"), style: .default) { _ in completionHandler(a.textFields?.first?.text) })
+            present(a)
         }
     }
 }

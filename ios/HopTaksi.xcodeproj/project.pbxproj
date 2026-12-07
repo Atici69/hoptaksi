@@ -15,9 +15,20 @@
 		C10600000000000000000000 /* WebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10200000000000000000000 /* WebView.swift */; };
 		C10700000000000000000000 /* SoforApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10600000000000000000000 /* SoforApp.swift */; };
 		C10800000000000000000000 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10800000000000000000000 /* Assets.xcassets */; };
+		C10900000000000000000000 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A70100000000000000000000 /* InfoPlist.strings */; };
+		C10A00000000000000000000 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A80100000000000000000000 /* InfoPlist.strings */; };
+		C10B00000000000000000000 /* NativeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10B00000000000000000000 /* NativeBridge.swift */; };
+		C10C00000000000000000000 /* NativeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10B00000000000000000000 /* NativeBridge.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		B10B00000000000000000000 /* NativeBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeBridge.swift; sourceTree = "<group>"; };
+		B10C00000000000000000000 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		B10D00000000000000000000 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		B10E00000000000000000000 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		B10F00000000000000000000 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		B11000000000000000000000 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		B11100000000000000000000 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		B10100000000000000000000 /* WebShellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebShellView.swift; sourceTree = "<group>"; };
 		B10200000000000000000000 /* WebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebView.swift; sourceTree = "<group>"; };
 		B10300000000000000000000 /* YolcuApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YolcuApp.swift; sourceTree = "<group>"; };
@@ -72,6 +83,7 @@
 			children = (
 				B10100000000000000000000 /* WebShellView.swift */,
 				B10200000000000000000000 /* WebView.swift */,
+				B10B00000000000000000000 /* NativeBridge.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -82,6 +94,7 @@
 				B10300000000000000000000 /* YolcuApp.swift */,
 				B10500000000000000000000 /* Assets.xcassets */,
 				B10400000000000000000000 /* Info.plist */,
+				A70100000000000000000000 /* InfoPlist.strings */,
 			);
 			path = Yolcu;
 			sourceTree = "<group>";
@@ -92,6 +105,7 @@
 				B10600000000000000000000 /* SoforApp.swift */,
 				B10800000000000000000000 /* Assets.xcassets */,
 				B10700000000000000000000 /* Info.plist */,
+				A80100000000000000000000 /* InfoPlist.strings */,
 			);
 			path = Sofor;
 			sourceTree = "<group>";
@@ -158,6 +172,7 @@
 			knownRegions = (
 				tr,
 				en,
+				ar,
 				Base,
 			);
 			mainGroup = A20100000000000000000000;
@@ -177,6 +192,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C10400000000000000000000 /* Assets.xcassets in Resources */,
+				C10900000000000000000000 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -185,6 +201,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C10800000000000000000000 /* Assets.xcassets in Resources */,
+				C10A00000000000000000000 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -198,6 +215,7 @@
 				C10300000000000000000000 /* YolcuApp.swift in Sources */,
 				C10100000000000000000000 /* WebShellView.swift in Sources */,
 				C10200000000000000000000 /* WebView.swift in Sources */,
+				C10B00000000000000000000 /* NativeBridge.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -208,10 +226,34 @@
 				C10700000000000000000000 /* SoforApp.swift in Sources */,
 				C10500000000000000000000 /* WebShellView.swift in Sources */,
 				C10600000000000000000000 /* WebView.swift in Sources */,
+				C10C00000000000000000000 /* NativeBridge.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		A70100000000000000000000 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				B10C00000000000000000000 /* tr */,
+				B10D00000000000000000000 /* en */,
+				B10E00000000000000000000 /* ar */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+		A80100000000000000000000 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				B10F00000000000000000000 /* tr */,
+				B11000000000000000000000 /* en */,
+				B11100000000000000000000 /* ar */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		F20100000000000000000000 /* Debug */ = {
@@ -338,7 +380,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Yolcu/Info.plist;
@@ -346,7 +388,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.herotaksi.yolcu;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -362,7 +404,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Yolcu/Info.plist;
@@ -370,7 +412,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.herotaksi.yolcu;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -386,7 +428,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sofor/Info.plist;
@@ -394,7 +436,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.herotaksi.surucu;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -410,7 +452,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sofor/Info.plist;
@@ -418,7 +460,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.herotaksi.surucu;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

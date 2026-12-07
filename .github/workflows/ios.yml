@@ -1,0 +1,32 @@
+name: iPhone uygulamaları (derleme denetimi)
+
+# ios/ değişince iki uygulama (yolcu + sürücü) imzasız olarak simülatör için derlenir.
+# Bu, kodun derlendiğini doğrular; App Store'a yükleme Apple geliştirici hesabıyla Mac'te ya da ayrı bir iş akışıyla yapılır.
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scheme: [HopTaksi, HopTaksiSofor]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Info.plist ve dil dosyaları geçerli mi
+        run: |
+          plutil -lint ios/Yolcu/Info.plist ios/Sofor/Info.plist ios/*/*.lproj/InfoPlist.strings
+      - name: Derle (${{ matrix.scheme }})
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/HopTaksi.xcodeproj -scheme "${{ matrix.scheme }}" \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug CODE_SIGNING_ALLOWED=NO build | tail -n 60
+          test "${PIPESTATUS[0]}" -eq 0

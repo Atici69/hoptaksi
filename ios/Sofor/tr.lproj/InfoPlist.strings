@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "HeroTaksi Sürücü";
+"NSLocationWhenInUseUsageDescription" = "Yeni çağrıları görmek, yolculuğu ölçmek ve konumunu yolcuyla paylaşmak için konumuna ihtiyacımız var.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Çevrimiçiyken uygulama arka plandayken de yeni çağrıları alabilmen ve yolculuğun ölçülebilmesi için konumuna ihtiyacımız var.";
