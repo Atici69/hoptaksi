@@ -40,7 +40,7 @@ Yolcular e-posta + şifreyle üye olur; sürücü, yolcu ve yönetici "Şifremi 
 
 - **Yönetici şifresi** PBKDF2 ile saklanır. Hiç şifre belirlenmemiş kurulumda fabrika şifresiyle girilirse panel açılmaz; önce yeni şifre (en az 10 karakter) belirlenir.
 - **Hatalı giriş kilidi ve hız sınırları** veritabanında (D1 `rate_hits`) tutulur: aynı adresten 8, aynı hesaba 20 hatalı denemede 10 dakika kilit.
-- **Yasal sayfalar:** `kullanim-kosullari.html`, `mesafeli-sozlesme.html`, `iptal-iade.html`, `gizlilik.html`. Şirket bilgileri sarı `[… EKLENECEK]` alanlarına yazılmalı.
+- **Yasal sayfalar:** `kullanim-kosullari.html`, `mesafeli-sozlesme.html`, `iptal-iade.html`, `gizlilik.html`. Şirket bilgileri (şahıs işletmesi: unvan, adres, vergi dairesi/no, telefon) dört sayfada ve İngilizce/Arapça çevirilerinde yazılı.
 - **Sürücü ödemeleri (hakediş):** Yönetim › *Sürücü ödemeleri*. Dönem (varsayılan günlük 03:00–03:00, ertesi gün ödeme, cuma–pazar pazartesi; haftalık / iki haftalık / aylık da seçilebilir) kapanınca her sürücüye
   taslak hakediş kesilir: kartla tahsil − komisyon (KDV dahil ya da eklenir) − %1 gelir vergisi stopajı ± devir ± düzeltme = net.
   Taslak kontrol edilip onaylanır, banka ödeme listesi (CSV) alınır, ödenince tarih ve dekont no girilir. Eksi ya da en düşük

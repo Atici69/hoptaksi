@@ -129,6 +129,6 @@ Grafikler:
 - **Test hesabı çalışmıyor:** inceleme hesabının şifresi değişmesin, hesap pasife alınmasın.
 - **Ön plan hizmeti videosu eksik:** bildirim çubuğunda "Yolculuğun izleniyor" / "Çağrılar arka planda izleniyor" görünen kısa kayıt yükle.
 - **Hesap silme bağlantısı açılmıyor:** `hesap-sil.html` herkese açık olmalı (giriş istemez) — öyle.
-- **Gizlilik politikasında şirket bilgileri eksik:** `gizlilik.html`'deki sarı `[… EKLENECEK]` alanlarını doldur.
+- **Şirket bilgileri:** yasal sayfalarda dolduruldu (Yakup Atıcı, şahıs işletmesi; Büyükçekmece V.D. 1010330619).
 - **WebView uygulaması "düşük değerli" sayılması:** uygulama kendi işlevini (çağrı, takip, ödeme, bildirim) sunduğu için sorun olmaz;
   mağaza açıklaması ve ekran görüntüleri bunu net göstermeli.
