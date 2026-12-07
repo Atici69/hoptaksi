@@ -109,8 +109,13 @@
   },
   {
    "img": "surucu-11-puan.jpg",
-   "title": "Puan geldi",
-   "text": "Yolcunun verdiği puan ve kazanç sürücüye yansır."
+   "title": "Karşılıklı puan",
+   "text": "Yolcunun verdiği puan sürücüye yansır; sürücü de yolcuyu puanlar."
+  },
+  {
+   "img": "surucu-12-seviye.jpg",
+   "title": "Kahraman seviyesi",
+   "text": "Yolculuk ve puanla Acemi Kahraman'dan Efsane Kahraman'a yükselir."
   }
  ]
 }
