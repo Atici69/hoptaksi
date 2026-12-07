@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HeroTaksi — Çok yakında</title>
+<meta name="description" content="HeroTaksi çok yakında yayında. Şehrin kahramanı her yerde!">
+<link rel="icon" href="/brand/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/brand/icon-192.png">
+<meta property="og:title" content="HeroTaksi — Çok yakında">
+<meta property="og:description" content="Şehrin kahramanı her yerde!">
+<meta property="og:image" content="https://herotaksi.com.tr/brand/icon-512.png">
+<meta name="theme-color" content="#0B0F14">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@400;600;700;800&family=Cairo:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0B0F14;--y:#FFD21F;--muted:#9fb0c4;--line:#ffffff14}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(120% 90% at 70% 0%,#22324a 0%,#0f1722 55%,var(--bg) 100%);color:#fff;font-family:Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;min-height:100vh;overflow-x:hidden}
+[dir=rtl] body,[dir=rtl] h1,[dir=rtl] .tag{font-family:Cairo,Nunito,system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:22px clamp(18px,5vw,56px)}
+header img{height:40px}
+.lang{display:flex;gap:6px;background:#ffffff0d;border:1px solid var(--line);border-radius:999px;padding:4px}
+.lang button{border:0;background:none;color:var(--muted);font:700 13px Nunito,sans-serif;padding:6px 12px;border-radius:999px;cursor:pointer}
+.lang button.on{background:var(--y);color:var(--bg)}
+main{flex:1;display:grid;place-items:center;padding:10px clamp(18px,5vw,56px) 40px}
+.wrap{width:100%;max-width:1080px;display:grid;grid-template-columns:1.05fr 1fr;gap:48px;align-items:center}
+.tag{display:inline-flex;align-items:center;gap:8px;background:#FFD21F1a;color:var(--y);border:1px solid #FFD21F44;border-radius:999px;padding:7px 14px;font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.tag i{width:8px;height:8px;border-radius:50%;background:var(--y);animation:pulse 1.6s ease-in-out infinite}
+h1{font-family:"Baloo 2",Nunito,sans-serif;font-size:clamp(40px,6.4vw,68px);line-height:1.02;margin:18px 0 16px;letter-spacing:-.02em}
+h1 span{color:var(--y)}
+.lead{font-size:18px;color:var(--muted);margin:0 0 30px;max-width:520px}
+.contact{display:inline-flex;align-items:center;gap:10px;background:var(--y);color:var(--bg);text-decoration:none;font-weight:800;padding:15px 22px;border-radius:16px;box-shadow:0 14px 36px #FFD21F33;transition:transform .2s}
+.contact:hover{transform:translateY(-2px)}
+.note{margin-top:16px;font-size:14px;color:var(--muted)}
+.scene{position:relative;height:420px;border-radius:28px;overflow:hidden;background:radial-gradient(120% 90% at 70% 10%,#22324a 0%,#0f1722 60%,#0B0F14 100%);border:1px solid var(--line)}
+.moon{position:absolute;right:40px;top:36px;width:64px;height:64px;border-radius:50%;background:#FFE680;box-shadow:0 0 60px #FFD21F66}
+.stars i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.5;animation:tw 3s ease-in-out infinite}
+.city{position:absolute;left:0;right:0;bottom:66px;height:150px;width:100%}
+.road{position:absolute;left:0;right:0;bottom:0;height:68px;background:#10161f;border-top:3px solid #FFD21F33}
+.road:after{content:"";position:absolute;left:0;right:0;top:32px;height:4px;background:repeating-linear-gradient(90deg,#FFD21F66 0 40px,transparent 40px 80px);animation:lane 1s linear infinite}
+.car{position:absolute;bottom:34px;left:50%;width:58%;transform:translateX(-50%);animation:bob .6s ease-in-out infinite}
+.sign{position:absolute;left:24px;top:26px;background:var(--y);color:var(--bg);font-family:"Baloo 2",sans-serif;font-weight:800;font-size:22px;padding:8px 18px;border-radius:12px;transform:rotate(-4deg);box-shadow:0 14px 30px #0008}
+footer{padding:22px clamp(18px,5vw,56px);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-between;color:var(--muted);font-size:13px}
+footer nav{display:flex;flex-wrap:wrap;gap:8px 18px}
+footer a{color:var(--muted);text-decoration:none}
+footer a:hover{color:#fff}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes tw{0%,100%{opacity:.15}50%{opacity:.8}}
+@keyframes lane{to{background-position:-80px 0}}
+@keyframes bob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-3px)}}
+@media (max-width:860px){.wrap{grid-template-columns:1fr;gap:30px;text-align:center}.lead{margin-left:auto;margin-right:auto}.scene{height:300px}.sign{font-size:18px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <img src="/brand/herotaksi-logo.svg" alt="HeroTaksi">
+  <div class="lang" role="group" aria-label="Dil / Language">
+    <button data-l="tr">TR</button><button data-l="en">EN</button><button data-l="ar">ع</button>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <section>
+      <span class="tag"><i></i><b data-t="tag">Çok yakında</b></span>
+      <h1 data-t="title" data-html>Şehrin kahramanı <span>yola çıkıyor.</span></h1>
+      <p class="lead" data-t="lead">HeroTaksi için son hazırlıkları yapıyoruz. Sarı taksiyi saniyeler içinde çağırmanın en kolay yolu çok yakında burada.</p>
+      <a class="contact" href="mailto:info@herotaksi.com.tr"><span data-t="cta">Bize yazın</span> · info@herotaksi.com.tr</a>
+      <p class="note" data-t="note">İş birliği ve basın talepleri için e-posta gönderebilirsiniz.</p>
+    </section>
+    <div class="scene" aria-hidden="true">
+      <div class="stars"></div>
+      <div class="moon"></div>
+      <div class="sign" data-t="slogan">Şehrin kahramanı her yerde!</div>
+      <svg class="city" viewBox="0 0 600 150" preserveAspectRatio="none" fill="#17212f">
+        <path d="M0 150V80h40V50h30v30h20V30h40v50h25V60h30v90zM185 150V70h35V20h45v130zM265 150V90h30V45h40v105zM335 150V60h25V35h35v115zM395 150V85h30V55h45v95zM470 150V40h40v110zM510 150V75h30V50h35v100zM575 150V95h25v55z"/>
+        <g fill="#FFD21F" opacity=".55"><rect x="48" y="60" width="6" height="8"/><rect x="106" y="45" width="6" height="8"/><rect x="200" y="35" width="6" height="8"/><rect x="235" y="60" width="6" height="8"/><rect x="350" y="50" width="6" height="8"/><rect x="420" y="70" width="6" height="8"/><rect x="484" y="55" width="6" height="8"/><rect x="530" y="90" width="6" height="8"/></g>
+      </svg>
+      <div class="road"></div>
+      <svg class="car" viewBox="0 0 320 130">
+        <rect x="118" y="6" width="84" height="20" rx="6" fill="#0B0F14"/><text x="160" y="21" text-anchor="middle" font-family="Baloo 2,sans-serif" font-weight="800" font-size="13" fill="#FFD21F">HERO</text>
+        <path d="M30 78c0-10 6-18 16-20l40-6 26-24c6-5 13-8 21-8h66c9 0 17 4 23 10l26 24 34 6c10 2 16 10 16 20v16c0 6-5 11-11 11H41c-6 0-11-5-11-11z" fill="#FFD21F"/>
+        <path d="M100 52l22-20c4-3 8-5 13-5h24v25zM169 27h22c6 0 11 2 15 6l20 19h-57z" fill="#9ed1ff" opacity=".85"/>
+        <rect x="30" y="74" width="260" height="8" fill="#0B0F14" opacity=".9"/>
+        <g fill="#FFD21F"><rect x="40" y="75" width="10" height="6"/><rect x="60" y="75" width="10" height="6"/><rect x="80" y="75" width="10" height="6"/><rect x="230" y="75" width="10" height="6"/><rect x="250" y="75" width="10" height="6"/><rect x="270" y="75" width="10" height="6"/></g>
+        <circle cx="86" cy="105" r="19" fill="#0B0F14"/><circle cx="86" cy="105" r="8" fill="#5b6675"/>
+        <circle cx="236" cy="105" r="19" fill="#0B0F14"/><circle cx="236" cy="105" r="8" fill="#5b6675"/>
+        <rect x="282" y="66" width="10" height="7" rx="2" fill="#fff6c2"/>
+      </svg>
+    </div>
+  </div>
+</main>
+<footer>
+  <span>© <span id="y"></span> HeroTaksi</span>
+  <nav>
+    <a href="/gizlilik" data-t="privacy">Gizlilik ve KVKK</a>
+    <a href="/kullanim-kosullari" data-t="terms">Kullanım koşulları</a>
+    <a href="/mesafeli-sozlesme" data-t="distance">Mesafeli satış sözleşmesi</a>
+    <a href="/iptal-iade" data-t="refund">İptal ve iade</a>
+    <a href="https://app.herotaksi.com.tr/hesap-sil.html" data-t="delete">Hesap silme</a>
+  </nav>
+</footer>
+<script>
+(function () {
+  var T = {
+    tr: { title: 'HeroTaksi — Çok yakında', tag: 'Çok yakında', title_h: 'Şehrin kahramanı <span>yola çıkıyor.</span>',
+      lead: 'HeroTaksi için son hazırlıkları yapıyoruz. Sarı taksiyi saniyeler içinde çağırmanın en kolay yolu çok yakında burada.',
+      cta: 'Bize yazın', note: 'İş birliği ve basın talepleri için e-posta gönderebilirsiniz.', slogan: 'Şehrin kahramanı her yerde!',
+      privacy: 'Gizlilik ve KVKK', terms: 'Kullanım koşulları', distance: 'Mesafeli satış sözleşmesi', refund: 'İptal ve iade', delete: 'Hesap silme' },
+    en: { title: 'HeroTaksi — Coming soon', tag: 'Coming soon', title_h: 'The city’s hero <span>is hitting the road.</span>',
+      lead: 'We are putting the finishing touches on HeroTaksi. The easiest way to hail a yellow taxi in seconds will be here very soon.',
+      cta: 'Write to us', note: 'For partnerships and press enquiries, please send us an e-mail.', slogan: 'The city’s hero, everywhere!',
+      privacy: 'Privacy policy', terms: 'Terms of use', distance: 'Distance sales agreement', refund: 'Cancellation and refunds', delete: 'Delete account' },
+    ar: { title: 'هيرو تاكسي — قريبًا', tag: 'قريبًا جدًا', title_h: 'بطل المدينة <span>ينطلق قريبًا.</span>',
+      lead: 'نضع اللمسات الأخيرة على هيرو تاكسي. أسهل طريقة لطلب التاكسي الأصفر خلال ثوانٍ ستكون هنا قريبًا جدًا.',
+      cta: 'راسلنا', note: 'لطلبات الشراكة والصحافة يمكنكم مراسلتنا عبر البريد الإلكتروني.', slogan: 'بطل المدينة في كل مكان!',
+      privacy: 'سياسة الخصوصية', terms: 'شروط الاستخدام', distance: 'اتفاقية البيع عن بُعد', refund: 'الإلغاء والاسترداد', delete: 'حذف الحساب' }
+  };
+  function set(l) {
+    var t = T[l] || T.tr;
+    document.documentElement.lang = l;
+    document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
+    document.title = t.title;
+    document.querySelectorAll('[data-t]').forEach(function (el) {
+      var k = el.getAttribute('data-t');
+      if (k === 'title') el.innerHTML = t.title_h; else if (t[k]) el.textContent = t[k];
+    });
+    document.querySelectorAll('.lang button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-l') === l); });
+    try { localStorage.setItem('ht_lang', l); } catch (e) {}
+  }
+  document.querySelectorAll('.lang button').forEach(function (b) {
+    b.addEventListener('click', function () { set(b.getAttribute('data-l')); });
+  });
+  var saved = null;
+  try { saved = localStorage.getItem('ht_lang'); } catch (e) {}
+  var nav = (navigator.language || 'tr').slice(0, 2);
+  set(saved && T[saved] ? saved : (T[nav] ? nav : 'tr'));
+  document.getElementById('y').textContent = new Date().getFullYear();
+  var s = document.querySelector('.stars');
+  for (var i = 0; i < 28; i++) {
+    var st = document.createElement('i');
+    st.style.left = (Math.random() * 100) + '%'; st.style.top = (Math.random() * 45) + '%';
+    st.style.animationDelay = (Math.random() * 3) + 's';
+    s.appendChild(st);
+  }
+})();
+</script>
+</body>
+</html>

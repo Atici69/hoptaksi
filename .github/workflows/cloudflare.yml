@@ -1,7 +1,9 @@
 name: Cloudflare'e yayınla
 
-# app.herotaksi.com.tr  → yolcu + şoför uygulaması ve API (Worker + D1)
-# herotaksi.com.tr      → tanıtım sitesi ve yönetim paneli
+# app.herotaksi.com.tr       → yolcu + şoför uygulaması ve API (Worker + D1)
+# herotaksi.com.tr           → "Yakında" sayfası + yasal sayfalar; /admin.html demo şifresiyle
+# demo.herotaksi.com.tr      → şifreli tam tanıtım sitesi + DEMO yönetim paneli
+# demo-app.herotaksi.com.tr  → DEMO sunucu (ayrı, örnek verili D1: herotaksi-demo-db) · ayrıntı: docs/demo.md
 # Gerekli gizli değişken: CLOUDFLARE_API_TOKEN (isteğe bağlı: ADMIN_PASSWORD, ADMIN_EMAIL, RESEND_API_KEY, MAIL_FROM, NETGSM_*, SIPAY_*)
 on:
   push:
@@ -10,6 +12,11 @@ on:
     workflows: ['APK derle (yolcu + şoför)']
     types: [completed]
   workflow_dispatch:
+    inputs:
+      demo_sifirla:
+        description: 'Demo veritabanını silip örnek verileri baştan yükle'
+        type: boolean
+        default: false
 
 concurrency:
   group: cloudflare
@@ -58,6 +65,25 @@ jobs:
           for f in gizlilik kullanim-kosullari mesafeli-sozlesme iptal-iade; do
             sed -i "s#https://app.herotaksi.com.tr/$f\"#$f.html\"#g" _cf/site/index.html
           done
+          # "Yakında" sayfası (herotaksi.com.tr ana sayfası)
+          mkdir -p _cf/site/_yakinda
+          cp marketing/yakinda/index.html _cf/site/_yakinda/
+          # Demo sitesi (demo.herotaksi.com.tr): tam site; uygulama ve API bağlantıları demo sunucuya, APK'lar gerçeğe
+          mkdir -p _cf/site/_demo
+          cp -r marketing/public/. _cf/site/_demo/
+          cp gizlilik.html kullanim-kosullari.html mesafeli-sozlesme.html iptal-iade.html _cf/site/_demo/
+          for f in _cf/site/_demo/*.html; do
+            sed -i -E 's#https://app\.herotaksi\.com\.tr(/[a-z-]+\.apk)#@@APK@@\1#g; s#https://app\.herotaksi\.com\.tr#https://demo-app.herotaksi.com.tr#g; s#@@APK@@#https://app.herotaksi.com.tr#g' "$f"
+          done
+          for f in gizlilik kullanim-kosullari mesafeli-sozlesme iptal-iade; do
+            sed -i "s#https://demo-app.herotaksi.com.tr/$f\"#$f.html\"#g" _cf/site/_demo/index.html
+          done
+          sed -i 's#</body>#<div style="position:fixed;left:12px;bottom:12px;z-index:99999;background:\#FFD21F;color:\#0B0F14;font:800 12px/1 system-ui,sans-serif;padding:8px 12px;border-radius:999px;box-shadow:0 6px 18px \#0006;pointer-events:none">DEMO · örnek veriler</div></body>#' _cf/site/_demo/admin.html
+          grep -q 'demo-app.herotaksi.com.tr' _cf/site/_demo/admin.html || { echo "::error::Demo paneli demo sunucuya bağlanamadı"; exit 1; }
+          # Demo sunucunun dosyaları: uygulamanın aynısı, APK'sız
+          mkdir -p _cf/demoapp
+          cp -r _cf/app/. _cf/demoapp/
+          rm -rf _cf/demoapp/dl
 
       - name: Veritabanı (D1)
         run: |
@@ -69,6 +95,14 @@ jobs:
           fi
           echo "D1: $ID"
           sed -i "s/D1_ID_PLACEHOLDER/$ID/" cloudflare/app.toml
+          # Demo veritabanı (ayrı)
+          DID=$(wrangler d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const l=JSON.parse(s.slice(s.indexOf('[')));const d=l.find(x=>x.name==='herotaksi-demo-db');console.log(d?d.uuid:'')})")
+          if [ -z "$DID" ]; then
+            wrangler d1 create herotaksi-demo-db --location=eeur
+            DID=$(wrangler d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{console.log(JSON.parse(s.slice(s.indexOf('['))).find(x=>x.name==='herotaksi-demo-db').uuid)})")
+          fi
+          echo "Demo D1: $DID"
+          sed -i "s/DEMO_D1_ID_PLACEHOLDER/$DID/" cloudflare/demo-app.toml
 
       - name: workers.dev alt alanı
         run: |
@@ -119,8 +153,9 @@ jobs:
         run: |
           # routes tablolardan ([assets] vb.) önce, en üst düzeyde olmalı
           sed -i "/^workers_dev/a routes = [ { pattern = \"app.$ZONE\", custom_domain = true } ]" cloudflare/app.toml
-          sed -i "/^workers_dev/a routes = [ { pattern = \"$ZONE\", custom_domain = true }, { pattern = \"www.$ZONE\", custom_domain = true } ]" cloudflare/site.toml
-          head -8 cloudflare/app.toml cloudflare/site.toml
+          sed -i "/^workers_dev/a routes = [ { pattern = \"$ZONE\", custom_domain = true }, { pattern = \"www.$ZONE\", custom_domain = true }, { pattern = \"demo.$ZONE\", custom_domain = true } ]" cloudflare/site.toml
+          sed -i "/^workers_dev/a routes = [ { pattern = \"demo-app.$ZONE\", custom_domain = true } ]" cloudflare/demo-app.toml
+          head -8 cloudflare/app.toml cloudflare/site.toml cloudflare/demo-app.toml
 
       - name: Uygulama + API
         env:
@@ -149,13 +184,43 @@ jobs:
             fi
           done
 
+      - name: Demo sunucu (örnek verili)
+        run: |
+          set -e
+          cd cloudflare
+          wrangler deploy -c demo-app.toml
+          # Tablolar ilk istekte kurulur; ardından demo veritabanı boşsa (ya da elle sıfırlama istendiyse) örnek veriler yüklenir
+          for i in 1 2 3 4 5 6; do
+            curl -s -o /dev/null -w '%{http_code}\n' "https://herotaksi-demo-app.$WORKERS_SUB.workers.dev/api/admin/stats" | grep -q 401 && break
+            sleep 5
+          done
+          if [ "${{ inputs.demo_sifirla }}" = "true" ]; then
+            echo "Demo veritabanı sıfırlanıyor"
+            SQL=""
+            for T in rides drivers vehicles documents lost_items passengers complaints notifications applications app_docs settlements payouts \
+                     pax_charges pax_payments wallet_tx pax_perks deletion_requests site_events visits ride_msgs ride_msg_tr resets rate_hits admin; do
+              SQL="$SQL DELETE FROM $T;"
+            done
+            wrangler d1 execute herotaksi-demo-db --remote --command "$SQL" -c demo-app.toml
+          fi
+          N=$(wrangler d1 execute herotaksi-demo-db --remote --json --command "SELECT COUNT(*) AS n FROM drivers" -c demo-app.toml \
+            | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s.slice(s.indexOf('[')))[0].results[0].n)}catch(e){console.log('x')}})")
+          echo "Demo sürücü sayısı: $N"
+          if [ "$N" = "0" ]; then
+            node ../tools/demo-seed.mjs > ../_cf/demo-seed.sql
+            head -1 ../_cf/demo-seed.sql
+            wrangler d1 execute herotaksi-demo-db --remote --file ../_cf/demo-seed.sql -c demo-app.toml
+            echo "Demo verileri yüklendi: $(head -1 ../_cf/demo-seed.sql)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Tanıtım sitesi + yönetim paneli
         run: cd cloudflare && wrangler deploy -c site.toml
 
       - name: Özet
         run: |
           echo "Alan adı durumu: ${{ steps.zone.outputs.status }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "Uygulama: https://herotaksi-app.$WORKERS_SUB.workers.dev · Site: https://herotaksi-site.$WORKERS_SUB.workers.dev" >> "$GITHUB_STEP_SUMMARY"
+          echo "Uygulama: https://herotaksi-app.$WORKERS_SUB.workers.dev · Site: https://herotaksi-site.$WORKERS_SUB.workers.dev · Demo sunucu: https://herotaksi-demo-app.$WORKERS_SUB.workers.dev" >> "$GITHUB_STEP_SUMMARY"
+          echo "Demo: https://demo.$ZONE (şifreli) · Ana sayfa: https://$ZONE (Yakında)" >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ steps.zone.outputs.status }}" != "active" ]; then
             echo "Alan adı henüz Cloudflare'de etkin değil; şimdilik *.workers.dev adreslerinde yayında. Etkin olunca bu iş yeniden çalıştırılmalı." >> "$GITHUB_STEP_SUMMARY"
           fi

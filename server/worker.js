@@ -506,6 +506,8 @@ const ADMIN_ORIGINS = [
   'https://herotaksi.com.tr',
   'https://www.herotaksi.com.tr',
   'https://app.herotaksi.com.tr',
+  'https://demo.herotaksi.com.tr',
+  'https://demo-app.herotaksi.com.tr',
   'https://hoptaksi-tanitim-4ykvzd.freebuff.site',
   'https://hoptaksi-tanitim-4ykvzd-preview.freebuff.site',
   'https://atici69.github.io',
@@ -642,6 +644,22 @@ async function tooManyFails(env, key, max) {
 async function noteFail(env, key) { await bump(env, 'f:' + key, FAIL_WINDOW); }
 async function clearFails(env, key) { await env.DB.prepare('DELETE FROM rate_hits WHERE k = ?').bind('f:' + key).run(); }
 
+
+// ---- "Yakında" dönemi: uygulama ekranları tarayıcıdan açılmaz (WEB_GATE=1, yalnızca app.toml) ----
+// Android/iOS uygulamaları (kullanıcı aracısında HeroTaksi) ve demo şifresiyle giriş yapmış tarayıcı (ht_gate çerezi,
+// herotaksi.com.tr/_giris ile alınır; imza site.toml'daki GATE_HASH'ten) etkilenmez. Yasal sayfalar, şifre yenileme,
+// hesap silme, API ve APK indirmeleri her zaman açıktır.
+const WEB_GATE_PAGES = ['/', '/index.html', '/sofor', '/sofor.html', '/surucu', '/surucu.html', '/kampanyalar', '/kampanyalar.html'];
+async function webGateBlocks(request, env, path) {
+  if (request.method !== 'GET' || !WEB_GATE_PAGES.includes(path)) return false;
+  if (/HeroTaksi|HopTaksi/i.test(request.headers.get('user-agent') || '')) return false;
+  if (!env.GATE_HASH) return true;
+  const m = (request.headers.get('cookie') || '').match(/(?:^|;\s*)ht_gate=(\d+)\.([A-Za-z0-9_-]+)/);
+  if (!m || Number(m[1]) < Date.now()) return true;
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('gate:' + env.GATE_HASH), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('gate|' + m[1]));
+  return !sameStr(b64url(sig), m[2]);
+}
 
 // ---- sürücü hesapları: şifre, oturum ----
 const PBKDF2_ITER = 10000;
@@ -2534,6 +2552,9 @@ export default {
       }
       const apk = path.slice(1);
       if (Object.prototype.hasOwnProperty.call(APK_FILES, apk)) return await apkDownload(request, env, url, apk);
+      if (env.WEB_GATE === '1' && (await webGateBlocks(request, env, path))) {
+        return new Response(null, { status: 302, headers: { location: 'https://herotaksi.com.tr/', 'cache-control': 'no-store' } });
+      }
       return env.ASSETS.fetch(request);
     } catch (err) {
       return json({ ok: false, error: String(err && err.message ? err.message : err) }, 500);

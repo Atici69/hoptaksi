@@ -5,6 +5,13 @@ compatibility_date = "2026-11-29"
 account_id = "51ac27e7aae8f840f7f8869e429f0b8f"
 workers_dev = true
 
+# "Yakında" dönemi: tarayıcıdan açılan yolcu/sürücü ekranları herotaksi.com.tr'ye yönlenir.
+# Android/iOS uygulamaları, yasal sayfalar, şifre yenileme, hesap silme ve API etkilenmez.
+# Demo şifresiyle giriş yapan tarayıcı (herotaksi.com.tr/_giris) ekranları görür. Kapatmak için WEB_GATE = "0".
+[vars]
+WEB_GATE = "1"
+GATE_HASH = "pbkdf2$100000$a4d85d7e2a57e5b86fbc11256f6bec08$6ebd5a41fbafca1a1106d77f3427b930f45d6924b3b8476f9ec80706f7f86d17"
+
 [assets]
 directory = "../_cf/app"
 binding = "ASSETS"
