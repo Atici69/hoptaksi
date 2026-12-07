@@ -17,13 +17,13 @@ const steps = { yolcu: [], surucu: [] };
 
 // ---- veriler ----
 const A = await admin();
-const demail = 'ahmet' + T + '@herotaksi.com.tr';
+const demail = 'ahmet@herotaksi.com.tr';
 const D = await post('/api/admin/drivers', { name: 'Ahmet Kahraman', email: demail, phone: '05550000077', password: 'sifre1234' }, A);
 await post('/api/admin/vehicle', { driver_id: D.id, plate: '34 HRO 77', brand: 'Fiat', model: 'Egea', color: 'Sarı', class: 'standart' }, A);
 const DTOK = (await post('/api/driver/login', { email: demail, password: 'sifre1234' })).token;
 const DH = { 'x-driver-token': DTOK };
 await post('/api/driver/location', { lat: TAKSIM.lat + 0.004, lon: TAKSIM.lon - 0.003 }, DH);
-const P = await post('/api/p/register', { name: 'Ayşe Yılmaz', email: 'ayse' + T + '@herotaksi.com.tr', password: 'yolcu1234', kvkk: true });
+const P = await post('/api/p/register', { name: 'Ayşe Yılmaz', email: 'ayse@herotaksi.com.tr', password: 'yolcu1234', kvkk: true });
 const PH = { 'x-passenger-token': P.token };
 
 // ---- tarayıcı ----
@@ -138,7 +138,7 @@ const fare = ride ? Math.max(230, Math.round(ride.fare || 0)) : 400;
 await DT.ev(`(function(){var m=document.getElementById('meterIn'); if(!m) return false; m.value='${fare}'; m.dispatchEvent(new Event('input',{bubbles:true})); return true;})()`); await sleep(800);
 await DT.shot('surucu', 'taksimetre', 'Taksimetre tutarı', 'Varışta taksimetredeki tutar yazılır; sistem ölçtüğü yolla karşılaştırır.');
 const nexts = await DT.ev(`document.querySelectorAll('[data-act="next"]').length`);
-await DT.ev(`(function(){var b=document.querySelectorAll('[data-act="next"]'); b[b.length-1].scrollIntoView(); b[b.length-1].click();})()`); await sleep(4000);
+await DT.ev(`(function(){var b=document.querySelectorAll('[data-act="next"]'); b[b.length-1].scrollIntoView(); b[b.length-1].click();})()`); await sleep(9000);
 let st = await activeRide();
 console.log('  bitir düğmesi: ' + nexts + ' · durum: ' + (st ? st.status : 'yok') + ' · uyarı: ' + await DT.ev(`(function(){var w=document.getElementById('meterWarn'); var t=document.getElementById('toast'); return (w?w.textContent:'')+' | '+(t?t.textContent:'');})()`));
 if (st && st.status !== 'done') {
@@ -154,9 +154,9 @@ await sleep(2500);
 await PT.shot('yolcu', 'odeme', 'Ödeme', 'Nakit, kart ya da Hero Cüzdan; istenirse bahşiş eklenir.');
 await PT.click('[data-act="star"][data-v="5"]'); await sleep(900);
 await PT.shot('yolcu', 'puan', '5 yıldız', 'Yolcu sürücüyü puanlar.');
-await PT.click('[data-act="pay"]'); await sleep(3500);
+await PT.click('[data-act="finish"]'); await sleep(3500);
 await PT.shot('yolcu', 'tesekkur', 'Teşekkürler', 'Yolculuk tamamlandı; geçmişte ve fişte görünür.');
-await sleep(4000);
+await sleep(6000);
 await DT.shot('surucu', 'puan', 'Puan geldi', 'Yolcunun verdiği puan ve kazanç sürücüye yansır.');
 
 fs.writeFileSync(OUT + '/akis.json', JSON.stringify(steps, null, 1));
