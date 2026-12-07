@@ -157,7 +157,12 @@ await PT.shot('yolcu', 'puan', '5 yıldız', 'Yolcu sürücüyü puanlar.');
 await PT.click('[data-act="finish"]'); await sleep(3500);
 await PT.shot('yolcu', 'tamam', 'Tamamlandı', 'Ödeme onaylandı; yolculuk geçmişte görünür, yolcu yeni çağrıya hazır.');
 await sleep(6000);
-await DT.shot('surucu', 'puan', 'Puan geldi', 'Yolcunun verdiği puan ve kazanç sürücüye yansır.');
+await DT.click('[data-act="paxstar"][data-v="5"]'); await sleep(2500);
+await DT.shot('surucu', 'puan', 'Karşılıklı puan', 'Yolcunun verdiği puan sürücüye yansır; sürücü de yolcuyu puanlar.');
+await DT.click('[data-act="cont"]'); await sleep(1500);
+await DT.click('[data-act="tab"][data-v="earn"]'); await sleep(3000);
+await DT.ev('window.scrollTo(0,0)');
+await DT.shot('surucu', 'seviye', 'Kahraman seviyesi', 'Yolculuk ve puanla Acemi Kahraman\'dan Efsane Kahraman\'a yükselir.');
 
 fs.writeFileSync(OUT + '/akis.json', JSON.stringify(steps, null, 1));
 console.log('Bitti: yolcu ' + steps.yolcu.length + ', sürücü ' + steps.surucu.length + ' adım');

@@ -225,7 +225,7 @@
           </div>
           <div class="filters"><input type="text" id="pq" placeholder="Ad, e-posta veya telefon ara…"></div>
           <table class="table" id="tblPax">
-            <thead><tr><th>Yolcu</th><th>Telefon</th><th>Yolculuk</th><th>Harcama</th><th>Şikâyet</th><th>Üyelik</th><th>Durum</th></tr></thead>
+            <thead><tr><th>Yolcu</th><th>Telefon</th><th>Yolculuk</th><th>Harcama</th><th>Yolcu puanı</th><th>Şikâyet</th><th>Üyelik</th><th>Durum</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -346,7 +346,7 @@
           </form>
           <div class="filters"><input type="text" id="q" placeholder="İsim, e-posta veya plaka ara…"></div>
           <table class="table" id="tblDrv">
-            <thead><tr><th>Sürücü</th><th>Plaka</th><th>Yolculuk</th><th>Kazanç</th><th>Puan</th><th>Kayıp eşya</th><th>Durum</th></tr></thead>
+            <thead><tr><th>Sürücü</th><th>Plaka</th><th>Seviye</th><th>Yolculuk</th><th>Kazanç</th><th>Puan</th><th>Kayıp eşya</th><th>Durum</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -1327,10 +1327,10 @@ function renderDrvList(){
   var q = ($('q').value || '').toLowerCase();
   var tb = document.querySelector('#tblDrv tbody');
   var rows = DRV.list.filter(function(d){ return !q || [d.name, d.email, d.plate].join(' ').toLowerCase().indexOf(q) !== -1; });
-  if(!rows.length){ tb.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">' + (DRV.list.length ? 'Aramaya uyan sürücü yok.' : 'Henüz sürücü yok. "Yeni sürücü" ile ekle.') + '</td></tr>'; return; }
+  if(!rows.length){ tb.innerHTML = '<tr><td colspan="8" style="color:var(--muted)">' + (DRV.list.length ? 'Aramaya uyan sürücü yok.' : 'Henüz sürücü yok. "Yeni sürücü" ile ekle.') + '</td></tr>'; return; }
   tb.innerHTML = rows.map(function(d){
     return '<tr data-id="' + esc(d.id) + '"><td><b>' + esc(d.name) + '</b><br><small style="color:var(--muted)">' + esc(d.email) + '</small></td>'
-      + '<td>' + esc(d.plate || '—') + '</td><td>' + num(d.trips) + '</td><td>' + money(d.earnings) + '</td>'
+      + '<td>' + esc(d.plate || '—') + '</td><td>' + (d.level ? '<span title="Son 90 günün yolculuk ve puanına göre">' + esc((d.level_icon || '') + ' ' + d.level) + '</span>' : '—') + '</td><td>' + num(d.trips) + '</td><td>' + money(d.earnings) + '</td>'
       + '<td>' + (d.rating ? '★ ' + Number(d.rating).toFixed(2) : '—') + '</td>'
       + '<td>' + (d.lost_open ? '<span class="pill warn">' + d.lost_open + ' açık</span>' : '—') + '</td>'
       + '<td><span class="pill ' + (d.status === 'active' ? 'ok' : 'off') + '">' + (d.status === 'active' ? 'Aktif' : 'Pasif') + '</span></td></tr>';
@@ -1717,12 +1717,13 @@ function renderPax(){
   PAX.list.forEach(function(p){ c[p.status] = (c[p.status] || 0) + 1; });
   $('paxCount').textContent = '· ' + num(PAX.list.length) + ' üye · ' + num(c.active) + ' aktif' + (c.passive ? ' · ' + c.passive + ' pasif' : '') + (c.blocked ? ' · ' + c.blocked + ' engelli' : '');
   var tb = document.querySelector('#tblPax tbody');
-  if(!rows.length){ tb.innerHTML = '<tr><td colspan="7" style="color:var(--muted)">' + (PAX.list.length ? 'Bu filtrede yolcu yok.' : 'Henüz üye yolcu yok.') + '</td></tr>'; return; }
+  if(!rows.length){ tb.innerHTML = '<tr><td colspan="8" style="color:var(--muted)">' + (PAX.list.length ? 'Bu filtrede yolcu yok.' : 'Henüz üye yolcu yok.') + '</td></tr>'; return; }
   tb.innerHTML = rows.map(function(p){
     var st = PST[p.status] || [p.status, ''];
     return '<tr data-id="' + esc(p.id) + '"><td><b>' + esc(p.name || 'İsimsiz üye') + '</b><br><small style="color:var(--muted)">' + esc(p.email) + '</small></td>'
       + '<td>' + esc(p.phone || '—') + '</td><td>' + num(p.done) + (p.rides > p.done ? ' <small style="color:var(--muted)">/ ' + num(p.rides) + ' çağrı</small>' : '') + '</td>'
       + '<td>' + money(p.spent) + '</td>'
+      + '<td>' + (p.pax_rated ? '★ ' + Number(p.pax_rating).toFixed(2) + ' <small style="color:var(--muted)">(' + num(p.pax_rated) + ')</small>' : '—') + '</td>'
       + '<td>' + (p.complaints_open ? '<span class="pill warn">' + p.complaints_open + ' açık</span>' : (p.complaints ? num(p.complaints) : '—')) + '</td>'
       + '<td>' + fdate(p.created) + '</td><td><span class="pill ' + st[1] + '">' + st[0] + '</span></td></tr>';
   }).join('');

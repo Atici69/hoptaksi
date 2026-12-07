@@ -182,6 +182,7 @@ body.riding #tabbar{display:none}
 .eta small{color:var(--muted);font-size:13px}
 
 .stars{display:flex;justify-content:center;gap:10px;margin:6px 0 16px}
+.lvtag{display:inline-block!important;margin-top:3px;background:rgba(255,210,31,.18);color:var(--ink,#0B0F14);font-weight:800;border-radius:99px;padding:2px 8px;width:auto!important}
 .stars button{font-size:30px;color:#DAD4C7;transition:transform .12s}
 .stars button.on{color:var(--lime-ink);transform:scale(1.08)}
 .receipt{background:var(--surf);border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:14px}
@@ -1346,10 +1347,12 @@ function driverAva(d, cls){
     ? '<span class="'+cls+' hasph"><img src="'+esc(d.photo)+'" alt="'+esc(d.name)+'" onerror="this.parentNode.classList.remove(\'hasph\');this.remove()"></span>'
     : '<span class="'+cls+'">'+esc(initials(d.name))+'</span>';
 }
+var LVICON = { 'Acemi Kahraman':'🌱', 'Kahraman':'🦸', 'Süper Kahraman':'⚡', 'Ultra Kahraman':'🔥', 'Efsane Kahraman':'👑' };
 function driverCard(d){
   return '<div class="driver">'
     + driverAva(d, 'dava')
     + '<span class="dn"><b>'+esc(d.name)+'</b><small>★ '+Number(d.rating||4.9).toFixed(2)+' · doğrulanmış sürücü</small>'
+    + (d.level ? '<small class="lvtag"><span translate="no">'+esc(LVICON[d.level]||'🦸')+'</span> <span>'+esc(d.level)+'</span></small>' : '')
     + '<small>'+esc(d.car || 'Taksi')+'</small></span>'
     + '<span class="plate"><b>'+esc(d.plate)+'</b><small>Plaka</small></span>'
     + '</div>';

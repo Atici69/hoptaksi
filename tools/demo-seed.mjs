@@ -14,6 +14,8 @@ if (process.argv.includes('--sifre')) {
   // tanıtımda kullanılan kısa giriş adresleri: surucu@herotaksi.com.tr ve yolcu@herotaksi.com.tr
   console.log("UPDATE drivers SET email = 'surucu@herotaksi.com.tr' WHERE id = 'demo-drv-001';");
   console.log("UPDATE passengers SET email = 'yolcu@herotaksi.com.tr' WHERE id = 'demo-pax-001';");
+  // sürücülerin yolcuya verdiği örnek puanlar (yalnızca puansız demo yolculuklarına)
+  console.log("UPDATE rides SET pax_stars = CASE WHEN (rowid % 5) = 0 THEN 4 ELSE 5 END, pax_rated_at = updated WHERE id LIKE 'demo-ride-%' AND status = 'done' AND COALESCE(pax_stars, 0) = 0;");
   console.log(`UPDATE drivers SET pw = '${USER_HASH}', tok_ver = COALESCE(tok_ver, 0) + 1 WHERE id LIKE 'demo-%' AND pw <> '${USER_HASH}';`);
   console.log(`UPDATE passengers SET pw = '${USER_HASH}', tok_ver = COALESCE(tok_ver, 0) + 1 WHERE id LIKE 'demo-%' AND pw <> '${USER_HASH}';`);
   process.exit(0);

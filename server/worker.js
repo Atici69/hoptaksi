@@ -493,6 +493,11 @@ async function ensure(env) {
       from_name TEXT DEFAULT 'HeroTaksi', from_addr TEXT DEFAULT '', updated INTEGER
     )`
   ).run();
+  // sürücünün yolcuya verdiği puan · kabul anındaki sürücü seviyesi
+  for (const col of ['pax_stars INTEGER DEFAULT 0', 'pax_rated_at INTEGER', "driver_level TEXT DEFAULT ''"]) {
+    try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_pax_stars ON rides(passenger_id, pax_stars)').run();
   await ensureWallet(env);
   schemaReady = true;
 }
@@ -1635,6 +1640,49 @@ const NOTIFY_PER_RIDE = 3;
 // Komisyon: her sürücünün ilk free_rides (10) yolculuğu komisyonsuz, sonrası sabit %8
 const COMMISSION_RATE = 8;
 const FREE_RIDES = 10;
+// ---- Kahraman seviyeleri: son 90 gündeki tamamlanan yolculuk sayısı ve yolcu puanı ortalamasına göre ----
+// Puan şartı en az LEVEL_MIN_RATED puanlı yolculuktan sonra aranır (yeni sürücü az puanla geri düşmesin).
+const LEVEL_DAYS = 90, LEVEL_MIN_RATED = 10;
+const LEVELS = [
+  { key: 'acemi', name: 'Acemi Kahraman', icon: '🌱', trips: 0, rating: 0 },
+  { key: 'kahraman', name: 'Kahraman', icon: '🦸', trips: 25, rating: 4.5 },
+  { key: 'super', name: 'Süper Kahraman', icon: '⚡', trips: 100, rating: 4.7 },
+  { key: 'ultra', name: 'Ultra Kahraman', icon: '🔥', trips: 300, rating: 4.8 },
+  { key: 'efsane', name: 'Efsane Kahraman', icon: '👑', trips: 600, rating: 4.9 }
+];
+function levelOf(trips, rating, rated) {
+  const okRating = (need) => !need || rated < LEVEL_MIN_RATED || rating >= need;
+  let i = 0;
+  for (let k = LEVELS.length - 1; k > 0; k--) { if (trips >= LEVELS[k].trips && okRating(LEVELS[k].rating)) { i = k; break; } }
+  const cur = LEVELS[i], next = LEVELS[i + 1] || null;
+  return {
+    key: cur.key, name: cur.name, icon: cur.icon, idx: i, trips, rating: Math.round(rating * 100) / 100, rated, days: LEVEL_DAYS,
+    next: next ? { key: next.key, name: next.name, icon: next.icon, trips: next.trips, rating: next.rating,
+      tripsLeft: Math.max(0, next.trips - trips), ratingOk: okRating(next.rating) } : null,
+    progress: next ? Math.max(0, Math.min(1, (trips - cur.trips) / Math.max(1, next.trips - cur.trips))) : 1
+  };
+}
+async function driverLevel(env, driverId) {
+  const r = await env.DB.prepare(
+    `SELECT COUNT(*) AS trips, COALESCE(AVG(CASE WHEN stars > 0 THEN stars END), 0) AS rating,
+            COALESCE(SUM(CASE WHEN stars > 0 THEN 1 ELSE 0 END), 0) AS rated
+     FROM rides WHERE status = 'done' AND driver_id = ? AND updated >= ?`
+  ).bind(driverId, Date.now() - LEVEL_DAYS * 86400000).first();
+  return levelOf(num(r && r.trips), num(r && r.rating), num(r && r.rated));
+}
+// yolcu puanı (sürücülerin verdiği): ortalama ve sayı
+async function paxRatings(env, ids) {
+  const out = {};
+  ids = Array.from(new Set(ids.filter(Boolean))).slice(0, 50);
+  if (!ids.length) return out;
+  const rows = (await env.DB.prepare(
+    `SELECT passenger_id AS id, AVG(pax_stars) AS rating, COUNT(*) AS n FROM rides
+     WHERE pax_stars > 0 AND passenger_id IN (${ids.map(() => '?').join(',')}) GROUP BY passenger_id`
+  ).bind(...ids).all()).results || [];
+  for (const r of rows) out[r.id] = { rating: Math.round(num(r.rating) * 100) / 100, n: num(r.n) };
+  return out;
+}
+
 async function driverSummary(env, d) {
   const all = await env.DB.prepare(
     `SELECT COUNT(*) AS trips, COALESCE(SUM(fare), 0) AS fares, COALESCE(SUM(tip), 0) AS tips,
@@ -2338,6 +2386,8 @@ function publicRide(r, forDriver, windowMs) {
   };
   if (forDriver) {
     base.client = r.client;
+    if (r._pax) { base.pax_rating = r._pax.rating; base.pax_rated = r._pax.n; }
+    if (r.status === 'done') base.pax_stars = r.pax_stars || 0;
     if (r.status !== 'searching') base.client_phone = r.client_phone || '';
   } else {
     base.driver = r.driver_name
@@ -2346,6 +2396,7 @@ function publicRide(r, forDriver, windowMs) {
           plate: r.driver_plate,
           car: r.driver_car,
           rating: r.driver_rating,
+          level: r.driver_level || '',
           photo: r._photo_at ? '/api/ride/photo?id=' + encodeURIComponent(r.id) + '&v=' + r._photo_at : '',
           lat: r.drv_lat == null ? null : r.drv_lat,
           lon: r.drv_lon == null ? null : r.drv_lon,
@@ -3525,10 +3576,18 @@ async function api(request, env, url) {
            (SELECT COALESCE(SUM(fare + tip), 0) FROM rides r WHERE r.driver_id = d.id AND r.status = 'done') AS earnings,
            (SELECT COALESCE(AVG(CASE WHEN stars > 0 THEN stars END), 0) FROM rides r WHERE r.driver_id = d.id AND r.status = 'done') AS rating,
            (SELECT COUNT(*) FROM lost_items l WHERE l.driver_id = d.id AND l.status IN ('yeni', 'iletildi')) AS lost_open,
-           (SELECT COUNT(*) FROM documents x WHERE x.driver_id = d.id) AS docs
+           (SELECT COUNT(*) FROM documents x WHERE x.driver_id = d.id) AS docs,
+           (SELECT COUNT(*) FROM rides r WHERE r.driver_id = d.id AND r.status = 'done' AND r.updated >= ?) AS lv_trips,
+           (SELECT COALESCE(AVG(CASE WHEN stars > 0 THEN stars END), 0) FROM rides r WHERE r.driver_id = d.id AND r.status = 'done' AND r.updated >= ?) AS lv_rating,
+           (SELECT COUNT(*) FROM rides r WHERE r.driver_id = d.id AND r.status = 'done' AND r.stars > 0 AND r.updated >= ?) AS lv_rated
          FROM drivers d WHERE d.status != 'deleted' ORDER BY d.created DESC`
-      ).all();
-      return jsonC({ ok: true, drivers: rows.results || [] }, 200, origin);
+      ).bind(Date.now() - LEVEL_DAYS * 86400000, Date.now() - LEVEL_DAYS * 86400000, Date.now() - LEVEL_DAYS * 86400000).all();
+      const drivers = (rows.results || []).map(d => {
+        const lv = levelOf(num(d.lv_trips), num(d.lv_rating), num(d.lv_rated));
+        const { lv_trips, lv_rating, lv_rated, ...rest } = d;
+        return Object.assign(rest, { level: lv.name, level_icon: lv.icon, level_key: lv.key });
+      });
+      return jsonC({ ok: true, drivers, levels: LEVELS }, 200, origin);
     }
 
     if (path === '/api/admin/drivers' && method === 'POST') {
@@ -4392,7 +4451,9 @@ async function api(request, env, url) {
            (SELECT COALESCE(SUM(fare + tip), 0) FROM rides r WHERE r.passenger_id = p.id AND r.status = 'done') AS spent,
            (SELECT MAX(created) FROM rides r WHERE r.passenger_id = p.id) AS last_ride,
            (SELECT COUNT(*) FROM complaints c WHERE c.passenger_id = p.id) AS complaints,
-           (SELECT COUNT(*) FROM complaints c WHERE c.passenger_id = p.id AND c.status IN ('yeni', 'inceleniyor')) AS complaints_open
+           (SELECT COUNT(*) FROM complaints c WHERE c.passenger_id = p.id AND c.status IN ('yeni', 'inceleniyor')) AS complaints_open,
+           (SELECT COALESCE(AVG(pax_stars), 0) FROM rides r WHERE r.passenger_id = p.id AND r.pax_stars > 0) AS pax_rating,
+           (SELECT COUNT(*) FROM rides r WHERE r.passenger_id = p.id AND r.pax_stars > 0) AS pax_rated
          FROM passengers p WHERE p.status != 'deleted' ORDER BY p.created DESC LIMIT 2000`
       ).all();
       return jsonC({ ok: true, passengers: rows.results || [] }, 200, origin);
@@ -4762,10 +4823,13 @@ async function api(request, env, url) {
       list = list.filter(x => x.km == null || x.km <= RADIUS[Math.min(x.r.rounds || 0, RADIUS.length - 1)]);
       list.sort((a, b) => (a.km == null ? 99 : a.km) - (b.km == null ? 99 : b.km));
     }
+    const top = list.slice(0, 10);
+    const pr = await paxRatings(env, top.map(x => x.r.passenger_id));
+    for (const x of top) if (pr[x.r.passenger_id]) x.r._pax = pr[x.r.passenger_id];
     return json({
       ok: true,
       located: !!known,
-      rides: list.slice(0, 10).map(x => Object.assign(publicRide(x.r, true, windowMs), { pickupKm: x.km == null ? null : Math.round(x.km * 10) / 10 }))
+      rides: top.map(x => Object.assign(publicRide(x.r, true, windowMs), { pickupKm: x.km == null ? null : Math.round(x.km * 10) / 10 }))
     });
   }
 
@@ -4824,6 +4888,7 @@ async function api(request, env, url) {
        WHERE id = ? AND status = 'scheduled' AND (driver_id IS NULL OR driver_id = '')`
     ).bind(rdrv.id, rdrv.name, veh.plate, vehicleLabel(veh), sum.rating || 5, now, now, row.id).run();
     if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu rezervasyonu başka sürücü üstlendi' }, 409);
+    try { const lv = await driverLevel(env, rdrv.id); await env.DB.prepare('UPDATE rides SET driver_level = ? WHERE id = ?').bind(lv.name, row.id).run(); } catch (e) { /* seviye isteğe bağlı */ }
     await resNotify(env, row, 'Rezervasyonuna sürücü atandı', resTimeTr(row.sched_at) + ' rezervasyonunu ' + veh.plate + ' plakalı araçla ' + (rdrv.name || 'sürücün') + ' üstlendi.');
     return json({ ok: true });
   }
@@ -4858,6 +4923,7 @@ async function api(request, env, url) {
       Date.now(), id
     ).run();
     if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu çağrı artık müsait değil' }, 409);
+    try { const lv = await driverLevel(env, drv.id); await env.DB.prepare('UPDATE rides SET driver_level = ? WHERE id = ?').bind(lv.name, id).run(); } catch (e) { /* seviye isteğe bağlı */ }
     // yolcu iptal ücreti için: kabul anında sürücünün binme noktasına uzaklığı (konum tazeyse)
     if (drv.last_lat != null && row.pickup_lat != null && Date.now() - num(drv.last_at) <= DRV_POS_FRESH) {
       await env.DB.prepare('UPDATE rides SET accept_lat = ?, accept_lon = ?, accept_dist = ? WHERE id = ?')
@@ -5315,8 +5381,10 @@ async function api(request, env, url) {
       else commission += num(r.fare) * COMMISSION_RATE / 100;
     }
     commission = Math.round(commission);
+    const level = await driverLevel(env, drv.id);
     return json({
       ok: true,
+      level, levels: LEVELS, levelMinRated: LEVEL_MIN_RATED,
       trips: sum.trips, earnings: sum.fares + sum.tips, rating: sum.rating,
       balance: sum.balance, paidOut: sum.paidOut, paidIn: sum.paidIn,
       todayTrips: today.trips || 0, todayEarnings: today.earnings || 0,
@@ -5326,6 +5394,19 @@ async function api(request, env, url) {
         net: fares + tips - commission
       }
     });
+  }
+
+  // --- sürücü: yolcuyu puanla (yolculuk bittikten sonra 24 saat içinde, değiştirilebilir) ---
+  if (path === '/api/driver/ride/rate' && method === 'POST') {
+    const drv = await checkDriver(env, driverTokenOf(request, body));
+    if (!drv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const stars = Math.round(num(body.stars));
+    if (!(stars >= 1 && stars <= 5)) return json({ ok: false, error: 'Puan 1 ile 5 arasında olmalı' }, 400);
+    const res = await env.DB.prepare(
+      `UPDATE rides SET pax_stars = ?, pax_rated_at = ? WHERE id = ? AND driver_id = ? AND status = 'done' AND updated >= ?`
+    ).bind(stars, Date.now(), str(body.id, 60), drv.id, Date.now() - 86400000).run();
+    if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu yolculuk puanlanamaz' }, 409);
+    return json({ ok: true, stars });
   }
 
   // --- sürücü: hakedişlerim (kesilmiş hakedişler + açık dönemde biriken) ---

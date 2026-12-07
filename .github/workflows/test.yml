@@ -46,6 +46,8 @@ jobs:
         run: node tests/meter.mjs
       - name: Yolcu yönetimi, şikâyet ve bildirim
         run: node tests/members.mjs
+      - name: Kahraman seviyeleri ve yolcu puanı
+        run: node tests/levels.mjs
       - name: Ödeme (nakit · kredi kartı / Sipay)
         run: node tests/payment.mjs
       - name: Ödeme (kredi kartı / iyzico, anahtarlar panelden)

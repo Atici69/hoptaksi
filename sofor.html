@@ -66,6 +66,18 @@ main{flex:1;overflow-y:auto;padding:12px 14px 96px;-webkit-overflow-scrolling:to
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 11px;
   font-size:10.5px;font-weight:800;letter-spacing:1.1px;text-transform:uppercase}
 .pill.lime{background:rgba(255, 210, 31,.14);color:var(--lime-ink);border:1px solid rgba(255, 210, 31,.35)}
+.lvl{display:flex;align-items:center;gap:12px}
+.lvl .ico{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:28px;background:rgba(255,210,31,.18);flex:none}
+.lvl b{display:block;font-size:18px}
+.lvbar{height:8px;border-radius:8px;background:rgba(0,0,0,.08);overflow:hidden;margin:12px 0 8px}
+.lvbar i{display:block;height:100%;background:var(--lime-ink);border-radius:8px}
+.lvlist{display:grid;gap:6px;margin-top:10px}
+.lvlist div{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);font-size:13px}
+.lvlist div.on{border-color:var(--lime-ink);background:rgba(255,210,31,.10)}
+.lvlist div span.n{flex:1;font-weight:800}
+.pstars{display:flex;justify-content:center;gap:8px;margin:6px 0 4px}
+.pstars button{font-size:30px;line-height:1;border:0;background:none;color:#DAD4C7;cursor:pointer;transition:transform .12s}
+.pstars button.on{color:var(--lime-ink);transform:scale(1.08)}
 .pill.grey{background:var(--surf2);color:var(--muted);border:1px solid var(--line)}
 .pill.yel{background:rgba(255,201,60,.14);color:var(--lime-ink);border:1px solid rgba(255,201,60,.35)}
 .pill.red{background:rgba(255,107,107,.14);color:var(--red);border:1px solid rgba(255,107,107,.35)}
@@ -674,7 +686,8 @@ function loadStats(){
     if(r && r.ok){
       S.stats = { trips:r.trips||0, earnings:r.earnings||0, rating:r.rating||0,
                   todayTrips:r.todayTrips||0, todayEarnings:r.todayEarnings||0,
-                  balance:r.balance||0, week:r.week||null, pay:S.stats.pay||null };
+                  balance:r.balance||0, week:r.week||null, pay:S.stats.pay||null,
+                  level:r.level||null, levels:r.levels||[] };
       if(S.tab==='earn' || S.tab==='req') render();
       loadPayouts();
     }
@@ -1042,6 +1055,8 @@ document.addEventListener('click', function(e){
   else if(act === 'early'){ S.early = !S.early; render(); }
   else if(act === 'next'){ advance(); }
   else if(act === 'cont'){ S.summary = null; render(); tick(); }
+  else if(act === 'paxstar'){ ratePax(Number(v)); }
+  else if(act === 'levels'){ S.levelsOpen = !S.levelsOpen; render(); }
   else if(act === 'report'){ openReport(v, t.getAttribute('data-m') || 'sikayet'); }
   else if(act === 'rpclose'){ closeReport(); }
   else if(act === 'rpmode'){ RP.mode = v; RP.reason = ''; RP.text = ''; RP.msg = ''; renderReport(); }
@@ -1336,7 +1351,7 @@ function viewReq(){
       + '<div class="muted sm">Mola bittiğinde çevrimiçi ol; çağrılar otomatik düşer.</div>'
       + '<button class="btn lime" data-act="online">Çevrimiçi ol</button></div>'
       + '<div class="card"><div class="krow"><span>Bugün</span><span class="v">' + S.stats.todayTrips + ' yolculuk · ' + tl(S.stats.todayEarnings) + '</span></div>'
-      + '<div class="krow"><span>Puanın</span><span class="v">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + '</span></div>'
+      + '<div class="krow"><span>Puanın</span><span class="v">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + '</span></div>' + levelRow() + levelRow()
       + '<div class="krow"><span>Plaka</span><span class="v">' + esc(ME.plate) + '</span></div></div>';
   }
   if(S.ride) return viewRide();
@@ -1500,7 +1515,7 @@ function viewIncoming(r){
     + routeHtml(r)
     + (r.pickupKm != null ? '<div class="krow"><span>Yolcuya uzaklığın</span><span class="v">' + km(r.pickupKm) + '</span></div>' : '')
     + '<div class="krow"><span>Yolculuk mesafe / süre</span><span class="v">' + km(r.dist) + ' · ' + dk(r.dur) + '</span></div>'
-    + '<div class="krow"><span>Yolcu</span><span class="v">' + esc(r.client || 'Yolcu') + '</span></div>'
+    + '<div class="krow"><span>Yolcu</span><span class="v">' + esc(r.client || 'Yolcu') + (r.pax_rated ? ' · ★ ' + Number(r.pax_rating).toFixed(1) : '') + '</span></div>'
     + '<div class="row" style="margin-top:12px"><button class="btn red" data-act="reject">Reddet</button>'
     + '<button class="btn lime" data-act="accept"' + (S.busy ? ' disabled' : '') + '>Kabul et, yola çık</button></div>'
     + '</div>'
@@ -1510,6 +1525,47 @@ function viewIncoming(r){
 function payLabel(v){
   return v === 'nakit' ? 'Nakit (elden)' : v === 'kart' ? 'Kredi kartı (uygulamadan)' : v === 'bakiye' ? 'Hero Cüzdan (uygulamadan)' : '';
 }
+/* Kahraman seviyesi: son 90 günün yolculuk sayısı ve puanına göre (sunucu hesaplar) */
+function levelRow(){
+  var lv = S.stats.level;
+  if(!lv) return '';
+  return '<div class="krow"><span>Seviyen</span><span class="v"><span translate="no">' + esc(lv.icon) + '</span> <span>' + esc(lv.name) + '</span></span></div>';
+}
+function viewLevel(){
+  var lv = S.stats.level;
+  if(!lv) return '';
+  var h = '<div class="card"><div class="lvl"><span class="ico" translate="no">' + esc(lv.icon) + '</span><span style="flex:1"><small class="muted sm">Kahraman seviyen</small><b>' + esc(lv.name) + '</b></span></div>';
+  if(lv.next){
+    h += '<div class="lvbar"><i style="width:' + Math.round(lv.progress * 100) + '%"></i></div>'
+      + '<div class="krow"><span>Sıradaki seviye</span><span class="v"><span translate="no">' + esc(lv.next.icon) + '</span> <span>' + esc(lv.next.name) + '</span></span></div>'
+      + '<div class="krow"><span>Kalan yolculuk</span><span class="v">' + (lv.next.tripsLeft || 0) + '</span></div>'
+      + (lv.next.rating ? '<div class="krow"><span>Gereken puan</span><span class="v">★ ' + lv.next.rating.toFixed(1) + ' ' + (lv.next.ratingOk ? '✓' : '') + '</span></div>' : '');
+  } else {
+    h += '<div class="muted sm" style="margin-top:10px">En üst seviyedesin!</div>';
+  }
+  h += '<div class="krow"><span>Son 90 gün</span><span class="v">' + (lv.trips || 0) + ' · ★ ' + (lv.rated ? Number(lv.rating).toFixed(2) : '—') + '</span></div>';
+  h += '<button class="btn ghost" data-act="levels" style="margin-top:8px">' + (S.levelsOpen ? 'Seviyeleri gizle' : 'Tüm seviyeler') + '</button>';
+  if(S.levelsOpen && S.stats.levels && S.stats.levels.length){
+    h += '<div class="lvlist">' + S.stats.levels.map(function(x){
+      return '<div class="' + (x.key === lv.key ? 'on' : '') + '"><span translate="no">' + esc(x.icon) + '</span><span class="n">' + esc(x.name) + '</span>'
+        + '<span class="muted">' + (x.trips ? x.trips + '+' : '0+') + '</span><span class="muted">' + (x.rating ? '★ ' + x.rating.toFixed(1) : '—') + '</span></div>';
+    }).join('') + '</div><div class="muted sm" style="margin-top:8px">Seviye son 90 gündeki tamamlanan yolculuk sayına ve yolcuların verdiği puana göre her gün güncellenir.</div>';
+  }
+  return h + '</div>';
+}
+function ratePax(n){
+  var s = S.summary;
+  if(!s || !s.id || !(n >= 1 && n <= 5) || s.paxBusy) return;
+  var prev = s.paxStars || 0;
+  s.paxStars = n; s.paxBusy = true; render();
+  api('/driver/ride/rate', { method:'POST', body:{ id:s.id, stars:n }}).then(function(r){
+    s.paxBusy = false;
+    if(r && r.ok){ s.paxSaved = true; toast('Puanın kaydedildi. Teşekkürler!'); }
+    else { s.paxStars = prev; toast((r && r.error) || 'Puan kaydedilemedi'); }
+    render();
+  }).catch(function(){ s.paxBusy = false; s.paxStars = prev; render(); toast('Bağlantı hatası'); });
+}
+
 function viewSummary(){
   var s = S.summary;
   return '<div class="card center" style="padding:26px 16px">'
@@ -1527,7 +1583,10 @@ function viewSummary(){
          + (s.extra ? '<div class="muted sm" style="font-weight:600;margin-top:4px">Taksimetre ' + tl(s.fare) + ' + yolcunun önceki iptal ücreti ' + tl(s.extra) + '. İptal ücreti HeroTaksi adına alınır, hakedişinden düşülür.</div>' : '') + '</div>' : '')
     + '<div class="krow" style="text-align:left"><span>Güzergâh</span><span class="v" style="max-width:60%;text-align:right">'
     + esc(s.pickup || '—') + ' → ' + esc(s.dest || '—') + '</span></div>'
-    + '<div class="krow" style="text-align:left"><span>Yolcu puanı</span><span class="v">' + (s.stars ? '★ ' + s.stars : '—') + '</span></div>'
+    + '<div class="krow" style="text-align:left"><span>Yolcunun verdiği puan</span><span class="v">' + (s.stars ? '★ ' + s.stars : '—') + '</span></div>'
+    + '<div style="margin:12px 0 6px;font-weight:800">Yolcuyu puanla</div>'
+    + '<div class="pstars">' + [1,2,3,4,5].map(function(n){ return '<button class="' + ((s.paxStars||0) >= n ? 'on' : '') + '" data-act="paxstar" data-v="' + n + '" aria-label="' + n + '">★</button>'; }).join('') + '</div>'
+    + (s.paxSaved ? '<div class="muted sm">Puanın kaydedildi. Teşekkürler!</div>' : '<div class="muted sm">Puanın yolcuya gösterilmez; diğer sürücülere yardımcı olur.</div>')
     + '<div class="krow" style="text-align:left"><span>Bugünkü toplam</span><span class="v">' + S.stats.todayTrips + ' yolculuk · ' + tl(S.stats.todayEarnings) + '</span></div>'
     + '<div class="row" style="margin-top:4px"><button class="btn ghost" data-act="report" data-v="' + esc(s.id) + '" data-m="sikayet">⚠️ Yolcuyu şikâyet et</button>'
     + '<button class="btn ghost" data-act="report" data-v="' + esc(s.id) + '" data-m="bildirim">🔔 Yolcuya bildirim</button></div>'
@@ -1539,7 +1598,7 @@ function viewEarn(){
   var w = st.week;
   var days = last7();
   var max = Math.max.apply(null, days.map(function(d){ return d.amount; }).concat([1]));
-  var head = '<div class="h1">Kazanç</div>';
+  var head = '<div class="h1">Kazanç</div>' + viewLevel();
   if(w){
     head += '<div class="card"><span class="pill lime">Bu hafta</span>'
       + '<div class="big" style="margin-top:8px">' + tl(w.net) + '</div>'
