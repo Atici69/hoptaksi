@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>HeroTaksi — İndir</title>
+<link rel="icon" href="/brand/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/brand/icon-192.png">
+<meta name="theme-color" content="#0B0F14">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@400;600;700;800&family=Cairo:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0B0F14;--y:#FFD21F;--muted:#9fb0c4;--line:#ffffff14;--card:#121a25}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 70% at 70% 0%,#22324a 0%,#0f1722 55%,var(--bg) 100%);color:#fff;font-family:Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+[dir=rtl] body,[dir=rtl] h1,[dir=rtl] h2{font-family:Cairo,Nunito,system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:20px clamp(16px,5vw,48px)}
+header img{height:38px}
+.lang{display:flex;gap:4px;background:#ffffff0d;border:1px solid var(--line);border-radius:999px;padding:4px}
+.lang button{border:0;background:none;color:var(--muted);font:700 13px Nunito,sans-serif;padding:6px 11px;border-radius:999px;cursor:pointer}
+.lang button.on{background:var(--y);color:var(--bg)}
+main{max-width:960px;margin:0 auto;padding:10px clamp(16px,5vw,48px) 48px}
+h1{font-family:"Baloo 2",Nunito,sans-serif;font-size:clamp(32px,5vw,46px);line-height:1.1;margin:10px 0 8px;text-align:center}
+h1 span{color:var(--y)}
+.lead{color:var(--muted);text-align:center;margin:0 auto 32px;max-width:520px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:26px 24px;display:flex;flex-direction:column}
+.card .icon{width:64px;height:64px;border-radius:18px;display:block;margin-bottom:14px}
+.card h2{margin:0 0 4px;font-size:22px}
+.card p{margin:0 0 20px;color:var(--muted);font-size:15px}
+.btns{display:flex;flex-direction:column;gap:10px;margin-top:auto}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;font-weight:800;font-size:16px;padding:14px 18px;border-radius:14px;border:1px solid transparent;cursor:pointer;font-family:inherit}
+.btn svg{width:20px;height:20px;flex:none}
+.btn.pri{background:var(--y);color:var(--bg)}
+.btn.sec{background:#ffffff0f;color:#fff;border-color:#ffffff22}
+.btn.hl{outline:3px solid #FFD21F66;outline-offset:2px}
+.how{margin-top:28px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 22px;display:none}
+.how.on{display:block}
+.how h3{margin:0 0 10px;font-size:17px}
+.how ol{margin:0;padding-inline-start:20px;color:#d8e1ec;line-height:1.7}
+.how b{color:var(--y)}
+.note{margin-top:22px;text-align:center;color:var(--muted);font-size:13px}
+@media (max-width:720px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <img src="/brand/herotaksi-logo.svg" alt="HeroTaksi">
+  <div class="lang" role="group" aria-label="Dil / Language">
+    <button data-l="tr">TR</button><button data-l="en">EN</button><button data-l="ar">ع</button>
+  </div>
+</header>
+<main>
+  <h1 data-t="h1" data-html>HeroTaksi'yi <span>indir</span></h1>
+  <p class="lead" data-t="lead">Telefonuna uygun uygulamayı seç. Kurulum bir dakikadan kısa sürer.</p>
+
+  <div class="grid">
+    <section class="card">
+      <img class="icon" src="/brand/icon-192.png" alt="">
+      <h2 data-t="paxTitle">Yolcu uygulaması</h2>
+      <p data-t="paxText">Taksini saniyeler içinde çağır, sürücünü haritada canlı izle.</p>
+      <div class="btns">
+        <a class="btn pri" data-os="android" href="https://app.herotaksi.com.tr/herotaksi.apk?k=indir">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.6 9.48l1.84-3.18a.38.38 0 00-.66-.38l-1.86 3.22a11.5 11.5 0 00-9.84 0L5.22 5.92a.38.38 0 00-.66.38L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/></svg>
+          <span data-t="android">Android için indir</span>
+        </a>
+        <a class="btn sec" data-os="ios" data-how="pax" href="https://app.herotaksi.com.tr/?kur=1">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.37 12.6c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.76.83-3.48.83-.72 0-1.82-.81-3-.79a4.43 4.43 0 00-3.75 2.27c-1.6 2.77-.41 6.88 1.15 9.13.76 1.1 1.67 2.33 2.86 2.29 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.22a9.9 9.9 0 001.25-2.57 3.98 3.98 0 01-2.38-3.66zM14.1 5.86A4.02 4.02 0 0015.04 3a4.1 4.1 0 00-2.66 1.37 3.83 3.83 0 00-.96 2.79 3.4 3.4 0 002.68-1.3z"/></svg>
+          <span data-t="ios">iPhone için kur</span>
+        </a>
+      </div>
+    </section>
+    <section class="card">
+      <img class="icon" src="/brand/sofor-192.png" alt="">
+      <h2 data-t="drvTitle">Sürücü uygulaması</h2>
+      <p data-t="drvText">Çağrıları al, yolculuklarını yönet, kazancını takip et.</p>
+      <div class="btns">
+        <a class="btn pri" data-os="android" href="https://app.herotaksi.com.tr/herotaksi-surucu.apk?k=indir">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.6 9.48l1.84-3.18a.38.38 0 00-.66-.38l-1.86 3.22a11.5 11.5 0 00-9.84 0L5.22 5.92a.38.38 0 00-.66.38L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/></svg>
+          <span data-t="android">Android için indir</span>
+        </a>
+        <a class="btn sec" data-os="ios" data-how="drv" href="https://app.herotaksi.com.tr/sofor?kur=1">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.37 12.6c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.76.83-3.48.83-.72 0-1.82-.81-3-.79a4.43 4.43 0 00-3.75 2.27c-1.6 2.77-.41 6.88 1.15 9.13.76 1.1 1.67 2.33 2.86 2.29 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.22a9.9 9.9 0 001.25-2.57 3.98 3.98 0 01-2.38-3.66zM14.1 5.86A4.02 4.02 0 0015.04 3a4.1 4.1 0 00-2.66 1.37 3.83 3.83 0 00-.96 2.79 3.4 3.4 0 002.68-1.3z"/></svg>
+          <span data-t="ios">iPhone için kur</span>
+        </a>
+      </div>
+    </section>
+  </div>
+
+  <div class="how" id="how-android">
+    <h3 data-t="aHowT">Android'de kurulum</h3>
+    <ol>
+      <li data-t="a1">"Android için indir"e dokun ve dosyayı indir.</li>
+      <li data-t="a2">İnen dosyayı aç. Telefon izin isterse "Bu kaynaktan izin ver"i aç.</li>
+      <li data-t="a3">"Yükle"ye dokun; uygulama ana ekranında görünür.</li>
+    </ol>
+  </div>
+  <div class="how" id="how-ios">
+    <h3 data-t="iHowT">iPhone'da kurulum</h3>
+    <ol>
+      <li data-t="i1" data-html>Bu sayfayı <b>Safari</b>'de aç ve "iPhone için kur"a dokun.</li>
+      <li data-t="i2" data-html>Açılan sayfada alttaki <b>Paylaş</b> düğmesine dokun.</li>
+      <li data-t="i3" data-html><b>Ana Ekrana Ekle</b> › <b>Ekle</b>. Simge ana ekranda görünür ve tam ekran açılır.</li>
+    </ol>
+  </div>
+  <p class="note" data-t="note">Sorun olursa bize yazın: info@herotaksi.com.tr</p>
+</main>
+<script>
+(function () {
+  var T = {
+    tr: { title: 'HeroTaksi — İndir', h1: "HeroTaksi'yi <span>indir</span>", lead: 'Telefonuna uygun uygulamayı seç. Kurulum bir dakikadan kısa sürer.',
+      paxTitle: 'Yolcu uygulaması', paxText: 'Taksini saniyeler içinde çağır, sürücünü haritada canlı izle.',
+      drvTitle: 'Sürücü uygulaması', drvText: 'Çağrıları al, yolculuklarını yönet, kazancını takip et.',
+      android: 'Android için indir', ios: 'iPhone için kur', aHowT: "Android'de kurulum",
+      a1: '"Android için indir"e dokun ve dosyayı indir.', a2: 'İnen dosyayı aç. Telefon izin isterse "Bu kaynaktan izin ver"i aç.',
+      a3: '"Yükle"ye dokun; uygulama ana ekranında görünür.', iHowT: "iPhone'da kurulum",
+      i1: 'Bu sayfayı <b>Safari</b>\'de aç ve "iPhone için kur"a dokun.', i2: 'Açılan sayfada alttaki <b>Paylaş</b> düğmesine dokun.',
+      i3: '<b>Ana Ekrana Ekle</b> › <b>Ekle</b>. Simge ana ekranda görünür ve tam ekran açılır.', note: 'Sorun olursa bize yazın: info@herotaksi.com.tr' },
+    en: { title: 'HeroTaksi — Download', h1: 'Download <span>HeroTaksi</span>', lead: 'Pick the app for your phone. Setup takes less than a minute.',
+      paxTitle: 'Passenger app', paxText: 'Hail your taxi in seconds and follow your driver live on the map.',
+      drvTitle: 'Driver app', drvText: 'Receive requests, manage your rides and track your earnings.',
+      android: 'Download for Android', ios: 'Install on iPhone', aHowT: 'Installing on Android',
+      a1: 'Tap "Download for Android" and download the file.', a2: 'Open the downloaded file. If asked, turn on "Allow from this source".',
+      a3: 'Tap "Install"; the app appears on your home screen.', iHowT: 'Installing on iPhone',
+      i1: 'Open this page in <b>Safari</b> and tap "Install on iPhone".', i2: 'On the page that opens, tap the <b>Share</b> button at the bottom.',
+      i3: '<b>Add to Home Screen</b> › <b>Add</b>. The icon appears on your home screen and opens full screen.', note: 'Need help? Write to us: info@herotaksi.com.tr' },
+    ar: { title: 'هيرو تاكسي — تنزيل', h1: 'نزّل <span>هيرو تاكسي</span>', lead: 'اختر التطبيق المناسب لهاتفك. يستغرق التثبيت أقل من دقيقة.',
+      paxTitle: 'تطبيق الراكب', paxText: 'اطلب سيارتك خلال ثوانٍ وتابع السائق مباشرة على الخريطة.',
+      drvTitle: 'تطبيق السائق', drvText: 'استقبل الطلبات وأدِر رحلاتك وتابع أرباحك.',
+      android: 'تنزيل لأندرويد', ios: 'تثبيت على آيفون', aHowT: 'التثبيت على أندرويد',
+      a1: 'اضغط على «تنزيل لأندرويد» ونزّل الملف.', a2: 'افتح الملف الذي تم تنزيله. إذا طُلب منك، فعّل «السماح من هذا المصدر».',
+      a3: 'اضغط على «تثبيت»؛ سيظهر التطبيق على الشاشة الرئيسية.', iHowT: 'التثبيت على آيفون',
+      i1: 'افتح هذه الصفحة في <b>سفاري</b> واضغط على «تثبيت على آيفون».', i2: 'في الصفحة التي تفتح، اضغط على زر <b>المشاركة</b> في الأسفل.',
+      i3: '<b>إضافة إلى الشاشة الرئيسية</b> › <b>إضافة</b>. تظهر الأيقونة على الشاشة الرئيسية ويفتح التطبيق بملء الشاشة.', note: 'هل تحتاج إلى مساعدة؟ راسلنا: info@herotaksi.com.tr' }
+  };
+  function set(l) {
+    var t = T[l] || T.tr;
+    document.documentElement.lang = l;
+    document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
+    document.title = t.title;
+    document.querySelectorAll('[data-t]').forEach(function (el) {
+      var v = t[el.getAttribute('data-t')];
+      if (v == null) return;
+      if (el.hasAttribute('data-html')) el.innerHTML = v; else el.textContent = v;
+    });
+    document.querySelectorAll('.lang button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-l') === l); });
+    try { localStorage.setItem('ht_lang', l); } catch (e) {}
+  }
+  document.querySelectorAll('.lang button').forEach(function (b) { b.addEventListener('click', function () { set(b.getAttribute('data-l')); }); });
+  var saved = null; try { saved = localStorage.getItem('ht_lang'); } catch (e) {}
+  var nav = (navigator.language || 'tr').slice(0, 2);
+  set(saved && T[saved] ? saved : (T[nav] ? nav : 'tr'));
+
+  // Cihaza göre doğru düğmeyi öne çıkar ve kurulum adımlarını göster
+  var ua = navigator.userAgent || '';
+  var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var android = /Android/i.test(ua);
+  if (ios || android) {
+    var os = ios ? 'ios' : 'android';
+    document.querySelectorAll('[data-os]').forEach(function (a) {
+      var mine = a.getAttribute('data-os') === os;
+      a.classList.toggle('pri', mine); a.classList.toggle('sec', !mine); a.classList.toggle('hl', mine);
+      if (mine) a.parentNode.insertBefore(a, a.parentNode.firstChild);
+    });
+  }
+  document.getElementById('how-' + (ios ? 'ios' : 'android')).classList.add('on');
+  if (!ios && !android) document.getElementById('how-ios').classList.add('on');
+})();
+</script>
+</body>
+</html>

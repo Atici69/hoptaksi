@@ -2,6 +2,7 @@
 
    herotaksi.com.tr / www  → herkese "Yakında" sayfası (_yakinda/). Yasal sayfalar açık kalır.
                              /admin.html (gerçek yönetim paneli) yalnızca demo şifresiyle açılır.
+   herotaksi.com.tr<DOWNLOAD_PATH> → gizli indirme sayfası (yalnızca bağlantıyı bilen açar; arama motorlarına kapalı).
    demo.herotaksi.com.tr   → tam tanıtım sitesi ve DEMO yönetim paneli (_demo/), yalnızca demo şifresiyle.
                              Demo panel örnek verili ayrı sunucuya (demo-app.herotaksi.com.tr) bağlıdır.
 
@@ -143,12 +144,17 @@ export default {
     // --- demo.herotaksi.com.tr: her şey şifreli ---
     if (demo) {
       if (!(await gateOk(request, env))) return redirect('/_giris?next=' + encodeURIComponent(path + url.search));
-      if (path.startsWith('/_demo/') || path.startsWith('/_yakinda/')) return redirect('/');
+      if (path.startsWith('/_demo/') || path.startsWith('/_yakinda/') || path.startsWith('/_indir/')) return redirect('/');
       return asset(request, env, '/_demo' + path, { noindex: true });
     }
 
+    // --- gizli indirme sayfası (DOWNLOAD_PATH, site.toml): yolcu/sürücü · Android/iPhone ---
+    if (env.DOWNLOAD_PATH && (path === env.DOWNLOAD_PATH || path === env.DOWNLOAD_PATH + '/')) {
+      return asset(request, env, '/_indir/index.html', { noindex: true });
+    }
+
     // --- lansman: SITE_MODE = "acik" ise ana adreste tam site (admin.html yine demo şifresiyle) ---
-    if (env.SITE_MODE === 'acik' && path !== '/admin' && path !== '/admin.html' && !path.startsWith('/_demo/') && !path.startsWith('/_yakinda/')) {
+    if (env.SITE_MODE === 'acik' && path !== '/admin' && path !== '/admin.html' && !path.startsWith('/_demo/') && !path.startsWith('/_yakinda/') && !path.startsWith('/_indir/')) {
       const res = await asset(request, env, path);
       return res.status === 404 ? redirect('/') : res;
     }

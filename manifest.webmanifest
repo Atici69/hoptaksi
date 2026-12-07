@@ -3,7 +3,7 @@
   "short_name": "HeroTaksi",
   "description": "İstanbul'da tek dokunuşla taksi çağır, sürücünü haritada canlı izle.",
   "lang": "tr",
-  "start_url": "./",
+  "start_url": "./?kur=1",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

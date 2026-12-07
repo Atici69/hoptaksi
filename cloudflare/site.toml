@@ -11,6 +11,8 @@ workers_dev = true
 [vars]
 # "yakinda": ana adreste Yakında sayfası · "acik": lansman, ana adreste tam site
 SITE_MODE = "yakinda"
+# Gizli indirme sayfasının adresi (herotaksi.com.tr/indir-te6au9). Değiştirilirse eski bağlantı çalışmaz.
+DOWNLOAD_PATH = "/indir-te6au9"
 GATE_HASH = "pbkdf2$100000$a4d85d7e2a57e5b86fbc11256f6bec08$6ebd5a41fbafca1a1106d77f3427b930f45d6924b3b8476f9ec80706f7f86d17"
 
 [assets]

@@ -68,6 +68,9 @@ jobs:
           # "Yakında" sayfası (herotaksi.com.tr ana sayfası)
           mkdir -p _cf/site/_yakinda
           cp marketing/yakinda/index.html _cf/site/_yakinda/
+          # Gizli indirme sayfası (adres: site.toml › DOWNLOAD_PATH)
+          mkdir -p _cf/site/_indir
+          cp marketing/indir/index.html _cf/site/_indir/
           # Demo sitesi (demo.herotaksi.com.tr): tam site; uygulama ve API bağlantıları demo sunucuya, APK'lar gerçeğe
           mkdir -p _cf/site/_demo
           cp -r marketing/public/. _cf/site/_demo/

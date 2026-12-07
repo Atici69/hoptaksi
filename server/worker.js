@@ -650,9 +650,13 @@ async function clearFails(env, key) { await env.DB.prepare('DELETE FROM rate_hit
 // herotaksi.com.tr/_giris ile alınır; imza site.toml'daki GATE_HASH'ten) etkilenmez. Yasal sayfalar, şifre yenileme,
 // hesap silme, API ve APK indirmeleri her zaman açıktır.
 const WEB_GATE_PAGES = ['/', '/index.html', '/sofor', '/sofor.html', '/surucu', '/surucu.html', '/kampanyalar', '/kampanyalar.html'];
+// iPhone kurulumu (Safari › Ana Ekrana Ekle): indirme sayfasındaki bağlantı ?kur=1 ile gelir ve ht_app çerezini bırakır;
+// ana ekrandaki simge de manifestteki start_url (?kur=1) ile açılır.
 async function webGateBlocks(request, env, path) {
   if (request.method !== 'GET' || !WEB_GATE_PAGES.includes(path)) return false;
   if (/HeroTaksi|HopTaksi/i.test(request.headers.get('user-agent') || '')) return false;
+  if (new URL(request.url).searchParams.get('kur') === '1') return false;
+  if (/(?:^|;\s*)ht_app=1(?:;|$)/.test(request.headers.get('cookie') || '')) return false;
   if (!env.GATE_HASH) return true;
   const m = (request.headers.get('cookie') || '').match(/(?:^|;\s*)ht_gate=(\d+)\.([A-Za-z0-9_-]+)/);
   if (!m || Number(m[1]) < Date.now()) return true;
@@ -2415,7 +2419,7 @@ async function apkDownload(request, env, url, name) {
       await ensure(env);
       const k = (url.searchParams.get('k') || '').toLowerCase();
       const ua = request.headers.get('user-agent') || '';
-      const via = /^(site|qr|surucu-ol|ucret|mail|uygulama)$/.test(k) ? k
+      const via = /^(site|qr|surucu-ol|ucret|mail|uygulama|indir)$/.test(k) ? k
         : /HeroTaksi|DownloadManager|Dalvik/i.test(ua) ? 'uygulama' : refHost(request.headers.get('referer')) ? 'baska-site' : 'dogrudan';
       await logSiteEvent(env, request, { kind: 'download', app, via, page: '/' + name, ref: request.headers.get('referer') || '' });
     } catch (e) { /* sayım düşse de dosya verilsin */ }
@@ -2554,6 +2558,12 @@ export default {
       if (Object.prototype.hasOwnProperty.call(APK_FILES, apk)) return await apkDownload(request, env, url, apk);
       if (env.WEB_GATE === '1' && (await webGateBlocks(request, env, path))) {
         return new Response(null, { status: 302, headers: { location: 'https://herotaksi.com.tr/', 'cache-control': 'no-store' } });
+      }
+      if (env.WEB_GATE === '1' && url.searchParams.get('kur') === '1' && WEB_GATE_PAGES.includes(path)) {
+        const res = await env.ASSETS.fetch(request);
+        const h = new Headers(res.headers);
+        h.append('set-cookie', 'ht_app=1; Path=/; Max-Age=31536000; Secure; SameSite=Lax');
+        return new Response(res.body, { status: res.status, headers: h });
       }
       return env.ASSETS.fetch(request);
     } catch (err) {
