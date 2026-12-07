@@ -10,7 +10,7 @@ workers_dev = true
 # Demo şifresiyle giriş yapan tarayıcı (herotaksi.com.tr/_giris) ekranları görür. Kapatmak için WEB_GATE = "0".
 [vars]
 WEB_GATE = "1"
-GATE_HASH = "pbkdf2$100000$5e4f3a6ff6179d87d3ac3c702daa39d4$f32c0f2a20dce51baeb03e399faaafc76ca4fb9317aa3dee6d36ecfddf8f6ed9"
+GATE_HASH = "pbkdf2$10000$7919fddc05124ed39b693d851411fe43$2e8dc7ddbe8a3bcdf35b69378bb70bf66a2c9f5b7617ece68e5ecd78c033a365"
 
 [assets]
 directory = "../_cf/app"

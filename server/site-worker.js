@@ -126,7 +126,9 @@ export default {
         let form;
         try { form = await request.formData(); } catch (e) { form = new FormData(); }
         const next = safeNext(form.get('next'));
-        if (!(await verifyGatePassword(form.get('password'), env.GATE_HASH))) {
+        const pw = String(form.get('password') || '').trim();
+        // büyük/küçük harf ve baştaki/sondaki boşluk fark etmez (telefon klavyesi ilk harfi büyütebilir)
+        if (!(await verifyGatePassword(pw, env.GATE_HASH)) && !(await verifyGatePassword(pw.toLowerCase(), env.GATE_HASH))) {
           await new Promise((r) => setTimeout(r, 700));
           return loginPage(next, 'Şifre hatalı.');
         }
