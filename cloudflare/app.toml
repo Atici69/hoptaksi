@@ -9,6 +9,10 @@ workers_dev = true
 directory = "../_cf/app"
 binding = "ASSETS"
 
+# Yolcu ↔ sürücü mesajlarının çevirisi (Workers AI, ücretsiz planda günlük kota içinde)
+[ai]
+binding = "AI"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "herotaksi-db"

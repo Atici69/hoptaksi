@@ -197,6 +197,8 @@ export function start(port) {
   }
   // Test: yolculuk ölçümü testleri konum zamanını kendisi verir (canlıda asla açılmaz)
   if (E.TRIP_TEST === '1') env.TRIP_TEST = '1';
+  // Test: mesaj çevirisi taklidi (yalnız TRIP_TEST=1 ve TRANSLATE_TEST=1): "[en] nitem" (harfleri ters) döner; "çevrilemez" içeren metin çevrilmez
+  if (E.TRIP_TEST === '1' && E.TRANSLATE_TEST === '1') env.TRANSLATE_HOOK = async (text, from, to) => (/çevrilemez/.test(text) ? '' : '[' + to + '] ' + [...text].reverse().join(''));
   // Testlerde SMTP: cloudflare:sockets yerine yerel TCP (TLS'siz) — tests/mail.mjs'nin sahte SMTP sunucusuna bağlanır
   if (E.TRIP_TEST === '1' && E.SMTP_TEST_PORT) {
     const wrap = (sock) => {

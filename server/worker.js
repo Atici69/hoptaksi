@@ -270,9 +270,14 @@ async function ensure(env) {
     `CREATE TABLE IF NOT EXISTS ride_msgs (id TEXT PRIMARY KEY, ride_id TEXT NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL, created INTEGER)`
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_ride_msgs ON ride_msgs(ride_id, created)').run();
-  for (const col of ['msg_n INTEGER DEFAULT 0', 'msg_at INTEGER DEFAULT 0']) {
+  for (const col of ['msg_n INTEGER DEFAULT 0', 'msg_at INTEGER DEFAULT 0', "pax_lang TEXT DEFAULT ''", "drv_lang TEXT DEFAULT ''"]) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
+  // mesaj çevirisi: mesajın yazıldığı dil ve alıcının diline çevirisi (bir kez çevrilir, saklanır)
+  try { await env.DB.prepare("ALTER TABLE ride_msgs ADD COLUMN lang TEXT DEFAULT ''").run(); } catch (e) { /* var */ }
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS ride_msg_tr (msg_id TEXT NOT NULL, lang TEXT NOT NULL, body TEXT NOT NULL, created INTEGER, PRIMARY KEY (msg_id, lang))`
+  ).run();
   // ---- sürücü fotoğrafı, sürücü başvuruları ----
   for (const col of ['photo TEXT', 'photo_at INTEGER']) {
     try { await env.DB.prepare('ALTER TABLE drivers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
@@ -2063,12 +2068,78 @@ function chatNorm(t) {
     .replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's').replace(/7/g, 't').replace(/@/g, 'a').replace(/\$/g, 's')
     .replace(/[^a-z ]+/g, ' ').replace(/([a-z])\1+/g, '$1').replace(/\s+/g, ' ').trim();
 }
-function chatModerate(text) {
+// İngilizce ve Arapça yazılan mesajlar için temel denetim (çeviri yokken de çalışır)
+const CHAT_BAD_INTL = ['fuck', 'fucking', 'shit', 'bitch', 'asshole', 'bastard', 'dickhead', 'motherfucker', 'cunt', 'whore', 'slut', 'idiot', 'stupid', 'moron',
+  'كلب', 'حمار', 'غبي', 'لعنة', 'شرموطة', 'عاهرة', 'زبالة', 'منيوك', 'كس'];
+const CHAT_CANCEL_INTL = ['cancel', 'cancelling', 'canceling', 'not coming', "won't come", 'wont come', 'another taxi', 'other taxi', 'end the ride', 'finish the ride',
+  'إلغاء', 'الغاء', 'ألغي', 'الغي', 'لن آتي', 'لن أحضر', 'تاكسي آخر', 'تكسي ثاني'];
+function chatModerateIntl(text) {
+  const n = String(text).toLowerCase().replace(/[\u064B-\u0652]/g, '');
+  const words = n.split(/[^a-z\u0600-\u06FF]+/).filter(Boolean);
+  if (CHAT_BAD_INTL.some(w => (w.includes(' ') ? n.includes(w) : words.includes(w)))) {
+    return { kind: 'kufur', error: 'Mesajın uygunsuz bir ifade içeriyor. Lütfen saygılı bir dil kullan.' };
+  }
+  if (CHAT_CANCEL_INTL.some(w => n.includes(w))) {
+    return { kind: 'iptal', error: 'Mesajla iptal edilemez ya da yolculuk bitirilemez. Bunun için uygulamadaki iptal düğmesini kullan.' };
+  }
+  return null;
+}
+// ---- Mesaj çevirisi (yolcu ve sürücü farklı dillerdeyse) ----
+// Desteklenen diller uygulamanın dilleriyle aynı. Çeviri Cloudflare Workers AI (m2m100) ile yapılır;
+// AI bağlı değilse ya da çeviri başarısızsa mesaj orijinal hâliyle gösterilir.
+const CHAT_LANGS = ['tr', 'en', 'ar'];
+const chatLangOf = v => (CHAT_LANGS.includes(String(v || '')) ? String(v) : '');
+const TR_HINT = ['ve', 'bir', 'bu', 'ben', 'sen', 'evet', 'hayir', 'tamam', 'geliyorum', 'geldim', 'bekliyorum', 'bekle', 'nerede', 'neredesin',
+  'neredesiniz', 'kapi', 'kapinin', 'onundeyim', 'dakika', 'dk', 'tesekkurler', 'tesekkur', 'merhaba', 'selam', 'lutfen', 'abi', 'abla', 'hocam',
+  'trafikteyim', 'yolda', 'yoldayim', 'burada', 'buradayim', 'gorebiliyor', 'musun', 'misin', 'miyim', 'var', 'yok', 'cikiyorum', 'iniyorum', 'bina', 'sokak', 'cadde'];
+const EN_HINT = ['the', 'is', 'am', 'are', 'i', 'im', 'you', 'your', 'here', 'there', 'where', 'coming', 'come', 'wait', 'waiting', 'minute', 'minutes', 'min',
+  'thanks', 'thank', 'please', 'ok', 'okay', 'yes', 'no', 'outside', 'front', 'door', 'see', 'can', 'will', 'be', 'at', 'in', 'on', 'my', 'me', 'hello', 'hi',
+  'traffic', 'sorry', 'street', 'building', 'car', 'taxi'];
+// Mesajın dili: Arap harfi → ar; Türkçe harf ya da Türkçe sözcükler → tr; İngilizce sözcükler → en; karar verilemezse yazanın uygulama dili
+function chatDetect(text, ui) {
+  const t = String(text);
+  if (/[\u0600-\u06FF]/.test(t)) return 'ar';
+  let tr = /[çğıöşüÇĞİÖŞÜ]/.test(t) ? 2 : 0, en = 0;
+  const words = chatNorm(t).split(' ');
+  for (const w of words) { if (TR_HINT.includes(w)) tr++; if (EN_HINT.includes(w)) en++; }
+  if (tr > en) return 'tr';
+  if (en > tr) return 'en';
+  return chatLangOf(ui) || 'tr';
+}
+async function chatTranslate(env, text, from, to) {
+  if (!text || !from || !to || from === to) return '';
+  try {
+    if (env.TRANSLATE_HOOK) return String((await env.TRANSLATE_HOOK(text, from, to)) || '');
+    if (!env.AI || typeof env.AI.run !== 'function') return '';
+    const r = await Promise.race([
+      env.AI.run('@cf/meta/m2m100-1.2b', { text, source_lang: from, target_lang: to }),
+      new Promise(res => setTimeout(() => res(null), 6000))
+    ]);
+    const out = r && (r.translated_text || (r.result && r.result.translated_text));
+    return out ? String(out).trim().slice(0, 600) : '';
+  } catch (e) { return ''; }
+}
+// Kayıtlı çeviri; yoksa çevirip saklar. Çeviri olmazsa '' döner (istemci orijinali gösterir).
+async function chatTrFor(env, m, to) {
+  if (!to || !m.lang || m.lang === to) return '';
+  const hit = await env.DB.prepare('SELECT body FROM ride_msg_tr WHERE msg_id = ? AND lang = ?').bind(m.id, to).first();
+  if (hit) return hit.body;
+  const out = await chatTranslate(env, m.body, m.lang, to);
+  if (out && out !== m.body) {
+    await env.DB.prepare('INSERT OR IGNORE INTO ride_msg_tr (msg_id, lang, body, created) VALUES (?, ?, ?, ?)').bind(m.id, to, out, Date.now()).run();
+    return out;
+  }
+  return '';
+}
+// İngilizcede de anlamlı kısa sözcükler ("I am", "got it", "pic") başka dilde yazılmış mesajda küfür sayılmaz
+const CHAT_BAD_WORDS_INTL_OK = ['am', 'it', 'got', 'mal', 'pic', 'oe', 'sg', 'oc'];
+function chatModerate(text, foreign) {
   const n = chatNorm(text), flat = n.replace(/ /g, ''), words = n.split(' ');
+  const badWords = foreign ? CHAT_BAD_WORDS.filter(w => !CHAT_BAD_WORDS_INTL_OK.includes(w)) : CHAT_BAD_WORDS;
   const has = list => list.some(w => (w.includes(' ') ? n.includes(w) : (n.includes(w) || flat.includes(w))));
   // harf harf ayrılmış yazım ("a m k", "A.M.K") tek kelime sayılır
   const spaced = words.length > 1 && words.every(w => w.length <= 2);
-  if (has(CHAT_BAD_STEMS) || words.some(w => CHAT_BAD_WORDS.includes(w)) || (spaced && CHAT_BAD_WORDS.includes(flat))) {
+  if (has(CHAT_BAD_STEMS) || words.some(w => badWords.includes(w)) || (spaced && badWords.includes(flat))) {
     return { kind: 'kufur', error: 'Mesajın uygunsuz bir ifade içeriyor. Lütfen saygılı bir dil kullan.' };
   }
   if (CHAT_CANCEL.some(w => n.includes(w) || (!w.includes(' ') && flat.includes(w)))) {
@@ -3235,7 +3306,7 @@ async function api(request, env, url) {
   // Yazmak yolculuk kabul edildikten bitene kadar açık; okumak bittikten sonra da (geçmiş için) mümkün.
   if ((path === '/api/ride/msgs' && method === 'GET') || (path === '/api/ride/msg' && method === 'POST')) {
     const rid = str(method === 'GET' ? url.searchParams.get('id') : body.id, 60);
-    const row = await env.DB.prepare('SELECT id, status, driver_id, passenger_id, msg_n FROM rides WHERE id = ?').bind(rid).first();
+    const row = await env.DB.prepare('SELECT id, status, driver_id, passenger_id, msg_n, pax_lang, drv_lang FROM rides WHERE id = ?').bind(rid).first();
     if (!row) return json({ ok: false, error: 'Yolculuk bulunamadı' }, 404);
     // Uygulama hangi rolle konuştuğunu söyler (as=p | d): aynı telefonda iki uygulamaya da girilmişse karışmasın
     const as = String((method === 'GET' ? url.searchParams.get('as') : body.as) || '');
@@ -3244,23 +3315,48 @@ async function api(request, env, url) {
     if (as !== 'p' && dtok && row.driver_id) { const dd = await checkDriver(env, dtok); if (dd && dd.id === row.driver_id) side = 'd'; }
     if (!side && as !== 'd') { const pu = await passengerOfToken(env, passengerTokenOf(request, body)); if (pu && pu.id === row.passenger_id) side = 'p'; }
     if (!side) return json({ ok: false, error: 'Bu yolculuğun mesajlarını göremezsin' }, 403);
+    // Uygulama dilini bildirir (lang=tr|en|ar): karşı tarafın mesajları bu dile çevrilir
+    const myLang = chatLangOf(method === 'GET' ? url.searchParams.get('lang') : body.lang);
+    const langCol = side === 'p' ? 'pax_lang' : 'drv_lang';
+    if (myLang && row[langCol] !== myLang) {
+      await env.DB.prepare('UPDATE rides SET ' + langCol + ' = ?, updated = updated WHERE id = ?').bind(myLang, rid).run();
+      row[langCol] = myLang;
+    }
     if (method === 'GET') {
-      const rows = (await env.DB.prepare('SELECT id, sender, body, created FROM ride_msgs WHERE ride_id = ? ORDER BY created ASC LIMIT 300').bind(rid).all()).results || [];
-      return json({ ok: true, me: side, open: CHAT_OPEN.includes(row.status), msgs: rows });
+      const rows = (await env.DB.prepare('SELECT id, sender, body, lang, created FROM ride_msgs WHERE ride_id = ? ORDER BY created ASC LIMIT 300').bind(rid).all()).results || [];
+      let budget = 12; // bir istekte en fazla bu kadar yeni çeviri yapılır, kalanı sonraki yoklamada
+      for (const m of rows) {
+        if (m.sender === side || !myLang || !m.lang || m.lang === myLang) continue;
+        const cached = await env.DB.prepare('SELECT body FROM ride_msg_tr WHERE msg_id = ? AND lang = ?').bind(m.id, myLang).first();
+        if (cached) { m.tr = cached.body; m.tr_lang = myLang; continue; }
+        if (budget-- <= 0) { m.tr_wait = true; continue; }
+        const t = await chatTrFor(env, m, myLang);
+        if (t) { m.tr = t; m.tr_lang = myLang; }
+      }
+      return json({ ok: true, me: side, lang: myLang || '', open: CHAT_OPEN.includes(row.status), msgs: rows });
     }
     if (!CHAT_OPEN.includes(row.status)) {
       return json({ ok: false, error: row.status === 'riding' ? 'Yolculuk başladı, mesajlaşma kapandı' : 'Mesajlaşma sürücü yolcuyu alana kadar açık' }, 409);
     }
     const text = String(body.text || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 300);
     if (!text) return json({ ok: false, error: 'Mesaj boş' }, 400);
-    const mod = chatModerate(text);
+    const src = chatDetect(text, myLang);
+    // Denetim Türkçe metin üzerinde: başka dilde yazılmışsa önce Türkçeye çevrilip denetlenir
+    let trText = src === 'tr' ? text : await chatTranslate(env, text, src, 'tr');
+    const mod = chatModerate(text, src !== 'tr') || (trText && src !== 'tr' ? chatModerate(trText) : null) || chatModerateIntl(text);
     if (mod) return json({ ok: false, blocked: mod.kind, error: mod.error }, 422);
     if (num(row.msg_n) >= 200) return json({ ok: false, error: 'Bu yolculukta mesaj sınırına ulaşıldı' }, 429);
     if (await limited(env, 'msg:' + rid + ':' + side, 20, 60000)) return json({ ok: false, error: 'Çok hızlı yazıyorsun, biraz bekle' }, 429);
     const now = Date.now(), mid = crypto.randomUUID();
-    await env.DB.prepare('INSERT INTO ride_msgs (id, ride_id, sender, body, created) VALUES (?, ?, ?, ?, ?)').bind(mid, rid, side, text, now).run();
+    await env.DB.prepare('INSERT INTO ride_msgs (id, ride_id, sender, body, lang, created) VALUES (?, ?, ?, ?, ?, ?)').bind(mid, rid, side, text, src, now).run();
+    // Karşı tarafın dili biliniyorsa mesaj hemen çevrilip saklanır: alıcı açtığında çeviri hazırdır
+    const other = chatLangOf(side === 'p' ? row.drv_lang : row.pax_lang);
+    if (other && other !== src) {
+      if (other === 'tr' && trText) await env.DB.prepare('INSERT OR IGNORE INTO ride_msg_tr (msg_id, lang, body, created) VALUES (?, ?, ?, ?)').bind(mid, 'tr', trText, now).run();
+      else await chatTrFor(env, { id: mid, body: text, lang: src }, other);
+    }
     await env.DB.prepare('UPDATE rides SET msg_n = COALESCE(msg_n, 0) + 1, msg_at = ?, updated = updated WHERE id = ?').bind(now, rid).run();
-    return json({ ok: true, msg: { id: mid, sender: side, body: text, created: now } });
+    return json({ ok: true, msg: { id: mid, sender: side, body: text, lang: src, created: now } });
   }
 
   // --- yolcu: kayıp eşya bildirimi ---
