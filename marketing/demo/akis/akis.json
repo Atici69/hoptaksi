@@ -1,0 +1,116 @@
+{
+ "yolcu": [
+  {
+   "img": "yolcu-01-giris.jpg",
+   "title": "Giriş / üye ol",
+   "text": "Yolcu e-posta ve şifreyle saniyeler içinde üye olur."
+  },
+  {
+   "img": "yolcu-02-ana.jpg",
+   "title": "Ana ekran",
+   "text": "Konum otomatik bulunur; \"Nereye?\" ile başlanır."
+  },
+  {
+   "img": "yolcu-03-rota.jpg",
+   "title": "Rota ve fiyat",
+   "text": "Rota haritada çizilir, İBB tarifesine göre fiyat aralığı gösterilir."
+  },
+  {
+   "img": "yolcu-04-araniyor.jpg",
+   "title": "Taksi çağrıldı",
+   "text": "Çağrı en yakın uygun sürücüye iletilir."
+  },
+  {
+   "img": "yolcu-05-surucu-geliyor.jpg",
+   "title": "Sürücü geliyor",
+   "text": "Sürücünün adı, fotoğrafı, plakası ve konumu canlı görünür."
+  },
+  {
+   "img": "yolcu-06-geldi.jpg",
+   "title": "Sürücü geldi",
+   "text": "Yolcuya bildirim gider; plakayı kontrol edip biner."
+  },
+  {
+   "img": "yolcu-07-yolculuk.jpg",
+   "title": "Yolculukta",
+   "text": "Taksi haritada canlı ilerler; varış süresi güncellenir."
+  },
+  {
+   "img": "yolcu-08-inecegim.jpg",
+   "title": "\"Burada ineceğim\"",
+   "text": "Yolcu dilerse yolculuğu bitirme isteği gönderir."
+  },
+  {
+   "img": "yolcu-09-odeme.jpg",
+   "title": "Ödeme",
+   "text": "Nakit, kart ya da Hero Cüzdan; istenirse bahşiş eklenir."
+  },
+  {
+   "img": "yolcu-10-puan.jpg",
+   "title": "5 yıldız",
+   "text": "Yolcu sürücüyü puanlar."
+  },
+  {
+   "img": "yolcu-11-tesekkur.jpg",
+   "title": "Teşekkürler",
+   "text": "Yolculuk tamamlandı; geçmişte ve fişte görünür."
+  }
+ ],
+ "surucu": [
+  {
+   "img": "surucu-01-giris.jpg",
+   "title": "Giriş",
+   "text": "Sürücü uygulaması açılır; e-posta ve şifreyle giriş yapılır."
+  },
+  {
+   "img": "surucu-02-basvuru.jpg",
+   "title": "Sürücü başvurusu",
+   "text": "Ehliyet, şoför kartı, araç ve plaka bilgileriyle başvuru yapılır; belgeler yüklenir."
+  },
+  {
+   "img": "surucu-03-profil.jpg",
+   "title": "Profil tamam",
+   "text": "Plaka, araç, fotoğraf ve ödeme bilgileri hesapta görünür; sürücü bunları kendisi günceller."
+  },
+  {
+   "img": "surucu-04-cevrimdisi.jpg",
+   "title": "Çevrim dışı",
+   "text": "Hazır olduğunda tek dokunuşla çevrim içi olur."
+  },
+  {
+   "img": "surucu-05-cevrimici.jpg",
+   "title": "Çevrim içi",
+   "text": "Artık yakındaki çağrılar sürücüye düşer."
+  },
+  {
+   "img": "surucu-06-cagri.jpg",
+   "title": "Çağrı geldi",
+   "text": "Nereden nereye, mesafe ve tahmini ücret görünür; sürücü kabul eder ya da geçer."
+  },
+  {
+   "img": "surucu-07-kabul.jpg",
+   "title": "Yolcuya gidiyor",
+   "text": "Navigasyonla yolcuya gidilir; yolcuyla uygulama içinden yazışılabilir."
+  },
+  {
+   "img": "surucu-08-yolculuk.jpg",
+   "title": "Yolculuk başladı",
+   "text": "Sistem mesafeyi ve bekleme süresini kendisi ölçer."
+  },
+  {
+   "img": "surucu-09-taksimetre.jpg",
+   "title": "Taksimetre tutarı",
+   "text": "Varışta taksimetredeki tutar yazılır; sistem ölçtüğü yolla karşılaştırır."
+  },
+  {
+   "img": "surucu-10-bitti.jpg",
+   "title": "Yolculuk bitti",
+   "text": "Ödeme yöntemi ve kazanç özeti görünür."
+  },
+  {
+   "img": "surucu-11-puan.jpg",
+   "title": "Puan geldi",
+   "text": "Yolcunun verdiği puan ve kazanç sürücüye yansır."
+  }
+ ]
+}
