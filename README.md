@@ -8,7 +8,7 @@ Türkçe taksi uygulaması: yolcu tarafı, sürücü tarafı ve ikisini birbirin
 - **Android APK:** https://app.herotaksi.com.tr/herotaksi.apk
 
 **Yakında dönemi ve şifreli demo:** `herotaksi.com.tr` herkese "Yakında" sayfasını gösterir; tam site ve örnek verili demo
-yönetim paneli şifreyle `demo.herotaksi.com.tr` adresinde. Ayrıntı: `docs/demo.md`.
+yönetim paneli şifreyle `demo.herotaksi.com.tr` adresinde. Ayrıntı: `docs/demo.md` · Giriş bilgileri ve adresler: `docs/giris-bilgileri.md`.
 
 ## Depo yapısı
 
