@@ -155,7 +155,7 @@ await PT.shot('yolcu', 'odeme', 'Ödeme', 'Nakit, kart ya da Hero Cüzdan; isten
 await PT.click('[data-act="star"][data-v="5"]'); await sleep(900);
 await PT.shot('yolcu', 'puan', '5 yıldız', 'Yolcu sürücüyü puanlar.');
 await PT.click('[data-act="finish"]'); await sleep(3500);
-await PT.shot('yolcu', 'tesekkur', 'Teşekkürler', 'Yolculuk tamamlandı; geçmişte ve fişte görünür.');
+await PT.shot('yolcu', 'tamam', 'Tamamlandı', 'Ödeme onaylandı; yolculuk geçmişte görünür, yolcu yeni çağrıya hazır.');
 await sleep(6000);
 await DT.shot('surucu', 'puan', 'Puan geldi', 'Yolcunun verdiği puan ve kazanç sürücüye yansır.');
 

@@ -16,8 +16,8 @@ Demo panel ve demo uygulama girişlerinde küçük harfle yazılır. Gerçek pan
 | --- | --- | --- |
 | Herkese açık ana sayfa ("Yakında") | https://herotaksi.com.tr | — |
 | Gizli indirme sayfası (yolcu + sürücü, Android + iPhone) | https://herotaksi.com.tr/indir-te6au9 | — (bağlantıyı bilen açar) |
-| Demo tanıtım sayfası | https://demo.herotaksi.com.tr | şifresiz, herkese açık |
-| Demo yönetim paneli (örnek veriler) | https://demo.herotaksi.com.tr/admin.html | şifre: `demo-hero` |
+| Demo ön tanıtım sayfası (canlı akış, yol haritası) | https://demo.herotaksi.com.tr | şifresiz, herkese açık |
+| Demo yönetim paneli (örnek veriler) | https://demo.herotaksi.com.tr/admin.html | `demo@herotaksi.com.tr` · `demo-hero` |
 | Demo yolcu uygulaması | https://demo-app.herotaksi.com.tr | `yolcu@herotaksi.com.tr` · `demo-hero` |
 | Demo sürücü uygulaması | https://demo-app.herotaksi.com.tr/sofor | `surucu@herotaksi.com.tr` · `demo-hero` |
 | **Gerçek** yönetim paneli | https://herotaksi.com.tr/admin.html | önce `demo-hero`, sonra kendi yönetici şifren (burada yazılı değil) |

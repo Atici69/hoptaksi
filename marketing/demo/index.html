@@ -87,8 +87,8 @@ section.alt{background:#0e141c;border-top:1px solid var(--line);border-bottom:1p
 .phone .ph{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);font-size:13px;padding:20px}
 .bar{height:4px;background:#ffffff14;border-radius:4px;overflow:hidden;margin-top:12px;width:236px}
 .bar i{display:block;height:100%;width:0;background:var(--y)}
-.steps{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:520px;overflow:auto}
-.steps li{display:grid;grid-template-columns:30px 1fr;gap:10px;padding:9px 10px;border-radius:14px;cursor:pointer;transition:background .2s}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:2px;align-content:start}
+.steps li{display:grid;grid-template-columns:30px 1fr;gap:10px;padding:7px 10px;border-radius:14px;cursor:pointer;transition:background .2s}
 .steps li:hover{background:#ffffff08}
 .steps li b{display:block;font-size:15px}
 .steps li span{display:block;color:var(--muted);font-size:13px;line-height:1.4;max-height:0;overflow:hidden;transition:max-height .3s}
@@ -136,7 +136,7 @@ footer img{height:30px}
 .rv{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s ease}
 .rv.in{opacity:1;transform:none}
 @media (max-width:980px){.hero .wrap,.panel,.flows{grid-template-columns:1fr}.scene{height:400px}.grid3,.road-map{grid-template-columns:1fr 1fr}header nav{display:none}}
-@media (max-width:620px){.grid3,.road-map{grid-template-columns:1fr}.flow{grid-template-columns:1fr;justify-items:center}.steps{max-height:none;width:100%}.scene{height:340px}}
+@media (max-width:620px){.grid3,.road-map{grid-template-columns:1fr}.flow{grid-template-columns:1fr;justify-items:center}.steps{width:100%}.scene{height:340px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
 </style>
 </head>
@@ -338,7 +338,6 @@ footer img{height:30px}
       cur = (i + list.length) % list.length;
       imgs.forEach(function (im, k) { im.classList.toggle('on', k === cur); });
       Array.prototype.forEach.call(ol.children, function (li, k) { li.classList.toggle('on', k === cur); li.classList.toggle('done', k < cur); });
-      var li = ol.children[cur]; if (li && ol.scrollHeight > ol.clientHeight) ol.scrollTop = li.offsetTop - ol.clientHeight / 2;
       t0 = performance.now();
       if (user && running) { /* kullanıcı seçti: sayaç baştan */ }
     }
