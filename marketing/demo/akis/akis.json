@@ -2,8 +2,8 @@
  "yolcu": [
   {
    "img": "yolcu-01-giris.jpg",
-   "title": "Giriş / üye ol",
-   "text": "Yolcu e-posta ve şifreyle saniyeler içinde üye olur."
+   "title": "Üye ol",
+   "text": "Yolcu yalnızca e-posta ve şifreyle saniyeler içinde üye olur."
   },
   {
    "img": "yolcu-02-ana.jpg",
@@ -58,14 +58,14 @@
  ],
  "surucu": [
   {
-   "img": "surucu-01-giris.jpg",
-   "title": "Giriş",
-   "text": "Sürücü uygulaması açılır; e-posta ve şifreyle giriş yapılır."
+   "img": "surucu-01-basvuru.jpg",
+   "title": "Üye ol (başvuru)",
+   "text": "Ehliyet, şoför kartı, araç ve plaka bilgileriyle başvurulur; belgeler yüklenir, onaylanınca hesap açılır."
   },
   {
-   "img": "surucu-02-basvuru.jpg",
-   "title": "Sürücü başvurusu",
-   "text": "Ehliyet, şoför kartı, araç ve plaka bilgileriyle başvuru yapılır; belgeler yüklenir."
+   "img": "surucu-02-giris.jpg",
+   "title": "Giriş",
+   "text": "Onaylanan sürücü e-posta ve şifresiyle giriş yapar."
   },
   {
    "img": "surucu-03-profil.jpg",
