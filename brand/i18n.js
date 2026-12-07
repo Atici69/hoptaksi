@@ -50,7 +50,8 @@
     + '.hero-lang.compact{margin:0;flex-wrap:nowrap;align-items:center}.hero-lang select{font:inherit;font-size:13px;font-weight:800;padding:6px 8px;border-radius:999px;border:1.5px solid rgba(127,127,127,.35);background:transparent;color:inherit;max-width:120px;min-height:36px;cursor:pointer}.hero-lang option{color:#1F1B2E}'
     + '[dir=rtl] .brand,[dir=rtl] .logo,[dir=rtl] .wordmark{direction:ltr;unicode-bidi:isolate}'
     + '[dir=rtl] .leaflet-container,[dir=rtl] .maplibregl-map{direction:ltr}'
-    + '[dir=rtl] input[type=tel],[dir=rtl] input[type=email],[dir=rtl] input[inputmode=numeric]{direction:ltr;text-align:right}';
+    + '[dir=rtl] input[type=tel],[dir=rtl] input[type=email],[dir=rtl] input[inputmode=numeric]{direction:ltr;text-align:right}'
+    + '[dir=rtl] th,[dir=rtl] td{text-align:right}[dir=rtl] ul{padding-left:0;padding-right:20px}';
   function addCss() {
     if (document.getElementById('hero-lang-css')) return;
     var st = document.createElement('style'); st.id = 'hero-lang-css'; st.textContent = CSS;
@@ -181,8 +182,25 @@
     window[f] = function (msg) { var a = [].slice.call(arguments); a[0] = tr(String(msg == null ? '' : msg)); return orig.apply(window, a); };
   });
 
+  /* uzun metinli sayfalar (gizlilik, koşullar…): sayfadaki <template data-hero-doc-lang> çevirisi tümüyle yerleştirilir */
+  function swapDocs() {
+    var docs = document.querySelectorAll('[data-hero-doc]');
+    for (var i = 0; i < docs.length; i++) {
+      var tpl = docs[i].parentNode.querySelector('template[data-hero-doc-lang="' + lang + '"]');
+      if (!tpl) continue;
+      docs[i].innerHTML = tpl.innerHTML;
+      docs[i].setAttribute('lang', lang);
+      docs[i].setAttribute('translate', 'no');
+    }
+  }
+  /* SVG içindeki yazılar normalde atlanır; data-hero-t olanlar çevrilir */
+  function svgTexts() {
+    var els = document.querySelectorAll('[data-hero-t]');
+    for (var i = 0; i < els.length; i++) { var v = els[i].textContent, o = tr(v); if (o !== v) els[i].textContent = o; }
+  }
+
   onReady(function () {
-    dict(); addCss();
+    dict(); addCss(); swapDocs(); svgTexts();
     document.title = tr(document.title);
     walk(document.head); walk(document.body); fillPickers();
     var busy = false;
