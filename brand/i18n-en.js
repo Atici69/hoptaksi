@@ -1554,7 +1554,17 @@
 "Kart bilgini lisanslı ödeme kuruluşunun güvenli sayfasında, 3D Secure ile girersin; HeroTaksi kart bilgini görmez ve saklamaz. Ödeyerek şunları kabul etmiş olursun:":"You enter your card details on the licensed payment institution's secure page with 3D Secure; HeroTaksi neither sees nor stores them. By paying you accept:",
 "Ön bilgilendirme formu":"Pre-information form",
 "İptal ve iade koşulları":"Cancellation and refund terms",
-"Şikâyet et":"Report"};
+"Şikâyet et":"Report",
+"iPhone'a ekle":"Add to iPhone",
+"App Store gerekmez. Bir kez ekle, ana ekrandan uygulama gibi aç.":"No App Store needed. Add it once and open it from your home screen like an app.",
+"Bu bağlantıyı iPhone'da Safari ile aç:":"Open this link in Safari on your iPhone:",
+"Kopyala":"Copy",
+"Alttaki Paylaş düğmesine dokun (yukarı oklu kutu).":"Tap the Share button at the bottom (the box with an up arrow).",
+"Listeden “Ana Ekrana Ekle”yi seç, sonra “Ekle”ye dokun.":"Choose “Add to Home Screen”, then tap “Add”.",
+"HeroTaksi simgesi ana ekranına gelir. Oradan aç; konum izni sorulursa “İzin ver”e dokun.":"The HeroTaksi icon appears on your home screen. Open it from there; if asked for location, tap “Allow”.",
+"Sürücüler için: iPhone'da ana ekrandan açılan sürücü ekranı, uygulama açıkken çağrıları sesli alır. Uygulama kapalıyken çağrı bildirimi App Store sürümüyle gelecek.":"For drivers: on iPhone the driver screen opened from the home screen rings for requests while it is open. Notifications while it is closed will come with the App Store version.",
+"Instagram, WhatsApp gibi uygulamaların içinden açtıysan önce menüden “Safari'de aç”ı seç.":"If you opened this inside an app like Instagram or WhatsApp, first choose “Open in Safari” from its menu.",
+"Safari'de aç":"Open in Safari"};
 (window.HERO_I18N_RX=window.HERO_I18N_RX||{}).en=[["Sürücü yolun %(\\d+)'ini gidene ya da gelene kadar iptal ücretsiz · şu an %(\\d+)","Cancellation is free until the driver arrives or covers $1% of the way · now $2%"],
 ["× en fazla (\\d+)","× up to $1"],
 ["\\. Bildirimin yöneticiye ve sürücüne iletilir\\.",". Your report goes to the admin and your driver."],

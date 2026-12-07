@@ -423,7 +423,7 @@
               <p>Taksi çağır, yolculuğunu izle</p>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <a class="btn primary" href="https://app.herotaksi.com.tr/herotaksi.apk?k=site">Android APK</a>
-                <span class="btn ghost" aria-disabled="true" style="cursor:default;opacity:.6">iOS (yakında)</span>
+                <button type="button" class="btn ghost" data-ios="yolcu">iPhone'a ekle</button>
               </div>
             </div>
           </div>
@@ -435,7 +435,7 @@
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <a class="btn primary" href="https://app.herotaksi.com.tr/herotaksi-surucu.apk?k=site">Android APK</a>
                 <a class="btn ghost" href="/surucu-ol" style="border-color:var(--lime);color:var(--accent)">Sürücü ol</a>
-                <span class="btn ghost" aria-disabled="true" style="cursor:default;opacity:.6">iOS (yakında)</span>
+                <button type="button" class="btn ghost" data-ios="surucu">iPhone'a ekle</button>
               </div>
             </div>
           </div>
@@ -510,5 +510,69 @@
 })();
 </script>
 <script>/* site sayacı: çerezsiz, anonim sayfa görüntüleme */(function(){try{var q=new URLSearchParams(location.search),b=JSON.stringify({p:location.pathname,r:document.referrer,u:q.get('utm_source')||q.get('ref')||'',l:navigator.language||''}),e='https://app.herotaksi.com.tr/api/stat';if(navigator.sendBeacon)navigator.sendBeacon(e,new Blob([b],{type:'text/plain'}));else fetch(e,{method:'POST',body:b,keepalive:true,mode:'no-cors'});}catch(x){}})();</script>
+
+<!-- iPhone: uygulamayı Safari'den ana ekrana ekleme adımları -->
+<style>
+#iosSheet{position:fixed;inset:0;z-index:2000;display:none;align-items:flex-end;justify-content:center;background:rgba(31,27,46,.5)}
+#iosSheet.on{display:flex}
+#iosSheet .box{width:100%;max-width:480px;background:#FFF6E3;color:#1F1B2E;border-radius:28px 28px 0 0;padding:22px 22px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -14px 40px rgba(31,27,46,.25);max-height:92vh;overflow:auto}
+@media(min-width:700px){#iosSheet{align-items:center}#iosSheet .box{border-radius:28px}}
+#iosSheet h3{margin:0 0 4px;font-size:22px}
+#iosSheet .sub{margin:0 0 14px;color:#6B6276;font-size:14px}
+#iosSheet ol{margin:0;padding:0;list-style:none;counter-reset:s}
+#iosSheet li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed #F2E3BF;font-size:15px;line-height:1.45}
+#iosSheet li:before{content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;background:#FFCF33;font-weight:800;display:grid;place-items:center}
+#iosSheet .url{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+#iosSheet .url code{background:#fff;border:2px solid #F2E3BF;border-radius:12px;padding:8px 10px;font-size:13px;direction:ltr}
+#iosSheet .note{margin:14px 0 0;font-size:13px;color:#6B6276;line-height:1.5}
+#iosSheet .row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+#iosSheet .btn{flex:1;justify-content:center}
+</style>
+<div id="iosSheet" role="dialog" aria-modal="true" aria-labelledby="iosTitle">
+  <div class="box">
+    <h3 id="iosTitle">iPhone'a ekle</h3>
+    <p class="sub">App Store gerekmez. Bir kez ekle, ana ekrandan uygulama gibi aç.</p>
+    <ol>
+      <li><div>Bu bağlantıyı iPhone'da Safari ile aç:<div class="url"><code id="iosUrl" translate="no">app.herotaksi.com.tr</code><button type="button" class="btn ghost" id="iosCopy" style="flex:0;padding:6px 12px;font-size:13px">Kopyala</button></div></div></li>
+      <li><div>Alttaki Paylaş düğmesine dokun (yukarı oklu kutu).</div></li>
+      <li><div>Listeden “Ana Ekrana Ekle”yi seç, sonra “Ekle”ye dokun.</div></li>
+      <li><div>HeroTaksi simgesi ana ekranına gelir. Oradan aç; konum izni sorulursa “İzin ver”e dokun.</div></li>
+    </ol>
+    <p class="note" id="iosNoteDrv" hidden>Sürücüler için: iPhone'da ana ekrandan açılan sürücü ekranı, uygulama açıkken çağrıları sesli alır. Uygulama kapalıyken çağrı bildirimi App Store sürümüyle gelecek.</p>
+    <p class="note" id="iosNoteApp" hidden>Instagram, WhatsApp gibi uygulamaların içinden açtıysan önce menüden “Safari'de aç”ı seç.</p>
+    <div class="row">
+      <a class="btn primary" id="iosOpen" href="https://app.herotaksi.com.tr/">Safari'de aç</a>
+      <button type="button" class="btn ghost" id="iosClose">Kapat</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var sh = document.getElementById('iosSheet'); if(!sh) return;
+  var ua = navigator.userAgent || '';
+  var isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var inApp = /FBAN|FBAV|Instagram|Line\/|WhatsApp|Twitter|TikTok|Snapchat/i.test(ua);
+  function open(kind){
+    var url = 'https://app.herotaksi.com.tr/' + (kind === 'surucu' ? 'sofor' : '');
+    document.getElementById('iosUrl').textContent = url.replace('https://', '');
+    document.getElementById('iosOpen').href = url;
+    document.getElementById('iosOpen').style.display = isIOS ? '' : 'none';
+    document.getElementById('iosNoteDrv').hidden = kind !== 'surucu';
+    document.getElementById('iosNoteApp').hidden = !(isIOS && inApp);
+    sh.classList.add('on');
+  }
+  document.addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-ios]');
+    if(b){ e.preventDefault(); open(b.getAttribute('data-ios')); return; }
+    if(e.target === sh || (e.target.id === 'iosClose')) sh.classList.remove('on');
+    if(e.target.id === 'iosCopy'){
+      var t = 'https://' + document.getElementById('iosUrl').textContent;
+      var done = function(){ e.target.textContent = (window.HeroI18n ? HeroI18n.t('Kopyalandı') : 'Kopyalandı'); };
+      try{ navigator.clipboard.writeText(t).then(done, done); }catch(x){ done(); }
+    }
+  });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') sh.classList.remove('on'); });
+})();
+</script>
 </body>
 </html>

@@ -1554,7 +1554,17 @@
 "Kart bilgini lisanslı ödeme kuruluşunun güvenli sayfasında, 3D Secure ile girersin; HeroTaksi kart bilgini görmez ve saklamaz. Ödeyerek şunları kabul etmiş olursun:":"تُدخل بيانات بطاقتك في الصفحة الآمنة لمؤسسة الدفع المرخّصة مع التحقق الآمن ثلاثي الأبعاد، ولا تراها HeroTaksi ولا تحفظها. بالدفع توافق على:",
 "Ön bilgilendirme formu":"نموذج المعلومات المسبقة",
 "İptal ve iade koşulları":"شروط الإلغاء والاسترداد",
-"Şikâyet et":"تقديم شكوى"};
+"Şikâyet et":"تقديم شكوى",
+"iPhone'a ekle":"أضِف إلى iPhone",
+"App Store gerekmez. Bir kez ekle, ana ekrandan uygulama gibi aç.":"لا حاجة إلى App Store. أضِفه مرة واحدة وافتحه من الشاشة الرئيسية كتطبيق.",
+"Bu bağlantıyı iPhone'da Safari ile aç:":"افتح هذا الرابط في Safari على iPhone:",
+"Kopyala":"نسخ",
+"Alttaki Paylaş düğmesine dokun (yukarı oklu kutu).":"اضغط زر المشاركة في الأسفل (المربع ذو السهم المتجه للأعلى).",
+"Listeden “Ana Ekrana Ekle”yi seç, sonra “Ekle”ye dokun.":"اختر “إضافة إلى الشاشة الرئيسية” ثم اضغط “إضافة”.",
+"HeroTaksi simgesi ana ekranına gelir. Oradan aç; konum izni sorulursa “İzin ver”e dokun.":"يظهر رمز HeroTaksi على شاشتك الرئيسية. افتحه من هناك، وإذا طُلب إذن الموقع فاضغط “السماح”.",
+"Sürücüler için: iPhone'da ana ekrandan açılan sürücü ekranı, uygulama açıkken çağrıları sesli alır. Uygulama kapalıyken çağrı bildirimi App Store sürümüyle gelecek.":"للسائقين: على iPhone تُصدر شاشة السائق المفتوحة من الشاشة الرئيسية صوتًا للطلبات ما دامت مفتوحة. ستصل الإشعارات أثناء إغلاقها مع إصدار App Store.",
+"Instagram, WhatsApp gibi uygulamaların içinden açtıysan önce menüden “Safari'de aç”ı seç.":"إذا فتحت هذا داخل تطبيق مثل Instagram أو WhatsApp فاختر أولًا “فتح في Safari” من قائمته.",
+"Safari'de aç":"فتح في Safari"};
 (window.HERO_I18N_RX=window.HERO_I18N_RX||{}).ar=[["Sürücü yolun %(\\d+)'ini gidene ya da gelene kadar iptal ücretsiz · şu an %(\\d+)","الإلغاء مجاني حتى يصل السائق أو يقطع $1% من الطريق · الآن $2%"],
 ["× en fazla (\\d+)","× حتى $1"],
 ["\\. Bildirimin yöneticiye ve sürücüne iletilir\\.",". يُرسَل بلاغك إلى الإدارة وإلى سائقك."],
