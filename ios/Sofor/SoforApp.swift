@@ -7,7 +7,7 @@ struct SoforApp: App {
 
     var body: some Scene {
         WindowGroup {
-            WebShellView(startURL: startURL)
+            WebShellView(startURL: startURL, role: .driver)
         }
     }
 }

@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "HeroTaksi Driver";
+"NSLocationWhenInUseUsageDescription" = "We need your location to show new requests, measure the ride and share your position with the rider.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "While you are online we need your location in the background too, so you keep receiving requests and the ride can be measured.";

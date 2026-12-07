@@ -9,16 +9,19 @@ Bu klasör, iPhone için iki uygulamayı **tek Xcode projesi içinde iki ayrı h
 
 İki hedef aynı ekran kodunu (`Shared/`), kendi başlangıç adresini ve kendi simgesini kullanır. Ortak kod `Shared/` altında olduğu için birinde yapılan düzeltme diğerine de yansır.
 
-## İçinde ne var
+## İçinde ne var (sürüm 1.1)
 
-- Tam ekran web görünümü (SwiftUI + WKWebView)
-- Açılışta koyu `#0B0F14` zemin ve yükleme göstergesi
-- İnternet yoksa "Bağlantı kurulamadı → Tekrar dene" ekranı
-- `tel:` bağlantıları (sürücüyü arama) telefon uygulamasında açılır
-- Konum izni açıklama metni (sitedeki harita için gerekli)
-- 1024 px uygulama simgeleri (saydamlık yok, App Store şartı)
-- Yalnızca dikey yön, koyu arayüz
-- Sürüm 1.0 (derleme numarası 1)
+- Tam ekran uygulama (SwiftUI + WKWebView), kahraman temasıyla krem açılış ekranı ve bağlantı hatası ekranı
+- **Yerel köprü** (`Shared/NativeBridge.swift`): Android uygulamasıyla aynı `window.HopNative`, `window.HeroLoc`, `window.HopTaksi` arayüzü
+  - Konum uygulamanın kendi izniyle alınır (site için ayrıca izin sorulmaz); izin durumu sayfaya bildirilir, gerekirse Ayarlar açılır
+  - Çağrı sesi ve titreşim (sessiz modda da çalar), sesi kapatma
+  - Dil: Türkçe, English, العربية; uygulama adı, izin metinleri, açılış ve bildirim metinleri seçilen dilde
+- **Sürücü uygulaması arka planda:** çevrimiçiyken uygulama kapatılmadan arka plana alınırsa konum sunucuya gönderilmeye devam eder,
+  yeni çağrı gelince bildirim + zil çalar (Android'deki arka plan çağrı izleyicisi gibi). Ekranın üstünde mavi konum göstergesi görünür.
+- **Yolcu uygulaması:** arka plana alınınca kısa süre yolculuk durumu izlenir ("Sürücün yolda", "Taksin geldi" bildirimi)
+- `alert` / `confirm` / `prompt` pencereleri, `tel:`, harita ve navigasyon bağlantıları, ödeme (iyzico / Sipay 3D Secure) sayfaları
+- Sitenin dışındaki bağlantılar Safari'de açılır
+- 1024 px uygulama simgeleri, yalnızca dikey yön, açık arayüz
 
 ## Mac'te ilk açılış (10 dakika)
 
@@ -45,10 +48,12 @@ Bu klasör, iPhone için iki uygulamayı **tek Xcode projesi içinde iki ayrı h
 
 ## Şu an olmayanlar
 
-- **Gerçek çağrı bildirimi (APNs):** Sürücü uygulaması arka planda çağrı sesi çalamaz; iOS'ta bunun tek yolu Apple Push Notification servisi. Sunucu tarafı ayrı bir iş (APNs anahtarı + gönderim kodu).
+- **Uygulama tamamen kapatılınca çağrı bildirimi (APNs):** Arka planda çalışan sürücü uygulaması çağrıları alır; ancak uygulama
+  telefonda kaydırılıp tamamen kapatılırsa iOS'ta tek yol Apple Push Notification servisidir (APNs anahtarı + sunucu gönderim kodu).
 - **App Store vitrini:** Apple, "sadece web sitesini gösteren" uygulamaları mağazada geri çevirebilir (kılavuz 4.2). TestFlight için sorun değil.
 - **iPad düzeni:** uygulamalar iPhone için ayarlandı (`TARGETED_DEVICE_FAMILY = 1`).
 
 ## Durum
 
-Proje dosyaları ve ayarları hazır; Mac'te ilk derlemede Xcode yalnızca **Team** seçimini isteyecek. Derleme/imzalama Apple hesabı olmadan yapılamadığı için burada denenmedi.
+Proje her değişiklikte GitHub Actions'ta (macOS) iki uygulama için imzasız derlenir (`.github/workflows/ios.yml`).
+Mac'te ilk açılışta Xcode yalnızca **Team** seçimini ister. App Store / TestFlight için Apple Developer Program üyeliği gerekir.
