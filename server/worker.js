@@ -497,6 +497,7 @@ async function ensure(env) {
   for (const col of ['pax_stars INTEGER DEFAULT 0', 'pax_rated_at INTEGER', "driver_level TEXT DEFAULT ''"]) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
+  try { await env.DB.prepare('ALTER TABLE drivers ADD COLUMN level_idx INTEGER DEFAULT 0').run(); } catch (e) { /* var */ }
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_pax_stars ON rides(passenger_id, pax_stars)').run();
   await ensureWallet(env);
   schemaReady = true;
@@ -1662,13 +1663,44 @@ function levelOf(trips, rating, rated) {
     progress: next ? Math.max(0, Math.min(1, (trips - cur.trips) / Math.max(1, next.trips - cur.trips))) : 1
   };
 }
+// ---- Seviye ayrıcalığı: çağrı önceliği ----
+// Yeni çağrı ilk saniyelerde yalnızca belirli seviyedeki yakın sürücülere görünür; yakında böyle boşta bir sürücü
+// yoksa çağrı beklemeden herkese açılır (yolcu bekletilmez). Gece öncelik daha uzun ve Ultra + Efsane'ye.
+const PRIORITY = {
+  night: { from: 22, to: 6, minLevel: 3, sec: 15 },   // 22:00–06:00 İstanbul · Ultra ve Efsane Kahraman · 15 sn
+  day: { minLevel: 4, sec: 5 }                          // gündüz · Efsane Kahraman · 5 sn
+};
+LEVELS[3].perk = 'Gece çağrılarında öncelik';
+LEVELS[4].perk = 'Gece ve gündüz çağrılarında öncelik';
+function priorityNow(ms) {
+  const h = new Date((ms || Date.now()) + IST).getUTCHours();
+  const n = PRIORITY.night;
+  return (n.from > n.to ? (h >= n.from || h < n.to) : (h >= n.from && h < n.to)) ? Object.assign({ night: true }, n) : Object.assign({ night: false }, PRIORITY.day);
+}
+// çağrının binme noktasına yakın (ilk tur yarıçapı), çevrim içi ve boşta, yeterli seviyede sürücü var mı
+async function priorityDriverNear(env, r, minLevel, km) {
+  if (r.pickup_lat == null) return false;
+  const dLat = km / 111, dLon = km / (111 * Math.cos(r.pickup_lat * Math.PI / 180));
+  const rows = (await env.DB.prepare(
+    `SELECT d.id, d.last_lat, d.last_lon FROM drivers d
+     WHERE d.status = 'active' AND COALESCE(d.level_idx, 0) >= ? AND d.last_at > ?
+       AND d.last_lat BETWEEN ? AND ? AND d.last_lon BETWEEN ? AND ?
+       AND EXISTS (SELECT 1 FROM vehicles v WHERE v.driver_id = d.id AND v.active = 1 AND v.class = ?)
+       AND NOT EXISTS (SELECT 1 FROM rides x WHERE x.driver_id = d.id AND x.status IN ('accepted', 'arriving', 'arrived', 'riding'))
+     LIMIT 20`
+  ).bind(minLevel, Date.now() - 90000, r.pickup_lat - dLat, r.pickup_lat + dLat, r.pickup_lon - dLon, r.pickup_lon + dLon, r.vehicle || 'standart').all()).results || [];
+  return rows.some(d => haversineKm(d.last_lat, d.last_lon, r.pickup_lat, r.pickup_lon) <= km);
+}
+
 async function driverLevel(env, driverId) {
   const r = await env.DB.prepare(
     `SELECT COUNT(*) AS trips, COALESCE(AVG(CASE WHEN stars > 0 THEN stars END), 0) AS rating,
             COALESCE(SUM(CASE WHEN stars > 0 THEN 1 ELSE 0 END), 0) AS rated
      FROM rides WHERE status = 'done' AND driver_id = ? AND updated >= ?`
   ).bind(driverId, Date.now() - LEVEL_DAYS * 86400000).first();
-  return levelOf(num(r && r.trips), num(r && r.rating), num(r && r.rated));
+  const lv = levelOf(num(r && r.trips), num(r && r.rating), num(r && r.rated));
+  try { await env.DB.prepare('UPDATE drivers SET level_idx = ? WHERE id = ? AND COALESCE(level_idx, -1) != ?').bind(lv.idx, driverId, lv.idx).run(); } catch (e) { /* yoksay */ }
+  return lv;
 }
 // yolcu puanı (sürücülerin verdiği): ortalama ve sayı
 async function paxRatings(env, ids) {
@@ -2633,6 +2665,10 @@ export default {
     await ensure(env);
     try { await reserveTick(env, true); } catch (e) { /* rezervasyon turu sonraki istekte yinelenir */ }
     try { await env.DB.prepare('DELETE FROM site_events WHERE ts < ?').bind(Date.now() - 400 * 86400000).run(); } catch (e) { /* yoksay */ }
+    try {   // seviyeler her gün yeniden hesaplanır (90 günlük pencere kaydıkça düşenler de güncellenir)
+      const ds = (await env.DB.prepare("SELECT id FROM drivers WHERE status != 'deleted'").all()).results || [];
+      for (const d of ds) await driverLevel(env, d.id);
+    } catch (e) { /* yoksay */ }
     const job = autoPayoutDrafts(env);
     if (ctx && ctx.waitUntil) ctx.waitUntil(job);
     return job;
@@ -2656,6 +2692,11 @@ async function api(request, env, url) {
   }
 
   // yalnız yerel test sunucusunda (TRIP_TEST=1): rezervasyon saatini kaydır ve turu hemen çalıştır
+  // yalnız yerel test sunucusunda (TRIP_TEST=1): sürücünün saklı seviyesini ayarla (çağrı önceliği testleri)
+  if (env.TRIP_TEST === '1' && path === '/api/test/driver-level' && method === 'POST') {
+    await env.DB.prepare('UPDATE drivers SET level_idx = ? WHERE id = ?').bind(Math.round(num(body.idx)), str(body.id, 60)).run();
+    return json({ ok: true });
+  }
   if (env.TRIP_TEST === '1' && path === '/api/test/res-shift' && method === 'POST') {
     if (body.id) await env.DB.prepare('UPDATE rides SET sched_at = ? WHERE id = ?').bind(num(body.sched_at), str(body.id, 60)).run();
     if (body.updated) await env.DB.prepare('UPDATE rides SET updated = ? WHERE id = ?').bind(num(body.updated), str(body.id, 60)).run();
@@ -4823,6 +4864,17 @@ async function api(request, env, url) {
       list = list.filter(x => x.km == null || x.km <= RADIUS[Math.min(x.r.rounds || 0, RADIUS.length - 1)]);
       list.sort((a, b) => (a.km == null ? 99 : a.km) - (b.km == null ? 99 : b.km));
     }
+    // seviye önceliği: yeni çağrının ilk saniyeleri yüksek seviyeli yakın sürücülere
+    const pr0 = priorityNow();
+    if (num(fdrv.level_idx) < pr0.minLevel && list.length) {
+      const now0 = Date.now(), keep = [];
+      for (const x of list) {
+        const fresh = !(x.r.rounds > 0) && !x.r.sched_at && now0 - x.r.updated < pr0.sec * 1000;
+        if (fresh && (await priorityDriverNear(env, x.r, pr0.minLevel, RADIUS[0]))) continue;
+        keep.push(x);
+      }
+      list = keep;
+    }
     const top = list.slice(0, 10);
     const pr = await paxRatings(env, top.map(x => x.r.passenger_id));
     for (const x of top) if (pr[x.r.passenger_id]) x.r._pax = pr[x.r.passenger_id];
@@ -5384,7 +5436,7 @@ async function api(request, env, url) {
     const level = await driverLevel(env, drv.id);
     return json({
       ok: true,
-      level, levels: LEVELS, levelMinRated: LEVEL_MIN_RATED,
+      level, levels: LEVELS, levelMinRated: LEVEL_MIN_RATED, priority: PRIORITY, priorityNow: priorityNow(),
       trips: sum.trips, earnings: sum.fares + sum.tips, rating: sum.rating,
       balance: sum.balance, paidOut: sum.paidOut, paidIn: sum.paidIn,
       todayTrips: today.trips || 0, todayEarnings: today.earnings || 0,

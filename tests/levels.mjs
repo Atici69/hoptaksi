@@ -64,4 +64,27 @@ const ad = await get('/api/admin/drivers', A);
 const dm = (ad.drivers || []).find(d => d.id === D.id);
 check('yönetimde sürücü seviyesi', dm && dm.level === 'Acemi Kahraman' && dm.level_icon, JSON.stringify(dm && dm.level));
 
+console.log('— Çağrı önceliği (seviye)');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const E = await mkDrv(3), N = await mkDrv(4);
+const near = { lat: 41.0371, lon: 28.9852 };
+await post('/api/test/driver-level', { id: E.id, idx: 4 });
+await post('/api/driver/location', near, E.H);
+await post('/api/driver/location', near, N.H);
+const pn = (await get('/api/driver/stats', N.H)).priorityNow;
+check('öncelik bilgisi gelir', pn && pn.sec > 0 && pn.minLevel >= 3, JSON.stringify(pn));
+const P2 = await mkPax(2);
+const rp = await post('/api/ride', ride(970), P2);
+const seen = async (H) => ((await get('/api/driver/feed', H)).rides || []).some(x => x.id === rp.id);
+check('yüksek seviyeli sürücü yeni çağrıyı hemen görür', await seen(E.H));
+check('alt seviye, yakında üst seviye varken ilk saniyelerde görmez', !(await seen(N.H)));
+await sleep(pn.sec * 1000 + 1500);
+check('öncelik süresi dolunca herkes görür', await seen(N.H));
+await post('/api/ride/cancel', { id: rp.id }, P2);
+// yakında üst seviye yoksa beklemeden herkese
+await post('/api/driver/location', { lat: 41.20, lon: 29.20 }, E.H);
+const rq = await post('/api/ride', ride(971), P2);
+check('yakında üst seviye yoksa çağrı hemen herkese', ((await get('/api/driver/feed', N.H)).rides || []).some(x => x.id === rq.id));
+await post('/api/ride/cancel', { id: rq.id }, P2);
+
 process.exit(summary() ? 1 : 0);

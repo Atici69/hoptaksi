@@ -1,5 +1,7 @@
 /* HeroTaksi · dil sözlüğü. Anahtar: ekrandaki Türkçe metin; değer: çevirisi. rx: sayı içeren kalıplar ($1, $2 = yakalanan değer). */
-(window.HERO_I18N=window.HERO_I18N||{}).en={"Seviyen":"Your level",
+(window.HERO_I18N=window.HERO_I18N||{}).en={"Gece çağrılarında öncelik":"Priority on night calls",
+"Gece ve gündüz çağrılarında öncelik":"Priority on night and day calls",
+"Seviyen":"Your level",
 "Kahraman seviyen":"Your hero level",
 "Sıradaki seviye":"Next level",
 "Kalan yolculuk":"Rides to go",

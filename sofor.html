@@ -1535,11 +1535,15 @@ function viewLevel(){
   var lv = S.stats.level;
   if(!lv) return '';
   var h = '<div class="card"><div class="lvl"><span class="ico" translate="no">' + esc(lv.icon) + '</span><span style="flex:1"><small class="muted sm">Kahraman seviyen</small><b>' + esc(lv.name) + '</b></span></div>';
+  var cur = (S.stats.levels || []).filter(function(x){ return x.key === lv.key; })[0];
+  if(cur && cur.perk) h += '<div class="card" style="margin:10px 0 0;border-color:var(--lime-ink);font-weight:700;font-size:13px">🌙 <span>' + esc(cur.perk) + '</span></div>';
   if(lv.next){
+    var nx = (S.stats.levels || []).filter(function(x){ return x.key === lv.next.key; })[0];
     h += '<div class="lvbar"><i style="width:' + Math.round(lv.progress * 100) + '%"></i></div>'
       + '<div class="krow"><span>Sıradaki seviye</span><span class="v"><span translate="no">' + esc(lv.next.icon) + '</span> <span>' + esc(lv.next.name) + '</span></span></div>'
       + '<div class="krow"><span>Kalan yolculuk</span><span class="v">' + (lv.next.tripsLeft || 0) + '</span></div>'
       + (lv.next.rating ? '<div class="krow"><span>Gereken puan</span><span class="v">★ ' + lv.next.rating.toFixed(1) + ' ' + (lv.next.ratingOk ? '✓' : '') + '</span></div>' : '');
+    if(nx && nx.perk) h += '<div class="muted sm" style="margin-top:6px">🌙 <span>' + esc(nx.name) + '</span>: <span>' + esc(nx.perk) + '</span></div>';
   } else {
     h += '<div class="muted sm" style="margin-top:10px">En üst seviyedesin!</div>';
   }
@@ -1548,7 +1552,8 @@ function viewLevel(){
   if(S.levelsOpen && S.stats.levels && S.stats.levels.length){
     h += '<div class="lvlist">' + S.stats.levels.map(function(x){
       return '<div class="' + (x.key === lv.key ? 'on' : '') + '"><span translate="no">' + esc(x.icon) + '</span><span class="n">' + esc(x.name) + '</span>'
-        + '<span class="muted">' + (x.trips ? x.trips + '+' : '0+') + '</span><span class="muted">' + (x.rating ? '★ ' + x.rating.toFixed(1) : '—') + '</span></div>';
+        + '<span class="muted">' + (x.trips ? x.trips + '+' : '0+') + '</span><span class="muted">' + (x.rating ? '★ ' + x.rating.toFixed(1) : '—') + '</span></div>'
+        + (x.perk ? '<div style="border:0;padding:0 10px 4px 40px;margin-top:-4px" class="muted sm">🌙 <span>' + esc(x.perk) + '</span></div>' : '');
     }).join('') + '</div><div class="muted sm" style="margin-top:8px">Seviye son 90 gündeki tamamlanan yolculuk sayına ve yolcuların verdiği puana göre her gün güncellenir.</div>';
   }
   return h + '</div>';
