@@ -9,7 +9,7 @@ on:
   push:
     branches: [main]
   workflow_run:
-    workflows: ['APK derle (yolcu + şoför)']
+    workflows: ['APK derle (yolcu + şoför)', 'Demo akış ekranları']
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -83,8 +83,9 @@ jobs:
           done
           # Demo ana sayfası: ayrı tanıtım sayfası (indirme düğmesi yok)
           cp marketing/demo/index.html _cf/site/_demo/index.html
-          sed -i 's#</body>#<div style="position:fixed;left:12px;bottom:12px;z-index:99999;background:\#FFD21F;color:\#0B0F14;font:800 12px/1 system-ui,sans-serif;padding:8px 12px;border-radius:999px;box-shadow:0 6px 18px \#0006;pointer-events:none">DEMO · örnek veriler</div></body>#' _cf/site/_demo/admin.html
-          grep -q 'demo-app.herotaksi.com.tr' _cf/site/_demo/admin.html || { echo "::error::Demo paneli demo sunucuya bağlanamadı"; exit 1; }
+          node tools/demo-panel.mjs marketing/public/admin.html _cf/site/_demo/admin.html
+          # Canlı akış ekranları (Demo akış ekranları iş akışı üretir)
+          if [ -d marketing/demo/akis ]; then mkdir -p _cf/site/_demo/akis && cp marketing/demo/akis/* _cf/site/_demo/akis/; fi
           # Demo sunucunun dosyaları: uygulamanın aynısı, APK'sız
           mkdir -p _cf/demoapp
           cp -r _cf/app/. _cf/demoapp/

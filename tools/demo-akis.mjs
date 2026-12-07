@@ -35,7 +35,9 @@ async function tab(url, ls, pos) {
   const t = await (await fetch('http://127.0.0.1:9345/json/new?about:blank', { method: 'PUT' })).json();
   const ws = new WebSocket(t.webSocketDebuggerUrl); const pend = {};
   await new Promise(r => ws.onopen = r);
-  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; } };
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; }
+    // onay pencereleri ("Yolculuğu bitirmek istiyor musun?" vb.) evet ile geçilir
+    if (m.method === 'Page.javascriptDialogOpening') { console.log('  ? ' + (m.params.message || '').slice(0, 80)); ws.send(JSON.stringify({ id: ++id, method: 'Page.handleJavaScriptDialog', params: { accept: true } })); } };
   const send = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
   await send('Page.enable'); await send('Runtime.enable');
   for (const o of [B, SITE]) await send('Browser.grantPermissions', { origin: o, permissions: ['geolocation'] });

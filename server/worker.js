@@ -2629,8 +2629,12 @@ async function api(request, env, url) {
   if (path === '/api/admin/login' && method === 'POST') {
     const fk = 'admin:' + (request.headers.get('cf-connecting-ip') || 'x');
     if (await tooManyFails(env, fk)) return jsonC({ ok: false, error: 'Çok fazla hatalı deneme. 10 dakika sonra tekrar dene.' }, 429, origin);
+    // Demo sunucu: girişte e-posta da sorulur (DEMO_ADMIN_EMAIL, demo-app.toml)
+    if (env.DEMO === '1' && env.DEMO_ADMIN_EMAIL && normEmail(body.email) !== normEmail(env.DEMO_ADMIN_EMAIL)) {
+      await noteFail(env, fk); return jsonC({ ok: false, error: 'E-posta ya da şifre hatalı' }, 401, origin);
+    }
     const v = await adminVerify(env, body.password);
-    if (!v) { await noteFail(env, fk); return jsonC({ ok: false, error: 'Şifre hatalı' }, 401, origin); }
+    if (!v) { await noteFail(env, fk); return jsonC({ ok: false, error: env.DEMO === '1' ? 'E-posta ya da şifre hatalı' : 'Şifre hatalı' }, 401, origin); }
     await clearFails(env, fk);
     if (v === 'default') {
       return jsonC({ ok: true, must_change: true, token: await makeToken(env, 'setup'),

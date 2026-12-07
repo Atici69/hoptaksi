@@ -10,6 +10,7 @@ workers_dev = true
 # Demo kısıtları: yönetici şifresi, e-posta/SMS/ödeme ayarları demodan değiştirilemez (server/worker.js › DEMO_LOCKED)
 [vars]
 DEMO = "1"
+DEMO_ADMIN_EMAIL = "demo@herotaksi.com.tr"
 
 [assets]
 directory = "../_cf/demoapp"
