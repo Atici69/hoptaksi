@@ -21,54 +21,79 @@ jobs:
           TRIP_TEST=1 TRANSLATE_TEST=1 SIPAY_TEST=1 IYZICO_TEST=1 SMTP_TEST_PORT=2525 RIDE_IP_LIMIT=1000 REG_IP_LIMIT=1000 APPLY_IP_LIMIT=1000 MAIL_OUTBOX="$RUNNER_TEMP/outbox.jsonl" ADMIN_PASSWORD=testpass123 DB_PATH="$RUNNER_TEMP/t.db" PORT=3911 nohup node app.cjs > "$RUNNER_TEMP/server.log" 2>&1 &
           sleep 3
       - name: İşlev ve güvenlik
+        if: ${{ !cancelled() }}
         run: node tests/func.mjs
       - name: Yönetici şifresi ve hız sınırı
+        if: ${{ !cancelled() }}
         run: APP_DIR="$RUNNER_TEMP/ht/app" TMPDIR="$RUNNER_TEMP" node tests/security.mjs
       - name: Sürücü hesaplaşması
+        if: ${{ !cancelled() }}
         run: node tests/settle.mjs
       - name: Sürücü hakedişleri (dönem, stopaj, devir, ödeme)
+        if: ${{ !cancelled() }}
         run: OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/payouts.mjs
       - name: Yolcu ↔ sürücü mesajlaşma
+        if: ${{ !cancelled() }}
         run: node tests/chat.mjs
       - name: Mesaj çevirisi (farklı dilde yolcu ve sürücü)
+        if: ${{ !cancelled() }}
         run: node tests/chattr.mjs
       - name: Rezervasyon testleri
+        if: ${{ !cancelled() }}
         run: node tests/reserve.mjs
       - name: Yönetici silme testleri
+        if: ${{ !cancelled() }}
         run: node tests/admindelete.mjs
       - name: Site sayacı testleri
+        if: ${{ !cancelled() }}
         run: node tests/sitestats.mjs
       - name: Çağrı dağıtımı
+        if: ${{ !cancelled() }}
         run: node tests/dispatch.mjs
       - name: Ara durak
+        if: ${{ !cancelled() }}
         run: node tests/stops.mjs
       - name: Sistem taksimetresi (yolculuk ölçümü)
+        if: ${{ !cancelled() }}
         run: node tests/meter.mjs
       - name: Yolcu yönetimi, şikâyet ve bildirim
+        if: ${{ !cancelled() }}
         run: node tests/members.mjs
       - name: Kahraman seviyeleri ve yolcu puanı
+        if: ${{ !cancelled() }}
         run: node tests/levels.mjs
       - name: Ödeme (nakit · kredi kartı / Sipay)
+        if: ${{ !cancelled() }}
         run: node tests/payment.mjs
       - name: Ödeme (kredi kartı / iyzico, anahtarlar panelden)
+        if: ${{ !cancelled() }}
         run: node tests/iyzico.mjs
       - name: Yolcu bakiyesi ve yükleme kampanyaları
+        if: ${{ !cancelled() }}
         run: node tests/wallet.mjs
       - name: Hesap silme (Google Play)
+        if: ${{ !cancelled() }}
         run: node tests/accountdelete.mjs
       - name: Yolcu gelmedi iptal ücreti ve cari hesap
+        if: ${{ !cancelled() }}
         run: node tests/noshow.mjs
       - name: Yolcu iptal ücreti (sürücü geldi / yolun %75'i)
+        if: ${{ !cancelled() }}
         run: node tests/paxcancel.mjs
       - name: E-posta gönderimi (SMTP · Natro)
+        if: ${{ !cancelled() }}
         run: SMTP_TEST_PORT=2525 node tests/mail.mjs
       - name: Üyelik ve şifre sıfırlama
+        if: ${{ !cancelled() }}
         run: OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/auth.mjs
       - name: Sürücü başvurusu ve fotoğraf
+        if: ${{ !cancelled() }}
         run: node tests/apply.mjs
       - name: Uçtan uca (Chrome)
+        if: ${{ !cancelled() }}
         run: OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/e2e.mjs
       - name: Dil seçeneği (Türkçe · English · العربية)
+        if: ${{ !cancelled() }}
         run: node tests/i18n.mjs
       - name: Ekran görüntüleri
         if: always()
@@ -77,5 +102,5 @@ jobs:
           name: ekran-goruntuleri
           path: /tmp/e2e-*.png
       - name: Sunucu kaydı
-        if: failure()
+        if: ${{ failure() || cancelled() }}
         run: tail -50 "$RUNNER_TEMP/server.log"

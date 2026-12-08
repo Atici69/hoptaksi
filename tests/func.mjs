@@ -1,4 +1,4 @@
-import { get, post, check, summary, admin, mkDriver, ride, postRide } from './lib.mjs';
+import { get, post, check, summary, admin, mkDriver, ride, postRide, passenger } from './lib.mjs';
 const A = await admin();
 check('yönetici girişi', !!A['x-admin-token']);
 console.log('\n— Yetki');
@@ -37,6 +37,12 @@ const pay = await post('/api/ride/pay', { id: r1.id, tip: 20, stars: 5, payment:
 check('ödeme onaylanır', pay.ok);
 check('biten yolculuk iptal edilemez', !(await post('/api/ride/cancel', { id: r1.id }, r1.H)).ok || (await get('/api/ride?id=' + r1.id)).ride.status === 'done', 'biten yolculuk iptale çevrildi');
 check('biten yolculuk hâlâ tamamlandı görünür', (await get('/api/ride?id=' + r1.id)).ride.status === 'done');
+// Yolculuk sahipliği (sunucu denetimi): başka yolcu ya da girişsiz istek reddedilir
+const yabanci = await passenger('05550009999');
+check('başka yolcu bu yolculuğu ödeyemez', (await post('/api/ride/pay', { id: r1.id, tip: 0, stars: 5, payment: 'nakit' }, yabanci)).status === 403);
+check('girişsiz ödeme reddedilir', (await post('/api/ride/pay', { id: r1.id, tip: 0, stars: 5, payment: 'nakit' })).status === 401);
+check('başkası çağrıyı iptal edemez', (await post('/api/ride/cancel', { id: r2.id }, yabanci)).status === 403);
+check('girişsiz iptal reddedilir', (await post('/api/ride/cancel', { id: r2.id })).status === 401);
 
 console.log('\n— Girdi doğrulama');
 check('boş çağrı reddedilir', !(await postRide({})).ok, 'boş çağrı oluştu');
@@ -54,9 +60,13 @@ let made = 0; for (let i = 0; i < 15; i++) if ((await postRide({ ...ride(9), cli
 check('aynı telefondan art arda çağrı sınırlanır', made <= 3, 'aynı numarayla ' + made + ' çağrı açıldı');
 
 console.log('\n— Sürücü hesabı');
-await post('/api/admin/driver/update', { id: d2.id, fields: { status: 'passive' } }, { ...A });
-check('pasif sürücünün anahtarı geçersiz olur', (await get('/api/driver/feed', d2.H)).status === 401);
-check('pasif sürücü giriş yapamaz', (await post('/api/driver/login', { email: 'surucu2@test.com', password: 'sifre1234' })).status === 403);
+// Pasife alınan sürücü, yarışı KAYBEDEN olmalı: kazananın oturumuyla aşağıdaki
+// "komisyonsuz hak" kontrolü yapılıyor. Sabit d2 kullanılırsa d2 yarışı kazandığında
+// kendi anahtarı 401 olur ve test rastgele düşer (CI'da tam bu oluyordu).
+const kaybedenNo = loser === d1 ? 1 : 2;
+await post('/api/admin/driver/update', { id: loser.id, fields: { status: 'passive' } }, { ...A });
+check('pasif sürücünün anahtarı geçersiz olur', (await get('/api/driver/feed', loser.H)).status === 401);
+check('pasif sürücü giriş yapamaz', (await post('/api/driver/login', { email: 'surucu' + kaybedenNo + '@test.com', password: 'sifre1234' })).status === 403);
 const me = await get('/api/driver/me', winner.H);
 check('komisyonsuz hak 1 azalır', me.summary && me.summary.freeLeft === 9 && me.summary.rate === 8, JSON.stringify(me.summary));
 const det = await get('/api/admin/driver?id=' + winner.id, A);
