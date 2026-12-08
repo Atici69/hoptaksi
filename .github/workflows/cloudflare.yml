@@ -195,16 +195,7 @@ jobs:
             curl -s -o /dev/null -w '%{http_code}\n' "https://herotaksi-demo-app.$WORKERS_SUB.workers.dev/api/admin/stats" | grep -q 401 && break
             sleep 5
           done
-          if [ "false" = "true" ]; then
-            echo "Demo veritabanı sıfırlanıyor"
-            SQL=""
-            for T in rides drivers vehicles documents lost_items passengers complaints notifications applications app_docs settlements payouts \
-                     pax_charges pax_payments wallet_tx pax_perks deletion_requests site_events visits ride_msgs ride_msg_tr resets rate_hits admin; do
-              SQL="$SQL DELETE FROM $T;"
-            done
-            wrangler d1 execute herotaksi-demo-db --remote --command "$SQL" -c demo-app.toml
-          fi
-          N=$(wrangler d1 execute herotaksi-demo-db --remote --json --command "SELECT COUNT(*) AS n FROM drivers" -c demo-app.toml \
+         N=$(wrangler d1 execute herotaksi-demo-db --remote --json --command "SELECT COUNT(*) AS n FROM drivers" -c demo-app.toml \
             | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s.slice(s.indexOf('[')))[0].results[0].n)}catch(e){console.log('x')}})")
           echo "Demo sürücü sayısı: $N"
           if [ "$N" = "0" ]; then
