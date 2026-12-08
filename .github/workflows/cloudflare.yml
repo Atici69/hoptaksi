@@ -30,6 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      GATE_HASH: ${{ secrets.GATE_HASH }}
       CLOUDFLARE_ACCOUNT_ID: 51ac27e7aae8f840f7f8869e429f0b8f
       ZONE: herotaksi.com.tr
     steps:
@@ -50,7 +51,8 @@ jobs:
           # Anahtarı doğrula
           V=$(curl -sS https://api.cloudflare.com/client/v4/user/tokens/verify -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
           echo "$V" | grep -q '"status":"active"' || { echo "::error::Cloudflare anahtarı geçersiz ya da etkin değil: $(echo "$V" | head -c 300)"; exit 1; }
-          echo "Anahtar geçerli."
+          if [ -z "$GATE_HASH" ]; then echo "::error::GATE_HASH GitHub Actions Secret tanımlı değil; canlı dağıtım durduruldu."; exit 1; fi
+          echo "Cloudflare anahtarı ve GATE_HASH mevcut."
 
       - name: Dosyaları hazırla
         run: |
@@ -186,7 +188,7 @@ jobs:
           # E-posta: RESEND_API_KEY (+ isteğe bağlı MAIL_FROM, ADMIN_EMAIL)
           # SMS (şimdilik kapalı): NETGSM_USER, NETGSM_PASS, NETGSM_HEADER — eklense bile panelden açılana kadar SMS gitmez
           # Kartla ödeme (Sipay): SIPAY_APP_ID, SIPAY_APP_SECRET, SIPAY_MERCHANT_KEY (+ canlı için SIPAY_BASE_URL=https://app.sipay.com.tr; yoksa test ortamı)
-          for NAME in ADMIN_PASSWORD ADMIN_EMAIL RESEND_API_KEY MAIL_FROM NETGSM_USER NETGSM_PASS NETGSM_HEADER SIPAY_APP_ID SIPAY_APP_SECRET SIPAY_MERCHANT_KEY SIPAY_BASE_URL; do
+          for NAME in ADMIN_PASSWORD ADMIN_EMAIL RESEND_API_KEY MAIL_FROM NETGSM_USER NETGSM_PASS NETGSM_HEADER SIPAY_APP_ID SIPAY_APP_SECRET SIPAY_MERCHANT_KEY SIPAY_BASE_URL GATE_HASH; do
             VAL="${!NAME}"
             if [ -n "$VAL" ]; then
               printf '%s' "$VAL" | wrangler secret put "$NAME" -c app.toml
@@ -226,7 +228,10 @@ jobs:
           wrangler d1 execute herotaksi-demo-db --remote --file ../_cf/demo-sifre.sql -c demo-app.toml
 
       - name: Tanıtım sitesi + yönetim paneli
-        run: cd cloudflare && wrangler deploy -c site.toml
+        run: |
+          cd cloudflare
+          wrangler deploy -c site.toml
+          printf '%s' "$GATE_HASH" | wrangler secret put GATE_HASH -c site.toml
 
       - name: Özet
         run: |
