@@ -195,7 +195,7 @@ jobs:
             curl -s -o /dev/null -w '%{http_code}\n' "https://herotaksi-demo-app.$WORKERS_SUB.workers.dev/api/admin/stats" | grep -q 401 && break
             sleep 5
           done
-         N=$(wrangler d1 execute herotaksi-demo-db --remote --json --command "SELECT COUNT(*) AS n FROM drivers" -c demo-app.toml \
+          N=$(wrangler d1 execute herotaksi-demo-db --remote --json --command "SELECT COUNT(*) AS n FROM drivers" -c demo-app.toml \
             | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s.slice(s.indexOf('[')))[0].results[0].n)}catch(e){console.log('x')}})")
           echo "Demo sürücü sayısı: $N"
           if [ "$N" = "0" ]; then
