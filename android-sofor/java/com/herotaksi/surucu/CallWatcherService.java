@@ -141,14 +141,14 @@ public class CallWatcherService extends Service {
             URL u = new URL(FEED_URL + "?x=" + System.currentTimeMillis());
             c = (HttpURLConnection) u.openConnection();
             c.setRequestMethod("GET");
-            String tok = p.getString("token", "");
+            String tok = SecurePrefs.getString(this, PREFS, "token");
             if (tok.isEmpty()) return;
             c.setRequestProperty("x-driver-token", tok);
             c.setRequestProperty("User-Agent", "HeroTaksiSurucu/3.0 (bg)");
             c.setConnectTimeout(8000);
             c.setReadTimeout(8000);
             int code = c.getResponseCode();
-            if (code == 401) { p.edit().remove("token").apply(); return; }
+            if (code == 401) { SecurePrefs.removeString(this, PREFS, "token"); return; }
             if (code != 200) return;
             BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()));
             StringBuilder sb = new StringBuilder();
