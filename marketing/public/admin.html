@@ -2402,7 +2402,7 @@ $('setupBtn').addEventListener('click', async function(){
   if(a !== b) return (m.textContent = 'Şifreler aynı değil.');
   $('setupBtn').disabled = true;
   try{
-    var r = await fetch(API + '/api/admin/password', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({token: SETUP_TOKEN, password: a}) });
+    var r = await fetch(API + '/api/admin/password', { method:'POST', headers:{'content-type':'application/json', 'x-admin-token': SETUP_TOKEN}, body: JSON.stringify({password: a}) });
     var d = await r.json().catch(function(){ return {}; });
     if(!r.ok) throw new Error(d.error || 'Kaydedilemedi');
     SETUP_TOKEN = ''; $('setupBox').classList.add('hidden'); $('pw').value = '';
@@ -2416,8 +2416,8 @@ $('savepw').addEventListener('click', async function(){
   if(a.length < 10) return ($('pwmsg').textContent = 'Şifre en az 10 karakter olmalı.', $('pwmsg').style.color = 'var(--danger)');
   if(a !== b) return ($('pwmsg').textContent = 'Şifreler aynı değil.', $('pwmsg').style.color = 'var(--danger)');
   var r = await fetch(API + '/api/admin/password', {
-    method: 'POST', headers: {'content-type':'application/json'},
-    body: JSON.stringify({token: TOKS.get(), password: a})
+    method: 'POST', headers: {'content-type':'application/json', 'x-admin-token': TOKS.get() || ''},
+    body: JSON.stringify({password: a})
   });
   var d = await r.json().catch(function(){ return {}; });
   if(r.ok){
