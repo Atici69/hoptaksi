@@ -19,19 +19,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Kapı hash'i Worker Secret geçiş kaynağı
+      - name: Dağıtım gizli değişkeni yapılandırma kontrolü
         run: |
           set -e
-          GATE_HASH=""
-          for HASH_COMMIT in $(git log --format=%H -- cloudflare/app.toml); do
-            GATE_HASH=$(git show "$HASH_COMMIT:cloudflare/app.toml" | sed -n 's/^[[:space:]]*GATE_HASH[[:space:]]*=[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' | head -n 1)
-            if [ -n "$GATE_HASH" ]; then break; fi
-          done
-          if ! [[ "$GATE_HASH" =~ ^pbkdf2\$[0-9]+\$[0-9a-f]{32}\$[0-9a-f]{64}$ ]]; then
-            echo "::error::Git geçmişinde geçerli GATE_HASH geçiş kaynağı bulunamadı."
+          # Testler Worker Secret değerini kullanmaz. Hash yalnızca dağıtım iş akışında
+          # GitHub Actions Secret üzerinden yönetilir; geçmiş commit'lerden geri okunmaz.
+          if grep -Eq '^[[:space:]]*GATE_HASH[[:space:]]*=' cloudflare/app.toml; then
+            echo "::error::GATE_HASH açık metin olarak app.toml içinde bulunmamalı."
             exit 1
           fi
-          echo "GATE_HASH geçiş kaynağı doğrulandı; hash değeri yazdırılmadı."
+          echo "GATE_HASH app.toml içinde açık metin olarak bulunmuyor."
       - name: Sunucuyu başlat
         run: |
           bash natro/build.sh "$RUNNER_TEMP/ht"
