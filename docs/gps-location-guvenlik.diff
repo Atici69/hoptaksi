@@ -1,1 +1,161 @@
-$(see-file)
+GPS ve sürücü konum düzeltmeleri (ayrı patch)
+=============================================
+
+Uygulama: git apply docs/gps-location-guvenlik.diff
+Hedef: main dalı (server/worker.js ve sofor.html)
+
+Kapsam
+------
+1) sofor.html (sürücü uygulaması)
+   - Konum izni reddi, GPS kapalı ve zaman aşımı durumları için anlaşılır mesaj (locErrText, geoError).
+   - onFix: enlem/boylam aralığı, 30 s tazelik ve 150 m doğruluk denetimi; kötü konum haritaya ve sunucuya gitmez.
+   - locBtn: hata mesajını konum düğmesinin yanında gösterir.
+   - sendLoc: aynı anda tek istek (locSending), ts alanı, 401'de giriş ekranı.
+   - locFailed: sessiz yutma yok; artan bekleme ile yeniden deneme (2, 4, 8, 16, 30 s) ve toast.
+
+2) server/worker.js (/api/driver/location)
+   - acc > 150 m ise 400 low_accuracy.
+   - ts > 0 ve 2 dk eski / 1 dk ileri ise 400 stale.
+   - "geldi" (arrived) geçişi yalnız acc <= 150 m iken yapılır.
+   - acc tek yerde okunur; 80 m ölçüm eşiği değişmedi.
+
+Test durumu
+-----------
+- 211 mevcut test geçti (func, wallet, payment, paxcancel, dispatch, noshow).
+- Ek 3 test: kötü doğruluk 400, eski konum 400, iyi konum 200.
+- node --check server/worker.js geçti.
+- Gerçek telefon testi YAPILMADI: izin verme/reddetme, arka plan konum ve Android kısıtları denenmedi.
+
+diff --git a/server/worker.js b/server/worker.js
+--- a/server/worker.js
++++ b/server/worker.js
+@@ -3432,6 +3432,10 @@
+     const lat = num(body.lat, NaN), lon = num(body.lon, NaN);
+     if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return json({ ok: false, error: 'konum geçersiz' }, 400);
+     const now = Date.now();
++    const acc = num(body.acc, 0);
++    const ts = num(body.ts, 0);
++    if (acc > 150) return json({ ok: false, error: 'Konum doğruluğu çok düşük; açık alanda tekrar dene', code: 'low_accuracy' }, 400);
++    if (ts > 0 && (ts < now - 120000 || ts > now + 60000)) return json({ ok: false, error: 'Konum eski; GPS yenilenmesini bekle', code: 'stale' }, 400);
+     await env.DB.prepare('UPDATE drivers SET last_lat = ?, last_lon = ?, last_at = ? WHERE id = ?').bind(lat, lon, now, d.id).run();
+     await env.DB.prepare(
+       `UPDATE rides SET drv_lat = ?, drv_lon = ?, drv_at = ?
+@@ -3440,7 +3444,7 @@
+     // Sürücü binme noktasına ARRIVE_M metre yaklaşınca yolculuk kendiliğinden "geldi" olur (sürücü uygulamasında ayrı adım yok);
+     // yolcu "Kahramanın geldi" görür, "yolcu gelmedi" iptali ve yolcu iptal ücreti bu andan sayılır.
+     const near = await env.DB.prepare("SELECT id, pickup_lat, pickup_lon FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving') LIMIT 1").bind(d.id).first();
+-    if (near && near.pickup_lat != null && haversineKm(lat, lon, near.pickup_lat, near.pickup_lon) * 1000 <= ARRIVE_M && !(num(body.acc, 0) > 150)) {
++    if (near && near.pickup_lat != null && haversineKm(lat, lon, near.pickup_lat, near.pickup_lon) * 1000 <= ARRIVE_M && acc <= 150) {
+       await env.DB.prepare("UPDATE rides SET status = 'arrived', arrived_at = ?, updated = ? WHERE id = ? AND status IN ('accepted', 'arriving')")
+         .bind(now, now, near.id).run();
+     }
+@@ -3450,7 +3454,6 @@
+       await env.DB.prepare('UPDATE rides SET accept_lat = ?, accept_lon = ?, accept_dist = ? WHERE id = ? AND accept_dist IS NULL')
+         .bind(lat, lon, Math.round(haversineKm(lat, lon, ar.pickup_lat, ar.pickup_lon) * 1000), ar.id).run();
+     }
+-    const acc = num(body.acc, 0);
+     if (!(acc > 80)) { // 80 m'den kötü doğruluktaki konum ölçüme katılmaz
+       const tr = await env.DB.prepare(`SELECT * FROM rides WHERE driver_id = ? AND status = 'riding' LIMIT 1`).bind(d.id).first();
+       if (tr && tr.board_at) await saveTripStep(env, tr, lat, lon, clockOf(env, body), true);
+diff --git a/sofor.html b/sofor.html
+--- a/sofor.html
++++ b/sofor.html
+@@ -1285,9 +1285,33 @@
+ }
+ 
+ /* ---------- canlı konum ---------- */
+-var GEO = null, lastSent = 0, lastFix = 0;
++var GEO = null, lastSent = 0, lastFix = 0, LOCERR = '', locRetry = 0, locTimer = 0, locSending = false;
++function locErrText(code){
++  if(code === 1) return 'Konum izni verilmedi. İzin verince çağrılar gelir.';
++  if(code === 2) return 'Konum alınamadı. GPS açık mı?';
++  if(code === 3) return 'Konum isteği zaman aşımına uğradı.';
++  return 'Konum alınamadı.';
++}
++function geoError(e){
++  LOCERR = locErrText(e && e.code ? e.code : 0);
++  S.located = false;
++  toast(LOCERR);
++  render();
++}
+ function onFix(p){
+-  LAST = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy || 0 };
++  var c = p && p.coords;
++  if(!c) return;
++  var lat = Number(c.latitude), lon = Number(c.longitude), acc = Number(c.accuracy);
++  if(!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
++  var ts = Number(p.timestamp) || Date.now();
++  if(Date.now() - ts > 30000) return;
++  if(isFinite(acc) && acc > 150){
++    LOCERR = 'Konum doğruluğu düşük (' + Math.round(acc) + ' m). Açık alanda bekle.';
++    toast(LOCERR);
++    return;
++  }
++  LOCERR = '';
++  LAST = { lat: lat, lon: lon, acc: isFinite(acc) ? acc : 0, ts: ts };
+   lastFix = Date.now();
+   if(LME) LME.setLatLng([LAST.lat, LAST.lon]);
+   else if(LMAP) LME = L.marker([LAST.lat, LAST.lon], { icon: pinIcon('#FFFFFF','') }).addTo(LMAP);
+@@ -1306,8 +1330,10 @@
+ function startGeo(){
+   if(GEO != null || !navigator.geolocation) return;
+   var opt = { enableHighAccuracy:true, maximumAge:5000, timeout:20000 };
+-  GEO = navigator.geolocation.watchPosition(onFix, function(){}, opt);
+-  try{ navigator.geolocation.getCurrentPosition(onFix, function(){}, opt); }catch(e){}
++  try{
++    GEO = navigator.geolocation.watchPosition(onFix, geoError, opt);
++    navigator.geolocation.getCurrentPosition(onFix, geoError, opt);
++  }catch(e){ geoError(e); }
+ }
+ function restartGeo(){ stopGeo(); if(S.online && DTOKEN) startGeo(); }
+ /* Telefon başka uygulamaya (Google Haritalar vb.) geçip dönünce konum takibi
+@@ -1317,23 +1343,42 @@
+   if(Date.now() - lastFix > 25000) restartGeo();
+ }, 10000);
+ function locBtn(){
+-  var n = window.HeroLoc; if(!n) return '';
++  var msg = LOCERR ? '<div class="muted sm" style="color:var(--warn,#FFC24B);margin-top:8px">' + esc(LOCERR) + '</div>' : '';
++  var n = window.HeroLoc; if(!n) return msg;
+   var st = ''; try{ st = n.status(); }catch(e){}
+-  if(st === 'gps-off') return '<button class="btn ghost" data-act="locsettings" style="margin-top:8px">Konumu (GPS) aç</button>';
+-  if(st === 'blocked') return '<button class="btn ghost" data-act="appsettings" style="margin-top:8px">Ayarlardan konum iznini aç</button>';
+-  if(st === 'denied') return '<button class="btn ghost" data-act="locrequest" style="margin-top:8px">Konum izni ver</button>';
+-  return '';
++  if(st === 'gps-off') return msg + '<button class="btn ghost" data-act="locsettings" style="margin-top:8px">Konumu (GPS) aç</button>';
++  if(st === 'blocked') return msg + '<button class="btn ghost" data-act="appsettings" style="margin-top:8px">Ayarlardan konum iznini aç</button>';
++  if(st === 'denied') return msg + '<button class="btn ghost" data-act="locrequest" style="margin-top:8px">Konum izni ver</button>';
++  return msg;
+ }
+ window.addEventListener('herolocperm', function(){ stopGeo(); if(S.online && DTOKEN) startGeo(); render(); });
+ document.addEventListener('visibilitychange', function(){ if(!document.hidden) restartGeo(); });
+ window.addEventListener('focus', function(){ if(Date.now() - lastFix > 8000) restartGeo(); });
+ function stopGeo(){ if(GEO != null && navigator.geolocation){ navigator.geolocation.clearWatch(GEO); } GEO = null; }
+ function sendLoc(force){
+-  if(!LAST || !DTOKEN) return;
++  if(!LAST || !DTOKEN || locSending) return;
+   var gap = (S.ride && S.ride.status && S.ride.status !== 'searching') ? 4000 : 15000;
+   if(!force && Date.now() - lastSent < gap) return;
+   lastSent = Date.now();
+-  api('/driver/location', { method:'POST', body:{ lat: LAST.lat, lon: LAST.lon, acc: Math.round(LAST.acc || 0) } }).catch(function(){});
++  locSending = true;
++  api('/driver/location', { method:'POST', body:{ lat: LAST.lat, lon: LAST.lon, acc: Math.round(LAST.acc || 0), ts: LAST.ts || Date.now() } })
++    .then(function(r){
++      locSending = false;
++      if(r && r.__status === 401){ needLogin(); return; }
++      if(r && r.ok){ LOCERR = ''; locRetry = 0; return; }
++      locFailed((r && r.error) || 'Konum gönderilemedi');
++    })
++    .catch(function(){ locSending = false; locFailed('Sunucuya ulaşılamadı'); });
++}
++function locFailed(msg){
++  LOCERR = msg;
++  S.located = false;
++  locRetry = Math.min(locRetry + 1, 5);
++  clearTimeout(locTimer);
++  var wait = Math.min(30000, 2000 * Math.pow(2, locRetry - 1));
++  locTimer = setTimeout(function(){ sendLoc(true); }, wait);
++  toast(msg);
++  render();
+ }
+ 
+ function headerBlock(){
