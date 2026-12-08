@@ -676,7 +676,9 @@ async function webGateBlocks(request, env, path) {
 }
 
 // ---- sürücü hesapları: şifre, oturum ----
-const PBKDF2_ITER = 10000;
+// Yeni şifreler için PBKDF2 iterasyonu. Eski kayıtlar kendi iterasyon değerini taşır
+// (pbkdf2$iter$salt$hash), bu yüzden mevcut kullanıcıların şifreleri bozulmaz.
+const PBKDF2_ITER = 100000;
 function hex(buf) { return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join(''); }
 function randHex(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return hex(a); }
 async function pbkdf2(pw, saltHex, iter) {
@@ -692,6 +694,15 @@ async function verifyPassword(pw, stored) {
   const p = String(stored || '').split('$');
   if (p.length !== 4 || p[0] !== 'pbkdf2') return false;
   return (await pbkdf2(pw, p[2], Number(p[1]))) === p[3];
+}
+// Doğru şifreyle girişte eski (düşük iterasyonlu) hash sessizce güçlendirilir.
+// Hata olursa giriş akışı bozulmaz.
+async function upgradeHash(env, table, id, pw, stored) {
+  try {
+    const it = Number(String(stored || '').split('$')[1]);
+    if (!(it > 0) || it >= PBKDF2_ITER) return;
+    await env.DB.prepare('UPDATE ' + table + ' SET pw = ? WHERE id = ?').bind(await hashPassword(pw), id).run();
+  } catch (e) { /* yoksay */ }
 }
 function normEmail(v) { return String(v == null ? '' : v).trim().toLowerCase().slice(0, 120); }
 function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
@@ -767,6 +778,16 @@ async function paxGate(env, request, body, msg401) {
   if (u && u.status === 'active') return { u };
   if (u) return { res: json({ ok: false, blocked: true, account: u.status, error: inactiveMessage(u) }, 403) };
   return { res: json({ ok: false, error: msg401 || 'Giriş yapman gerekiyor', login: true }, 401) };
+}
+// Yolculuk işlemlerinde sahiplik denetimi: üyeli bir çağrıda yalnız çağrı sahibi işlem yapabilir.
+// passenger_id boş olan eski/üyeliksiz kayıtlarda davranış değişmez (çalışan akış bozulmasın).
+// Yetkisiz denemeler sunucu kaydına (console) yazılır.
+async function rideOwnerGate(env, request, body, row, what) {
+  if (!row || !row.passenger_id) return null;
+  const u = await checkPassenger(env, passengerTokenOf(request, body));
+  if (u && u.id === row.passenger_id) return null;
+  try { console.warn('yetkisiz yolculuk işlemi:', what, row.id, request.headers.get('cf-connecting-ip') || '-'); } catch (e) {}
+  return json({ ok: false, error: u ? 'Bu çağrı senin hesabına ait değil' : 'Bu çağrı için giriş yapmalısın', login: !u }, u ? 403 : 401);
 }
 function passengerTokenOf(request, body) {
   return request.headers.get('x-passenger-token') || (body && body.passenger_token) || '';
@@ -2873,6 +2894,7 @@ async function api(request, env, url) {
     }
     if (d.status !== 'active') return jsonC({ ok: false, error: 'Hesabın pasif. Yöneticinle görüş.' }, 403, origin);
     await clearFails(env, 'd:' + ip); await clearFails(env, 'de:' + email);
+    await upgradeHash(env, 'drivers', d.id, pw, d.pw);
     return jsonC({ ok: true, token: await makeDriverToken(env, d.id, d.tok_ver) }, 200, origin);
   }
 
@@ -2941,6 +2963,7 @@ async function api(request, env, url) {
     if (!u || !(await verifyPassword(pw, u.pw))) { await noteFail(env, key); await noteFail(env, 'pe:' + email); return json({ ok: false, error: 'E-posta ya da şifre hatalı' }, 401); }
     if (u.status !== 'active') return json({ ok: false, blocked: true, account: u.status, error: inactiveMessage(u) }, 403);
     await clearFails(env, key); await clearFails(env, 'pe:' + email);
+    await upgradeHash(env, 'passengers', u.id, pw, u.pw);
     return json({ ok: true, token: await makePassengerToken(env, u.id, u.tok_ver), passenger: publicPassenger(u) });
   }
 
@@ -3397,8 +3420,9 @@ async function api(request, env, url) {
     if (!(await verifyPassword(String(body.old || ''), d.pw))) return json({ ok: false, error: 'Mevcut şifre hatalı' }, 400);
     const npw = String(body.password || '');
     if (npw.length < 8) return json({ ok: false, error: 'Yeni şifre en az 8 karakter olmalı' }, 400);
-    await env.DB.prepare('UPDATE drivers SET pw = ?, updated = ? WHERE id = ?').bind(await hashPassword(npw), Date.now(), d.id).run();
-    return json({ ok: true });
+    // Şifre değişince tok_ver artar: eski cihazlardaki oturumlar geçersizleşir, sürücü yeni şifresiyle giriş yapar.
+    await env.DB.prepare('UPDATE drivers SET pw = ?, tok_ver = COALESCE(tok_ver, 0) + 1, updated = ? WHERE id = ?').bind(await hashPassword(npw), Date.now(), d.id).run();
+    return json({ ok: true, relogin: true });
   }
 
   // --- sürücü: konum (canlı harita) ---
@@ -5225,6 +5249,8 @@ async function api(request, env, url) {
     const id = str(body.id, 60);
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
+    const gateStart = await rideOwnerGate(env, request, body, row, 'start');
+    if (gateStart) return gateStart;
     if (['accepted', 'arriving', 'arrived'].indexOf(row.status) < 0) {
       return json({ ok: false, error: 'Yolculuk bu durumda başlatılamaz' }, 409);
     }
@@ -5240,6 +5266,8 @@ async function api(request, env, url) {
     const payment = str(body.payment, 10);
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
+    const gatePay = await rideOwnerGate(env, request, body, row, 'pay');
+    if (gatePay) return gatePay;
     if (!PAYMENTS.includes(payment)) return json({ ok: false, error: 'Ödeme yöntemi seçilmedi (nakit, kredi kartı ya da bakiye)' }, 400);
     if (row.status !== 'done') return json({ ok: false, error: 'Tutar henüz girilmedi' }, 409);
     if (row.paid) return json({ ok: true, already: true, payment: row.payment });
@@ -5375,6 +5403,8 @@ async function api(request, env, url) {
     const id = str(body.id, 60);
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
     if (!row || !['scheduled', 'searching', 'accepted', 'arriving', 'arrived'].includes(row.status)) return json({ ok: false, error: 'Bu yolculuk artık iptal edilemez' }, 409);
+    const gateCancel = await rideOwnerGate(env, request, body, row, 'cancel');
+    if (gateCancel) return gateCancel;
     const fc = await feeCfg(env);
     let cf = paxCancelFee(row, fc, Date.now());
     const rf = resCancelFee(row, fc, Date.now());
