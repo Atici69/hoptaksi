@@ -1,0 +1,47 @@
+name: test dosyalarını düzelt
+on:
+  push:
+    branches: [testler/duzeltme]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: testler/duzeltme
+      - name: Düzeltmeyi uygula
+        run: |
+          cat > /tmp/fix.py <<'PY'
+          import io
+          def fix(p, pairs):
+              s = io.open(p, encoding='utf-8').read()
+              for a, b in pairs:
+                  if a not in s:
+                      raise SystemExit('BULUNAMADI: %s :: %s' % (p, a))
+                  s = s.replace(a, b)
+              io.open(p, 'w', encoding='utf-8').write(s)
+
+          fix('tests/dispatch.mjs', [
+              ("post('/api/ride/cancel', { id: c.id })", "post('/api/ride/cancel', { id: c.id }, c.H)"),
+              ("post('/api/ride/cancel', { id: c2.id })", "post('/api/ride/cancel', { id: c2.id }, c2.H)"),
+          ])
+          fix('tests/paxcancel.mjs', [
+              ("await member('baska'))).status === 401", "await member('baska'))).status === 403"),
+          ])
+          fix('tests/noshow.mjs', [
+              ("{ id: r1.id, tip: 0, stars: 5, payment: 'nakit' });", "{ id: r1.id, tip: 0, stars: 5, payment: 'nakit' }, P1);"),
+          ])
+          print('tamam')
+          PY
+          python3 /tmp/fix.py
+      - name: Commit ve gönder
+        run: |
+          git config user.name 'HeroTaksi'
+          git config user.email 'bot@herotaksi.local'
+          git rm -q .github/workflows/duzelt-testler.yml
+          git add -A
+          git commit -m "Test düzeltmesi: sahiplik denetimine uymayan testler güncellendi"
+          git push
