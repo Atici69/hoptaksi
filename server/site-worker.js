@@ -6,7 +6,7 @@
    demo.herotaksi.com.tr   → herkese açık tanıtım sayfası (marketing/demo) ve DEMO yönetim paneli (_demo/admin.html).
                              Demo panel örnek verili ayrı sunucuya (demo-app.herotaksi.com.tr) bağlıdır; şifresiz kapı yok.
 
-   Şifre: GATE_HASH (pbkdf2$iter$salt$hash, site.toml [vars]). Doğru girişte imzalı çerez (30 gün)
+   Şifre: GATE_HASH (pbkdf2$iter$salt$hash, Cloudflare Worker Secret; GitHub Actions Secret adı GATE_HASH). Doğru girişte imzalı çerez (30 gün)
    .herotaksi.com.tr alan adına yazılır; app.herotaksi.com.tr de aynı çerezi tanır (bkz. server/worker.js webGate). */
 
 const COOKIE = 'ht_gate';
