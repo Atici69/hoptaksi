@@ -2,3 +2,12 @@ node_modules/
 .DS_Store
 *.log
 _cf/
+
+# Local environment secrets and app-signing material
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pfx
