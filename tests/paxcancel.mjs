@@ -24,7 +24,7 @@ const info = async id => (await get('/api/ride?id=' + id)).ride;
 console.log('— Arama sırasında');
 const P0 = await member('arama');
 const r0 = await post('/api/ride', ride(1), P0);
-check('sürücü bulunmadan iptal ücretsiz', (await post('/api/ride/cancel', { id: r0.id })).ok && (await get('/api/p/account', P0)).debt === 0);
+check('sürücü bulunmadan iptal ücretsiz', (await post('/api/ride/cancel', { id: r0.id }, P0)).ok && (await get('/api/p/account', P0)).debt === 0);
 
 console.log('— Sürücü yolda (2 km uzaktan kabul)');
 const D = await driver(), P = await member('yol');
