@@ -16,16 +16,16 @@ Bu belge `security/hardening-2026-12-08` dalındaki güvenlik değişikliklerini
 
 ## Canlıya geçmeden önce GitHub Actions Secrets
 
-GitHub deposunda **Settings → Secrets and variables → Actions → New repository secret** bölümünden aşağıdakiler hazırlanmalıdır.
+GitHub deposunda **Settings → Secrets and variables → Actions** bölümünde aşağıdaki değerler kontrol edilmelidir.
 
 | Secret adı | Değerin kaynağı |
 |---|---|
 | `GATE_HASH` | Mevcut `main` dalındaki `cloudflare/app.toml` dosyasında bulunan `GATE_HASH` değeri. Aynı değer `cloudflare/site.toml` içinde de bulunur. Düz parolayı değil, mevcut PBKDF2 özetini kopyalayın. |
-| `APK_KEYSTORE_YOLCU_B64` | `android/hoptaksi-keystore.jks` dosyasının Base64 içeriği |
-| `APK_KEYSTORE_SURUCU_B64` | `android-sofor/hoptaksi-keystore.jks` dosyasının Base64 içeriği |
-| `APK_KEYSTORE_PASSWORD` | İki mevcut keystore dosyasının parolası |
+| `APK_KEYSTORE_PASSWORD` | Mevcut iki keystore dosyasının parolası; eski APK derlemeleri çalıştığı için muhtemelen zaten tanımlıdır, yine de doğrulanmalıdır. |
+| `APK_KEYSTORE_YOLCU_B64` | Keystore taşıma aşamasında eklenecek; şimdilik mevcut dosyadan derleme yapılabilir. |
+| `APK_KEYSTORE_SURUCU_B64` | Keystore taşıma aşamasında eklenecek; şimdilik mevcut dosyadan derleme yapılabilir. |
 
-Keystore dosyaları şu anda depoda bulunduğu için, bu üç APK Secret'ı tanımlanmadan imzalı APK derlemesi çalıştırılmamalıdır. Mevcut keystore dosyalarını **yedeklemeden veya imzalı derlemeyi doğrulamadan silmeyin**. İmza anahtarları değişirse mevcut uygulamalar normal güncelleme alamayabilir.
+Mevcut APK imzalama akışı `APK_KEYSTORE_PASSWORD` ve depodaki keystore dosyalarıyla geçici olarak çalışmayı sürdürür. Keystore dosyalarını depodan kaldırmadan önce iki Base64 Secret'ı ekleyin, yedek alın ve imzalı APK derlemesini doğrulayın. İmza anahtarları değişirse mevcut uygulamalar normal güncelleme alamayabilir.
 
 Base64 üretme komutları (kendi bilgisayarında, depo kök dizininde):
 
@@ -47,10 +47,10 @@ macOS üzerinde `base64 -i dosya` kullanılabilir. Base64 çıktısını sohbet,
 
 ## Kontrol ve birleştirme sırası
 
-1. Yukarıdaki dört Secret GitHub'da tanımlanır.
+1. `GATE_HASH` Secret eklenir; `APK_KEYSTORE_PASSWORD` değerinin mevcut keystore parolası olduğu doğrulanır.
 2. PR #71 içindeki tüm CI kontrolleri başarılı olmalıdır.
 3. Önce PR incelenir; onaydan sonra `main` dalına birleştirilir.
 4. Birleştirmeden sonra APK derlemesi ve Cloudflare dağıtımı kontrol edilir.
-5. İki APK da mevcut kurulu uygulamanın üzerine aynı imza ile güncellenebildiği doğrulanmadan keystore dosyaları depodan kaldırılmaz.
+5. Daha sonraki taşıma aşamasında iki Base64 Secret eklenir; mevcut kurulu APK'lar aynı imza ile güncellenebildiği doğrulanmadan keystore dosyaları depodan kaldırılmaz.
 
 **Önemli:** GitHub Secret değerleri daha sonra arayüzden okunamaz. Yanlış değer girilirse yeni değerle güncellenir. Hiçbir gerçek şifre veya API anahtarı sohbet üzerinden paylaşılmamalıdır.
