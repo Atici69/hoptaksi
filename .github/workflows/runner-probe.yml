@@ -1,0 +1,20 @@
+name: Runner probe (temporary)
+
+on:
+  push:
+    branches:
+      - diagnostics/runner-probe-20261209
+
+permissions:
+  contents: read
+
+jobs:
+  runner-probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Runner allocation check
+        run: |
+          echo "RUNNER_PROBE_STARTED"
+          echo "runner=$RUNNER_NAME"
+          echo "os=$RUNNER_OS"
+          echo "RUNNER_PROBE_OK"
