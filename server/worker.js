@@ -2763,7 +2763,7 @@ async function api(request, env, url) {
 
   // --- yönetim paneli: şifre değiştir ---
   if (path === '/api/admin/password' && method === 'POST') {
-    if (!(await checkToken(env, body.token || request.headers.get('x-admin-token'), true))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+    if (!(await checkToken(env, request.headers.get('x-admin-token'), true))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
     const pw = String(body.password == null ? '' : body.password);
     if (pw.length < 10 || pw.length > 200) return jsonC({ ok: false, error: 'Şifre en az 10 karakter olmalı' }, 400, origin);
     if (/^(.)\1+$/.test(pw) || /^(0123456789|1234567890|qwertyuiop|herotaksi)/i.test(pw)) return jsonC({ ok: false, error: 'Bu şifre çok kolay tahmin edilir' }, 400, origin);
@@ -2781,7 +2781,7 @@ async function api(request, env, url) {
 
   // --- yönetim paneli: gerçek sayılar ---
   if (path === '/api/admin/stats' && method === 'GET') {
-    const token = request.headers.get('x-admin-token') || url.searchParams.get('token');
+    const token = request.headers.get('x-admin-token') || '';
     if (!(await checkToken(env, token))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
 
     await purgeOldApplications(env);
@@ -3306,7 +3306,7 @@ async function api(request, env, url) {
 
   // --- yönetim paneli: kurtarma e-postası ve SMS anahtarı ---
   if ((path === '/api/admin/recovery' || path === '/api/admin/sms') && method === 'POST') {
-    if (!(await checkToken(env, request.headers.get('x-admin-token') || body.token))) {
+    if (!(await checkToken(env, request.headers.get('x-admin-token') || ''))) {
       return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
     }
     if (path === '/api/admin/recovery') {
@@ -3627,7 +3627,7 @@ async function api(request, env, url) {
 
   // ===================== yönetim paneli: sürücüler =====================
   if (path.startsWith('/api/admin/')) {
-    const atoken = request.headers.get('x-admin-token') || body.token || url.searchParams.get('token');
+    const atoken = request.headers.get('x-admin-token') || '';
     // Varsayılan: buraya ulaşan her yönetim ucu tam yetkili oturum ister (giriş/şifre uçları yukarıda ayrıca ele alınır)
     if (!['/api/admin/login', '/api/admin/password'].includes(path) && !(await checkToken(env, atoken))) {
       return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
@@ -4674,7 +4674,7 @@ async function api(request, env, url) {
 
   // --- yönetim paneli: çağrı ayarları ---
   if (path === '/api/admin/settings' && method === 'GET') {
-    const token = request.headers.get('x-admin-token') || url.searchParams.get('token');
+    const token = request.headers.get('x-admin-token') || '';
     if (!(await checkToken(env, token))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
     const cfg = await getCfg(env);
     let driverCodeDefault = true;
@@ -4690,7 +4690,7 @@ async function api(request, env, url) {
       card: await cardStatus(env) }, 200, origin);
   }
   if (path === '/api/admin/settings' && method === 'POST') {
-    const token = request.headers.get('x-admin-token') || body.token;
+    const token = request.headers.get('x-admin-token') || '';
     if (!(await checkToken(env, token))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
     const saved = await saveCfg(env, body.acceptSec, body.rounds);
     return jsonC({ ok: true, acceptSec: saved.acceptSec, rounds: saved.rounds }, 200, origin);
@@ -4706,7 +4706,7 @@ async function api(request, env, url) {
       minSec: MIN_ACCEPT_SEC, maxSec: MAX_ACCEPT_SEC, minRounds: MIN_ROUNDS, maxRounds: MAX_ROUNDS_LIMIT });
   }
   if (path === '/api/settings' && method === 'POST') {
-    const token = request.headers.get('x-admin-token') || body.token;
+    const token = request.headers.get('x-admin-token') || '';
     if (!(await checkToken(env, token))) return jsonC({ ok: false, error: 'Bu ayarı yalnızca yönetici değiştirebilir' }, 401, origin);
     const saved = await saveCfg(env, body.acceptSec, body.rounds);
     return jsonC({ ok: true, acceptSec: saved.acceptSec, rounds: saved.rounds }, 200, origin);
