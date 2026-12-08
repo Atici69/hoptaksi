@@ -1,1 +1,243 @@
-CONTENT_E2E
+// Headless Chrome + DevTools protokolü ile yolcu ve sürücü uygulamasında tam yolculuk
+import { spawn } from 'node:child_process';
+import { post, admin, JPEG } from './lib.mjs';
+const B = process.env.B || 'http://127.0.0.1:3911';
+const chromeErr = [];
+const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=9333', '--user-data-dir=/tmp/cdp-prof', '--window-size=390,844', 'about:blank'], { stdio: ['ignore', 'pipe', 'pipe'] });
+chrome.stderr.on('data', d => chromeErr.push(String(d)));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Chrome/DevTools hazır olana kadar bekle; süreç erken çıkarsa nedenini logla
+let chromeReady = false;
+for (let i = 0; i < 60; i++) {
+  if (chrome.exitCode !== null) { console.error('Chrome erken kapandı, çıkış kodu: ' + chrome.exitCode); console.error(chromeErr.join('')); break; }
+  try { await fetch('http://127.0.0.1:9333/json/version'); chromeReady = true; break; } catch (e) { await sleep(500); }
+}
+if (!chromeReady) {
+  console.error('Chrome DevTools 30 saniye içinde hazır olmadı. stderr:'); console.error(chromeErr.join(''));
+  try { chrome.kill(); } catch (e) {}
+  process.exit(1);
+}
+let id = 0;
+async function tab(url, geo = true) {
+  let t = null;
+  for (let _try = 0; _try < 3; _try++) {
+    try { t = await (await fetch('http://127.0.0.1:9333/json/new?' + encodeURIComponent('about:blank'), { method: 'PUT' })).json(); break; }
+    catch (e) { console.error('Sekme oluşturma denemesi ' + (_try + 1) + ' başarısız: ' + e.message); await sleep(1000); }
+  }
+  if (!t || !t.webSocketDebuggerUrl) throw new Error('Chrome sekmesi oluşturulamadı');
+  const ws = new WebSocket(t.webSocketDebuggerUrl); const pend = {}; const logs = [];
+  await new Promise(r => ws.onopen = r);
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; }
+    if (m.method === 'Runtime.exceptionThrown') logs.push('HATA: ' + m.params.exceptionDetails.exception?.description?.split('\n')[0]); };
+  const send = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+  await send('Runtime.enable'); await send('Page.enable');
+  // uygulama Türkçe sınansqor (dil secçengi ayrıca: tests/i18n.mjs)
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{localStorage.setItem('hero_lang','tr')}catch(e){}" });
+  if (geo) {
+    await send('Browser.grantPermissions', { origin: B, permissions: ['geolocation'] });
+    await send('Emulation.setGeolocationOverride', { latitude: 41.0369, longitude: 28.9855, accuracy: 10 });
+  } else {
+    await send('Browser.resetPermissions');
+    await send('Emulation.setGeolocationOverride', {});   // konum yok
+  }
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await send('Page.navigate', { url }); await sleep(2500);
+  const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); return r.result?.result?.value; };
+  const click = async (sel) => { const ok = await ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.click(); return true;})()`); if (!ok) throw new Error('bulunamadı: ' + sel); await sleep(400); };
+  const text = () => ev('document.body.innerText');
+  const shot = async (f) => { const r = await send('Page.captureScreenshot', { format: 'png' }); (await import('node:fs')).writeFileSync(f, Buffer.from(r.result.data, 'base64')); };
+  return { ev, click, text, shot, logs, send };
+}
+// Varış seçimi: arama kutusuna yazıp listeden İstanbul Havalimanı'nı seç (ana sayfadaki kısayollar kaldırıldı)
+const pickIst = async (T) => {
+  await T.click('[data-act="search"]'); await sleep(400);
+  await T.ev(`(function(){var q=document.getElementById('q'); q.value='İstanbul Havalimanı'; q.dispatchEvent(new Event('input',{bubbles:true}));})()`); await sleep(600);
+  await T.click('[data-act="pick"][data-id="ist"]');
+};
+const steps = []; const ok = (n, c, info = '') => { steps.push([n, !!c]); console.log((c ? '  ✓ ' : '  ✗ ') + n + (c ? '' : '  → ' + info)); };
+try {
+  const A = await admin();
+  const d = await post('/api/admin/drivers', { name: 'Deneme Sürücü', email: 'e2e@test.com', phone: '05320000099', password: 'sifre1234' }, A);
+  await post('/api/admin/vehicle', { driver_id: d.id, plate: '34 EE 299', brand: 'Fiat', model: 'Egea', color: 'Sarı', class: 'standart' }, A);
+  await post('/api/admin/driver/update', { id: d.id, fields: { nav: 'yandex' } }, A);
+  await post('/api/admin/driver/photo', { id: d.id, data: JPEG }, A);
+
+  console.log('— Sürücü uygulaması');
+  const D = await tab(B + '/sofor');
+  ok('giriş ekranı açılır', (await D.text()).includes('Sürücü girişi'));
+  await D.ev(`document.getElementById('gateEmail').value='e2e@test.com'; document.getElementById('gatePw').value='sifre1234';`);
+  await D.click('#gateBtn'); await sleep(2000);
+  const dt = await D.text();
+  ok('e-posta ve sğifreyle girişik yapılır', !dt.includes('Yöneticinin seni kaydettiği') || !(await D.ev(`document.getElementById('gate').classList.contains('on')`)));
+  ok('sürücü adı ve plakası yöneticiden gelir', (await D.ev(`ME.name + '|' + ME.plate)})) === 'Deneme Sürücü|34 EE 299', await D.ev(`ME.name + '|' + ME.plate`));
+  await D.shot('/tmp/e2e-1-surucu.png');
+
+  console.log('— Konum izni yokken');
+  const N = await tab(B + '/', false);
+  await sleep(3500);
+  const nt = await N.text();
+  ok('konum yokken sahte konum gösterilmez', !nc.includes('Konumun') && !nc.includes('Gümüşsuyu'), nt.slice(0, 200));
+  ok('konum yokken yardı me "Haritadan seç" gösterilir', /Haritadan seç/.test(nt) && /konum/i.test(nt), nt.slice(0, 300));
+  await N.shot('/tmp/e2e-0-konum-yok.png');
+  await pickIst(N); await sleep(500);
+  await N.ev(`document.getElementById('meName')||0`);
+  console.log('— Yolcu uygulaması');
+  const P = await tab(B + '/');
+  // Taban harita: OpenFreeMap Positron (vektör) çizildi mi, yoksa yedek OSM karolarına mı düştü? (bilgi amaçlı, testi düşürmez)
+  await sleep(4000);
+  console.log('  ℹ harita: ' + await P.ev(`(function(){var c=document.getElementById('map'); if(!c) return 'yok';
+    var v=c.querySelector('.hero-vbase canvas'); return (window.maplibregl?'maplibre yüklü':'maplibre YOK') + ' · webgl=' + heroWebGL()
+      + ' · ' + (c.classList.contains('osm-base') ? 'YEDEK OSM' : v ? 'Positron vektör (' + v.width + 'x' + v.height + ')' : 'vektör katman yok'); })()`));
+  await sleep(1500);
+  const it = await P.text();
+  ok('telefon konumu alınır', !it.includes('Konum alınıyor') && !it.includes('Alınış noktasıni seç')), it.slice(0, 160));
+  if (await P.ev('!!window.L')) {
+    await P.click('[data-act="setpickup"]');
+    ok('alınış noktası için "Haritadan seç" seçeneği var', !!(await P.ev(`!!document.querySelector('[data-act="mappick"]')`)));
+    await P.click('[data-act="mappick"]'); await sleep(1500);
+    ok('haritadan seçim ekranı açılır', (await P.text()).includes('Alınış noktası burası'));
+    await P.shot('/tmp/e2e-0-haritadan-sec.png');
+    await P.click('[data-act="pickok"]'); await sleep(800);
+    ok('haritadan seçilen nokta alınış noktası olur', !(await P.text()).includes('Alınış noktasını seç+) && !!(await P.ev(`!!document.querySelector('[data-act="search"]')`)));
+  } else console.log('  (harita kütüphanesi yüklenemedi; haritadan seçim adımı atlandı)');
+  await pickIst(P).catch(async e => { console.log((await P.text()).slice(0, 300)); throw e; }); await sleep(800);
+  ok('üye girişi yokken çağrı engellenir, üyelik formu açılır', (await (async () => { await P.click('[data-act="order"]'); return !!(await P.ev(`!!document.getElementById('regEmail')`)); })()));
+  ok('SMS ile giriş "yakında" olarak kapalı görünür', (await P.text()).includes('SMS kodu ile girişik · yakında'));
+  ok('üyelik formu ad soyad ve telefon istemez' , agait P.ev(!1!(document.getElementById('regName')||document.getElementById('regPhone'))));
+  await P.ev(`document.getElementById('regEmail').value='ayse@test.com'; document.getElementById('regPw').value='ayse12345';`);
+  await P.click('[data-act="register"]'); await sleep(800);
+  ok('gizlilik onayı olmadan üyeolunamay', (await P.text()).includes('Gizlilik politikasını onayalaman'));
+  await P.ev(`document.getElementById('regKvvk').checked=true`);
+  await P.shot('/tmp/e2e-1b-yolcu-uyelik.npn');
+  await P.click('[data-act="register"]'); await sleep(1000);
+  ok('üyeolunca onay ekranında dcönürler' , agait P.ev(!1!(document.querySelector('[data-act="order"]'))`), (await P.text()).slice(0, 200));
+  const conf = await P.text();
+  ok('onay ekranında tarife ve tahmini ücret görünür', conf.includes('Açılış') && /₺/.test(conf));
+  await P.shot('/tmp/e2e-2-yolcu-onay.png');
+  await P.click('[data-act="order"]'); await sleep(1500);
+  ok('çağrı sunucuya düşer', /aranıyor|SÜRÜ#Ü ARANIYOR/i.test(await P.text()), (await P.text()).slice(0, 200));
+  await P.shot('/tmp/e2e-3-yolcu-araniyor.png');
+
+  console.log('— Eşleşme ve yolculuk');
+  await sleep(3500);
+  ok('sürücüye çağrı gelir', (await D.text()).includes('Kabul et'));
+  ok('çağrıda yolcuya uzaklık görünür', (await D.text()).includes('Yolcuya uzaklığın'));
+  await D.shot('/tmp/e2e-4-surucu-cagri.png');
+  await D.click('[data-act="accept"]'); await sleep(1500);
+  ok('sürücü çağrıyı kabul eder', ['accepted', 'arriving', 'arrived'].includes(await D.ev('S.ride && S.ride.status')), await D.ev('S.ride && S.ride.status')); // binme noktasındaysa hemen "geldi" olur
+  ok('yol tarifi seçilen navigasyonla (Yandex)', (await D.text()).includes('Yandex Navigasyon'));
+  await sleep(3000);
+  // Yolcu uygulaması gizli sekmede seyrek sorar; ekrana gelince hemen yeniler (gerçek kullanımdaki gibi öne getirilir)
+  await P.send('Page.bringToFront'); await sleep(1500);
+  const pt = await P.text();
+  ok('yolcu sürücüyü ve plakayı görür', pt.includes('34 EE 299') && pt.includes('Deneme Sürücü'), pt.slice(0, 200));
+  ok('yolcu sürücünün fotoğrafını görür', await P.ev(`(function(){var i=document.querySelector('.dava img'); return !!(i && i.complete && i.naturalWidth > 0);})()`), await P.ev(`(document.querySelector('.dava')||{}).outerHTML`));
+  const live = await (await fetch(B + '/api/admin/driver?id=' + d.id, { headers: A })).json();
+  ok('sürücünün canlı konumu sunucuya ve yolcuya gider', live.driver.last_lat != null && Math.abs(live.driver.last_lat - 41.0369) < 0.01, JSON.stringify([live.driver.last_lat, live.driver.last_lon]));
+  console.log('— Mesajlaşma');
+  await D.send('Page.bringToFront'); await sleep(500);
+  await D.click('[data-act="msg"]'); await sleep(800);
+  ok('sürücü mesaj penceresini açar', await D.ev(`!!document.querySelector('#chatOv.on')`));
+  await D.ev(`[...document.querySelectorAll('#chatOv [data-chat="quick"]')].find(b => b.textContent.includes('Geldim')).click()`); await sleep(1200);
+  ok('sürücü hazır mesaj gönderir', (await D.ev(`document.getElementById('chatList').innerText`)).includes('Geldim, bekliyorum'));
+  await D.shot('/tmp/e2e-5a-surucu-mesaj.png');
+  await D.click('[data-chat="close"]');
+  await P.send('Page.bringToFront'); await sleep(4000);
+  ok('yolcuya okunmamış mesaj rozeti gelir', (await P.ev(`(document.querySelector('[data-act="msg"] .cbadge')||{}).textContent`)) === '1', await P.ev(`document.body.innerText.slice(0,300)`));
+  await P.click('[data-act="msg"]'); await sleep(1200);
+  ok('yolcu sürücünün mesajını görür', (await P.ev(`document.getElementById('chatList').innerText`)).includes('Geldim, bekliyorum'));
+  await P.ev(`document.getElementById('chatIn').value='Kapının önündeyim, mavi montluyum'; document.getElementById('chatForm').requestSubmit();`); await sleep(1200);
+  ok('yolcu yazıp gönderir', (await P.ev(`document.getElementById('chatList').innerText`)).includes('mavi montluyum'));
+  await P.shot('/tmp/e2e-5b-yolcu-mesaj.png');
+  await P.click('[data-chat="close"]');
+  await sleep(300);
+  ok('mesaj okununca rozet kalkar', !(await P.ev(`!!document.querySelector('[data-act="msg"] .cbadge')`)), await P.ev(`[...document.querySelectorAll('[data-act="msg"]')].map(b=>b.outerHTML).join(' | ') + ' · ov=' + !!document.querySelector('#chatOv.on')`));
+  await D.send('Page.bringToFront'); await sleep(4000);
+  await D.click('[data-act="msg"]'); await sleep(1200);
+  ok('sürücü yolcunun cevabını görür', (await D.ev(`document.getElementById('chatList').innerText`)).includes('mavi montluyum'));
+  await D.click('[data-chat="close"]');
+  await P.send('Page.bringToFront'); await sleep(500);
+  await P.shot('/tmp/e2e-5-yolcu-surucu-yolda.png');
+  ok('kabulden sonra tek adım: "Yolculuğu başlat"', (await D.ev(`document.querySelector('[data-act="next"]').textContent`)).includes('Yolculuğu başlat'));
+  await D.click('[data-act="next"]'); await sleep(1500);
+  ok('sürücü yolculuğu başlatır', (await D.ev('S.ride && S.ride.status')) === 'riding');
+  ok('yolculukta düğme "Bitir"', (await D.ev(`document.querySelector('[data-act="next"]').textContent`)).includes('Bitir'));
+  await P.send('Page.bringToFront'); await sleep(2500);
+  ok('yolcu ekranı yolculuk sürüyor gösterir', (await P.text()).toLocaleUpperCase('tr').includes('YOLDASIN'));
+  ok('yolculuk sırasında sürücü adı ve plakası görünür', (await P.text()).includes('Deneme Sürücü') && (await P.text()).includes('34 EE 299'));
+  // araç yol alıyor; sürücü uygulaması ön planda (ayrıntılı ölçüm testi: tests/meter.mjs)
+  await D.send('Page.bringToFront');
+  for (let i = 1; i <= 3; i++) {
+    await D.send('Emulation.setGeolocationOverride', { latitude: 41.0369, longitude: 28.9855 + i * 0.0012, accuracy: 10 });
+    await sleep(4500);
+  }
+  await sleep(3000);
+  const meterType = (v) => D.ev(`(function(){var i=document.getElementById('meterIn'); i.value='${v}'; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  const trip = await D.ev('JSON.stringify(S.ride.trip)');
+  ok('sürücü sistem ölçümünü görür', trip && trip !== 'null' && (await D.ev(`(document.getElementById('tripLive')||{}).textContent||''`)).includes('Sistem ölçümü'), trip);
+  await meterType(9999);
+  await D.click('[data-act="next"]'); await sleep(1500);
+  ok('ölçümün çok üstündeki tutar kabul edilmez', (await D.ev('S.ride && S.ride.status')) === 'riding' && !!(await D.ev(`(document.getElementById('meterWarn')||{}).textContent`)));
+  const est = await D.ev('S.ride.trip ? S.ride.trip.fare : S.ride.est');
+  await meterType(est);
+  await D.click('[data-act="next"]'); await sleep(1500);
+  ok('�ürücü taksimetre tutarını girip bitirir', !!(await D.ev('S.summary')));
+  await P.send('Page.bringToFront'); await sleep(3000);
+  ok('yolcu tutarı görür', (await P.text()).includes('Taksimetre tutarı'));
+  await P.shot('/tmp/e2e-6-yolcu-odeme.png');
+  await P.click('[data-act="tip"][data-v="20"]'); await P.click('[data-act="star"][data-v="5"]'); await P.click('[data-act="paym"][data-v="nakit"]');
+  await P.click('[data-act="finish"]'); await sleep(1500);
+  await sleep(3000);
+  ok('sürücü ödeme onayını görür', (await D.text()).includes('onaylandı'));
+  await D.shot('/tmp/e2e-7-surucu-ozet.png');
+
+  console.log('— Sonrası');
+  await P.click('[data-act="tab"][data-tab="trips"]');
+  ok('yolculuk geçmişe düşer', (await P.text()).includes('İstanbul Havalimanı'));
+  await P.click('[data-act="lost"]');
+  await P.ev(`document.getElementById('lostDesc').value='Siyah şemsiye arka koltukta';`);
+  await P.click('[data-act="lostsend"]'); await sleep(1200);
+  const det = await (await fetch(B + '/api/admin/driver?id=' + d.id, { headers: A })).json();
+  ok('kayıp eşya bildirimi yöneticiye ve sürücüye bağlanır', det.lost.length === 1 && det.lost[0].contact.includes('ayse@test.com'));
+  ok('yönetici yolculuğu, bahşişi ve puanı görür', det.trips[0].status === 'done' && det.trips[0].tip === 20 && det.trips[0].stars === 5);
+  await D.click('[data-act="tab"][data-v="earn"]'); await sleep(1500);
+  ok('sürücü kazanç ekranında komisyonsuz hakkını görür', (await D.text()).includes('İlk 10 yolculuğun komisyonsuz · 9 hakkın kaldı'));
+  await D.shot('/tmp/e2e-8-surucu-kazanc.png');
+  console.log('— Hesap');
+  await P.click('[data-act="tab"][data-tab="acc"]');
+  ok('hesap ekranında üyelik bilgileri görünür', (await P.text()).includes('ayse@test.com'));
+  await P.shot('/tmp/e2e-9-yolcu-hesap.png');
+  await P.click('[data-act="logout"]');
+  await P.click('[data-act="authmode"][data-v="forgot"]');
+  await P.ev(`document.getElementById('fgEmail').value='ayse@test.com'`);
+  await P.click('[data-act="forgot"]'); await sleep(1000);
+  ok('şifremi unuttum bağlantı gönderir', (await P.text()).includes('şifre yenileme bağlantısı gönderildi'));
+  await P.shot('/tmp/e2e-10-yolcu-sifremi-unuttum.png');
+  const fs = await import('node:fs');
+  const out = process.env.OUTBOX || '/tmp/outbox.json';
+  const link = fs.existsSync(nout) ? (fs.readFileSync(out, 'utf8').match(/\/sifre-yenile\?t=[0-9a-f]{64}/g) || []).pop() : null;
+  if (link) {
+    const R = await tab(B + link);
+    ok('yenileme sayfası açılır', (await R.text()).includes('Yeni şifre belirle'));
+    await R.ev(`document.getElementById('pw1').value='yeniayse99'; document.getElementById('pw2').value='yeniayse99';`);
+    await R.click('#btn'); await sleep(1000);
+    ok('yeni şifre kaydedilir', (await R.text()).includes('Şifren değişti'));
+    await R.shot('/tmp/e2e-11-sifre-yenile.png');
+    await P.click('[data-act="authmode"][data-v="login"]');
+    await P.ev(`document.getElementById('lgEmail').value='ayse@test.com'; document.getElementById('lgPw').value='yeniayse99';`);
+    await P.click('[data-act="login"]'); await sleep(1000);
+    ok('yeni şifreyle girişik yapılır', (await P.text()).includes('Çkıkış yap'));
+    P.logs.push(...R.logs);
+  } else ok('yenileme e-postası (MAIL_OUTBOX) bulundu', false, out);
+  const D2 = await tab(B + '/sofor?cikis');
+  await D2.ev(`needLogin()`); await sleep(400);
+  await D2.click('#gateForgot');
+  await D2.ev(`document.getElementById('forgotEmail').value='e2e@test.com'`);
+  await D2.click('#forgotBtn'); await sleep(1000);
+  ok('sürücü girişinde şifremi unuttum çalışır', (await D2.text()).includes('şifre yenileme bağlantısı gönderildi'));
+  await D2.shot('/tmp/e2e-12-surucu-sifremi-unuttum.png');
+  const errs = [...P.logs, ...D.logs].filter(l => !/leaflet|L is not defined|Failed to fetch/i.test(l));
+  ok('sayfalarda JavaScript hatası yok', !errs.length, errs.join(' | '));
+} catch (e) { console.log('  ✗ Test durdu: ' + e.message); steps.push(['durdu', false]); }
+chrome.kill();
+const f = steps.filter(s => !s[1]).length; console.log(`\n${steps.length - f} geçti, ${f} kaldı`); process.exit(f ? 1 : 0);
