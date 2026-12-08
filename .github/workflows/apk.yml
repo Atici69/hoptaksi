@@ -64,18 +64,17 @@ jobs:
         run: |
           curl -fsSL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
           echo "BUNDLETOOL=$RUNNER_TEMP/bundletool.jar" >> "$GITHUB_ENV"
-      - name: İmza sırları tanımlı mı?
+      - name: İmza parolası tanımlı mı?
         env:
           APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
-          APK_KEYSTORE_YOLCU_B64: ${{ secrets.APK_KEYSTORE_YOLCU_B64 }}
-          APK_KEYSTORE_SURUCU_B64: ${{ secrets.APK_KEYSTORE_SURUCU_B64 }}
         run: |
-          for NAME in APK_KEYSTORE_PASSWORD APK_KEYSTORE_YOLCU_B64 APK_KEYSTORE_SURUCU_B64; do
-            if [ -z "${!NAME}" ]; then
-              echo "::error::$NAME GitHub Actions Secret tanımlı değil."
-              exit 1
-            fi
-          done
+          if [ -z "$APK_KEYSTORE_PASSWORD" ]; then
+            echo "::error::APK_KEYSTORE_PASSWORD GitHub Actions Secret tanımlı değil."
+            exit 1
+          fi
+          # B64 sırları henüz taşınmadıysa mevcut keystore dosyaları geçici olarak kullanılabilir.
+          test -f android/hoptaksi-keystore.jks
+          test -f android-sofor/hoptaksi-keystore.jks
       - name: Yolcu APK
         run: bash android/build.sh "$RUNNER_TEMP/yolcu"
         env:
