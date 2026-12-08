@@ -1,87 +1,114 @@
 name: APK derle (yolcu + sürücü)
 
-# main dalına android/ veya android-sofor/ değişikliği gelince (PR'da yalnızca derleme denetimi) ya da
-# Actions sekmesinden "Run workflow" ile elle çalışır.
+# PR doğrulaması imzasız yapılır; gerçek imza anahtarları yalnız güvenilir derlemelerde kullanılır.
 on:
   push:
     branches: [main]
     paths: ['android/**', 'android-sofor/**', 'tools/android-build.sh', '.github/workflows/apk.yml']
-  # PR'da yalnızca derlenir (Java hatası yakalanır); depoya APK yazılmaz
   pull_request:
     paths: ['android/**', 'android-sofor/**', 'tools/android-build.sh', '.github/workflows/apk.yml']
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
-  build:
+  # PR kodu güvenilmeyen kabul edilir: hiçbir imza parolası/keystore sırrı bu işe verilmez.
+  validate-pr:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: 'build-tools;36.0.0 platforms;android-36'
+      - name: Yolcu APK (imzasız PR denetimi)
+        run: bash android/build.sh "$RUNNER_TEMP/yolcu"
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+          APK_SKIP_SIGNING: '1'
+      - name: Sürücü APK (imzasız PR denetimi)
+        run: bash android-sofor/build.sh "$RUNNER_TEMP/sofor"
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+          APK_SKIP_SIGNING: '1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: herotaksi-pr-unsigned-apk
+          path: |
+            android/herotaksi.apk
+            android-sofor/herotaksi-surucu.apk
+          if-no-files-found: error
 
+  # İmzalı üretim derlemesi yalnız push main veya elle başlatılan güvenilir çalışmada yürür.
+  build-release:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;36.0.0 platforms;android-36'
       - name: bundletool (Google Play AAB için)
         run: |
           curl -fsSL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
           echo "BUNDLETOOL=$RUNNER_TEMP/bundletool.jar" >> "$GITHUB_ENV"
-
-      - name: İmza şifresi var mı
+      - name: İmza parolası tanımlı mı?
         env:
           APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$APK_KEYSTORE_PASSWORD" ]; then
-            echo "::error::APK_KEYSTORE_PASSWORD gizli değişkeni eklenmemiş (Settings › Secrets and variables › Actions)."
+            echo "::error::APK_KEYSTORE_PASSWORD GitHub Actions Secret tanımlı değil."
             exit 1
           fi
-
+          # B64 sırları henüz taşınmadıysa mevcut keystore dosyaları geçici olarak kullanılabilir.
+          test -f android/hoptaksi-keystore.jks
+          test -f android-sofor/hoptaksi-keystore.jks
       - name: Yolcu APK
         run: bash android/build.sh "$RUNNER_TEMP/yolcu"
         env:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
           APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
           APK_KEYSTORE_B64: ${{ secrets.APK_KEYSTORE_YOLCU_B64 }}
-
       - name: Sürücü APK
         run: bash android-sofor/build.sh "$RUNNER_TEMP/sofor"
         env:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
           APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
           APK_KEYSTORE_B64: ${{ secrets.APK_KEYSTORE_SURUCU_B64 }}
-
       - name: APK'ları depoya koy
-        if: github.event_name != 'pull_request'
         run: |
           cp android/herotaksi.apk herotaksi.apk
           cp android-sofor/herotaksi-surucu.apk herotaksi-surucu.apk
           git rm -q --ignore-unmatch hoptaksi.apk hoptaksi-sofor.apk herotaksi-sofor.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          # İmza anahtarları depoya eklenmez; GitHub gizli değişkenlerinde durur (docs/apk-imza.md).
           git add herotaksi.apk herotaksi-surucu.apk
           git diff --cached --quiet || git commit -m "APK'lar yeniden derlendi [skip ci]"
           git pull --rebase -q origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"
-
       - uses: actions/upload-artifact@v4
         with:
           name: herotaksi-apk
           path: |
             herotaksi.apk
             herotaksi-surucu.apk
-
-      # Google Play'e yüklenecek paketler (Play Console › Test ve yayın › Yeni sürüm › App bundle yükle)
-      - uses: actions/upload-artifact@v4
+          if-no-files-found: error
+      - name: Google Play AAB'leri
+        uses: actions/upload-artifact@v4
         with:
           name: herotaksi-google-play-aab
           path: |
             android/herotaksi.aab
             android-sofor/herotaksi-surucu.aab
+          if-no-files-found: error

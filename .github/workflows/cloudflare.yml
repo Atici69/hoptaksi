@@ -7,7 +7,7 @@ name: Cloudflare'e yayınla
 # Gerekli gizli değişken: CLOUDFLARE_API_TOKEN (isteğe bağlı: ADMIN_PASSWORD, ADMIN_EMAIL, RESEND_API_KEY, MAIL_FROM, NETGSM_*, SIPAY_*)
 on:
   workflow_run:
-    workflows: ['Testler', 'APK derle (yolcu + şoför)', 'Demo akış ekranları']
+    workflows: ['Testler']
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -16,6 +16,9 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: read
+
 concurrency:
   group: cloudflare
   cancel-in-progress: false
@@ -23,7 +26,7 @@ concurrency:
 jobs:
   deploy:
     # Testler başarısızsa (ya da tetikleyen iş akışı başarısızsa) canlıya alınmaz
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name == 'Testler' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository) }}
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -33,10 +36,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Anahtar var mı
+        env:
+          GATE_HASH: ${{ secrets.GATE_HASH }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::CLOUDFLARE_API_TOKEN gizli değişknenmemiş (Settings › Secrets and variables › Actions)."
@@ -47,7 +53,20 @@ jobs:
           # Anahtarı doğrula
           V=$(curl -sS https://api.cloudflare.com/client/v4/user/tokens/verify -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
           echo "$V" | grep -q '"status":"active"' || { echo "::error::Cloudflare anahtarı geçersiz ya da etkin değil: $(echo "$V" | head -c 300)"; exit 1; }
-          echo "Anahtar geçerli."
+          # İlk geçişte mevcut hash'i yalnızca güvenilir git geçmişinden bir kez taşı.
+          # Sonraki yayınlarda Worker Secret korunur; istenirse GitHub Secret GATE_HASH ile üzerine yazılabilir.
+          if [ -z "$GATE_HASH" ]; then
+            for HASH_COMMIT in $(git log --format=%H -- cloudflare/app.toml); do
+              GATE_HASH=$(git show "$HASH_COMMIT:cloudflare/app.toml" | sed -n 's/^[[:space:]]*GATE_HASH[[:space:]]*=[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' | head -n 1)
+              if [ -n "$GATE_HASH" ]; then break; fi
+            done
+          fi
+          if [ -z "$GATE_HASH" ]; then
+            echo "::error::GATE_HASH bulunamadı; mevcut Worker Secret korunmalı veya GitHub Actions Secret GATE_HASH eklenmeli."
+            exit 1
+          fi
+          printf 'GATE_HASH=%s\n' "$GATE_HASH" >> "$GITHUB_ENV"
+          echo "Cloudflare anahtarı ve kapı hash kaynağı doğrulandı."
 
       - name: Dosyaları hazırla
         run: |
@@ -183,7 +202,7 @@ jobs:
           # E-posta: RESEND_API_KEY (+ isteğe bağlı MAIL_FROM, ADMIN_EMAIL)
           # SMS (şimdilik kapalı): NETGSM_USER, NETGSM_PASS, NETGSM_HEADER — eklense bile panelden açılana kadar SMS gitmez
           # Kartla ödeme (Sipay): SIPAY_APP_ID, SIPAY_APP_SECRET, SIPAY_MERCHANT_KEY (+ canlı için SIPAY_BASE_URL=https://app.sipay.com.tr; yoksa test ortamı)
-          for NAME in ADMIN_PASSWORD ADMIN_EMAIL RESEND_API_KEY MAIL_FROM NETGSM_USER NETGSM_PASS NETGSM_HEADER SIPAY_APP_ID SIPAY_APP_SECRET SIPAY_MERCHANT_KEY SIPAY_BASE_URL; do
+          for NAME in ADMIN_PASSWORD ADMIN_EMAIL RESEND_API_KEY MAIL_FROM NETGSM_USER NETGSM_PASS NETGSM_HEADER SIPAY_APP_ID SIPAY_APP_SECRET SIPAY_MERCHANT_KEY SIPAY_BASE_URL GATE_HASH; do
             VAL="${!NAME}"
             if [ -n "$VAL" ]; then
               printf '%s' "$VAL" | wrangler secret put "$NAME" -c app.toml
@@ -223,7 +242,10 @@ jobs:
           wrangler d1 execute herotaksi-demo-db --remote --file ../_cf/demo-sifre.sql -c demo-app.toml
 
       - name: Tanıtım sitesi + yönetim paneli
-        run: cd cloudflare && wrangler deploy -c site.toml
+        run: |
+          cd cloudflare
+          wrangler deploy -c site.toml
+          if [ -n "$GATE_HASH" ]; then printf '%s' "$GATE_HASH" | wrangler secret put GATE_HASH -c site.toml; fi
 
       - name: Özet
         run: |

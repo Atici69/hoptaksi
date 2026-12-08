@@ -13,8 +13,7 @@ workers_dev = true
 SITE_MODE = "yakinda"
 # Gizli indirme sayfasının adresi (herotaksi.com.tr/indir-te6au9). Değiştirilirse eski bağlantı çalışmaz.
 DOWNLOAD_PATH = "/indir-te6au9"
-GATE_HASH = "pbkdf2$10000$7919fddc05124ed39b693d851411fe43$2e8dc7ddbe8a3bcdf35b69378bb70bf66a2c9f5b7617ece68e5ecd78c033a365"
-
+# GATE_HASH Cloudflare Worker Secret olarak dağıtılır (GitHub Actions: GATE_HASH).
 [assets]
 directory = "../_cf/site"
 binding = "ASSETS"

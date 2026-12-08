@@ -2,6 +2,9 @@ name: iPhone uygulamaları (derleme denetimi)
 
 # ios/ değişince iki uygulama (yolcu + sürücü) imzasız olarak simülatör için derlenir.
 # Bu, kodun derlendiğini doğrular; App Store'a yükleme Apple geliştirici hesabıyla Mac'te ya da ayrı bir iş akışıyla yapılır.
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]

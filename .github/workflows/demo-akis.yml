@@ -4,6 +4,7 @@ name: Demo akış ekranları
 # gerçek uygulamadan üretir (tools/demo-akis.mjs) ve marketing/demo/akis/ altına işler.
 on:
   push:
+    branches: [main]
     paths: ['tools/demo-akis.mjs', '.github/workflows/demo-akis.yml']
   workflow_dispatch:
 
@@ -16,6 +17,7 @@ concurrency:
 
 jobs:
   akis:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

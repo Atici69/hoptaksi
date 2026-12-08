@@ -10,7 +10,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let chromeReady = false;
 for (let i = 0; i < 60; i++) {
   if (chrome.exitCode !== null) { console.error('Chrome erken kapandı, çıkış kodu: ' + chrome.exitCode); console.error(chromeErr.join('')); break; }
-  try { await fetch('http://127.0.0.1:9333/json/version'); chromeReady = true; break; } catch (e) { await sleep(500); }
+  try { const r = await fetch('http://127.0.0.1:9333/json/version', { signal: AbortSignal.timeout(3000) }); if (r.ok) { chromeReady = true; break; } } catch (e) { await sleep(500); }
 }
 if (!chromeReady) {
   console.error('Chrome DevTools 30 saniye içinde hazır olmadı. stderr:'); console.error(chromeErr.join(''));
@@ -21,17 +21,34 @@ let id = 0;
 async function tab(url, geo = true) {
   let t = null;
   for (let _try = 0; _try < 3; _try++) {
-    try { t = await (await fetch('http://127.0.0.1:9333/json/new?' + encodeURIComponent('about:blank'), { method: 'PUT' })).json(); break; }
-    catch (e) { console.error('Sekme oluşturma denemesi ' + (_try + 1) + ' başarısız: ' + e.message); await sleep(1000); }
+    try {
+      const r = await fetch('http://127.0.0.1:9333/json/new?' + encodeURIComponent('about:blank'), { method: 'PUT', signal: AbortSignal.timeout(5000) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      t = await r.json();
+      if (t && t.webSocketDebuggerUrl) break;
+    } catch (e) { console.error('Sekme oluşturma denemesi ' + (_try + 1) + ' başarısız: ' + e.message); await sleep(1000); }
   }
   if (!t || !t.webSocketDebuggerUrl) throw new Error('Chrome sekmesi oluşturulamadı');
   const ws = new WebSocket(t.webSocketDebuggerUrl); const pend = {}; const logs = [];
-  await new Promise(r => ws.onopen = r);
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Chrome WebSocket açılışı zaman aşımı')), 15000);
+    ws.onopen = () => { clearTimeout(timer); resolve(); };
+    ws.onerror = () => { clearTimeout(timer); reject(new Error('Chrome WebSocket bağlantı hatası')); };
+  });
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; }
     if (m.method === 'Runtime.exceptionThrown') logs.push('HATA: ' + m.params.exceptionDetails.exception?.description?.split('\n')[0]); };
-  const send = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const i = ++id;
+    const timer = setTimeout(() => { delete pend[i]; reject(new Error('Chrome CDP zaman aşımı: ' + method)); }, 15000);
+    pend[i] = m => {
+      clearTimeout(timer);
+      if (m.error) reject(new Error('Chrome CDP hatası (' + method + '): ' + JSON.stringify(m.error)));
+      else resolve(m);
+    };
+    ws.send(JSON.stringify({ id: i, method, params }));
+  });
   await send('Runtime.enable'); await send('Page.enable');
-  // uygulama Türkçe sınansqor (dil secçengi ayrıca: tests/i18n.mjs)
+  // uygulama Türkçe sınanır (dil seçeneği ayrıca: tests/i18n.mjs)
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{localStorage.setItem('hero_lang','tr')}catch(e){}" });
   if (geo) {
     await send('Browser.grantPermissions', { origin: B, permissions: ['geolocation'] });
@@ -45,7 +62,15 @@ async function tab(url, geo = true) {
   const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); return r.result?.result?.value; };
   const click = async (sel) => { const ok = await ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.click(); return true;})()`); if (!ok) throw new Error('bulunamadı: ' + sel); await sleep(400); };
   const text = () => ev('document.body.innerText');
-  const shot = async (f) => { const r = await send('Page.captureScreenshot', { format: 'png' }); (await import('node:fs')).writeFileSync(f, Buffer.from(r.result.data, 'base64')); };
+  const shot = async (f) => {
+    try {
+      const r = await send('Page.captureScreenshot', { format: 'png' });
+      (await import('node:fs')).writeFileSync(f, Buffer.from(r.result.data, 'base64'));
+    } catch (e) {
+      // Ekran görüntüsü yardımcı çıktıdır; yakalama zaman aşımı yolculuk testini düşürmemeli.
+      console.warn('Ekran görüntüsü atlandı: ' + e.message);
+    }
+  };
   return { ev, click, text, shot, logs, send };
 }
 // Varış seçimi: arama kutusuna yazıp listeden İstanbul Havalimanı'nı seç (ana sayfadaki kısayollar kaldırıldı)
@@ -68,16 +93,16 @@ try {
   await D.ev(`document.getElementById('gateEmail').value='e2e@test.com'; document.getElementById('gatePw').value='sifre1234';`);
   await D.click('#gateBtn'); await sleep(2000);
   const dt = await D.text();
-  ok('e-posta ve sğifreyle girişik yapılır', !dt.includes('Yöneticinin seni kaydettiği') || !(await D.ev(`document.getElementById('gate').classList.contains('on')`)));
-  ok('sürücü adı ve plakası yöneticiden gelir', (await D.ev(`ME.name + '|' + ME.plate)})) === 'Deneme Sürücü|34 EE 299', await D.ev(`ME.name + '|' + ME.plate`));
+  ok('e-posta ve şifreyle giriş yapılır', !dt.includes('Yöneticinin seni kaydettiği') || !(await D.ev(`document.getElementById('gate').classList.contains('on')`)));
+  ok('sürücü adı ve plakası yöneticiden gelir', (await D.ev(`ME.name + '|' + ME.plate`)) === 'Deneme Sürücü|34 EE 299', await D.ev(`ME.name + '|' + ME.plate`));
   await D.shot('/tmp/e2e-1-surucu.png');
 
   console.log('— Konum izni yokken');
   const N = await tab(B + '/', false);
   await sleep(3500);
   const nt = await N.text();
-  ok('konum yokken sahte konum gösterilmez', !nc.includes('Konumun') && !nc.includes('Gümüşsuyu'), nt.slice(0, 200));
-  ok('konum yokken yardı me "Haritadan seç" gösterilir', /Haritadan seç/.test(nt) && /konum/i.test(nt), nt.slice(0, 300));
+  ok('konum yokken sahte konum gösterilmez', !nt.includes('Konumun') && !nt.includes('Gümüşsuyu'), nt.slice(0, 200));
+  ok('konum yokken yardım ve "Haritadan seç" gösterilir', /Haritadan seç/.test(nt) && /konum/i.test(nt), nt.slice(0, 300));
   await N.shot('/tmp/e2e-0-konum-yok.png');
   await pickIst(N); await sleep(500);
   await N.ev(`document.getElementById('meName')||0`);
@@ -90,7 +115,7 @@ try {
       + ' · ' + (c.classList.contains('osm-base') ? 'YEDEK OSM' : v ? 'Positron vektör (' + v.width + 'x' + v.height + ')' : 'vektör katman yok'); })()`));
   await sleep(1500);
   const it = await P.text();
-  ok('telefon konumu alınır', !it.includes('Konum alınıyor') && !it.includes('Alınış noktasıni seç')), it.slice(0, 160));
+  ok('telefon konumu alınır', !it.includes('Konum alınıyor') && !it.includes('Alınış noktasını seç'), it.slice(0, 160));
   if (await P.ev('!!window.L')) {
     await P.click('[data-act="setpickup"]');
     ok('alınış noktası için "Haritadan seç" seçeneği var', !!(await P.ev(`!!document.querySelector('[data-act="mappick"]')`)));
@@ -98,24 +123,24 @@ try {
     ok('haritadan seçim ekranı açılır', (await P.text()).includes('Alınış noktası burası'));
     await P.shot('/tmp/e2e-0-haritadan-sec.png');
     await P.click('[data-act="pickok"]'); await sleep(800);
-    ok('haritadan seçilen nokta alınış noktası olur', !(await P.text()).includes('Alınış noktasını seç+) && !!(await P.ev(`!!document.querySelector('[data-act="search"]')`)));
+    ok('haritadan seçilen nokta alınış noktası olur', !(await P.text()).includes('Alınış noktasını seç') && !!(await P.ev(`!!document.querySelector('[data-act="search"]')`)));
   } else console.log('  (harita kütüphanesi yüklenemedi; haritadan seçim adımı atlandı)');
   await pickIst(P).catch(async e => { console.log((await P.text()).slice(0, 300)); throw e; }); await sleep(800);
   ok('üye girişi yokken çağrı engellenir, üyelik formu açılır', (await (async () => { await P.click('[data-act="order"]'); return !!(await P.ev(`!!document.getElementById('regEmail')`)); })()));
-  ok('SMS ile giriş "yakında" olarak kapalı görünür', (await P.text()).includes('SMS kodu ile girişik · yakında'));
-  ok('üyelik formu ad soyad ve telefon istemez' , agait P.ev(!1!(document.getElementById('regName')||document.getElementById('regPhone'))));
+  ok('SMS ile giriş "yakında" olarak kapalı görünür', (await P.text()).includes('SMS kodu ile giriş · yakında'));
+  ok('üyelik formu ad soyad ve telefon istemez', !(await P.ev(`!!(document.getElementById('regName')||document.getElementById('regPhone'))`)));
   await P.ev(`document.getElementById('regEmail').value='ayse@test.com'; document.getElementById('regPw').value='ayse12345';`);
   await P.click('[data-act="register"]'); await sleep(800);
-  ok('gizlilik onayı olmadan üyeolunamay', (await P.text()).includes('Gizlilik politikasını onayalaman'));
-  await P.ev(`document.getElementById('regKvvk').checked=true`);
-  await P.shot('/tmp/e2e-1b-yolcu-uyelik.npn');
+  ok('gizlilik onayı olmadan üye olunamaz', (await P.text()).includes('Gizlilik politikasını onaylaman'));
+  await P.ev(`document.getElementById('regKvkk').checked=true`);
+  await P.shot('/tmp/e2e-1b-yolcu-uyelik.png');
   await P.click('[data-act="register"]'); await sleep(1000);
-  ok('üyeolunca onay ekranında dcönürler' , agait P.ev(!1!(document.querySelector('[data-act="order"]'))`), (await P.text()).slice(0, 200));
+  ok('üye olunca onay ekranına geri dönülür', !!(await P.ev(`!!document.querySelector('[data-act="order"]')`)), (await P.text()).slice(0, 200));
   const conf = await P.text();
   ok('onay ekranında tarife ve tahmini ücret görünür', conf.includes('Açılış') && /₺/.test(conf));
   await P.shot('/tmp/e2e-2-yolcu-onay.png');
   await P.click('[data-act="order"]'); await sleep(1500);
-  ok('çağrı sunucuya düşer', /aranıyor|SÜRÜ#Ü ARANIYOR/i.test(await P.text()), (await P.text()).slice(0, 200));
+  ok('çağrı sunucuya düşer', /aranıyor|SÜRÜCÜ ARANIYOR/i.test(await P.text()), (await P.text()).slice(0, 200));
   await P.shot('/tmp/e2e-3-yolcu-araniyor.png');
 
   console.log('— Eşleşme ve yolculuk');
@@ -132,7 +157,7 @@ try {
   const pt = await P.text();
   ok('yolcu sürücüyü ve plakayı görür', pt.includes('34 EE 299') && pt.includes('Deneme Sürücü'), pt.slice(0, 200));
   ok('yolcu sürücünün fotoğrafını görür', await P.ev(`(function(){var i=document.querySelector('.dava img'); return !!(i && i.complete && i.naturalWidth > 0);})()`), await P.ev(`(document.querySelector('.dava')||{}).outerHTML`));
-  const live = await (await fetch(B + '/api/admin/driver?id=' + d.id, { headers: A })).json();
+  const live = await (await fetch(B + '/api/admin/driver?id=' + d.id, { headers: A, signal: AbortSignal.timeout(15000) })).json();
   ok('sürücünün canlı konumu sunucuya ve yolcuya gider', live.driver.last_lat != null && Math.abs(live.driver.last_lat - 41.0369) < 0.01, JSON.stringify([live.driver.last_lat, live.driver.last_lon]));
   console.log('— Mesajlaşma');
   await D.send('Page.bringToFront'); await sleep(500);
@@ -181,7 +206,7 @@ try {
   const est = await D.ev('S.ride.trip ? S.ride.trip.fare : S.ride.est');
   await meterType(est);
   await D.click('[data-act="next"]'); await sleep(1500);
-  ok('�ürücü taksimetre tutarını girip bitirir', !!(await D.ev('S.summary')));
+  ok('sürücü taksimetre tutarını girip bitirir', !!(await D.ev('S.summary')));
   await P.send('Page.bringToFront'); await sleep(3000);
   ok('yolcu tutarı görür', (await P.text()).includes('Taksimetre tutarı'));
   await P.shot('/tmp/e2e-6-yolcu-odeme.png');
@@ -214,8 +239,8 @@ try {
   ok('şifremi unuttum bağlantı gönderir', (await P.text()).includes('şifre yenileme bağlantısı gönderildi'));
   await P.shot('/tmp/e2e-10-yolcu-sifremi-unuttum.png');
   const fs = await import('node:fs');
-  const out = process.env.OUTBOX || '/tmp/outbox.json';
-  const link = fs.existsSync(nout) ? (fs.readFileSync(out, 'utf8').match(/\/sifre-yenile\?t=[0-9a-f]{64}/g) || []).pop() : null;
+  const out = process.env.OUTBOX || '/tmp/outbox.jsonl';
+  const link = fs.existsSync(out) ? (fs.readFileSync(out, 'utf8').match(/\/sifre-yenile\?t=[0-9a-f]{64}/g) || []).pop() : null;
   if (link) {
     const R = await tab(B + link);
     ok('yenileme sayfası açılır', (await R.text()).includes('Yeni şifre belirle'));
@@ -226,7 +251,7 @@ try {
     await P.click('[data-act="authmode"][data-v="login"]');
     await P.ev(`document.getElementById('lgEmail').value='ayse@test.com'; document.getElementById('lgPw').value='yeniayse99';`);
     await P.click('[data-act="login"]'); await sleep(1000);
-    ok('yeni şifreyle girişik yapılır', (await P.text()).includes('Çkıkış yap'));
+    ok('yeni şifreyle giriş yapılır', (await P.text()).includes('Çıkış yap'));
     P.logs.push(...R.logs);
   } else ok('yenileme e-postası (MAIL_OUTBOX) bulundu', false, out);
   const D2 = await tab(B + '/sofor?cikis');

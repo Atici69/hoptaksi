@@ -3,6 +3,8 @@ name: Yönetim işlemleri
 # Canlı veritabanında (Cloudflare D1) elle tetiklenen bakım işlemleri.
 # surucu-listesi: sürücüleri listeler (şifreler okunamaz, yalnızca durum)
 # sifre-sifirla:  verilen e-postanın şifresini, yerelde üretilmiş PBKDF2 özetiyle değiştirir
+permissions: {}
+
 on:
   workflow_dispatch:
     inputs:
@@ -23,6 +25,7 @@ on:
 
 jobs:
   calistir:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

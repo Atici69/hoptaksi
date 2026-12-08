@@ -190,9 +190,9 @@ public class Main extends Activity {
         private static android.media.ToneGenerator tone;
         /* Arka plan çağrı izleyicisi /api/driver/feed'e bu anahtarla bağlanır (yoksa sunucu 401 döner) */
         @JavascriptInterface
-        public void setToken(String v){ p().edit().putString("token", v==null?"":v).apply(); }
+        public void setToken(String v){ SecurePrefs.putString(ctx, CallWatcherService.PREFS, "token", v==null?"":v); }
         @JavascriptInterface
-        public void clearToken(){ p().edit().remove("token").putBoolean("online", false).apply(); updateService(ctx); }
+        public void clearToken(){ SecurePrefs.removeString(ctx, CallWatcherService.PREFS, "token"); p().edit().putBoolean("online", false).apply(); updateService(ctx); }
         @JavascriptInterface
         public void setPlate(String v){ p().edit().putString("plate", v==null?"":v).apply(); }
         @JavascriptInterface

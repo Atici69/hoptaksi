@@ -5,6 +5,7 @@ import Foundation
 import UIKit
 import UserNotifications
 import WebKit
+import Security
 
 enum AppRole {
     case passenger
@@ -82,8 +83,62 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         set { store.set(newValue, forKey: "bgListen") }
     }
     private var token: String {
-        get { store.string(forKey: "token") ?? "" }
-        set { store.set(newValue, forKey: "token") }
+        get {
+            if let saved = readKeychainToken() { return saved }
+            // One-time migration from the previous UserDefaults location.
+            let legacy = store.string(forKey: "token") ?? ""
+            guard !legacy.isEmpty else { return "" }
+            guard writeKeychainToken(legacy) else {
+                store.removeObject(forKey: "token")
+                return ""
+            }
+            store.removeObject(forKey: "token")
+            return legacy
+        }
+        set {
+            if newValue.isEmpty {
+                deleteKeychainToken()
+            } else if !writeKeychainToken(newValue) {
+                // Fail closed: never retain the session token in UserDefaults.
+                deleteKeychainToken()
+            }
+            store.removeObject(forKey: "token")
+        }
+    }
+
+    private var keychainAccount: String {
+        role == .driver ? "driver-session-token" : "passenger-session-token"
+    }
+
+    private func keychainQuery() -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.herotaksi.session",
+            kSecAttrAccount as String: keychainAccount
+        ]
+    }
+
+    private func readKeychainToken() -> String? {
+        var query = keychainQuery()
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private func writeKeychainToken(_ value: String) -> Bool {
+        let query = keychainQuery()
+        SecItemDelete(query as CFDictionary)
+        var item = query
+        item[kSecValueData as String] = Data(value.utf8)
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
+    }
+
+    private func deleteKeychainToken() {
+        SecItemDelete(keychainQuery() as CFDictionary)
     }
     private var rideId: String {
         get { store.string(forKey: "rideId") ?? "" }

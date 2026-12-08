@@ -1,5 +1,8 @@
 name: Testler
 
+permissions:
+  contents: read
+
 on:
   pull_request:
   push:
@@ -11,9 +14,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Kapı hash'i Worker Secret geçiş kaynağı
+        run: |
+          set -e
+          GATE_HASH=""
+          for HASH_COMMIT in $(git log --format=%H -- cloudflare/app.toml); do
+            GATE_HASH=$(git show "$HASH_COMMIT:cloudflare/app.toml" | sed -n 's/^[[:space:]]*GATE_HASH[[:space:]]*=[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' | head -n 1)
+            if [ -n "$GATE_HASH" ]; then break; fi
+          done
+          if ! [[ "$GATE_HASH" =~ ^pbkdf2\$[0-9]+\$[0-9a-f]{32}\$[0-9a-f]{64}$ ]]; then
+            echo "::error::Git geçmişinde geçerli GATE_HASH geçiş kaynağı bulunamadı."
+            exit 1
+          fi
+          echo "GATE_HASH geçiş kaynağı doğrulandı; hash değeri yazdırılmadı."
       - name: Sunucuyu başlat
         run: |
           bash natro/build.sh "$RUNNER_TEMP/ht"
