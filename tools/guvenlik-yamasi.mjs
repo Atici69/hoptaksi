@@ -3,6 +3,9 @@
 // Her değişiklikte aranan metnin dosyada tam olarak 1 kez geçtiğini doğrular;
 // beklenmeyen bir durumda HİÇBİR ŞEY yazmadan çıkar (mevcut kod bozulmaz).
 //
+// Not: replace işlevi ()=>neu biçiminde kullanılır; aksi hâlde metindeki $
+// karakterleri ($' , $& gibi) özel anlam kazanır ve dosya bozulur.
+//
 // Kullanım:  node tools/guvenlik-yamasi.mjs
 import fs from 'node:fs';
 
@@ -16,7 +19,7 @@ function rep(old, neu, label) {
     console.error('DURDURULDU: "' + label + '" için ' + n + ' eşleşme bulundu (1 olmalı). Hiçbir şey yazılmadı.');
     process.exit(1);
   }
-  src = src.replace(old, neu);
+  src = src.replace(old, () => neu);
   console.log('uygulandı: ' + label);
 }
 
