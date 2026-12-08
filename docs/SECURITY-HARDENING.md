@@ -9,6 +9,9 @@ Bu belge `security/hardening-2026-12-08` dalındaki güvenlik değişikliklerini
 - PR kodları imzalı APK anahtarlarına veya parolalarına erişemez; PR APK denetimi imzasız yapılır.
 - Üretim APK imzalama işlemi yalnızca `main` dalı veya `main` üzerinde elle başlatılan çalışmada yapılır.
 - Demo/kapı parolasının PBKDF2 özeti `cloudflare/app.toml` ve `cloudflare/site.toml` içindeki düz metin değişkenlerinden çıkarılıp Cloudflare Worker Secret olarak dağıtılacak şekilde düzenlenmiştir.
+- Android sürücü oturum belirteci AES-GCM ile Android Keystore anahtarı kullanılarak saklanır; eski SharedPreferences kaydı ilk erişimde taşınır.
+- iOS oturum belirteci UserDefaults yerine Keychain'de saklanır; eski kayıt ilk erişimde taşınır.
+- Test, iOS ve yönetim iş akışlarının GITHUB_TOKEN izinleri azaltılmış; write yetkili yardımcı iş akışları main dalıyla sınırlandırılmıştır.
 - Bozuk E2E test satırları, önceki geçerli test sürümü temel alınarak düzeltilmiş; Chrome başlatma ve sekme oluşturma dayanıklılığı korunmuştur.
 
 ## Canlıya geçmeden önce GitHub Actions Secrets
@@ -39,7 +42,7 @@ macOS üzerinde `base64 -i dosya` kullanılabilir. Base64 çıktısını sohbet,
 - Android keystore dosyaları depodan silinmedi.
 - Cloudflare, iyzico, Sipay, Netgsm ve e-posta sağlayıcı anahtarları iptal edilmedi veya yenilenmedi.
 - Canlı sunucuya dağıtım yapılmadı.
-- iOS Keychain ve Android Keystore tabanlı cihaz oturumu depolaması henüz bu dalda değiştirilmedi.
+- Android Keystore ve iOS Keychain geçişleri kodda hazırlandı; PR CI doğrulaması tamamlanmadan canlı uygulamaya dağıtılmamalıdır.
 - `main` dalı için GitHub branch protection etkinleştirilmedi; mevcut bağlantı bu yönetim ayarını değiştirmeyi desteklemiyor.
 
 ## Kontrol ve birleştirme sırası
