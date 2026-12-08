@@ -30,7 +30,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      GATE_HASH: ${{ secrets.GATE_HASH }}
       CLOUDFLARE_ACCOUNT_ID: 51ac27e7aae8f840f7f8869e429f0b8f
       ZONE: herotaksi.com.tr
     steps:
@@ -42,6 +41,8 @@ jobs:
         with:
           node-version: '22'
       - name: Anahtar var mı
+        env:
+          GATE_HASH: ${{ secrets.GATE_HASH }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::CLOUDFLARE_API_TOKEN gizli değişknenmemiş (Settings › Secrets and variables › Actions)."
