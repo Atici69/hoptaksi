@@ -9,12 +9,6 @@ on:
   workflow_run:
     workflows: ['Testler']
     types: [completed]
-  workflow_dispatch:
-    inputs:
-      demo_sifirla:
-        description: 'Demo veritabanını silip örnek verileri baştan yükle'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -26,7 +20,7 @@ concurrency:
 jobs:
   deploy:
     # Testler başarısızsa (ya da tetikleyen iş akışı başarısızsa) canlıya alınmaz
-    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name == 'Testler' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository) }}
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name == 'Testler' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository }}
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -201,7 +195,7 @@ jobs:
             curl -s -o /dev/null -w '%{http_code}\n' "https://herotaksi-demo-app.$WORKERS_SUB.workers.dev/api/admin/stats" | grep -q 401 && break
             sleep 5
           done
-          if [ "${{ inputs.demo_sifirla }}" = "true" ]; then
+          if [ "false" = "true" ]; then
             echo "Demo veritabanı sıfırlanıyor"
             SQL=""
             for T in rides drivers vehicles documents lost_items passengers complaints notifications applications app_docs settlements payouts \
