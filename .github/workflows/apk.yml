@@ -1,6 +1,6 @@
 name: APK derle (yolcu + sürücü)
 
-# PR doğrulaması imzasız yapılır; gerçek imza anahtarları yalnız güvenilir derlemelerde kullanılır.
+# PR doğrulaması imzasız yapılır; üretim anahtarları yalnız GitHub Actions Secrets'tan alınır.
 on:
   push:
     branches: [main]
@@ -10,7 +10,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  # PR kodu güvenilmeyen kabul edilir: hiçbir imza parolası/keystore sırrı bu işe verilmez.
   validate-pr:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -44,7 +43,6 @@ jobs:
             android-sofor/herotaksi-surucu.apk
           if-no-files-found: error
 
-  # İmzalı üretim derlemesi yalnız push main veya elle başlatılan güvenilir çalışmada yürür.
   build-release:
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
@@ -64,17 +62,19 @@ jobs:
         run: |
           curl -fsSL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
           echo "BUNDLETOOL=$RUNNER_TEMP/bundletool.jar" >> "$GITHUB_ENV"
-      - name: İmza parolası tanımlı mı?
+      - name: İmza sırlarının tanımlı olduğunu doğrula
         env:
           APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+          APK_KEYSTORE_YOLCU_B64: ${{ secrets.APK_KEYSTORE_YOLCU_B64 }}
+          APK_KEYSTORE_SURUCU_B64: ${{ secrets.APK_KEYSTORE_SURUCU_B64 }}
         run: |
-          if [ -z "$APK_KEYSTORE_PASSWORD" ]; then
-            echo "::error::APK_KEYSTORE_PASSWORD GitHub Actions Secret tanımlı değil."
-            exit 1
-          fi
-          # B64 sırları henüz taşınmadıysa mevcut keystore dosyaları geçici olarak kullanılabilir.
-          test -f android/hoptaksi-keystore.jks
-          test -f android-sofor/hoptaksi-keystore.jks
+          set -e
+          for name in APK_KEYSTORE_PASSWORD APK_KEYSTORE_YOLCU_B64 APK_KEYSTORE_SURUCU_B64; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name GitHub Actions Secret tanımlı değil."
+              exit 1
+            fi
+          done
       - name: Yolcu APK
         run: bash android/build.sh "$RUNNER_TEMP/yolcu"
         env:
