@@ -28,4 +28,14 @@ check('Geçersiz GPS doğruluğu reddedilir',
 check('GPS doğruluğu 150 metreyi aşarsa koordinat yazılmaz',
   /if \(acc > 150\) return json\(\{ ok: true, ignored: true, reason: 'accuracy' \}\)/.test(worker));
 
+
+check('Yolculuk durum ucu oturumsuz veri döndürmez',
+  /const pax = await checkPassenger\(env, passengerTokenOf\(request, \{\}\)\)/.test(worker) &&
+  /const drv = await checkDriver\(env, driverTokenOf\(request, \{\}\)\)/.test(worker) &&
+  /if \(!isPassengerOwner && !isDriverOwner\)/.test(worker));
+check('Yolcu yalnızca kendi yolculuğunu görüntüleyebilir',
+  /pax && row\.passenger_id && pax\.id === row\.passenger_id/.test(worker));
+check('Sürücü yalnızca kendisine atanmış yolculuğu görüntüleyebilir',
+  /drv && row\.driver_id && drv\.id === row\.driver_id/.test(worker));
+
 process.exit(summary() ? 1 : 0);
