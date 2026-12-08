@@ -33,7 +33,7 @@ Düz şifre depoda tutulmaz; yalnızca PBKDF2 özetleri vardır. Yeni şifre iç
 ```bash
 node -e 'const c=require("crypto"),pw=process.argv[1];
 const h=i=>{const s=c.randomBytes(16).toString("hex");return "pbkdf2$"+i+"$"+s+"$"+c.pbkdf2Sync(pw,Buffer.from(s,"hex"),i,32,"sha256").toString("hex")};
-console.log("GATE_HASH (site.toml + app.toml):", h(100000)); console.log("ADMIN_HASH/USER_HASH (tools/demo-seed.mjs):", h(10000))' 'YeniŞifre'
+console.log("GATE_HASH (site.toml + app.toml):", h(100000)); console.log("ADMIN_HASH/USER_HASH (tools/demo-seed.mjs):", h(100000))' 'YeniŞifre'
 ```
 
 `GATE_HASH` yalnızca GitHub Actions Secret olarak güncellenir (Cloudflare dağıtım iş akışı bunu hem app hem site Worker'ına aktarır). Demo panel ve demo hesapları için `tools/demo-seed.mjs` içindeki özetler değiştirilir; yayın akışı demo veritabanındaki özetleri yeniler. Şifre değişince açık demo oturumları kapanır.
