@@ -44,7 +44,7 @@ jobs:
           name: demo-akis
           path: marketing/demo/akis
       - name: Dala işle
-        if: always()
+        if: success()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
