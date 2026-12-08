@@ -1,62 +1,52 @@
-GPS ve sürücü konum düzeltmeleri (ayrı patch)
-=============================================
+GPS ve sürücü konum düzeltmeleri (ayrı patch, main'e göre yeniden düzenlendi)
+========================================================================
 
 Uygulama: git apply docs/gps-location-guvenlik.diff
 Hedef: main dalı (server/worker.js ve sofor.html)
 
+Not: main'de /api/driver/location içinde zaten bir doğruluk denetimi vardı
+(acc > 150 için 200 ok:true ignored). Bu yama onu 400 low_accuracy yanıtına
+çevirir ve tazelik denetimini ekler.
+
 Kapsam
 ------
 1) sofor.html (sürücü uygulaması)
-   - Konum izni reddi, GPS kapalı ve zaman aşımı durumları için anlaşılır mesaj (locErrText, geoError).
-   - onFix: enlem/boylam aralığı, 30 s tazelik ve 150 m doğruluk denetimi; kötü konum haritaya ve sunucuya gitmez.
+   - Konum izni reddi, GPS kapalı ve zaman aşımı için anlaşılır mesaj.
+   - onFix: enlem/boylam aralığı, 30 s tazelik ve 150 m doğruluk denetimi.
    - locBtn: hata mesajını konum düğmesinin yanında gösterir.
-   - sendLoc: aynı anda tek istek (locSending), ts alanı, 401'de giriş ekranı.
-   - locFailed: sessiz yutma yok; artan bekleme ile yeniden deneme (2, 4, 8, 16, 30 s) ve toast.
+   - sendLoc: aynı anda tek istek, ts alanı, 401'de giriş ekranı.
+   - locFailed: sessiz yutma yok; 2, 4, 8, 16, 30 s artan beklemeyle yeniden deneme.
 
 2) server/worker.js (/api/driver/location)
+   - Mevcut acc doğrulaması korunur (sayı, negatif değil).
    - acc > 150 m ise 400 low_accuracy.
    - ts > 0 ve 2 dk eski / 1 dk ileri ise 400 stale.
-   - "geldi" (arrived) geçişi yalnız acc <= 150 m iken yapılır.
-   - acc tek yerde okunur; 80 m ölçüm eşiği değişmedi.
+   - Bu yüzden "geldi" (arrived) geçişi yalnız acc <= 150 m iken olur.
 
-Test durumu
------------
-- 211 mevcut test geçti (func, wallet, payment, paxcancel, dispatch, noshow).
-- Ek 3 test: kötü doğruluk 400, eski konum 400, iyi konum 200.
+Test durumu (yerel, 08.12.2026)
+-------------------------------
+- 211 mevcut test geçti: func 45, wallet 61, payment 24, paxcancel 19, dispatch 17, noshow 45.
+- GPS testleri: kötü doğruluk 400 low_accuracy, eski konum 400 stale, iyi konum 200.
 - node --check server/worker.js geçti.
 - Gerçek telefon testi YAPILMADI: izin verme/reddetme, arka plan konum ve Android kısıtları denenmedi.
 
 diff --git a/server/worker.js b/server/worker.js
 --- a/server/worker.js
 +++ b/server/worker.js
-@@ -3432,6 +3432,10 @@
-     const lat = num(body.lat, NaN), lon = num(body.lon, NaN);
+@@ -3433,9 +3433,11 @@
      if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return json({ ok: false, error: 'konum geçersiz' }, 400);
-     const now = Date.now();
-+    const acc = num(body.acc, 0);
-+    const ts = num(body.ts, 0);
+     const acc = num(body.acc, 0);
+     if (!Number.isFinite(acc) || acc < 0) return json({ ok: false, error: 'konum doğruluğu geçersiz' }, 400);
+-    // Çok düşük doğruluklu GPS ölçümleri sürücü veya yolculuk konumunu güncellemez.
+-    if (acc > 150) return json({ ok: true, ignored: true, reason: 'accuracy' });
++    // Çok düşük doğruluklu GPS ölçümleri konumu güncellemez; istemci uyarı gösterip yeniden dener.
 +    if (acc > 150) return json({ ok: false, error: 'Konum doğruluğu çok düşük; açık alanda tekrar dene', code: 'low_accuracy' }, 400);
+     const now = Date.now();
++    const ts = num(body.ts, 0);
 +    if (ts > 0 && (ts < now - 120000 || ts > now + 60000)) return json({ ok: false, error: 'Konum eski; GPS yenilenmesini bekle', code: 'stale' }, 400);
      await env.DB.prepare('UPDATE drivers SET last_lat = ?, last_lon = ?, last_at = ? WHERE id = ?').bind(lat, lon, now, d.id).run();
      await env.DB.prepare(
        `UPDATE rides SET drv_lat = ?, drv_lon = ?, drv_at = ?
-@@ -3440,7 +3444,7 @@
-     // Sürücü binme noktasına ARRIVE_M metre yaklaşınca yolculuk kendiliğinden "geldi" olur (sürücü uygulamasında ayrı adım yok);
-     // yolcu "Kahramanın geldi" görür, "yolcu gelmedi" iptali ve yolcu iptal ücreti bu andan sayılır.
-     const near = await env.DB.prepare("SELECT id, pickup_lat, pickup_lon FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving') LIMIT 1").bind(d.id).first();
--    if (near && near.pickup_lat != null && haversineKm(lat, lon, near.pickup_lat, near.pickup_lon) * 1000 <= ARRIVE_M && !(num(body.acc, 0) > 150)) {
-+    if (near && near.pickup_lat != null && haversineKm(lat, lon, near.pickup_lat, near.pickup_lon) * 1000 <= ARRIVE_M && acc <= 150) {
-       await env.DB.prepare("UPDATE rides SET status = 'arrived', arrived_at = ?, updated = ? WHERE id = ? AND status IN ('accepted', 'arriving')")
-         .bind(now, now, near.id).run();
-     }
-@@ -3450,7 +3454,6 @@
-       await env.DB.prepare('UPDATE rides SET accept_lat = ?, accept_lon = ?, accept_dist = ? WHERE id = ? AND accept_dist IS NULL')
-         .bind(lat, lon, Math.round(haversineKm(lat, lon, ar.pickup_lat, ar.pickup_lon) * 1000), ar.id).run();
-     }
--    const acc = num(body.acc, 0);
-     if (!(acc > 80)) { // 80 m'den kötü doğruluktaki konum ölçüme katılmaz
-       const tr = await env.DB.prepare(`SELECT * FROM rides WHERE driver_id = ? AND status = 'riding' LIMIT 1`).bind(d.id).first();
-       if (tr && tr.board_at) await saveTripStep(env, tr, lat, lon, clockOf(env, body), true);
 diff --git a/sofor.html b/sofor.html
 --- a/sofor.html
 +++ b/sofor.html
