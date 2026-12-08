@@ -81,7 +81,7 @@ check('nakde geçince eski kart dönüşü yolculuğu etkilemez', /odeme=hata/.t
 console.log('— Nakit');
 const P3 = await member(3);
 const r3 = await doneRide(P3, D, 3);
-const n3 = await post('/api/ride/pay', { id: r3.id, tip: 10, stars: 5, payment: 'nakit' });
+const n3 = await post('/api/ride/pay', { id: r3.id, tip: 10, stars: 5, payment: 'nakit' }, P3);
 g = (await get('/api/ride?id=' + r3.id)).ride;
 check('nakitte indirim yok, yolculuk ödendi', n3.ok && g.paid === 1 && g.payment === 'nakit' && g.discount === 0);
 check('nakitle ödeyen yolcunun ilk yolculuk hakkı biter', (await get('/api/p/me', P3)).promo === null);

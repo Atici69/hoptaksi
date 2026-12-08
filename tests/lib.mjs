@@ -42,7 +42,10 @@ export async function passenger(phone = '05551112233') {
 // Çağrıyı gövdedeki client_phone numarasının üyeliğiyle açar
 export async function postRide(body) {
   const ph = String(body.client_phone || '05551112233').replace(/\D/g, '').replace(/^5/, '05').slice(0, 11);
-  return post('/api/ride', body, await passenger(ph));
+  const H = await passenger(ph);
+  const r = await post('/api/ride', body, H);
+  r.H = H;   // çağrı sahibinin anahtarı: /api/ride/start|pay|cancel sahiplik denetimi istiyor
+  return r;
 }
 
 // 8×8 piksellik geçerli JPEG (fotoğraf testleri için)

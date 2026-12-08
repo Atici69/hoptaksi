@@ -85,6 +85,61 @@ public class Main extends Activity {
     private long splashStart = 0;
     private final Handler ui = new Handler();
 
+    /* Uygulama içinde açılmasına izin verilen alan adları: tam eşleşme ya da nokta sınırlı alt alan adı.
+       Böylece "evilherotaksi.com.tr" gibi benzer adlı alan adları eşleşmez. */
+    private static final String[] TRUSTED_HOSTS = { "herotaksi.com.tr" };
+    /* Ödeme sağlayıcılarının yönlendirme adresleri ayrı izin listesinde tutulur. */
+    private static final String[] PAYMENT_HOSTS = { "iyzipay.com", "iyzico.com", "sipay.com.tr" };
+
+    private static boolean hostIn(String host, String[] list) {
+        if (host == null) return false;
+        String h = host.toLowerCase(java.util.Locale.ROOT);
+        for (int i = 0; i < list.length; i++) {
+            if (h.equals(list[i]) || h.endsWith("." + list[i])) return true;
+        }
+        return false;
+    }
+
+    /** Yalnız HTTPS ve izinli alan adları uygulama içinde açılır. */
+    private static boolean inAppUrl(Uri uri) {
+        return uri != null && "https".equals(uri.getScheme())
+                && (hostIn(uri.getHost(), TRUSTED_HOSTS) || hostIn(uri.getHost(), PAYMENT_HOSTS));
+    }
+
+    /** Yerel köprüler ve konum izni yalnız Hero Taksi sayfalarından kullanılabilir. */
+    private static boolean trustedOrigin(String origin) {
+        if (origin == null) return false;
+        try {
+            Uri u = Uri.parse(origin);
+            return "https".equals(u.getScheme()) && hostIn(u.getHost(), TRUSTED_HOSTS);
+        } catch (Exception e) { return false; }
+    }
+
+    private void openOutside(Uri uri) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
+        catch (Exception e) { /* uygun uygulama yok: yok say */ }
+    }
+
+    /* Köprü nesneleri: güvenilmeyen sayfalarda WebView'den çıkarılır. */
+    private Object jsHopTaksi, jsHeroLoc, jsHopNative;
+    private boolean bridgesOn = false;
+
+    private void syncBridges(String url) {
+        boolean on;
+        try { on = inAppUrl(Uri.parse(url)); } catch (Exception e) { on = false; }
+        if (on == bridgesOn) return;
+        bridgesOn = on;
+        if (on) {
+            web.addJavascriptInterface(jsHopTaksi, "HopTaksi");
+            web.addJavascriptInterface(jsHeroLoc, "HeroLoc");
+            web.addJavascriptInterface(jsHopNative, "HopNative");
+        } else {
+            web.removeJavascriptInterface("HopTaksi");
+            web.removeJavascriptInterface("HeroLoc");
+            web.removeJavascriptInterface("HopNative");
+        }
+    }
+
     private final Runnable fadeOut = new Runnable() {
         public void run() { hideSplash(); }
     };
@@ -223,13 +278,16 @@ public class Main extends Activity {
         }
         s.setUserAgentString(s.getUserAgentString() + " HeroTaksiApp/3.0");
 
-        web.addJavascriptInterface(new Bridge(), "HopTaksi");
-        web.addJavascriptInterface(new LocBridge(), "HeroLoc");
-        web.addJavascriptInterface(new NativeBridge(), "HopNative");
+        jsHopTaksi = new Bridge();
+        jsHeroLoc = new LocBridge();
+        jsHopNative = new NativeBridge();
+        syncBridges(HOME);   // köprüler yalnız Hero Taksi adresinde açık
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                // konum izni yalnız güvenilir sayfaya verilir
+                if (!trustedOrigin(origin)) { callback.invoke(origin, false, false); return; }
                 if (!hasLocation()) {
                     if (geoCallback != null) geoCallback.invoke(geoOrigin, false, false); // bekleyen eski istek
                     geoOrigin = origin;
@@ -246,18 +304,18 @@ public class Main extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                String u = uri.toString();
-                String host = uri.getHost() == null ? "" : uri.getHost();
-                boolean external = !"https".equals(uri.getScheme())
-                        || host.contains("maps.google") || u.startsWith("https://www.google.com/maps")
-                        || host.endsWith("waze.com") || host.contains("yandex.") || host.equals("maps.apple.com");
-                if (!external) return false; // uygulama, harita ve ödeme sayfaları uygulama içinde açılır
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                } catch (Exception e) {
-                    // uygun uygulama yoksa yok say
-                }
+                if (inAppUrl(uri)) return false;   // Hero Taksi sayfaları ve ödeme adresleri uygulama içinde açılır
+                // Ödeme 3D yönlendirmeleri (banka sayfaları) ve sayfanın kendi yönlendirmeleri uygulama içinde kalır;
+                // kullanıcının dokunarak açtığı yabancı bağlantılar sistem tarayıcısına gider.
+                if (request.isRedirect() || !request.hasGesture()) return false;
+                openOutside(uri);
                 return true;
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                // güvenilmeyen sayfa açılıyorsa yerel köprüler kapatılır
+                syncBridges(url);
             }
 
             @Override

@@ -31,11 +31,11 @@ check('başka sürücü yolculuğu bitiremez',
 for (const st of ['arriving', 'arrived', 'riding']) await post('/api/ride/status', { id: r1.id, status: st }, winner.H);
 check('tutar aralık dışındaysa reddedilir', !(await post('/api/ride/status', { id: r1.id, status: 'done', fare: 5 }, winner.H)).ok);
 check('tutar girilince yolculuk biter', (await post('/api/ride/status', { id: r1.id, status: 'done', fare: 420 }, winner.H)).ok);
-check('eksi bahşiş kabul edilmez', !(await post('/api/ride/pay', { id: r1.id, tip: -500, stars: 5, payment: 'nakit' })).ok, 'eksi bahşiş kabul edildi');
-check('6+ yıldız kabul edilmez', !(await post('/api/ride/pay', { id: r1.id, tip: 0, stars: 99, payment: 'nakit' })).ok, '99 yıldız kabul edildi');
-const pay = await post('/api/ride/pay', { id: r1.id, tip: 20, stars: 5, payment: 'nakit' });
+check('eksi bahşiş kabul edilmez', !(await post('/api/ride/pay', { id: r1.id, tip: -500, stars: 5, payment: 'nakit' }, r1.H)).ok, 'eksi bahşiş kabul edildi');
+check('6+ yıldız kabul edilmez', !(await post('/api/ride/pay', { id: r1.id, tip: 0, stars: 99, payment: 'nakit' }, r1.H)).ok, '99 yıldız kabul edildi');
+const pay = await post('/api/ride/pay', { id: r1.id, tip: 20, stars: 5, payment: 'nakit' }, r1.H);
 check('ödeme onaylanır', pay.ok);
-check('biten yolculuk iptal edilemez', !(await post('/api/ride/cancel', { id: r1.id })).ok || (await get('/api/ride?id=' + r1.id)).ride.status === 'done', 'biten yolculuk iptale çevrildi');
+check('biten yolculuk iptal edilemez', !(await post('/api/ride/cancel', { id: r1.id }, r1.H)).ok || (await get('/api/ride?id=' + r1.id)).ride.status === 'done', 'biten yolculuk iptale çevrildi');
 check('biten yolculuk hâlâ tamamlandı görünür', (await get('/api/ride?id=' + r1.id)).ride.status === 'done');
 
 console.log('\n— Girdi doğrulama');

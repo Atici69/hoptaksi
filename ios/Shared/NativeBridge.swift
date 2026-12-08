@@ -19,6 +19,15 @@ enum AppRole {
 final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate, UNUserNotificationCenterDelegate {
     static let base = URL(string: "https://app.herotaksi.com.tr")!
 
+    /// Yerel köprüyü yalnızca bu alan adları (ve nokta sınırlı alt alan adları) kullanabilir.
+    /// "evilherotaksi.com.tr" gibi benzer adlar eşleşmez.
+    static let trustedHosts = ["herotaksi.com.tr"]
+    static func isTrustedHost(_ raw: String) -> Bool {
+        let h = raw.lowercased()
+        if h.isEmpty { return false }
+        return trustedHosts.contains { h == $0 || h.hasSuffix("." + $0) }
+    }
+
     let role: AppRole
     weak var webView: WKWebView?
     var onPageReady: (() -> Void)?
@@ -170,6 +179,13 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
     // MARK: - Sayfadan gelen çağrılar
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        // Köprü yalnız ana çerçeveden ve yalnız Hero Taksi sayfalarından çağrılabilir.
+        // (Eski sürümde mesajı gönderen sayfanın adresi doğrulanmıyordu.)
+        guard message.frameInfo.isMainFrame else { return }
+        let originHost = message.frameInfo.securityOrigin.host
+        let callerHost = originHost.isEmpty ? (webView?.url?.host ?? "") : originHost
+        guard NativeBridge.isTrustedHost(callerHost) else { return }
+
         guard let body = message.body as? [String: Any], let fn = body["fn"] as? String else { return }
         let args = body["args"] as? [Any] ?? []
         let s = args.first as? String ?? ""
