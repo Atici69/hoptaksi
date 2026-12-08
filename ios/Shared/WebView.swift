@@ -9,6 +9,20 @@ struct WebView: UIViewRepresentable {
 
     static let cream = UIColor(red: 255 / 255, green: 246 / 255, blue: 227 / 255, alpha: 1)
 
+    /// Uygulama içinde açılmasına izin verilen alan adları: tam eşleşme ya da nokta sınırlı alt alan adı.
+    static let ownHosts = ["herotaksi.com.tr"]
+    /// Ödeme sağlayıcılarının yönlendirme adresleri ayrı izin listesinde tutulur.
+    static let paymentHosts = ["iyzipay.com", "iyzico.com", "sipay.com.tr"]
+
+    /// Yalnız tam eşleşme ya da ".alanadi" ile biten gerçek alt alan adı eşleşir;
+    /// "evilherotaksi.com.tr" gibi benzer adlar kabul edilmez (eski hasSuffix kontrolü bunu yakalamıyordu).
+    static func hostMatches(_ host: String, _ list: [String]) -> Bool {
+        let h = host.lowercased()
+        if h.isEmpty { return false }
+        return list.contains { h == $0 || h.hasSuffix("." + $0) }
+    }
+    static func isOwnHost(_ host: String) -> Bool { hostMatches(host, ownHosts) }
+
     func makeCoordinator() -> Coordinator {
         Coordinator(state: state)
     }
@@ -97,8 +111,8 @@ struct WebView: UIViewRepresentable {
             let scheme = url.scheme?.lowercased() ?? ""
             if scheme == "http" || scheme == "https" {
                 let host = url.host?.lowercased() ?? ""
-                let own = host.hasSuffix("herotaksi.com.tr") || host.hasSuffix("iyzipay.com") || host.hasSuffix("iyzico.com")
-                    || host.hasSuffix("sipay.com.tr") || navigationAction.targetFrame?.isMainFrame == false
+                let own = WebView.isOwnHost(host) || WebView.hostMatches(host, WebView.paymentHosts)
+                    || navigationAction.targetFrame?.isMainFrame == false
                 if !own && navigationAction.navigationType == .linkActivated {
                     UIApplication.shared.open(url)
                     decisionHandler(.cancel)
@@ -122,7 +136,7 @@ struct WebView: UIViewRepresentable {
                      windowFeatures: WKWindowFeatures) -> WKWebView? {
             if let url = navigationAction.request.url {
                 let host = url.host?.lowercased() ?? ""
-                if host.hasSuffix("herotaksi.com.tr") { webView.load(URLRequest(url: url)) }
+                if WebView.isOwnHost(host) { webView.load(URLRequest(url: url)) }
                 else { UIApplication.shared.open(url) }
             }
             return nil
