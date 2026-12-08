@@ -61,10 +61,15 @@ const TYPES = {
 function findFile(pathname) {
   let p;
   try { p = decodeURIComponent(pathname); } catch { return null; }
+  if (p.indexOf('\u0000') !== -1) return null;                         // boş karakterle yol kesme girişimi
+  if (p.indexOf('..') !== -1) p = path.normalize(p);                   // ../ dizin çıkışları normalize edilir
   const base = path.normalize(path.join(PUBLIC, p));
-  if (!base.startsWith(PUBLIC)) return null;
+  // Dizin sınırı: PUBLIC'in kendisi ya da PUBLIC + ayırıcı ile başlamalı.
+  // (Eski startsWith(PUBLIC) kontrolü "public-yedek" gibi komşu klasörleri de kabul ediyordu.)
+  if (base !== PUBLIC && !base.startsWith(PUBLIC + path.sep)) return null;
   const tries = p.endsWith('/') ? [path.join(base, 'index.html')] : [base, base + '.html', path.join(base, 'index.html')];
   for (const f of tries) {
+    if (f !== PUBLIC && !f.startsWith(PUBLIC + path.sep)) continue;     // .html/.html/index.html denemeleri de sınır içinde kalmalı
     try { if (fs.statSync(f).isFile()) return f; } catch { /* yok */ }
   }
   return null;
