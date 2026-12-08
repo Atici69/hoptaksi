@@ -23,7 +23,7 @@ jobs:
         run: |
           set -e
           GATE_HASH=""
-          for HASH_COMMIT in $(git log --all --format=%H -- cloudflare/app.toml); do
+          for HASH_COMMIT in $(git log --format=%H -- cloudflare/app.toml); do
             GATE_HASH=$(git show "$HASH_COMMIT:cloudflare/app.toml" | sed -n 's/^[[:space:]]*GATE_HASH[[:space:]]*=[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' | head -n 1)
             if [ -n "$GATE_HASH" ]; then break; fi
           done
