@@ -14,6 +14,7 @@ BT="$SDK/build-tools/${BUILD_TOOLS:-36.0.0}"
 PLATFORM="$SDK/platforms/android-${PLATFORM_API:-36}/android.jar"
 KS="$APP_DIR/hoptaksi-keystore.jks"
 KS_PASS="${APK_KEYSTORE_PASSWORD:-}"
+KEY_ALIAS="hoptaksi"
 
 rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
 cd "$OUT"
