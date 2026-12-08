@@ -37,6 +37,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -51,8 +52,20 @@ jobs:
           # Anahtarı doğrula
           V=$(curl -sS https://api.cloudflare.com/client/v4/user/tokens/verify -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
           echo "$V" | grep -q '"status":"active"' || { echo "::error::Cloudflare anahtarı geçersiz ya da etkin değil: $(echo "$V" | head -c 300)"; exit 1; }
-          if [ -z "$GATE_HASH" ]; then echo "::error::GATE_HASH GitHub Actions Secret tanımlı değil; canlı dağıtım durduruldu."; exit 1; fi
-          echo "Cloudflare anahtarı ve GATE_HASH mevcut."
+          # İlk geçişte mevcut hash'i yalnızca güvenilir git geçmişinden bir kez taşı.
+          # Sonraki yayınlarda Worker Secret korunur; istenirse GitHub Secret GATE_HASH ile üzerine yazılabilir.
+          if [ -z "$GATE_HASH" ]; then
+            HASH_COMMIT=$(git log --all --format=%H -S 'GATE_HASH =' -- cloudflare/app.toml | head -n 1)
+            if [ -n "$HASH_COMMIT" ]; then
+              GATE_HASH=$(git show "$HASH_COMMIT:cloudflare/app.toml" | sed -n 's/^[[:space:]]*GATE_HASH[[:space:]]*=[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' | head -n 1)
+            fi
+          fi
+          if [ -z "$GATE_HASH" ]; then
+            echo "::error::GATE_HASH bulunamadı; mevcut Worker Secret korunmalı veya GitHub Actions Secret GATE_HASH eklenmeli."
+            exit 1
+          fi
+          printf 'GATE_HASH=%s\n' "$GATE_HASH" >> "$GITHUB_ENV"
+          echo "Cloudflare anahtarı ve kapı hash kaynağı doğrulandı."
 
       - name: Dosyaları hazırla
         run: |
@@ -231,7 +244,7 @@ jobs:
         run: |
           cd cloudflare
           wrangler deploy -c site.toml
-          printf '%s' "$GATE_HASH" | wrangler secret put GATE_HASH -c site.toml
+          if [ -n "$GATE_HASH" ]; then printf '%s' "$GATE_HASH" | wrangler secret put GATE_HASH -c site.toml; fi
 
       - name: Özet
         run: |
