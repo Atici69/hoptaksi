@@ -4829,6 +4829,18 @@ async function api(request, env, url) {
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
 
+    // Yolculuk ayrıntıları yalnızca çağrının sahibi olan yolcuya veya atanmış sürücüye verilir.
+    // ID tek başına yetki değildir; eski/üyeliksiz kayıtlar da oturumsuz okunamaz.
+    const pax = await checkPassenger(env, passengerTokenOf(request, {}));
+    const drv = await checkDriver(env, driverTokenOf(request, {}));
+    const isPassengerOwner = !!(pax && row.passenger_id && pax.id === row.passenger_id);
+    const isDriverOwner = !!(drv && row.driver_id && drv.id === row.driver_id);
+    if (!isPassengerOwner && !isDriverOwner) {
+      const authenticated = !!(pax || drv);
+      try { console.warn('yetkisiz yolculuk görüntüleme:', row.id, request.headers.get('cf-connecting-ip') || '-'); } catch (e) {}
+      return json({ ok: false, error: authenticated ? 'Bu yolculuğu görüntüleme yetkin yok' : 'Yolculuk bilgisi için giriş yapmalısın', login: !authenticated }, authenticated ? 403 : 401);
+    }
+
     let rebroadcast = false;
     if (row.status === 'searching' && !row.sched_at) {
       const now = Date.now();
