@@ -11,6 +11,7 @@ Bu belge `security/hardening-2026-12-08` dalındaki güvenlik değişikliklerini
 - Demo/kapı parolasının PBKDF2 özeti `cloudflare/app.toml` ve `cloudflare/site.toml` içindeki düz metin değişkenlerinden çıkarılıp Cloudflare Worker Secret olarak dağıtılacak şekilde düzenlenmiştir.
 - Android sürücü oturum belirteci AES-GCM ile Android Keystore anahtarı kullanılarak saklanır; eski SharedPreferences kaydı ilk erişimde taşınır.
 - iOS oturum belirteci UserDefaults yerine Keychain'de saklanır; eski kayıt ilk erişimde taşınır.
+- Demo yönetici/sürücü/yolcu parola özetleri 10.000'den 100.000 PBKDF2 iterasyonuna yükseltildi; demo parolası değişmedi.
 - Test, iOS ve yönetim iş akışlarının GITHUB_TOKEN izinleri azaltılmış; write yetkili yardımcı iş akışları main dalıyla sınırlandırılmıştır.
 - Bozuk E2E test satırları, önceki geçerli test sürümü temel alınarak düzeltilmiş; Chrome başlatma ve sekme oluşturma dayanıklılığı korunmuştur.
 
