@@ -24,10 +24,10 @@ jobs:
           set -e
           GATE_HASH=""
           for HASH_COMMIT in $(git log --all --format=%H -- cloudflare/app.toml); do
-            GATE_HASH=$(git show "$HASH_COMMIT:cloudflare/app.toml" | sed -n 's/^[[:space:]]*GATE_HASH[[:space:]]*=[[:space:]]*"\\(.*\\)"[[:space:]]*$/\\1/p' | head -n 1)
+            GATE_HASH=$(git show "$HASH_COMMIT:cloudflare/app.toml" | sed -n 's/^[[:space:]]*GATE_HASH[[:space:]]*=[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' | head -n 1)
             if [ -n "$GATE_HASH" ]; then break; fi
           done
-          if ! [[ "$GATE_HASH" =~ ^pbkdf2\\$[0-9]+\\$[0-9a-f]{32}\\$[0-9a-f]{64}$ ]]; then
+          if ! [[ "$GATE_HASH" =~ ^pbkdf2\$[0-9]+\$[0-9a-f]{32}\$[0-9a-f]{64}$ ]]; then
             echo "::error::Git geçmişinde geçerli GATE_HASH geçiş kaynağı bulunamadı."
             exit 1
           fi
