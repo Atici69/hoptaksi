@@ -1285,7 +1285,7 @@ function initMap(){
 }
 
 /* ---------- canlı konum ---------- */
-var GEO = null, lastSent = 0, lastFix = 0, locSending = false, locRetryTimer = 0, locRetryDelay = 3000;
+var GEO = null, lastSent = 0, lastAttempt = 0, lastFix = 0, locSending = false, locRetryTimer = 0, locRetryDelay = 3000;
 function onFix(p){
   LAST = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy || 0 };
   lastFix = Date.now();
@@ -1329,9 +1329,10 @@ document.addEventListener('visibilitychange', function(){ if(!document.hidden) r
 window.addEventListener('focus', function(){ if(Date.now() - lastFix > 8000) restartGeo(); });
 function stopGeo(){ if(GEO != null && navigator.geolocation){ navigator.geolocation.clearWatch(GEO); } GEO = null; }
 function sendLoc(force){
-  if(!LAST || !DTOKEN || locSending) return;
+  if(!LAST || !DTOKEN || !S.online || locSending) return;
   var gap = (S.ride && S.ride.status && S.ride.status !== 'searching') ? 4000 : 15000;
-  if(!force && Date.now() - lastSent < gap) return;
+  if(!force && Date.now() - lastAttempt < gap) return;
+  lastAttempt = Date.now();
   if(locRetryTimer){ clearTimeout(locRetryTimer); locRetryTimer = 0; }
   var fix = { lat: LAST.lat, lon: LAST.lon, acc: Math.round(LAST.acc || 0) };
   locSending = true;
