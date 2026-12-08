@@ -10,7 +10,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let chromeReady = false;
 for (let i = 0; i < 60; i++) {
   if (chrome.exitCode !== null) { console.error('Chrome erken kapandı, çıkış kodu: ' + chrome.exitCode); console.error(chromeErr.join('')); break; }
-  try { const r = await fetch('http://127.0.0.1:9333/json/version'); if (r.ok) { chromeReady = true; break; } } catch (e) { await sleep(500); }
+  try { const r = await fetch('http://127.0.0.1:9333/json/version', { signal: AbortSignal.timeout(3000) }); if (r.ok) { chromeReady = true; break; } } catch (e) { await sleep(500); }
 }
 if (!chromeReady) {
   console.error('Chrome DevTools 30 saniye içinde hazır olmadı. stderr:'); console.error(chromeErr.join(''));
@@ -22,7 +22,7 @@ async function tab(url, geo = true) {
   let t = null;
   for (let _try = 0; _try < 3; _try++) {
     try {
-      const r = await fetch('http://127.0.0.1:9333/json/new?' + encodeURIComponent('about:blank'), { method: 'PUT' });
+      const r = await fetch('http://127.0.0.1:9333/json/new?' + encodeURIComponent('about:blank'), { method: 'PUT', signal: AbortSignal.timeout(5000) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       t = await r.json();
       if (t && t.webSocketDebuggerUrl) break;
@@ -149,7 +149,7 @@ try {
   const pt = await P.text();
   ok('yolcu sürücüyü ve plakayı görür', pt.includes('34 EE 299') && pt.includes('Deneme Sürücü'), pt.slice(0, 200));
   ok('yolcu sürücünün fotoğrafını görür', await P.ev(`(function(){var i=document.querySelector('.dava img'); return !!(i && i.complete && i.naturalWidth > 0);})()`), await P.ev(`(document.querySelector('.dava')||{}).outerHTML`));
-  const live = await (await fetch(B + '/api/admin/driver?id=' + d.id, { headers: A })).json();
+  const live = await (await fetch(B + '/api/admin/driver?id=' + d.id, { headers: A, signal: AbortSignal.timeout(15000) })).json();
   ok('sürücünün canlı konumu sunucuya ve yolcuya gider', live.driver.last_lat != null && Math.abs(live.driver.last_lat - 41.0369) < 0.01, JSON.stringify([live.driver.last_lat, live.driver.last_lon]));
   console.log('— Mesajlaşma');
   await D.send('Page.bringToFront'); await sleep(500);
