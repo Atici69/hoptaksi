@@ -2781,7 +2781,7 @@ async function api(request, env, url) {
 
   // --- yönetim paneli: gerçek sayılar ---
   if (path === '/api/admin/stats' && method === 'GET') {
-    const token = request.headers.get('x-admin-token') || url.searchParams.get('token');
+    const token = request.headers.get('x-admin-token') || '';
     if (!(await checkToken(env, token))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
 
     await purgeOldApplications(env);
@@ -3630,7 +3630,7 @@ async function api(request, env, url) {
 
   // ===================== yönetim paneli: sürücüler =====================
   if (path.startsWith('/api/admin/')) {
-    const atoken = request.headers.get('x-admin-token') || body.token || url.searchParams.get('token');
+    const atoken = request.headers.get('x-admin-token') || '';
     // Varsayılan: buraya ulaşan her yönetim ucu tam yetkili oturum ister (giriş/şifre uçları yukarıda ayrıca ele alınır)
     if (!['/api/admin/login', '/api/admin/password'].includes(path) && !(await checkToken(env, atoken))) {
       return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
@@ -4677,7 +4677,7 @@ async function api(request, env, url) {
 
   // --- yönetim paneli: çağrı ayarları ---
   if (path === '/api/admin/settings' && method === 'GET') {
-    const token = request.headers.get('x-admin-token') || url.searchParams.get('token');
+    const token = request.headers.get('x-admin-token') || '';
     if (!(await checkToken(env, token))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
     const cfg = await getCfg(env);
     let driverCodeDefault = true;
