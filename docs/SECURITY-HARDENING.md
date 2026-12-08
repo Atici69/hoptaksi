@@ -45,6 +45,14 @@ macOS üzerinde `base64 -i dosya` kullanılabilir. Base64 çıktısını sohbet,
 - Canlı sunucuya dağıtım yapılmadı.
 - Android Keystore ve iOS Keychain geçişleri kodda hazırlandı; PR CI doğrulaması tamamlanmadan canlı uygulamaya dağıtılmamalıdır.
 - `main` dalı için GitHub branch protection etkinleştirilmedi; mevcut bağlantı bu yönetim ayarını değiştirmeyi desteklemiyor.
+- Depo kökündeki `.gitignore` yerel `.env` ve imza anahtarı dosyalarının yanlışlıkla yeniden eklenmesini önleyecek şekilde genişletildi; zaten takip edilen iki `.jks` dosyası hâlâ depoda duruyor.
+
+## Erişim ve doğrulama sınırları
+
+- GitHub Actions Secret değerleri okunamaz; Secret adlarının mevcut olup olmadığı bu incelemede doğrulanamadı.
+- Cloudflare Dashboard'daki mevcut Worker Secret değerleri, Natro canlı ortam değişkenleri ve D1 içindeki ödeme/e-posta ayarları doğrudan okunmadı.
+- Git geçmişinin tamamında gizli anahtar taraması yapılmadı; bu dal yalnızca mevcut kaynak ağacındaki önemli dosyaları ve workflow'ları kapsar.
+- Android/iOS kodu CI derlemesinden geçiyor; gerçek telefonlarda oturum taşıma ve yeniden giriş senaryosu ayrıca denenmelidir.
 
 ## Kontrol ve birleştirme sırası
 
