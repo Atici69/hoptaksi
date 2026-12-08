@@ -3431,6 +3431,10 @@ async function api(request, env, url) {
     if (!d) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
     const lat = num(body.lat, NaN), lon = num(body.lon, NaN);
     if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return json({ ok: false, error: 'konum geçersiz' }, 400);
+    const acc = num(body.acc, 0);
+    if (!Number.isFinite(acc) || acc < 0) return json({ ok: false, error: 'konum doğruluğu geçersiz' }, 400);
+    // Çok düşük doğruluklu ölçümü harita ve yolculuk koordinatlarına yazma.
+    if (acc > 150) return json({ ok: true, ignored: true, reason: 'accuracy' });
     const now = Date.now();
     await env.DB.prepare('UPDATE drivers SET last_lat = ?, last_lon = ?, last_at = ? WHERE id = ?').bind(lat, lon, now, d.id).run();
     await env.DB.prepare(
@@ -3450,7 +3454,6 @@ async function api(request, env, url) {
       await env.DB.prepare('UPDATE rides SET accept_lat = ?, accept_lon = ?, accept_dist = ? WHERE id = ? AND accept_dist IS NULL')
         .bind(lat, lon, Math.round(haversineKm(lat, lon, ar.pickup_lat, ar.pickup_lon) * 1000), ar.id).run();
     }
-    const acc = num(body.acc, 0);
     if (!(acc > 80)) { // 80 m'den kötü doğruluktaki konum ölçüme katılmaz
       const tr = await env.DB.prepare(`SELECT * FROM rides WHERE driver_id = ? AND status = 'riding' LIMIT 1`).bind(d.id).first();
       if (tr && tr.board_at) await saveTripStep(env, tr, lat, lon, clockOf(env, body), true);
