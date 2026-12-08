@@ -1,0 +1,41 @@
+name: guvenlik-yamasi-uygula
+
+# Geçici iş akışı: server/worker.js güvenlik yamasını uygular, sözdizimini doğrular
+# ve sonucu aynı dala commit eder. Yama uygulandıktan sonra bu dosya silinecek.
+on:
+  push:
+    branches: ["guvenlik/webview-api-duzeltmeler"]
+
+permissions:
+  contents: write
+
+jobs:
+  uygula:
+    if: ${{ !contains(github.event.head_commit.message, '[worker-yamalandi]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: guvenlik/webview-api-duzeltmeler
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Yamayi uygula
+        run: node tools/guvenlik-yamasi.mjs
+
+      - name: Sozdizimi kontrolu
+        run: node --check server/worker.js
+
+      - name: Commit ve gonder
+        run: |
+          git config user.name "Hero Taksi Guvenlik"
+          git config user.email "noreply@herotaksi.com.tr"
+          if git diff --quiet; then
+            echo "degisiklik yok"
+            exit 0
+          fi
+          git add server/worker.js
+          git commit -m "Sunucu: surucu sifre degisiminde oturum dusurme, PBKDF2 100000, yolculuk sahipligi [worker-yamalandi]"
+          git push origin HEAD:guvenlik/webview-api-duzeltmeler
