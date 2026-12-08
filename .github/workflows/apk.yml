@@ -46,7 +46,7 @@ jobs:
 
   # İmzalı üretim derlemesi yalnız push main veya elle başlatılan güvenilir çalışmada yürür.
   build-release:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
       contents: write
