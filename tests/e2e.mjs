@@ -62,7 +62,15 @@ async function tab(url, geo = true) {
   const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); return r.result?.result?.value; };
   const click = async (sel) => { const ok = await ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.click(); return true;})()`); if (!ok) throw new Error('bulunamadı: ' + sel); await sleep(400); };
   const text = () => ev('document.body.innerText');
-  const shot = async (f) => { const r = await send('Page.captureScreenshot', { format: 'png' }); (await import('node:fs')).writeFileSync(f, Buffer.from(r.result.data, 'base64')); };
+  const shot = async (f) => {
+    try {
+      const r = await send('Page.captureScreenshot', { format: 'png' });
+      (await import('node:fs')).writeFileSync(f, Buffer.from(r.result.data, 'base64'));
+    } catch (e) {
+      // Ekran görüntüsü yardımcı çıktıdır; yakalama zaman aşımı yolculuk testini düşürmemeli.
+      console.warn('Ekran görüntüsü atlandı: ' + e.message);
+    }
+  };
   return { ev, click, text, shot, logs, send };
 }
 // Varış seçimi: arama kutusuna yazıp listeden İstanbul Havalimanı'nı seç (ana sayfadaki kısayollar kaldırıldı)
