@@ -1,34 +1,34 @@
-# HeroTaksi — kurulum notları
+# HeroTaksi — Android ve iOS yayın durumu
 
 ## Android: iki ayrı uygulama
 
-| Uygulama | Dosya | Ne yapar |
+| Uygulama | Dosya | Açıklama |
 |---|---|---|
-| HeroTaksi (yolcu) | `herotaksi.apk` | Yolcu tarafı; sürücü modu Hesap içinde |
-| HeroTaksi Sürücü | `herotaksi-surucu.apk` | Açılınca doğrudan sürücü panelinde başlar |
+| HeroTaksi (yolcu) | `herotaksi.apk` | Yolcu uygulaması |
+| HeroTaksi Sürücü | `herotaksi-surucu.apk` | Sürücü uygulaması |
 
-İndirme:
-
+İndirme adresleri:
 - https://app.herotaksi.com.tr/herotaksi.apk
 - https://app.herotaksi.com.tr/herotaksi-surucu.apk
 
-İkisi birlikte kurulabilir (paket adları farklı: `com.hoptaksi.app` ve `com.hoptaksi.sofor`).
+Android imzalama anahtarları mevcut uygulamaların güncellenebilmesi için korunmalıdır. Keystore değişikliği, mevcut kurulu uygulamaların normal güncelleme almasını engelleyebilir.
 
-Sürücü uygulaması siteyi `?sofor=1` bağlantısıyla açar; web tarafı bu bağlantıda sürücü modunu kendisi açar ve paneli hazırlar.
+## iPhone (iOS): yerel uygulama kaynak kodu mevcut
 
-## iPhone (iOS)
+iOS klasöründe tek Xcode projesi içinde iki ayrı uygulama hedefi bulunur:
 
-Ayrı bir `.ipa` yok: Apple, iPhone uygulamalarının macOS + Xcode ile derlenip Apple Developer hesabıyla imzalanmasını şart koşuyor; bu proje o ortam olmadan üretildi.
+| Şema | Uygulama | Bundle ID |
+|---|---|---|
+| `HopTaksi` | HeroTaksi yolcu | `com.herotaksi.yolcu` |
+| `HopTaksiSofor` | HeroTaksi sürücü | `com.herotaksi.surucu` |
 
-Kurulum (30 saniye):
+Uygulamalar SwiftUI + WKWebView tabanlıdır. Ortak yerel köprü; konum, bildirim/ses ve web uygulaması bağlantılarını sağlar. Ayrıntılı geliştirme ve Mac kurulum notları: `ios/BENIOKU.md`.
 
-1. iPhone'da **Safari**'de https://app.herotaksi.com.tr aç.
-2. Alttaki **Paylaş** düğmesine bas.
-3. **Ana Ekrana Ekle** → **Ekle**.
+### Derleme ve yayın arasındaki fark
 
-Simgeye dokununca adres çubuğu olmadan, tam ekran açılır; açılışta HeroTaksi logosu görünür.
+- GitHub Actions, iki iOS hedefini macOS üzerinde iOS Simulator için imzasız derlemeyi dener.
+- Bu işlem, uygulamaların kaynak kodunun derlenebildiğini kontrol eder.
+- İmzalı `.ipa`, TestFlight yüklemesi veya App Store yayını bu CI kontrolüyle kanıtlanmış sayılmaz.
+- Gerçek cihaz dağıtımı için Apple Developer hesabı, uygun imzalama sertifikaları/provisioning profilleri ve macOS/Xcode yayın süreci gerekir.
 
-## Notlar
-
-- iPhone'da ses ve titreşim uyarıları Safari kuralları yüzünden ilk dokunuştan sonra devreye girer.
-- Gerçek bir App Store uygulaması gerekirse Apple Developer hesabı (yıllık ücretli) ve bir Mac şart.
+**Mevcut durum:** Kaynak kodu ve iki Xcode hedefi depoda mevcut. İmzalı IPA veya App Store/TestFlight yayını doğrulanmış değildir.
