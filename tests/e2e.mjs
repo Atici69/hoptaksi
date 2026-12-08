@@ -30,10 +30,23 @@ async function tab(url, geo = true) {
   }
   if (!t || !t.webSocketDebuggerUrl) throw new Error('Chrome sekmesi oluşturulamadı');
   const ws = new WebSocket(t.webSocketDebuggerUrl); const pend = {}; const logs = [];
-  await new Promise(r => ws.onopen = r);
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Chrome WebSocket açılışı zaman aşımı')), 15000);
+    ws.onopen = () => { clearTimeout(timer); resolve(); };
+    ws.onerror = () => { clearTimeout(timer); reject(new Error('Chrome WebSocket bağlantı hatası')); };
+  });
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; }
     if (m.method === 'Runtime.exceptionThrown') logs.push('HATA: ' + m.params.exceptionDetails.exception?.description?.split('\n')[0]); };
-  const send = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const i = ++id;
+    const timer = setTimeout(() => { delete pend[i]; reject(new Error('Chrome CDP zaman aşımı: ' + method)); }, 15000);
+    pend[i] = m => {
+      clearTimeout(timer);
+      if (m.error) reject(new Error('Chrome CDP hatası (' + method + '): ' + JSON.stringify(m.error)));
+      else resolve(m);
+    };
+    ws.send(JSON.stringify({ id: i, method, params }));
+  });
   await send('Runtime.enable'); await send('Page.enable');
   // uygulama Türkçe sınanır (dil seçeneği ayrıca: tests/i18n.mjs)
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{localStorage.setItem('hero_lang','tr')}catch(e){}" });
