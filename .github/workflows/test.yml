@@ -41,6 +41,9 @@ jobs:
       - name: İşlev ve güvenlik
         if: ${{ !cancelled() }}
         run: node tests/func.mjs
+      - name: Cloudflare Worker yönetici kimlik doğrulama regresyonu
+        if: ${{ !cancelled() }}
+        run: node tests/worker-security-static.mjs
       - name: Yönetici şifresi ve hız sınırı
         if: ${{ !cancelled() }}
         run: APP_DIR="$RUNNER_TEMP/ht/app" TMPDIR="$RUNNER_TEMP" node tests/security.mjs
