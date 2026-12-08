@@ -153,25 +153,7 @@ jobs:
           echo "id=${ZID% *}" >> "$GITHUB_OUTPUT"
           echo "status=${ZID#* }" >> "$GITHUB_OUTPUT"
 
-      - name: Eski yönlendirmeleri kaldır (yalnızca A/AAAA/CNAME; e-posta kayıtlarına dokunmaz)
-        if: steps.zone.outputs.status == 'active'
-        env:
-          ZID: ${{ steps.zone.outputs.id }}
-        run: |
-          H="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          # Workers'a zaten bağlı adlara dokunma
-          ATTACHED=$(curl -sS "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains" -H "$H" \
-            | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log((JSON.parse(s).result||[]).map(d=>d.hostname).join(' '))}catch(e){console.log('')}})")
-          echo "Workers'a bağlı: $ATTACHED"
-          for NAME in "$ZONE" "www.$ZONE" "app.$ZONE"; do
-            case " $ATTACHED " in *" $NAME "*) continue;; esac
-            curl -sS "https://api.cloudflare.com/client/v4/zones/$ZID/dns_records?name=$NAME&per_page=50" -H "$H" \
-            | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{for(const r of (JSON.parse(s).result||[])){if(['A','AAAA','CNAME'].includes(r.type)&&!(r.meta&&r.meta.read_only)){console.log(r.id+' '+r.type+' '+r.name+' '+r.content)}}})" \
-            | while read RID T N C; do
-                echo "Siliniyor: $T $N → $C"
-                curl -sS -X DELETE "https://api.cloudflare.com/client/v4/zones/$ZID/dns_records/$RID" -H "$H" >/dev/null || true
-              done
-          done
+      # DNS A/AAAA/CNAME kayıtları otomatik silinmez; mevcut alan adı yönlendirmeleri korunur.
 
       - name: Alan adlarını ekle
         if: steps.zone.outputs.status == 'active'
