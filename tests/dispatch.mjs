@@ -40,10 +40,10 @@ check('süresi dolan çağrı kabul edilemez', !(await post('/api/ride/accept', 
 await post('/api/settings', { acceptSec: 20, rounds: 4 }, A);
 console.log('\n— İptal');
 const c = await postRide({ ...ride(6), client_phone: '05557770006' });
-check('yolcu aranırken iptal edebilir', (await post('/api/ride/cancel', { id: c.id })).ok);
+check('yolcu aranırken iptal edebilir', (await post('/api/ride/cancel', { id: c.id }, c.H)).ok);
 check('iptal edilen çağrı akıştan düşer', !(await get('/api/driver/feed', near)).rides.some(x => x.id === c.id));
 const c2 = await postRide({ ...ride(7), client_phone: '05557770007' });
 await post('/api/ride/accept', { id: c2.id }, near);
-check('sürücü yoldayken yolcu iptal edebilir', (await post('/api/ride/cancel', { id: c2.id })).ok);
+check('sürücü yoldayken yolcu iptal edebilir', (await post('/api/ride/cancel', { id: c2.id }, c2.H)).ok);
 check('iptalden sonra sürücü yeni çağrı alabilir', (await (async () => { const x = await postRide({ ...ride(8), client_phone: '05557770008' }); return (await post('/api/ride/accept', { id: x.id }, near)).ok; })()));
 process.exit(summary() ? 1 : 0);

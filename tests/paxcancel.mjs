@@ -40,7 +40,7 @@ await move(D, 0.4);
 g = await info(r.id);
 check('%80 gidince ücretli olur', g.cancel.fee === 90 && g.cancel.reason === 'progress' && g.cancel.progress === 80, JSON.stringify(g.cancel));
 check('onaysız (tutarı görmeden) iptal edilmez', (await post('/api/ride/cancel', { id: r.id }, P)).needConfirm === true);
-check('başkası ücretli iptal yapamaz', (await post('/api/ride/cancel', { id: r.id, accept_fee: 90 }, await member('baska'))).status === 401);
+check('başkası ücretli iptal yapamaz', (await post('/api/ride/cancel', { id: r.id, accept_fee: 90 }, await member('baska'))).status === 403);
 check('girişsiz ücretli iptal yapılamaz', (await post('/api/ride/cancel', { id: r.id, accept_fee: 90 })).status === 401);
 check('yolculuk hâlâ sürüyor', (await info(r.id)).status === 'accepted');
 const c = await post('/api/ride/cancel', { id: r.id, accept_fee: 90 }, P);

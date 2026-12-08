@@ -79,7 +79,7 @@ check('"yolcuyu bırak" iptali ücret yazmaz', (await post('/api/driver/ride/can
 
 console.log('— Borç sonraki yolculukta nakit');
 const r1 = await doneRide(P1, D2, 3);
-const pay1 = await post('/api/ride/pay', { id: r1.id, tip: 0, stars: 5, payment: 'nakit' });
+const pay1 = await post('/api/ride/pay', { id: r1.id, tip: 0, stars: 5, payment: 'nakit' }, P1);
 check('nakit ödemede önceki borç eklenir', pay1.ok && pay1.extra_due === 90, JSON.stringify(pay1));
 const g1 = (await get('/api/ride?id=' + r1.id)).ride;
 check('sürücü ekranı için ek tahsilat yolculukta görünür', g1.extra_due === 90 && g1.charged === r1.fare + 90);
