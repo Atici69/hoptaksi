@@ -6,10 +6,8 @@ name: Cloudflare'e yayınla
 # demo-app.herotaksi.com.tr  → DEMO sunucu (ayrı, örnek verili D1: herotaksi-demo-db) · ayrıntı: docs/demo.md
 # Gerekli gizli değişken: CLOUDFLARE_API_TOKEN (isteğe bağlı: ADMIN_PASSWORD, ADMIN_EMAIL, RESEND_API_KEY, MAIL_FROM, NETGSM_*, SIPAY_*)
 on:
-  push:
-    branches: [main]
   workflow_run:
-    workflows: ['APK derle (yolcu + şoför)', 'Demo akış ekranları']
+    workflows: ['Testler', 'APK derle (yolcu + şoför)', 'Demo akış ekranları']
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -24,6 +22,8 @@ concurrency:
 
 jobs:
   deploy:
+    # Testler başarısızsa (ya da tetikleyen iş akışı başarısızsa) canlıya alınmaz
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -32,14 +32,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Anahtar var mı
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::CLOUDFLARE_API_TOKEN gizli değişkeni eklenmemiş (Settings › Secrets and variables › Actions)."
+            echo "::error::CLOUDFLARE_API_TOKEN gizli değişknenmemiş (Settings › Secrets and variables › Actions)."
             exit 1
           fi
           npm i -g wrangler@4 >/dev/null 2>&1
