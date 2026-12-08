@@ -1,0 +1,396 @@
+--- a/server/worker.js
++++ b/server/worker.js
+@@ -102,6 +102,7 @@
+       stars INTEGER DEFAULT 0,
+       payment TEXT DEFAULT '',
+       paid INTEGER DEFAULT 0,
++      ride_key TEXT DEFAULT '',
+       created INTEGER,
+       updated INTEGER
+     )`
+@@ -123,6 +124,11 @@
+   } catch (e) {
+     /* kolon zaten varsa yoksay */
+   }
++  try {
++    await env.DB.prepare("ALTER TABLE rides ADD COLUMN ride_key TEXT DEFAULT ''").run();
++  } catch (e) {
++    /* kolon zaten varsa yoksay */
++  }
+   await env.DB.prepare(
+     `CREATE TABLE IF NOT EXISTS settings (
+       id INTEGER PRIMARY KEY,
+@@ -351,14 +357,13 @@
+     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+   }
+   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_payref ON rides(pay_ref)').run();
+-  // tek seferlik geçişler
+-  await env.DB.prepare('CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY, at INTEGER)').run();
+-  const mig = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('kampanya-2026-12', Date.now()).run();
+-  if (mig.meta && mig.meta.changes) {
++  // tek seferlik geçişler (sürüm/log/hata ayrımı)
++  await ensureMigrationTable(env);
++  await runMigration(env, 'kampanya-2026-12', 1, async () => {
+     // Yeni kampanya: ilk 10 yolculuk komisyonsuz. Eski varsayılan (50) hakkı olan sürücüler 10'a çekilir;
+     // yöneticinin elle verdiği farklı haklar korunur.
+     await env.DB.prepare('UPDATE drivers SET free_rides = 10 WHERE free_rides = 50').run();
+-  }
++  });
+   await env.DB.prepare(
+     `CREATE TABLE IF NOT EXISTS settlements (
+       id TEXT PRIMARY KEY, driver_id TEXT NOT NULL, dir TEXT NOT NULL, amount REAL NOT NULL,
+@@ -460,25 +465,22 @@
+   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_ppay_ref ON pax_payments(pay_ref)').run();
+   // Hakediş sistemi öncesi yolculuklar elle hesaplaşılmıştı (Ödeme ve hesap › Hesaplaşma); ikinci kez ödenmesin diye
+   // hakedişe girmezler. Bakiyeleri sürücünün hesap bakiyesinde görünmeye devam eder.
+-  const migP = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('hakedis-baslangic', Date.now()).run();
+-  if (migP.meta && migP.meta.changes) {
++  await runMigration(env, 'hakedis-baslangic', 1, async () => {
+     await env.DB.prepare("UPDATE rides SET payout_id = 'eski' WHERE status = 'done' AND (payout_id IS NULL OR payout_id = '')").run();
+-  }
++  });
+   // Resmî tatiller (dinî bayramlar ve elle eklenenler; sabit millî bayramlar koddadır, bkz. FIXED_HOLIDAYS)
+   await env.DB.prepare(
+     `CREATE TABLE IF NOT EXISTS payout_holidays (day TEXT PRIMARY KEY, name TEXT DEFAULT '', kind TEXT DEFAULT 'elle', created INTEGER)`
+   ).run();
+-  const migH = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('tatil-dini-2026-2027', Date.now()).run();
+-  if (migH.meta && migH.meta.changes) {
++  await runMigration(env, 'tatil-dini-2026-2027', 1, async () => {
+     for (const [day, name] of RELIGIOUS_HOLIDAYS) {
+       await env.DB.prepare("INSERT OR IGNORE INTO payout_holidays (day, name, kind, created) VALUES (?, ?, 'dini', ?)").bind(day, name, Date.now()).run();
+     }
+-  }
++  });
+   // Ödeme planı haftalıktan günlüğe geçti (03:00–03:00 dilimi, ertesi gün ödeme; cuma–pazar pazartesi)
+-  const migD = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('hakedis-gunluk', Date.now()).run();
+-  if (migD.meta && migD.meta.changes) {
++  await runMigration(env, 'hakedis-gunluk', 1, async () => {
+     await env.DB.prepare("UPDATE payout_config SET period = 'gunluk' WHERE id = 1").run();
+-  }
++  });
+   await env.DB.prepare(
+     `CREATE TABLE IF NOT EXISTS pay_config (
+       id INTEGER PRIMARY KEY, provider TEXT DEFAULT '', iyzico_key TEXT DEFAULT '', iyzico_secret TEXT DEFAULT '',
+@@ -526,6 +528,7 @@
+     'access-control-allow-origin': allow,
+     'access-control-allow-methods': 'GET,POST,OPTIONS',
+     'access-control-allow-headers': 'content-type,x-admin-token,x-driver-token,x-passenger-token',
++    'access-control-allow-credentials': 'true',
+     'access-control-max-age': '600',
+     'vary': 'Origin'
+   };
+@@ -550,6 +553,70 @@
+   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+ }
+ 
++// Yönetici oturum jetonunu istekten okur: önce HttpOnly çerez, yoksa eski x-admin-token başlığı (geriye dönük uyum).
++function getAdminToken(request) {
++  try {
++    const cookie = request.headers.get('cookie') || '';
++    const m = cookie.match(/(?:^|;\s*)admin_token=([^;]+)/);
++    if (m) {
++      try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
++    }
++  } catch (e) { /* yoksay */ }
++  try { return request.headers.get('x-admin-token'); } catch (e) { return null; }
++}
++
++// HttpOnly+Secure+SameSite çerezi oluşturur/siler. secure: istek HTTPS ise true.
++function adminCookieString(token, maxAge, secure) {
++  const sameSite = secure ? 'None' : 'Lax';
++  const parts = ['admin_token=' + encodeURIComponent(token), 'Path=/', 'HttpOnly', 'SameSite=' + sameSite, 'Max-Age=' + maxAge];
++  if (secure) parts.push('Secure');
++  return parts.join('; ');
++}
++function adminClearCookieString(secure) {
++  const sameSite = secure ? 'None' : 'Lax';
++  const parts = ['admin_token=', 'Path=/', 'HttpOnly', 'SameSite=' + sameSite, 'Max-Age=0'];
++  if (secure) parts.push('Secure');
++  return parts.join('; ');
++}
++function isSecureReq(request, origin) {
++  try { if (request && request.url && String(request.url).startsWith('https')) return true; } catch (e) {}
++  return !!(origin && String(origin).startsWith('https'));
++}
++
++// Migration (tek seferlik geçiş) takibi: sürüm, durum, zaman damgaları ve hata mesajı ayrı alanlarda tutulur.
++async function ensureMigrationTable(env) {
++  await env.DB.prepare('CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY, at INTEGER)').run();
++  for (const col of ['version INTEGER DEFAULT 1', "status TEXT DEFAULT 'done'", 'started_at INTEGER', 'finished_at INTEGER', "error TEXT DEFAULT ''"]) {
++    try { await env.DB.prepare('ALTER TABLE migrations ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
++  }
++  // eski şemada status/version boş kalan satırları 'done' olarak işaretle
++  try { await env.DB.prepare("UPDATE migrations SET status = 'done' WHERE status IS NULL").run(); } catch (e) { /* yoksay */ }
++  try { await env.DB.prepare('UPDATE migrations SET version = 1 WHERE version IS NULL').run(); } catch (e) { /* yoksay */ }
++}
++
++// Bir migration'ı tek seferlik ve hata güvenli şekilde çalıştırır.
++// Döner: true = bu çağrıda çalıştırıldı, false = zaten tamamlanmış (atlandı).
++// Hata olursa durum 'failed' olarak kaydedilir ve hata yeniden fırlatılır.
++async function runMigration(env, name, version, fn) {
++  version = version || 1;
++  const row = await env.DB.prepare('SELECT status, version FROM migrations WHERE name = ?').bind(name).first();
++  if (row && row.status === 'done' && (row.version || 1) >= version) return false;
++  const now = Date.now();
++  await env.DB.prepare(
++    `INSERT INTO migrations (name, version, status, started_at, at) VALUES (?, ?, 'pending', ?, ?)
++     ON CONFLICT(name) DO UPDATE SET version = excluded.version, status = 'pending', started_at = excluded.started_at, error = ''`
++  ).bind(name, version, now, now).run();
++  try {
++    await fn();
++    await env.DB.prepare("UPDATE migrations SET status = 'done', finished_at = ?, error = '' WHERE name = ?").bind(Date.now(), name).run();
++    return true;
++  } catch (e) {
++    const msg = String(e && e.message ? e.message : e).slice(0, 2000);
++    try { await env.DB.prepare("UPDATE migrations SET status = 'failed', finished_at = ?, error = ? WHERE name = ?").bind(Date.now(), msg, name).run(); } catch (_) { /* yoksay */ }
++    throw e;
++  }
++}
++
+ async function adminHash(env) {
+   const row = await env.DB.prepare('SELECT hash FROM admin WHERE id = 1').first();
+   if (row && row.hash) return row.hash;
+@@ -1205,8 +1272,7 @@
+   ).run();
+   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_perk_pax ON pax_perks(passenger_id)').run();
+   // örnek kampanyalar (yönetim paneli › Bakiye ve kampanyalar'dan değiştirilir, kapatılır ya da silinir)
+-  const mig = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('bakiye-kampanya-ornek', Date.now()).run();
+-  if (mig.meta && mig.meta.changes) {
++  await runMigration(env, 'bakiye-kampanya-ornek', 1, async () => {
+     const now = Date.now();
+     const seed = [
+       ['300 ₺ yükle, 20 ₺ hediye', 300, 20, 0, 0, 0, 0],
+@@ -1219,7 +1285,7 @@
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
+       ).bind(crypto.randomUUID(), title, min, bonus, dp, dr, dm, dd || 30, now, now).run();
+     }
+-  }
++  });
+ }
+ async function walletCfg(env) {
+   const c = await env.DB.prepare('SELECT * FROM wallet_config WHERE id = 1').first() || {};
+@@ -1916,16 +1987,19 @@
+   const cfg = await payoutCfg(env);
+   if (cfg.period !== 'gunluk') return { skipped: 'dönem günlük değil' };
+   const period = prevPeriod(cfg, periodOf(cfg, Date.now()));
+-  const mark = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('oto-hakedis-' + period.start, Date.now()).run();
+-  if (!(mark.meta && mark.meta.changes)) return { skipped: 'zaten kesildi' };
+-  const drivers = (await env.DB.prepare('SELECT * FROM drivers ORDER BY name ASC').all()).results || [];
+-  let created = 0;
+-  for (const d of drivers) {
+-    const draft = await env.DB.prepare("SELECT id FROM payouts WHERE driver_id = ? AND status = 'taslak'").bind(d.id).first();
+-    if (draft) continue; // onay bekleyen taslak var; yolculuklar bir sonraki hakedişe girer
+-    if (await buildPayout(env, d, cfg, period, { cutoff: period.end })) created++;
+-  }
+-  return { period: periodLabel(period), created };
++  let result = { period: periodLabel(period), created: 0 };
++  const ran = await runMigration(env, 'oto-hakedis-' + period.start, 1, async () => {
++    const drivers = (await env.DB.prepare('SELECT * FROM drivers ORDER BY name ASC').all()).results || [];
++    let created = 0;
++    for (const d of drivers) {
++      const draft = await env.DB.prepare("SELECT id FROM payouts WHERE driver_id = ? AND status = 'taslak'").bind(d.id).first();
++      if (draft) continue; // onay bekleyen taslak var; yolculuklar bir sonraki hakedişe girer
++      if (await buildPayout(env, d, cfg, period, { cutoff: period.end })) created++;
++    }
++    result.created = created;
++  });
++  if (!ran) return { skipped: 'zaten kesildi' };
++  return result;
+ }
+ 
+ const RIDE_TS = 'CASE WHEN drop_at > 0 THEN drop_at ELSE updated END';
+@@ -2393,6 +2467,7 @@
+   const base = {
+     id: r.id,
+     code: r.code,
++    key: r.ride_key || '',
+     status: r.status,
+     pickup: r.pickup,
+     dest_label: r.dest_label,
+@@ -2450,7 +2525,7 @@
+           car: r.driver_car,
+           rating: r.driver_rating,
+           level: r.driver_level || '',
+-          photo: r._photo_at ? '/api/ride/photo?id=' + encodeURIComponent(r.id) + '&v=' + r._photo_at : '',
++          photo: r._photo_at ? '/api/ride/photo?id=' + encodeURIComponent(r.id) + '&key=' + encodeURIComponent(r.ride_key || '') + '&v=' + r._photo_at : '',
+           lat: r.drv_lat == null ? null : r.drv_lat,
+           lon: r.drv_lon == null ? null : r.drv_lon,
+           at: r.drv_at || null
+@@ -2749,21 +2824,36 @@
+     const v = await adminVerify(env, body.password);
+     if (!v) { await noteFail(env, fk); return jsonC({ ok: false, error: env.DEMO === '1' ? 'E-posta ya da şifre hatalı' : 'Şifre hatalı' }, 401, origin); }
+     await clearFails(env, fk);
++    const secure = isSecureReq(request, origin);
+     if (v === 'default') {
+-      return jsonC({ ok: true, must_change: true, token: await makeToken(env, 'setup'),
++      const t = await makeToken(env, 'setup');
++      const res = jsonC({ ok: true, must_change: true, token: t,
+         message: 'Fabrika şifresiyle giriş yaptın. Devam etmek için yeni bir şifre belirle.' }, 200, origin);
++      res.headers.append('Set-Cookie', adminCookieString(t, 15 * 60, secure));
++      return res;
+     }
+-    return jsonC({ ok: true, token: await makeToken(env, 'admin', !!body.remember) }, 200, origin);
++    const t = await makeToken(env, 'admin', !!body.remember);
++    const res = jsonC({ ok: true, token: t }, 200, origin);
++    res.headers.append('Set-Cookie', adminCookieString(t, body.remember ? 7 * 86400 : 12 * 3600, secure));
++    return res;
+   }
+   // açık oturumu uzatır (panel her açıldığında): geçerli yönetici jetonuyla yeni jeton
+   if (path === '/api/admin/refresh' && method === 'POST') {
+-    if (!(await checkToken(env, request.headers.get('x-admin-token')))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+-    return jsonC({ ok: true, token: await makeToken(env, 'admin', !!body.remember) }, 200, origin);
++    if (!(await checkToken(env, getAdminToken(request)))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
++    const t = await makeToken(env, 'admin', !!body.remember);
++    const res = jsonC({ ok: true, token: t }, 200, origin);
++    res.headers.append('Set-Cookie', adminCookieString(t, body.remember ? 7 * 86400 : 12 * 3600, isSecureReq(request, origin)));
++    return res;
++  }
++  if (path === '/api/admin/logout' && method === 'POST') {
++    const res = jsonC({ ok: true }, 200, origin);
++    res.headers.append('Set-Cookie', adminClearCookieString(isSecureReq(request, origin)));
++    return res;
+   }
+ 
+   // --- yönetim paneli: şifre değiştir ---
+   if (path === '/api/admin/password' && method === 'POST') {
+-    if (!(await checkToken(env, body.token || request.headers.get('x-admin-token'), true))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
++    if (!(await checkToken(env, body.token || getAdminToken(request), true))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+     const pw = String(body.password == null ? '' : body.password);
+     if (pw.length < 10 || pw.length > 200) return jsonC({ ok: false, error: 'Şifre en az 10 karakter olmalı' }, 400, origin);
+     if (/^(.)\1+$/.test(pw) || /^(0123456789|1234567890|qwertyuiop|herotaksi)/i.test(pw)) return jsonC({ ok: false, error: 'Bu şifre çok kolay tahmin edilir' }, 400, origin);
+@@ -2774,14 +2864,14 @@
+ 
+   // --- yönetim paneli: site ziyaretçileri ve indirmeler ---
+   if (path === '/api/admin/site-stats' && method === 'GET') {
+-    if (!(await checkToken(env, request.headers.get('x-admin-token')))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
++    if (!(await checkToken(env, getAdminToken(request)))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+     const days = [1, 7, 30, 90, 365].includes(Number(url.searchParams.get('days'))) ? Number(url.searchParams.get('days')) : 30;
+     return jsonC(Object.assign({ ok: true }, await siteStats(env, days)), 200, origin);
+   }
+ 
+   // --- yönetim paneli: gerçek sayılar ---
+   if (path === '/api/admin/stats' && method === 'GET') {
+-    const token = request.headers.get('x-admin-token') || url.searchParams.get('token');
++    const token = getAdminToken(request) || url.searchParams.get('token');
+     if (!(await checkToken(env, token))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+ 
+     await purgeOldApplications(env);
+@@ -3306,7 +3396,7 @@
+ 
+   // --- yönetim paneli: kurtarma e-postası ve SMS anahtarı ---
+   if ((path === '/api/admin/recovery' || path === '/api/admin/sms') && method === 'POST') {
+-    if (!(await checkToken(env, request.headers.get('x-admin-token') || body.token))) {
++    if (!(await checkToken(env, getAdminToken(request) || body.token))) {
+       return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+     }
+     if (path === '/api/admin/recovery') {
+@@ -3627,7 +3717,7 @@
+ 
+   // ===================== yönetim paneli: sürücüler =====================
+   if (path.startsWith('/api/admin/')) {
+-    const atoken = request.headers.get('x-admin-token') || body.token || url.searchParams.get('token');
++    const atoken = getAdminToken(request) || body.token || url.searchParams.get('token');
+     // Varsayılan: buraya ulaşan her yönetim ucu tam yetkili oturum ister (giriş/şifre uçları yukarıda ayrıca ele alınır)
+     if (!['/api/admin/login', '/api/admin/password'].includes(path) && !(await checkToken(env, atoken))) {
+       return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+@@ -4674,7 +4764,7 @@
+ 
+   // --- yönetim paneli: çağrı ayarları ---
+   if (path === '/api/admin/settings' && method === 'GET') {
+-    const token = request.headers.get('x-admin-token') || url.searchParams.get('token');
++    const token = getAdminToken(request) || url.searchParams.get('token');
+     if (!(await checkToken(env, token))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+     const cfg = await getCfg(env);
+     let driverCodeDefault = true;
+@@ -4690,7 +4780,7 @@
+       card: await cardStatus(env) }, 200, origin);
+   }
+   if (path === '/api/admin/settings' && method === 'POST') {
+-    const token = request.headers.get('x-admin-token') || body.token;
++    const token = getAdminToken(request) || body.token;
+     if (!(await checkToken(env, token))) return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+     const saved = await saveCfg(env, body.acceptSec, body.rounds);
+     return jsonC({ ok: true, acceptSec: saved.acceptSec, rounds: saved.rounds }, 200, origin);
+@@ -4706,7 +4796,7 @@
+       minSec: MIN_ACCEPT_SEC, maxSec: MAX_ACCEPT_SEC, minRounds: MIN_ROUNDS, maxRounds: MAX_ROUNDS_LIMIT });
+   }
+   if (path === '/api/settings' && method === 'POST') {
+-    const token = request.headers.get('x-admin-token') || body.token;
++    const token = getAdminToken(request) || body.token;
+     if (!(await checkToken(env, token))) return jsonC({ ok: false, error: 'Bu ayarı yalnızca yönetici değiştirebilir' }, 401, origin);
+     const saved = await saveCfg(env, body.acceptSec, body.rounds);
+     return jsonC({ ok: true, acceptSec: saved.acceptSec, rounds: saved.rounds }, 200, origin);
+@@ -4778,11 +4868,12 @@
+     }
+     const id = crypto.randomUUID();
+     const code = await freshCode(env);
++    const rideKey = crypto.randomUUID();
+     const now = Date.now();
+     await env.DB.prepare(
+       `INSERT INTO rides (id, code, status, pickup, dest_label, vehicle, fare, dist, dur, client, client_phone,
+-         pickup_lat, pickup_lon, dest_lat, dest_lon, client_ip, passenger_id, stops, stop_idx, created, updated, sched_at, res_fee)
+-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
++         pickup_lat, pickup_lon, dest_lat, dest_lon, client_ip, passenger_id, stops, stop_idx, created, updated, sched_at, res_fee, ride_key)
++       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`
+     ).bind(
+       id,
+       code,
+@@ -4802,17 +4893,28 @@
+       now,
+       now,
+       schedAt || null,
+-      resFee
++      resFee,
++      rideKey
+     ).run();
+-    return json({ ok: true, id, code, scheduled: !!schedAt, sched_at: schedAt || null, res_fee: resFee });
++    return json({ ok: true, id, code, key: rideKey, scheduled: !!schedAt, sched_at: schedAt || null, res_fee: resFee });
+   }
+ 
+   // --- yolcu: eşleşen sürücünün fotoğrafı (yalnızca çağrı numarasını bilen görür) ---
+   if (path === '/api/ride/photo' && method === 'GET') {
+-    const row = await env.DB.prepare('SELECT driver_id, status FROM rides WHERE id = ?').bind(str(url.searchParams.get('id'), 60)).first();
++    const pid = str(url.searchParams.get('id'), 60);
++    const pkey = str(url.searchParams.get('key'), 80);
++    const row = await env.DB.prepare('SELECT driver_id, status, ride_key, passenger_id FROM rides WHERE id = ?').bind(pid).first();
+     if (!row || !row.driver_id || !['accepted', 'arriving', 'arrived', 'riding', 'done'].includes(row.status)) {
+       return new Response('', { status: 404 });
+     }
++    if (row.ride_key) {
++      let allowed = !!pkey && pkey === row.ride_key;
++      if (!allowed) {
++        const pu = await checkPassenger(env, request.headers.get('x-passenger-token') || '');
++        if (pu && pu.id === row.passenger_id) allowed = true;
++      }
++      if (!allowed) return new Response('', { status: 403 });
++    }
+     const d = await env.DB.prepare('SELECT photo FROM drivers WHERE id = ?').bind(row.driver_id).first();
+     if (!d || !d.photo) return new Response('', { status: 404 });
+     const bin = atob(d.photo), arr = new Uint8Array(bin.length);
+@@ -4823,8 +4925,26 @@
+   // --- çağrı durumu (yolcu yoklar) ---
+   if (path === '/api/ride' && method === 'GET') {
+     const id = str(url.searchParams.get('id'), 60);
++    const key = str(url.searchParams.get('key'), 80);
+     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
+     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
++    // yolculuk anahtarı denetimi: anahtarı olan yolculuklar yalnız eşleşen anahtarla ya da sahibiyle okunur
++    if (row.ride_key) {
++      let allowed = !!key && key === row.ride_key;
++      if (!allowed) {
++        const pu = await checkPassenger(env, request.headers.get('x-passenger-token') || '');
++        if (pu && pu.id === row.passenger_id) allowed = true;
++      }
++      if (!allowed) {
++        const dt = request.headers.get('x-driver-token') || '';
++        const du = dt ? await checkDriver(env, dt) : null;
++        if (du && du.id === row.driver_id) allowed = true;
++      }
++      if (!allowed) {
++        const hasTok = !!(request.headers.get('x-passenger-token') || request.headers.get('x-driver-token'));
++        return json({ ok: false, error: hasTok ? 'Bu çağrı senin hesabına ait değil' : 'Bu çağrı için giriş yapmalısın', login: !hasTok }, hasTok ? 403 : 401);
++      }
++    }
+ 
+     let rebroadcast = false;
+     if (row.status === 'searching' && !row.sched_at) {
