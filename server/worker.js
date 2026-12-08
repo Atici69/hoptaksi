@@ -657,7 +657,7 @@ const DEMO_LOCKED = ['/api/admin/password', '/api/admin/recovery', '/api/admin/m
 
 // ---- "Yakında" dönemi: uygulama ekranları tarayıcıdan açılmaz (WEB_GATE=1, yalnızca app.toml) ----
 // Android/iOS uygulamaları (kullanıcı aracısında HeroTaksi) ve demo şifresiyle giriş yapmış tarayıcı (ht_gate çerezi,
-// herotaksi.com.tr/_giris ile alınır; imza site.toml'daki GATE_HASH'ten) etkilenmez. Yasal sayfalar, şifre yenileme,
+// herotaksi.com.tr/_giris ile alınır; imza Cloudflare Worker Secret GATE_HASH'ten) etkilenmez. Yasal sayfalar, şifre yenileme,
 // hesap silme, API ve APK indirmeleri her zaman açıktır.
 const WEB_GATE_PAGES = ['/', '/index.html', '/sofor', '/sofor.html', '/surucu', '/surucu.html', '/kampanyalar', '/kampanyalar.html'];
 // iPhone kurulumu (Safari › Ana Ekrana Ekle): indirme sayfasındaki bağlantı ?kur=1 ile gelir ve ht_app çerezini bırakır;
