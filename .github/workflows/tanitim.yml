@@ -2,9 +2,8 @@ name: Tanıtım ekranları
 
 # Tanıtım sitesindeki uygulama ekran görüntülerini (marketing/public/assets/app-*.png) yeni arayüzden üretir
 # ve PR dalına işler. tests/shots.mjs değişince ya da elle (Actions › Run workflow) çalışır.
+# Güvenlik: PR kodu write yetkili işte çalıştırılmaz. Ekran görüntüsü güncellemesi main'de elle başlatılır.
 on:
-  pull_request:
-    paths: ['tests/shots.mjs']
   workflow_dispatch:
 
 permissions:
@@ -12,6 +11,7 @@ permissions:
 
 jobs:
   shots:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
