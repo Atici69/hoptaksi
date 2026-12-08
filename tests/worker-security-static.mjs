@@ -23,4 +23,9 @@ check('Yönetim paneli şifre değiştirme tokenını başlıkta gönderir',
   /'x-admin-token': TOKS\.get\(\) \|\| ''/.test(admin) &&
   !/JSON\.stringify\(\{token:\s*TOKS\.get\(\)/.test(admin));
 
+check('Geçersiz GPS doğruluğu reddedilir',
+  /if \(!Number\.isFinite\(acc\) \|\| acc < 0\) return json\(\{ ok: false, error: 'konum doğruluğu geçersiz' \}, 400\)/.test(worker));
+check('GPS doğruluğu 150 metreyi aşarsa koordinat yazılmaz',
+  /if \(acc > 150\) return json\(\{ ok: true, ignored: true, reason: 'accuracy' \}\)/.test(worker));
+
 process.exit(summary() ? 1 : 0);
