@@ -56,10 +56,10 @@ jobs:
           # İlk geçişte mevcut hash'i yalnızca güvenilir git geçmişinden bir kez taşı.
           # Sonraki yayınlarda Worker Secret korunur; istenirse GitHub Secret GATE_HASH ile üzerine yazılabilir.
           if [ -z "$GATE_HASH" ]; then
-            HASH_COMMIT=$(git log --all --format=%H -S 'GATE_HASH =' -- cloudflare/app.toml | head -n 1)
-            if [ -n "$HASH_COMMIT" ]; then
+            for HASH_COMMIT in $(git log --all --format=%H -- cloudflare/app.toml); do
               GATE_HASH=$(git show "$HASH_COMMIT:cloudflare/app.toml" | sed -n 's/^[[:space:]]*GATE_HASH[[:space:]]*=[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' | head -n 1)
-            fi
+              if [ -n "$GATE_HASH" ]; then break; fi
+            done
           fi
           if [ -z "$GATE_HASH" ]; then
             echo "::error::GATE_HASH bulunamadı; mevcut Worker Secret korunmalı veya GitHub Actions Secret GATE_HASH eklenmeli."
