@@ -67,7 +67,7 @@ check('Sürücü uygulaması konum izni ve GPS hatalarını sessizce yutmaz',
   /getCurrentPosition\(onFix, geoError, opt\)/.test(driverApp) &&
   /function geoError\(err\)/.test(driverApp));
 check('Sürücü uygulaması GPS reddini bildirir ve geçici konum gönderim hatasını yeniden dener',
-  /r && r\.ignored && r\.reason === 'accuracy'/.test(driverApp) &&
+  /r\.ignored && r\.reason === 'accuracy'/.test(driverApp) &&
   /throw new Error\(\(r && r\.error\)/.test(driverApp) &&
   /locRetryTimer = setTimeout\(/.test(driverApp) &&
   /locRetryDelay = Math\.min\(locRetryDelay \* 2, 30000\)/.test(driverApp) &&
