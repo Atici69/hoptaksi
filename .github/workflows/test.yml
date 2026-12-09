@@ -79,6 +79,9 @@ jobs:
       - name: Başkası adına çağrı ve rezervasyon
         if: ${{ !cancelled() }}
         run: node --check tests/delegated-booking.mjs && node tests/delegated-booking.mjs
+      - name: Güvenilir kişiye özel canlı yolculuk paylaşımı
+        if: ${{ !cancelled() }}
+        run: node --check tests/trusted-sharing.mjs && node tests/trusted-sharing.mjs
       - name: Yönetici silme testleri
         if: ${{ !cancelled() }}
         run: node tests/admindelete.mjs
