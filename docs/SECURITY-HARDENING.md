@@ -78,3 +78,10 @@ Kaynak ağacından silme, daha önce commit edilmiş JKS veya eski demo erişim 
 3. APK imza/Play App Signing durumunu netleştirin ve anahtar geçişini buna göre planlayın.
 4. Cloudflare dağıtımını yalnızca testler başarılı olduktan sonra yapın.
 5. Gerçek cihazlarda yolcu girişi, sürücü girişi, çağrı oluşturma, sürücüye düşme, kabul, GPS, yolculuğu bitirme, ödeme ve hesap silme senaryolarını test edin.
+
+
+## iyzico canlıya geçiş notu
+
+- iyzico isteğinde sahte GSM numarası kullanılmaz. Yolcunun profilinde geçerli cep telefonu yoksa iyzico kart ödemesi başlatılmaz; kullanıcıdan profilini tamamlaması istenir.
+- `buyer.identityNumber` alanı mevcut entegrasyonda örnek değer olarak gönderilmektedir. iyzico dokümantasyonu bu alanı zorunlu gösterir ve Türkiye için TCKN olarak tanımlar. Canlıya geçmeden önce bu örnek değerin HeroTaksi üye işyeri hesabında kabul edildiği iyzico'dan yazılı olarak doğrulanmalıdır. Gerçek TCKN toplanacaksa KVKK aydınlatması, açık/uygun hukuki dayanak, erişim kısıtları, saklama ve silme süreci ayrıca tasarlanmalıdır.
+- Gerçek IP adresi bulunamadığında örnek IP gönderilmez; opsiyonel IP alanı boş bırakılır.
