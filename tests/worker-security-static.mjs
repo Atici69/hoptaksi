@@ -85,6 +85,9 @@ check('iyzico ve Sipay yolculuk tahsilatı kampanya/borç kapanışıyla tek tra
   /finalizeRideCardPayment\(env, row, 'iyzico'/.test(worker) &&
   /finalizeRideCardPayment\(env, row, 'sipay'/.test(worker) &&
   /changes\(\) > 0/.test(worker));
+check('iyzico istemcide bilinmeyen IP için örnek IP uydurmaz',
+  /const buyerIp = !ipAddr \|\| ipAddr === 'x' \? undefined/.test(worker) &&
+  !worker.includes("ip: !ipAddr || ipAddr === 'x' ? '85.34.78.112' : ipAddr"));
 check('iyzico ödemesi yalnızca fraudStatus=1 ve SUCCESS ile onaylanır',
   (worker.match(/String\((?:dd|d)\.fraudStatus\) === '1'/g) || []).length >= 3 &&
   !/String\((?:dd|d)\.fraudStatus\) !== '-1'/.test(worker));
