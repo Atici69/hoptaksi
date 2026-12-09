@@ -107,6 +107,10 @@ check('Kartla borç ödemesi ve borç kalemleri tek transaction içinde kapanır
 check('Yolcu hesabına bağlı olmayan eski çağrılarda başlatma/ödeme/iptal yetkisizdir',
   /async function rideOwnerGate[\s\S]{0,900}Bu eski yolculuk bir yolcu hesabına bağlı değil; işlem yapılamaz/.test(worker) &&
   !/if \(!row \|\| !row\.passenger_id\) return null/.test(worker));
+check('Kayıtlı iyzico kartı sağlayıcıdan onay almadan yerelden silinmez',
+  /async function deleteSavedCardAtProvider[\s\S]{0,1200}\/cardstorage\/card[\s\S]{0,500}result\.status === 'success'/.test(worker) &&
+  /async function erasePassenger[\s\S]{0,500}deleteSavedCardAtProvider\(env, card\)/.test(worker) &&
+  /const removed = await deleteSavedCardAtProvider\(env, u\)/.test(worker));
 
 console.log('\n— Mobil yolcu oturumu ve arka plan erişimi');
 check('Android yolcu oturum anahtarı Android Keystore AES-GCM ile korunur',
