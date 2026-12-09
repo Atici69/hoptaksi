@@ -21,7 +21,7 @@ async function finishedRide(P, D, i) {
 }
 
 const email = 'uyeyolcu' + T + '@test.com';
-const reg = await post('/api/p/register', { email, password: 'yolcu1234', kvkk: true });
+const reg = await post('/api/p/register', { email, password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1' });
 const P = { 'x-passenger-token': reg.token };
 const D = await mkDrv(1), D2 = await mkDrv(2);
 
@@ -97,7 +97,7 @@ check('pasif yolcu giriş yapamaz', lg.status === 403 && /pasif/.test(lg.error))
 await post('/api/admin/passenger/update', { id: me.id, fields: { status: 'blocked', reason: 'Sürücülere hakaret' } }, A);
 const lb = await post('/api/p/login', { email, password: 'yolcu1234' });
 check('engelli yolcu giriş yapamaz', lb.status === 403 && /engellendi/.test(lb.error) && /hakaret/.test(lb.error));
-check('engelli e-postayla yeniden üye olunamaz', (await post('/api/p/register', { email, password: 'yolcu1234', kvkk: true })).status === 409);
+check('engelli e-postayla yeniden üye olunamaz', (await post('/api/p/register', { email, password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1' })).status === 409);
 check('listede engelli görünür', (await get('/api/admin/passengers', A)).passengers.find(x => x.id === me.id).status === 'blocked');
 await post('/api/admin/passenger/update', { id: me.id, fields: { status: 'active' } }, A);
 check('aktife alınınca eski oturum yine çalışır', (await get('/api/p/me', P)).ok);
