@@ -1188,7 +1188,7 @@ async function erasePassenger(env, id, reason) {
   await env.DB.prepare("DELETE FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE passenger_id = ?)").bind(id).run();
   await env.DB.prepare('DELETE FROM notifications WHERE uid = ?').bind(id).run();
   try { await env.DB.prepare('UPDATE pax_perks SET rides_left = 0, updated = ? WHERE passenger_id = ?').bind(now, id).run(); } catch (e) { /* yoksay */ }
-  try { await env.DB.prepare("DELETE FROM resets WHERE uid = ? AND kind != 'driver'").bind(id).run(); } catch (e) { /* yoksay */ }
+  try { await env.DB.prepare("DELETE FROM resets WHERE uid = ? AND kind != 'd'").bind(id).run(); } catch (e) { /* yoksay */ }
   return (res.meta && res.meta.changes) || 0;
 }
 // Hesap silme talepleri (Google Play: uygulamayı açamayan da web'den silme isteyebilmeli) ve yolcunun kendi sildiği,
