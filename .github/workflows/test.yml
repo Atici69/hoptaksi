@@ -30,6 +30,8 @@ jobs:
             exit 1
           fi
           echo "Dağıtım yalnızca yenilenmiş GitHub Actions Secrets kullanıyor."
+      - name: Natro SQLite / D1 batch atomikliği
+        run: node tests/natro-d1.mjs
       - name: Sunucuyu başlat
         run: |
           bash natro/build.sh "$RUNNER_TEMP/ht"
