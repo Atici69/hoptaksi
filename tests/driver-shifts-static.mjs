@@ -31,9 +31,14 @@ check('Aynı plakada eş zamanlı ikinci vardiya engellenir',
   /driver_shifts WHERE status='active'[\s\S]{0,250}plate/.test(worker));
 check('Vardiya kapatma açık yolculuk varken reddedilir',
   /path === '\/api\/driver\/shift\/end'[\s\S]{0,350}hasActiveRide/.test(worker));
-check('Günlük varsayılan vardiya 10 saat, uyarı 8 saattir',
+check('Günlük ve kesintisiz vardiya üst sınırı, 10 saat varsayılanı ve 8 saat uyarısı uygulanır',
   /shift_max_minutes INTEGER DEFAULT 600/.test(worker) &&
-  /shift_warn_minutes INTEGER DEFAULT 480/.test(worker));
+  /shift_warn_minutes INTEGER DEFAULT 480/.test(worker) &&
+  /continuous >= cfg.maxMinutes \* 60000/.test(worker) &&
+  worker.includes('continuous_ms:continuous'));
+check('Sürücü ekranında kalan vardiya süresi ve yaklaşan limit uyarısı görünür',
+  driverApp.includes('S.shiftRemainingMs') &&
+  driverApp.includes('Vardiyan bitmek üzere'));
 check('Sürücü feed, çağrı kabulü ve rezervasyon alma aktif vardiya gerektirir',
   /requireActiveShift\(env, fdrv\.id\)/.test(worker) &&
   /requireActiveShift\(env, drv\.id\)/.test(worker) &&
@@ -78,5 +83,15 @@ check('Kamera izni kullanıcı onayı olmadan verilmez',
 check('Cloudflare dağıtımı selfie şifreleme secretını yalnız Actions Secret üzerinden aktarır',
   workflow.includes('SELFIE_ENCRYPTION_KEY: ${{ secrets.SELFIE_ENCRYPTION_KEY }}') &&
   workflow.includes('GATE_HASH SELFIE_ENCRYPTION_KEY'));
+
+
+// Inline browser scripts must parse before a PR can pass.
+for (const [name, html] of [['driver',driverApp],['admin',admin]]) {
+  let ok=true;
+  for (const match of html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)) {
+    try { new Function(match[1]); } catch (e) { ok=false; console.error(name+' inline script parse error:',e.message); }
+  }
+  check(name+' HTML inline JavaScript syntax',ok);
+}
 
 process.exit(summary()?1:0);
