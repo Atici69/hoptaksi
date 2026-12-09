@@ -8,14 +8,13 @@
 - Yolcunun `POST /api/ride/start` isteği artık yolculuk başlatamaz. Yolcu arayüzündeki eski çağrı, sürücü tarafından başlatılan durumu izleme davranışına zarar vermeden 403 alır.
 - Önceden kabul edilmiş, dört haneli kod taşıyan yolculuklar için geçiş uyumluluğu korunur. Yeni kodlar altı hanelidir.
 
-## Güvenlik sınırı / tamamlanmamış konu
-Yanlış kod için beş deneme / on dakika kilidi şu an Worker isolate belleğinde tutulur. Cloudflare birden fazla isolate çalıştırabileceğinden bu sayaç **kalıcı veya dağıtık rate limit değildir**. Bu nedenle kaba kuvvet denemelerine karşı tam koruma olarak kabul edilmemelidir.
+## Güvenlik sınırı / kalan doğrulamalar
+Yanlış PIN denemeleri mevcut D1 `rate_hits` tablosunda, Worker örnekleri arasında ortak sayaçla izlenir. Aynı yolculuk ve sürücü için 10 dakikalık pencerede beş hatalı denemeden sonra yeni denemeler engellenir; doğru kod girildiğinde sayaç temizlenir. Yeni tablo veya şema değişikliği gerektirmez.
 
 Üretim yayını öncesi:
-1. Paylaşımlı ve kalıcı deneme sayacı (Cloudflare rate-limit binding veya onaylı, eklemeli D1 migration) uygulanmalı.
-2. Migration yalnızca izole test veritabanında doğrulanmalı; canlı D1/SQLite üzerinde bu dal kapsamında hiçbir değişiklik yapılmadı.
-3. CI statik kontrolü ve gerçek Worker entegrasyon testleri geçmeli.
-4. Android/iOS WebView'de yolcu PIN gösterimi ve sürücü PIN girişi fiziksel cihazlarda doğrulanmalı.
+1. CI statik kontrolü ve gerçek Worker entegrasyon testleri geçmeli.
+2. Mevcut D1 `rate_hits` tablosunun canlı ortamda hazır olduğu dağıtım öncesi kontrol edilmeli; bu dal canlı DB üzerinde değişiklik yapmaz.
+3. Android/iOS WebView'de yolcu PIN gösterimi ve sürücü PIN girişi fiziksel cihazlarda doğrulanmalı.
 
 ## Canlı sistem güvenliği
 Bu dalda üretim veritabanına, D1'e, SQLite'a veya canlı Worker'a dokunulmadı. Kod yalnızca feature branch üzerindedir. Üretime alma bu güvenlik kapıları tamamlanana kadar yapılmamalıdır.
