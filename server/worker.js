@@ -509,9 +509,7 @@ async function ensure(env) {
 
 // ---- yönetim paneli: şifre, oturum, CORS ----
 const ADMIN_SALT = 'hoptaksi-admin-v1';
-// Fabrika şifresinin (eski) SHA-256 özeti. Yalnızca hiç şifre belirlenmemiş kurulumda kabul edilir ve
-// bu şifreyle açılan oturum panele giremez: önce yeni şifre belirlenmesi zorunludur.
-const DEFAULT_ADMIN_HASH = '3f476a663e228b4fa5c13cf923c81faec23dc30448fbfae69eba3c1f926d3ea6';
+// Üretimde varsayılan/fabrika parolası yoktur; testlerde yalnız ADMIN_FACTORY_TEST kullanılabilir.
 const ADMIN_ORIGINS = [
   'https://herotaksi.com.tr',
   'https://www.herotaksi.com.tr',
@@ -566,9 +564,9 @@ async function adminHash(env) {
   return factoryHash(env);
 }
 
-// Testlerde fabrika şifresi ADMIN_FACTORY_TEST ile verilir (canlıda tanımlanmaz)
+// Test-only: üretimde ADMIN_FACTORY_TEST tanımlanmaz; boş kurulum parola kabul etmez.
 async function factoryHash(env) {
-  return env.ADMIN_FACTORY_TEST ? sha256hex(ADMIN_SALT + ':' + String(env.ADMIN_FACTORY_TEST)) : DEFAULT_ADMIN_HASH;
+  return env.ADMIN_FACTORY_TEST ? sha256hex(ADMIN_SALT + ':' + String(env.ADMIN_FACTORY_TEST)) : '';
 }
 
 function sameStr(a, b) {
