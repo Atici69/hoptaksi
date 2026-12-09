@@ -14,7 +14,7 @@ const passengerStart = worker.slice(p1, worker.indexOf('// --- yolcu: ödeme + p
 check('biniş kodu Web Crypto ile üretilir', worker.includes('crypto.getRandomValues(bytes)') && worker.includes("padStart(6, '0')"));
 check('sürücü publicRide ortak alanında PIN yok', !publicRide.includes('verify: r.verify'));
 check('PIN yalnızca yolcu publicRide yanıtına eklenir', publicRide.includes('base.verify = r.verify'));
-check('yolcu ekranında biniş kodu açıkça gösterilir', passenger.includes('Biniş kodun') && passenger.includes('esc(d.code ||'));
+check('yolcu ekranında biniş kodu açıkça gösterilir', passenger.includes('Biniş kodun') && passenger.includes('pickupPinValue') && passenger.includes('esc(d.code ||'));
 check('yolcu arayüzü artık başlangıç endpointini çağırmaz', !passenger.includes("api('/ride/start'"));
 check('kabul yanıtı PIN döndürmez', !worker.includes('json({ ok: true, verify'));
 check('sürücü PIN kontrolü startTrip öncesinde yapılır', statusRoute.includes('pickupPinGate(env, id, sdrv.id, suppliedPin, row.verify)') && statusRoute.indexOf('pickupPinGate(') < statusRoute.indexOf('startTrip('));
