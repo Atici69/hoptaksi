@@ -1,5 +1,14 @@
 // Sürücü başvurusu ("Sürücü ol"), sürücü fotoğrafı ve yalnızca e-posta + şifreyle yolcu üyeliği
 import { get, post, check, summary, admin, ride, JPEG, B } from './lib.mjs';
+import { readFileSync } from 'node:fs';
+const driverGateHtml = readFileSync(new URL('../sofor.html', import.meta.url), 'utf8');
+const driverApplyHtml = readFileSync(new URL('../surucu-basvuru.html', import.meta.url), 'utf8');
+const cloudflareWorkflow = readFileSync(new URL('../.github/workflows/cloudflare.yml', import.meta.url), 'utf8');
+check('sürücü giriş ekranında başvuru bağlantısı var', driverGateHtml.includes('/surucu-basvuru.html') && driverGateHtml.includes('Sürücü Ol'));
+check('başvuru ekranı mevcut başvuru API akışını kullanır', driverApplyHtml.includes('/apply') && driverApplyHtml.includes('/apply/doc') && driverApplyHtml.includes('/apply/submit'));
+check('başvuru ekranı Cloudflare uygulama varlıklarına dağıtılır', /cp index\.html[^\n]*surucu-basvuru\.html[^\n]*_cf\/app\//.test(cloudflareWorkflow));
+check('başvuru ekranı fotoğraf, ehliyet, şoför kartı ve araç belgelerini destekler', ['fotograf','ehliyet','sofor_karti','ruhsat','ibb_taksi_ruhsati'].every(k => driverApplyHtml.includes("'" + k + "'")));
+
 
 const A = await admin();
 const T = Date.now();
@@ -7,9 +16,9 @@ const nowYear = new Date().getFullYear();
 
 console.log('— Yolcu üyeliği: yalnızca e-posta + şifre');
 const pe = 'sade' + T + '@test.com';
-const reg = await post('/api/p/register', { email: pe, password: 'sade12345', kvkk: true });
+const reg = await post('/api/p/register', { email: pe, password: 'sade12345', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1', terms: true, noticeVersion: '2026-12-09-v1' });
 check('ad ve telefon olmadan üye olunur', reg.ok && reg.token && reg.passenger.name === '' && reg.passenger.phone === '', JSON.stringify(reg));
-check('yanlış telefon yazılırsa uyarır', (await post('/api/p/register', { email: 'x' + pe, phone: '123', password: 'sade12345', kvkk: true })).status === 400);
+check('yanlış telefon yazılırsa uyarır', (await post('/api/p/register', { email: 'x' + pe, phone: '123', password: 'sade12345', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1', terms: true, noticeVersion: '2026-12-09-v1' })).status === 400);
 const P = { 'x-passenger-token': reg.token };
 const rd = await post('/api/ride', { ...ride(950) }, P);
 check('ad ve telefonu olmayan üye taksi çağırır', rd.ok, JSON.stringify(rd));

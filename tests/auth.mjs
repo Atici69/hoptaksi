@@ -5,6 +5,7 @@ import { get, post, check, summary, admin, mkDriver, ride } from './lib.mjs';
 
 const OUTBOX = process.env.OUTBOX || '/tmp/outbox.jsonl';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const notice = { kvkk: true, terms: true, noticeVersion: '2026-12-09-v1' };
 function mails(to) {
   if (!fs.existsSync(OUTBOX)) return [];
   return fs.readFileSync(OUTBOX, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l))
@@ -20,12 +21,14 @@ console.log('— Yolcu üyeliği');
 const email = 'uye' + Date.now() + '@test.com';
 const phone = '0532' + String(Date.now()).slice(-7);
 check('üyeliksiz çağrı açılamaz', (await post('/api/ride', ride(900))).status === 401);
-check('eksik bilgiyle üye olunamaz', !(await post('/api/p/register', { name: 'A', email, phone, password: 'x', kvkk: true })).ok);
-check('gizlilik onayı olmadan üye olunamaz', !(await post('/api/p/register', { name: 'Ali Veli', email, phone, password: 'gizli1234' })).ok);
-const reg = await post('/api/p/register', { name: 'Ali Veli', email: email.toUpperCase(), phone: phone.replace(/^0/, '+90 '), password: 'gizli1234', kvkk: true });
+check('eksik bilgiyle üye olunamaz', !(await post('/api/p/register', { name: 'A', email, phone, password: 'x', ...notice })).ok);
+check('gizlilik onayı olmadan üye olunamaz', !(await post('/api/p/register', { name: 'Ali Veli', email, phone, password: 'gizli1234', terms: true, noticeVersion: '2026-12-09-v1' })).ok);
+check('kullanım koşulları kabul edilmeden üye olunamaz', !(await post('/api/p/register', { name: 'Ali Veli', email, phone, password: 'gizli1234', kvkk: true, noticeVersion: '2026-12-09-v1' })).ok);
+check('aydınlatma sürümü gönderilmeden üye olunamaz', !(await post('/api/p/register', { name: 'Ali Veli', email, phone, password: 'gizli1234', kvkk: true, terms: true })).ok);
+const reg = await post('/api/p/register', { name: 'Ali Veli', email: email.toUpperCase(), phone: phone.replace(/^0/, '+90 '), password: 'gizli1234', ...notice });
 check('e-posta + şifreyle üye olunur', reg.ok && reg.token && reg.passenger.phone === phone && reg.passenger.email === email, JSON.stringify(reg));
-check('aynı e-postayla ikinci üyelik açılamaz', (await post('/api/p/register', { name: 'Ali Veli', email, phone: '05329998877', password: 'gizli1234', kvkk: true })).status === 409);
-check('aynı telefonla ikinci üyelik açılamaz', (await post('/api/p/register', { name: 'Ali Veli', email: 'b' + email, phone, password: 'gizli1234', kvkk: true })).status === 409);
+check('aynı e-postayla ikinci üyelik açılamaz', (await post('/api/p/register', { name: 'Ali Veli', email, phone: '05329998877', password: 'gizli1234', ...notice })).status === 409);
+check('aynı telefonla ikinci üyelik açılamaz', (await post('/api/p/register', { name: 'Ali Veli', email: 'b' + email, phone, password: 'gizli1234', ...notice })).status === 409);
 check('yanlış şifreyle giriş yapılamaz', (await post('/api/p/login', { email, password: 'yanlis123' })).status === 401);
 const lg = await post('/api/p/login', { email, password: 'gizli1234' });
 check('doğru şifreyle giriş yapılır', lg.ok && lg.token);

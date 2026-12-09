@@ -5,7 +5,7 @@ const A = await admin();
 
 let memberN = 0;
 async function member(tag) {
-  const r = await post('/api/p/register', { phone: '0555' + String(T + (++memberN)).slice(-7), email: 'cuzdan' + tag + T + '@test.com', password: 'yolcu1234', kvkk: true });
+  const r = await post('/api/p/register', { phone: '0555' + String(T + (++memberN)).slice(-7), email: 'cuzdan' + tag + T + '@test.com', password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1' });
   return { 'x-passenger-token': r.token, id: r.passenger && r.passenger.id };
 }
 const H = P => ({ 'x-passenger-token': P['x-passenger-token'] });

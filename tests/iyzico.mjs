@@ -5,7 +5,7 @@ const A = await admin();
 const KEY = 'sandbox-ApiKeyTest1234', SECRET = 'sandbox-SecretKeyTest5678';
 
 async function member(tag) {
-  const r = await post('/api/p/register', { email: 'iyz' + tag + T + '@test.com', phone: '0555' + String(T + tag).slice(-7), password: 'yolcu1234', kvkk: true });
+  const r = await post('/api/p/register', { email: 'iyz' + tag + T + '@test.com', phone: '0555' + String(T + tag).slice(-7), password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1', terms: true, noticeVersion: '2026-12-09-v1' });
   return { 'x-passenger-token': r.token };
 }
 const demail = 'iyzsurucu' + T + '@test.com';
@@ -66,7 +66,7 @@ check('yönetimde ödeme sağlayıcısı iyzico görünür', det.trips.some(t =>
 
 console.log('— Kayıtlı kartın sağlayıcıdan kaldırılması');
 const cardReg = await post('/api/p/register', {
-  email: 'kartkaydet' + T + '@test.com', phone: '0555' + String(T + 4).slice(-7), password: 'yolcu1234', kvkk: true
+  email: 'kartkaydet' + T + '@test.com', phone: '0555' + String(T + 4).slice(-7), password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1', terms: true, noticeVersion: '2026-12-09-v1'
 });
 const PC = { 'x-passenger-token': cardReg.token };
 const cardRide = await doneRide(PC, 4);
@@ -79,7 +79,7 @@ const cardAfter = await get('/api/p/account', PC);
 check('Kart silme isteği sağlayıcıyı ve yerel kaydı temizler', cardRemoved.ok && !cardAfter.card, JSON.stringify({ cardRemoved, card: cardAfter.card }));
 
 const eraseReg = await post('/api/p/register', {
-  email: 'kartkaydet-sil' + T + '@test.com', phone: '0555' + String(T + 5).slice(-7), password: 'yolcu1234', kvkk: true
+  email: 'kartkaydet-sil' + T + '@test.com', phone: '0555' + String(T + 5).slice(-7), password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1', terms: true, noticeVersion: '2026-12-09-v1'
 });
 const PE = { 'x-passenger-token': eraseReg.token };
 const eraseRide = await doneRide(PE, 5);

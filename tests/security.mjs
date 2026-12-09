@@ -67,7 +67,7 @@ try {
   check('yeniden başlatmadan sonra kilit sürer', (await post('/api/admin/login', { password: 'EskiSifre-123' }, ip(3))).status === 429);
 
   const email = 'kilit@test.com';
-  await post('/api/p/register', { name: 'K', email, phone: '05550001122', password: 'yolcu1234', kvkk: true }, ip(5));
+  await post('/api/p/register', { name: 'K', email, phone: '05550001122', password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1' }, ip(5));
   for (let i = 0; i < 20; i++) await post('/api/p/login', { email, password: 'yanlis' }, ip(10 + (i % 5) * 20 + i));
   check('farklı adreslerden 20 hatalı denemede hesap kilitlenir', (await post('/api/p/login', { email, password: 'yolcu1234' }, ip(200))).status === 429);
   const ip6 = ip(6);
