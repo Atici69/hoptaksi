@@ -10,7 +10,7 @@ async function mkDrv(tag) {
   return { id: d.id, H: { 'x-driver-token': (await post('/api/driver/login', { email, password: 'sifre1234' })).token } };
 }
 async function mkPax(tag) {
-  const r = await post('/api/p/register', { email: 'seviyeyolcu' + tag + T + '@test.com', password: 'yolcu1234', kvkk: true });
+  const r = await post('/api/p/register', { email: 'seviyeyolcu' + tag + T + '@test.com', password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1' });
   return { 'x-passenger-token': r.token };
 }
 async function finished(P, D, i, stars) {
