@@ -97,8 +97,11 @@ struct WebView: UIViewRepresentable {
             let scheme = url.scheme?.lowercased() ?? ""
             if scheme == "http" || scheme == "https" {
                 let host = url.host?.lowercased() ?? ""
-                let own = host.hasSuffix("herotaksi.com.tr") || host.hasSuffix("iyzipay.com") || host.hasSuffix("iyzico.com")
-                    || host.hasSuffix("sipay.com.tr") || navigationAction.targetFrame?.isMainFrame == false
+                let appDomains = ["herotaksi.com.tr"]
+                let paymentDomains = ["iyzipay.com", "iyzico.com", "sipay.com.tr"]
+                let isAppHost = appDomains.contains { host == $0 || host.hasSuffix("." + $0) }
+                let isPaymentHost = paymentDomains.contains { host == $0 || host.hasSuffix("." + $0) }
+                let own = isAppHost || isPaymentHost || navigationAction.targetFrame?.isMainFrame == false
                 if !own && navigationAction.navigationType == .linkActivated {
                     UIApplication.shared.open(url)
                     decisionHandler(.cancel)
