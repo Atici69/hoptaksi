@@ -111,6 +111,11 @@ check('Kayıtlı iyzico kartı sağlayıcıdan onay almadan yerelden silinmez',
   /async function deleteSavedCardAtProvider[\s\S]{0,1200}\/cardstorage\/card[\s\S]{0,500}result\.status === 'success'/.test(worker) &&
   /async function erasePassenger[\s\S]{0,500}deleteSavedCardAtProvider\(env, card\)/.test(worker) &&
   /const removed = await deleteSavedCardAtProvider\(env, u\)/.test(worker));
+check('Hesap silmede yolcu ve sürücü mesajları/çevirileri temizlenir',
+  worker.includes("DELETE FROM ride_msg_tr WHERE msg_id IN (SELECT id FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE passenger_id = ?))") &&
+  worker.includes("DELETE FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE passenger_id = ?)") &&
+  worker.includes("DELETE FROM ride_msg_tr WHERE msg_id IN (SELECT id FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE driver_id = ?))") &&
+  worker.includes("DELETE FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE driver_id = ?)"));
 
 console.log('\n— Mobil yolcu oturumu ve arka plan erişimi');
 check('Android yolcu oturum anahtarı Android Keystore AES-GCM ile korunur',
