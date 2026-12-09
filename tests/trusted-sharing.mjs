@@ -2,7 +2,7 @@ import { get, post, call, check, summary, admin, mkDriver, passenger, ride, JPEG
 
 const A = await admin();
 const stamp = Date.now();
-const d = await mkDriver(A, stamp % 1000);
+const d = await mkDriver(A, 2000 + stamp % 1000);
 await post('/api/admin/driver/photo', { id:d.id, data:'data:image/jpeg;base64,' + JPEG }, A);
 const sent = await post('/api/driver/identity/selfie', { data:JPEG, mime:'image/jpeg' }, d.H);
 const approved = await post('/api/admin/driver/identity-review', { id:sent.check_id, status:'approved', note:'Trusted sharing test' }, A);
