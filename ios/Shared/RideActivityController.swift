@@ -16,12 +16,12 @@ enum RideActivityController {
             let existing = Activity<HeroRideAttributes>.activities.first { $0.attributes.rideID == rideID }
             if end {
                 for activity in Activity<HeroRideAttributes>.activities where activity.attributes.rideID == rideID {
-                    await activity.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(60)))
+                    await activity.end(using: state, dismissalPolicy: .after(Date().addingTimeInterval(60)))
                 }
                 return
             }
             if let existing {
-                await existing.update(ActivityContent(state: state, staleDate: Date().addingTimeInterval(15 * 60)))
+                await existing.update(using: state)
                 return
             }
             guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
@@ -29,7 +29,7 @@ enum RideActivityController {
             do {
                 _ = try Activity.request(
                     attributes: attributes,
-                    content: ActivityContent(state: state, staleDate: Date().addingTimeInterval(15 * 60)),
+                    contentState: state,
                     pushType: nil
                 )
             } catch {
