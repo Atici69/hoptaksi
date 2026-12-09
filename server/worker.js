@@ -221,7 +221,8 @@ async function ensure(env) {
     'drv_lat REAL', 'drv_lon REAL', 'drv_at INTEGER', 'client_phone TEXT', 'client_ip TEXT', 'pay_ref TEXT', 'pay_status TEXT', 'stops TEXT', 'stop_idx INTEGER DEFAULT 0', 'end_req INTEGER DEFAULT 0', 'early INTEGER DEFAULT 0',
     'board_lat REAL', 'board_lon REAL', 'board_at INTEGER', 'drop_lat REAL', 'drop_lon REAL', 'drop_at INTEGER',
     'trip_lat REAL', 'trip_lon REAL', 'trip_at INTEGER', 'trip_km REAL DEFAULT 0', 'trip_wait INTEGER DEFAULT 0',
-    'trip_pts INTEGER DEFAULT 0', 'trip_gps INTEGER DEFAULT 0', 'trip_gap REAL DEFAULT 0', 'meter_max INTEGER DEFAULT 0']) {
+    'trip_pts INTEGER DEFAULT 0', 'trip_gps INTEGER DEFAULT 0', 'trip_gap REAL DEFAULT 0', 'meter_max INTEGER DEFAULT 0',
+    'booking_for INTEGER DEFAULT 0', 'booker_name TEXT DEFAULT \'\'', 'booker_phone TEXT DEFAULT \'']) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_driver ON rides(driver_id)').run();
@@ -2653,17 +2654,20 @@ function publicRide(r, forDriver, windowMs) {
     updated: r.updated,
     sched_at: r.sched_at || null,
     res_fee: r.res_fee || 0,
+    booking_for: r.booking_for || 0,
     expiresIn: r.status === 'searching'
       ? Math.max(0, win - (Date.now() - r.updated))
       : null
   };
   if (forDriver) {
     base.client = r.client;
+    base.booker_name = r.booking_for ? (r.booker_name || '') : '';
     if (r._pax) { base.pax_rating = r._pax.rating; base.pax_rated = r._pax.n; }
     if (r.status === 'done') base.pax_stars = r.pax_stars || 0;
     if (r.status !== 'searching') base.client_phone = r.client_phone || '';
   } else {
     base.verify = r.verify || null; // PIN yalnızca yolcuya gösterilir.
+    if (r.booking_for) { base.guest_name = r.client || ''; base.guest_phone = r.client_phone || ''; }
     base.driver = r.driver_name
       ? {
           name: r.driver_name,
@@ -5133,8 +5137,14 @@ async function api(request, env, url) {
     const pax = pg.u;
     const pla = coord(body.pickup_lat, 90), plo = coord(body.pickup_lon, 180);
     const dla = coord(body.dest_lat, 90), dlo = coord(body.dest_lon, 180);
-    // ad ve telefon üyelikten gelir; yolcunun gönderdiği değerler kullanılmaz
-    const client = str(pax.name, 40) || 'Yolcu', phone = String(pax.phone || '').replace(/[^0-9+]/g, '').slice(0, 16);
+    // Çağrıyı açan hesap ödeme/iptal ve yolculuk kaydının sahibidir.
+    // Başkası adına çağrıda sürücüye gerçek yolcunun adı ve telefonu verilir.
+    const bookingFor = body.booking_for === true || Number(body.booking_for) === 1;
+    const guestName = str(body.guest_name, 40), guestPhone = normPhone(body.guest_phone);
+    if (bookingFor && (guestName.length < 2 || !guestPhone)) return json({ ok:false, error:'Misafir yolcunun adı ve geçerli telefonu gerekli' }, 400);
+    const client = bookingFor ? guestName : (str(pax.name, 40) || 'Yolcu');
+    const phone = bookingFor ? guestPhone : String(pax.phone || '').replace(/[^0-9+]/g, '').slice(0, 16);
+    const bookerName = str(pax.name, 40), bookerPhone = String(pax.phone || '').replace(/[^0-9+]/g, '').slice(0, 16);
     if (pla == null || plo == null || dla == null || dlo == null) return json({ ok: false, error: 'Alınış ve varış noktası gerekli' }, 400);
     if (str(body.pickup, 120).length < 2 || str(body.dest_label, 120).length < 2) return json({ ok: false, error: 'Adres eksik' }, 400);
     if (!TARIFFS[body.vehicle]) return json({ ok: false, error: 'Taksi türü geçersiz' }, 400);
@@ -5190,9 +5200,9 @@ async function api(request, env, url) {
     const code = await freshCode(env);
     const now = Date.now();
     await env.DB.prepare(
-      `INSERT INTO rides (id, code, status, pickup, dest_label, vehicle, fare, dist, dur, client, client_phone,
+      `INSERT INTO rides (id, code, status, pickup, dest_label, vehicle, fare, dist, dur, client, client_phone, booking_for, booker_name, booker_phone,
          pickup_lat, pickup_lon, dest_lat, dest_lon, client_ip, passenger_id, stops, stop_idx, created, updated, sched_at, res_fee)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
     ).bind(
       id,
       code,
@@ -5205,6 +5215,9 @@ async function api(request, env, url) {
       Math.round(dur),
       client,
       phone,
+      bookingFor ? 1 : 0,
+      bookerName,
+      bookerPhone,
       pla, plo, dla, dlo,
       ip,
       pax.id,
