@@ -19,7 +19,7 @@
   ```
 - Bu değeri GitHub → Settings → Secrets and variables → Actions → New repository secret yolundan `SELFIE_ENCRYPTION_KEY` adıyla ekle. Değeri sohbete veya depoya koyma.
 - Anahtar yoksa selfie yükleme `503` ile güvenli biçimde kapalı kalır; sistem düz metin selfie saklamaz.
-- Selfie kayıtları en fazla 7 gün saklanır ve sonraki kimlik kontrolü/inceleme isteklerinde süresi dolan kayıtlar temizlenir.
+- Selfie kayıtları günlük Cloudflare zamanlayıcısında 7 günü doldurduğunda silinir; ayrıca kimlik kontrolü/inceleme isteklerinde süresi dolan kayıtlar da temizlenir.
 - Admin API selfie'yi yalnız yönetici tokenı ile açar. İnceleme tamamlandığında admin panelinden onay veya ret verilir.
 
 ## Önemli sınırlar ve yayına çıkış koşulları
