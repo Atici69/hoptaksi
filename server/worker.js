@@ -2852,6 +2852,7 @@ async function reserveTick(env, force) {
         const res = await env.DB.prepare("UPDATE rides SET status = 'accepted', verify = ?, updated = ? WHERE id = ? AND status = 'scheduled'")
           .bind(verify, now, r.id).run();
         if (res.meta && res.meta.changes) await resNotify(env, r, 'Sürücün yola çıkıyor', 'Rezervasyonun için sürücün ' + (r.driver_plate || '') + ' plakalı araçla yola çıkıyor.');
+        if (res.meta && res.meta.changes && r.booking_for && r.client_phone) { try { if (await smsEnabled(env)) await sendSms(env, r.client_phone, 'HeroTaksi: Biniş kodun ' + verify + '. Bu kodu yalnızca araca binerken sürücüye söyle.'); } catch (e) {} }
         continue;
       }
       if (now < r.sched_at - 5 * 60000) continue;   // sürücünün yolculuğu bitsin diye bekle
@@ -5462,6 +5463,7 @@ async function api(request, env, url) {
       await env.DB.prepare('UPDATE rides SET accept_lat = ?, accept_lon = ?, accept_dist = ? WHERE id = ?')
         .bind(drv.last_lat, drv.last_lon, Math.round(haversineKm(drv.last_lat, drv.last_lon, row.pickup_lat, row.pickup_lon) * 1000), id).run();
     }
+    if (row.booking_for && row.client_phone) { try { if (await smsEnabled(env)) await sendSms(env, row.client_phone, 'HeroTaksi: Biniş kodun ' + verify + '. Bu kodu yalnızca araca binerken sürücüye söyle.'); } catch (e) {} }
     return json({ ok: true, nav: drv.nav });
   }
 
