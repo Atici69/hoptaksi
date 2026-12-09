@@ -54,6 +54,9 @@ check('Sürücü feed, çağrı kabulü ve rezervasyon alma aktif vardiya gerekt
   /requireActiveShift\(env, fdrv\.id\)/.test(worker) &&
   /requireActiveShift\(env, drv\.id\)/.test(worker) &&
   /path === '\/api\/driver\/reservation\/claim'[\s\S]{0,200}requireActiveShift/.test(worker));
+check('7 günlük selfie silme işlemi 5 dakikalık bakım turunda çalışır',
+  worker.indexOf('DELETE FROM driver_identity_checks WHERE created < ?', worker.indexOf('async scheduled(event')) <
+  worker.indexOf("event.cron !== '5 0 * * *'", worker.indexOf('async scheduled(event')));
 check('Süresi dolan vardiya 5 dakikalık Cron ile kapanır; açık yolculuk kesilmez',
   appToml.includes('"*/5 * * * *"') &&
   worker.includes("event.cron !== '5 0 * * *'") &&
