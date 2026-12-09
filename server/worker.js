@@ -5705,11 +5705,6 @@ async function api(request, env, url) {
     if (gateStart) return gateStart;
     // Yolcu ekranı yalnızca sürücünün başlattığı durumu izler; yolcu bu endpoint ile başlatamaz.
     return json({ ok:false, error:'Yolculuğu yalnızca sürücü, yolcunun biniş kodunu doğrulayarak başlatabilir.' }, 403);
-    if (['accepted', 'arriving', 'arrived'].indexOf(row.status) < 0) {
-      return json({ ok: false, error: 'Yolculuk bu durumda başlatılamaz' }, 409);
-    }
-    await startTrip(env, row, Date.now());
-    return json({ ok: true, status: 'riding' });
   }
 
   // --- yolcu: ödeme + puan ---
