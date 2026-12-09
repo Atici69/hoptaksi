@@ -5,7 +5,7 @@
 - Aynı plakada aynı anda yalnızca bir açık vardiya.
 - Sürücü çevrimiçi olmadan önce canlı selfie gönderir; yönetici profil fotoğrafı ile karşılaştırarak manuel onay/ret verir.
 - Onay olmadan vardiya açılamaz; vardiya olmadan yeni çağrı ve rezervasyon kabul edilemez.
-- Açık yolculuk varsa sürücü konum göndermeye ve yolculuğu bitirmeye devam edebilir; vardiya kapatma açık yolculuk bitmeden reddedilir.
+- Açık yolculuk varsa sürücü konum göndermeye ve yolculuğu bitirmeye devam edebilir; vardiya kapatma açık yolculuk bitmeden reddedilir. Beş dakikalık Cron, süre aşımında açık yolculuk yoksa uygulama kapalı olsa bile vardiyayı otomatik kapatır.
 - Günlük vardiya süresi varsayılan 600 dakika (10 saat), uyarı 480 dakika (8 saat), vardiyalar arası dinlenme varsayılan 480 dakika (8 saat). Bunlar ürün ayarıdır; yasal çalışma süresi beyanı değildir.
 - Sürücü uygulaması çevrimiçi durumunu artık yalnızca yerelde tutmaz; vardiya başlatma/bitirme Worker API'sine kaydedilir.
 
