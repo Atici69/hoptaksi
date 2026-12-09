@@ -13,6 +13,8 @@ const D = { 'x-driver-token': (await post('/api/driver/login', { email: dmail, p
 console.log('— Üye silme');
 const r1 = await post('/api/ride', ride(1), P);
 await post('/api/ride/accept', { id: r1.id }, D);
+const passengerMsg = await post('/api/ride/msg', { id: r1.id, as: 'p', text: 'Merhaba sürücü' }, P);
+check('yolculuk mesajı gönderilir', passengerMsg.ok, JSON.stringify(passengerMsg));
 check('onaysız silinmez', (await post('/api/admin/passenger/delete', { id: reg.passenger.id }, A)).status === 400);
 check('yönetici girişi olmadan silinmez', (await post('/api/admin/passenger/delete', { id: reg.passenger.id, confirm: true })).status === 401);
 const busy = await post('/api/admin/passenger/delete', { id: reg.passenger.id, confirm: true }, A);
@@ -34,12 +36,21 @@ check('aynı e-postayla yeniden üye olunabilir', again.ok && again.passenger.id
 const kept = (ap.rides || []).find(x => x.id === r1.id);
 check('yolculuk kaydı kalır', !!kept && kept.status === 'done' && kept.fare === 420);
 check('kayıtta kişisel bilgi kalmaz', ap.passenger.name === 'Silinmiş üye' && !ap.passenger.phone && !/sil\d/.test(ap.passenger.email) && ap.rides.length === 2, JSON.stringify(ap.passenger).slice(0, 200));
+const passengerMsgsAfterDelete = await get('/api/ride/msgs?id=' + r1.id + '&as=d', D);
+check('yolcu hesabı silinince yolculuk mesajları da silinir',
+  passengerMsgsAfterDelete.ok && passengerMsgsAfterDelete.msgs.length === 0, JSON.stringify(passengerMsgsAfterDelete));
 check('tekrar silinemez', (await post('/api/admin/passenger/delete', { id: reg.passenger.id, confirm: true }, A)).status === 404);
 
 console.log('— Sürücü silme');
 const Q = { 'x-passenger-token': again.token };
 const res2 = await post('/api/ride', Object.assign(ride(3), { sched_at: Date.now() + 4 * 3600000 }), Q);
 await post('/api/driver/reservation/claim', { id: res2.id }, D);
+const r3 = await post('/api/ride', ride(4), Q);
+await post('/api/ride/accept', { id: r3.id }, D);
+const driverMsg = await post('/api/ride/msg', { id: r3.id, as: 'd', text: 'Yolculuk için hazırım' }, D);
+check('sürücü yolculuk mesajı gönderir', driverMsg.ok, JSON.stringify(driverMsg));
+await post('/api/ride/status', { id: r3.id, status: 'riding' }, D);
+await post('/api/ride/status', { id: r3.id, status: 'done', fare: 180 }, D);
 const dd = await post('/api/admin/driver/delete', { id: d.id, confirm: true }, A);
 check('sürücü silinir, rezervasyonu havuza döner', dd.ok && dd.released === 1, JSON.stringify(dd));
 check('rezervasyonda sürücü kalmaz', !(await get('/api/ride?id=' + res2.id)).ride.driver);
@@ -49,5 +60,8 @@ check('sürücü listesinde görünmez', !(await get('/api/admin/drivers', A)).d
 check('aynı e-postayla yeni sürücü eklenebilir', (await post('/api/admin/drivers', { name: 'Yeni Sürücü', email: dmail, password: 'sifre1234' }, A)).ok);
 const apAfterDriverDelete = await get('/api/admin/passenger?id=' + reg.passenger.id, A);
 check('sürücünün yolculuk kaydı kalır', (apAfterDriverDelete.rides || []).some(x => x.id === r1.id && x.driver_name === 'Silinecek Sürücü'));
+const driverMsgsAfterDelete = await get('/api/ride/msgs?id=' + r3.id + '&as=p', Q);
+check('sürücü hesabı silinince yolculuk mesajları da silinir',
+  driverMsgsAfterDelete.ok && driverMsgsAfterDelete.msgs.length === 0, JSON.stringify(driverMsgsAfterDelete));
 await post('/api/ride/cancel', { id: res2.id }, Q);
 process.exit(summary() ? 1 : 0);
