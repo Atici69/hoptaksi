@@ -6,8 +6,25 @@ export async function call(method, path, body, headers = {}) {
   let j = {}; try { j = await r.json(); } catch (e) {}
   return { status: r.status, ms, ...j };
 }
-export const get = (p, h) => call('GET', p, null, h);
-export const post = (p, b, h) => call('POST', p, b, h);
+// GET /api/ride artık yolcu/sürücü oturum başlığı ister. Testte oluşturulan
+// yolculukların sahibi tokenı ID ile eşleştirerek çağrıyı gerçek istemci gibi yap.
+const rideOwners = new Map();
+export async function get(p, h) {
+  if (!h && String(p).startsWith('/api/ride')) {
+    const m = String(p).match(/[?&]id=([^&]+)/);
+    if (m) {
+      let id = m[1];
+      try { id = decodeURIComponent(id); } catch (_) {}
+      h = rideOwners.get(id);
+    }
+  }
+  return call('GET', p, null, h);
+}
+export async function post(p, b, h) {
+  const r = await call('POST', p, b, h);
+  if (p === '/api/ride' && r.id && h && h['x-passenger-token']) rideOwners.set(r.id, h);
+  return r;
+}
 let fails = 0, passes = 0; export const results = [];
 export function check(name, cond, info = '') {
   if (cond) passes++; else fails++;
