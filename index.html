@@ -624,7 +624,7 @@ var S = {
   /* üyelik: giriş anahtarı ve hesap bilgisi */
   ptok: store.get('ptok', ''), user: store.get('puser', null),
   authMode:'login', authMsg:'', authOk:false, smsOn:false, smsSent:false, afterAuth:false,
-  kvkkOpen:false, kvkkRead:false, kvkkAtEnd:false,
+  kvkkOpen:false, kvkkRead:false, kvkkAtEnd:false, kvkkDraft:{email:'',password:''},
   notes:[], unread:0,
   /* cari hesap: iptal ücreti borcu, kayıtlı kart */
   debt:0, card:null, acct:null, acctBusy:false, noshowInfo:null, arrivedAt:null, noshowCfg:null, cancelInfo:null, cancelling:false,
@@ -1991,8 +1991,8 @@ function viewAuth(){
   }
   h += '<div class="card" style="text-align:left">';
   if(m==='register'){
-    h += '<input id="regEmail" type="email" maxlength="120" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="E-posta" style="'+INP+'">'
-      + '<input id="regPw" type="password" maxlength="200" autocomplete="new-password" placeholder="Şifre (en az 8 karakter)" style="'+INP+'">'
+    h += '<input id="regEmail" type="email" maxlength="120" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="E-posta" value="'+esc(S.kvkkDraft.email||'')+'" style="'+INP+'">'
+      + '<input id="regPw" type="password" maxlength="200" autocomplete="new-password" placeholder="Şifre (en az 8 karakter)" value="'+esc(S.kvkkDraft.password||'')+'" style="'+INP+'">'
       + '<button class="btn ghost" data-act="kvkk-open" style="margin-top:10px">KVKK Aydınlatma Metnini oku</button>'
       + '<label class="sm muted" style="display:flex;gap:8px;align-items:flex-start;margin:10px 0 0"><input id="regKvkk" type="checkbox" '+(S.kvkkRead?'':'disabled')+' style="margin-top:2px">'
       + '<span>KVKK Aydınlatma Metnini okudum ve bilgi edindim.</span></label>'
@@ -2884,11 +2884,11 @@ document.addEventListener('click', function(e){
   var id = el.getAttribute('data-id');
   var v = el.getAttribute('data-v');
 
-  if(act==='kvkk-open'){ S.kvkkOpen=true; S.kvkkAtEnd=false; render(); window.heroLoadKvkkNotice(); }
-  else if(act==='kvkk-close'){ S.kvkkOpen=false; render(); }
+  if(act==='kvkk-open'){ S.kvkkDraft={email:val('regEmail'),password:(document.getElementById('regPw')||{}).value||''}; S.kvkkOpen=true; S.kvkkAtEnd=false; render(); window.heroLoadKvkkNotice(); }
+  else if(act==='kvkk-close'){ S.kvkkDraft={email:val('regEmail'),password:(document.getElementById('regPw')||{}).value||''}; S.kvkkOpen=false; render(); }
   else if(act==='kvkk-done'){
     if(!S.kvkkAtEnd){ toast('Devam etmek için metnin sonuna kadar kaydır'); return; }
-    S.kvkkRead=true; S.kvkkOpen=false; render();
+    S.kvkkDraft={email:val('regEmail'),password:(document.getElementById('regPw')||{}).value||''}; S.kvkkRead=true; S.kvkkOpen=false; render();
   }
   else if(act==='tab'){ S.tab = el.getAttribute('data-tab'); if(S.phase==='pickmap') endMapPick();
     if(S.midStop){ S.phase = S.midStop.ret; S.midStop = null; S.midPick = null; S.searchFor = 'dest'; } if(S.tab!=='home' && !S.rideId) S.phase='idle'; render();
