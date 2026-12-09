@@ -22,7 +22,7 @@ Bu belge, Android APK'ları ile iOS uygulamalarının kaynak kodu ve çalışma 
 | Konum izni ve geolocation köprüsü | Var | Var | CoreLocation + navigator.geolocation köprüsü |
 | Sürücü arka plan konumu | Uygulanmaz | Koşullu | Always izni ve location background mode gerekir |
 | Kamera ile sürücü fotoğrafı | Uygulanmaz | İzin köprüsü eklendi | Güvenilir HTTPS ana çerçeveyle sınırlı |
-| Fotoğraf / belge dosyası seçimi | WebKit dosya seçicisi | WebKit dosya seçicisi | Gerçek cihazda ayrıca doğrulanmalı |
+| Fotoğraf / belge dosyası seçimi | WebKit dosya seçicisi | WebKit dosya seçicisi | Sürücü başvurusundaki JPG/PNG/PDF alanları kontrol testine eklendi; gerçek cihazda ayrıca doğrulanmalı |
 | Yerel bildirim | Yolculuk durumunda yerel bildirim | Yeni çağrıda yerel bildirim | Yalnız uygulama arka plan kodu çalışırken |
 | Uygulama tamamen kapalıyken çağrı | Eksik | Eksik | APNs / FCM sunucu push entegrasyonu yok |
 | Ödeme yönlendirmeleri | Web akışı | Web akışı | 3-D Secure ve sağlayıcı dönüşleri gerçek cihazda test edilmeli |
@@ -34,9 +34,10 @@ Bu belge, Android APK'ları ile iOS uygulamalarının kaynak kodu ve çalışma 
 1. Sürücü çevrimiçi olmayı seçtiğinde iOS önce When-In-Use, ardından Always konum yetkisi akışını ister.
 2. Sürücü arka plan konum izleyicisi yalnızca `authorizedAlways` durumunda etkinleşir. Böylece When-In-Use izni varmış gibi arka plan garantisi verilmez.
 3. Sürücü WKWebView kamerası için iOS medya izni uygulandı. Yalnızca sürücü hedefi, güvenilir HTTPS ana çerçevesi ve kamera isteği kabul edilir.
-4. Sürücü Info.plist dosyasına kamera kullanım açıklaması eklendi.
-5. Android/iOS paket uçları, bundle kimlikleri, kritik izinler, yerel köprü ve CI paketleri için statik eşitlik testi eklendi.
-6. Her iki iOS hedefi macOS üzerinde ayrı ayrı derlenir; simülatör `.app` paketleri CI artefaktı olarak saklanır.
+4. Sürücü Info.plist ve Türkçe/İngilizce/Arapça yerelleştirilmiş izin açıklamalarına kamera kullanım metni eklendi.
+5. Statik test, sürücü selfie kamerası (`getUserMedia`) ile ehliyet/ruhsat belge yükleme alanlarının web tarafında bulunduğunu da doğrular.
+6. Android/iOS paket uçları, bundle kimlikleri, kritik izinler, yerel köprü ve CI paketleri için statik eşitlik testi eklendi.
+7. Her iki iOS hedefi macOS üzerinde ayrı ayrı derlenir; simülatör `.app` paketleri CI artefaktı olarak saklanır.
 
 ## Bilinen yayın öncesi engeller / sınırlar
 
