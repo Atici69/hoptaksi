@@ -32,7 +32,7 @@ GitHub deposunda **Settings → Secrets and variables → Actions → New reposi
 | `RESEND_API_KEY` | Resend e-posta sağlayıcısı (SMTP yerine kullanılacaksa) |
 | `NETGSM_USER`, `NETGSM_PASS`, `NETGSM_HEADER` | Netgsm SMS gönderimi (SMS kullanılacaksa) |
 | `SIPAY_APP_ID`, `SIPAY_APP_SECRET`, `SIPAY_MERCHANT_KEY` | Sipay kart ödemeleri |
-| `SIPAY_BASE_URL` | Sipay ortam adresi (isteğe bağlı; varsayılan canlı/sağlayıcı adresi) |
+| `SIPAY_BASE_URL` | Sipay API uç adresi (isteğe bağlı; varsayılan uygulama değeri kullanılır) |
 | `APK_KEYSTORE_PASSWORD` | Yeni Android imzalama anahtarlarının parolası |
 | `APK_KEYSTORE_YOLCU_B64` | Yolcu uygulamasının yeni JKS dosyasının tek satır Base64 içeriği |
 | `APK_KEYSTORE_SURUCU_B64` | Sürücü uygulamasının yeni JKS dosyasının tek satır Base64 içeriği |
