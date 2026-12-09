@@ -1411,6 +1411,7 @@ function topupBack(env, ok, msg) {
 // Kartla tek kalemlik ödeme sayfası açar (iyzico Ödeme Formu ya da Sipay ödeme bağlantısı)
 async function startCardPage(env, pc, u, ipAddr, o) {
   if (pc.provider === 'iyzico') {
+    if (!iyzPhone(u)) return { error: 'iyzico ile kart ödemesi için hesap ayarlarından geçerli cep telefonu ekle.' };
     const b = iyzBuyer(u, ipAddr, '');
     const reqI = { locale: 'tr', conversationId: o.pid, price: money2(o.amount), paidPrice: money2(o.amount), currency: 'TRY', basketId: o.pid,
       paymentGroup: 'PRODUCT', callbackUrl: appUrl(env) + '/api/pay/iyzico/callback', enabledInstallments: [1], buyer: b.buyer, billingAddress: b.billingAddress,
@@ -1521,6 +1522,10 @@ async function deleteSavedCardAtProvider(env, pax) {
     return { ok: false, error: 'iyzico kart silme servisine ulaşılamadı' };
   }
 }
+function iyzPhone(pax) {
+  const phone = normPhone(pax && pax.phone);
+  return phone ? '+90' + phone.slice(1) : '';
+}
 function iyzBuyer(pax, ipAddr, addr) {
   const fmt = ms => new Date(ms || Date.now()).toISOString().slice(0, 19).replace('T', ' ');
   const parts = String(pax.name || '').trim().split(/\s+/).filter(Boolean);
@@ -1529,7 +1534,7 @@ function iyzBuyer(pax, ipAddr, addr) {
   const city = 'Istanbul', a = str(addr, 100) || 'İstanbul';
   const buyerIp = !ipAddr || ipAddr === 'x' ? undefined : String(ipAddr).slice(0, 50);
   return {
-    buyer: { id: pax.id, name: first, surname: last, gsmNumber: pax.phone ? '+90' + String(pax.phone).replace(/^0/, '') : '+905000000000',
+    buyer: { id: pax.id, name: first, surname: last, gsmNumber: iyzPhone(pax),
       email: pax.email, identityNumber: '11111111111', lastLoginDate: fmt(Date.now()), registrationDate: fmt(pax.created),
       registrationAddress: a, ip: buyerIp, city, country: 'Turkey' },
     billingAddress: { contactName: (first + ' ' + last).trim(), city, country: 'Turkey', address: a }
@@ -1546,6 +1551,7 @@ async function chargeSavedCard(env, pax, ch, addr, ipAddr) {
   const cfg = await payCfg(env);
   if (!cfg.iyzico.ready) return { ok: false, error: 'iyzico tanımlı değil' };
   if (!savedCard(pax)) return { ok: false, error: 'Kayıtlı kart yok' };
+  if (!iyzPhone(pax)) return { ok: false, error: 'Karttan çekim için hesabına geçerli cep telefonu ekle.' };
   const price = money2(ch.amount);
   const b = iyzBuyer(pax, ipAddr, addr);
   const req = {
@@ -3150,6 +3156,7 @@ async function api(request, env, url) {
       if (!debt.total) return json({ ok: true, paid: true, debt: 0 });
       const pc = await payCfg(env);
       if (!pc.provider) return json({ ok: false, error: 'Kartla ödeme şu an kapalı. Borcun bir sonraki yolculuğunda nakit ödenebilir.' }, 503);
+      if (pc.provider === 'iyzico' && !iyzPhone(u)) return json({ ok: false, error: 'iyzico ile kart ödemesi için hesap ayarlarından geçerli cep telefonu ekle.' }, 400);
       const ids = debt.items.map(x => x.id);
       if (body.saved && savedCard(u) && pc.iyzico.ready) {
         const pseudo = { id: 'borc-' + crypto.randomUUID().slice(0, 18), amount: debt.total, title: 'İptal ücreti' };
