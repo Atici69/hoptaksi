@@ -4,7 +4,7 @@ name: Cloudflare'e yayınla
 # herotaksi.com.tr           → "Yakında" sayfası + yasal sayfalar; /admin.html demo şifresiyle
 # demo.herotaksi.com.tr      → şifreli tam tanıtım sitesi + DEMO yönetim paneli
 # demo-app.herotaksi.com.tr  → DEMO sunucu (ayrı, örnek verili D1: herotaksi-demo-db) · ayrıntı: docs/demo.md
-# Gerekli gizli değişkenler: CLOUDFLARE_API_TOKEN, GATE_HASH, DEMO_ADMIN_HASH, DEMO_USER_HASH.
+# Gerekli: CLOUDFLARE_API_TOKEN ve ADMIN_PASSWORD. GATE_HASH mevcut Worker Secret'ından korunabilir; demo hash'leri yoksa demo alt alanı yayınlanmaz.
 on:
   workflow_run:
     workflows: ['Testler']
