@@ -1172,6 +1172,10 @@ function promoAmount(fare) { return Math.min(PROMO_MAX, Math.round(num(fare) * P
 // Üyeyi siler: kişisel bilgiler, şifre, kayıtlı kart, bildirimler silinir; yolculuk ve ödeme kayıtları muhasebe
 // (vergi mevzuatı) için "Silinmiş üye" adıyla kalır. Hediye bakiye ve indirim hakları sona erer.
 async function erasePassenger(env, id, reason) {
+  // Yerel tokenı silmeden önce kartı ödeme kuruluşundan da kaldır; başarısızsa kişisel veri silme işlemini yarım bırakma.
+  const card = await env.DB.prepare('SELECT id, card_user_key, card_token FROM passengers WHERE id = ?').bind(id).first();
+  const cardRemoval = await deleteSavedCardAtProvider(env, card);
+  if (!cardRemoval.ok) throw new Error(cardRemoval.error);
   const now = Date.now();
   const res = await env.DB.prepare("UPDATE rides SET status = 'cancelled', updated = ? WHERE passenger_id = ? AND status = 'scheduled'").bind(now, id).run();
   await env.DB.prepare(
@@ -1512,6 +1516,20 @@ async function paxDebt(env, paxId) {
 }
 function savedCard(u) {
   return u && u.card_user_key && u.card_token ? { last4: u.card_last4 || '', brand: u.card_brand || '', saved_at: u.card_saved_at || null } : null;
+}
+async function deleteSavedCardAtProvider(env, pax) {
+  if (!pax || !pax.card_user_key || !pax.card_token) return { ok: true };
+  const cfg = await payCfg(env);
+  if (!cfg.iyzico.ready) return { ok: false, error: 'Kayıtlı kart ödeme kuruluşundan silinemedi: iyzico bağlantısı hazır değil.' };
+  try {
+    const result = await iyzicoCall(env, cfg.iyzico, '/cardstorage/card', {
+      locale: 'tr', conversationId: pax.id, cardUserKey: pax.card_user_key, cardToken: pax.card_token
+    }, 'DELETE');
+    if (result && result.status === 'success') return { ok: true };
+    return { ok: false, error: String((result && (result.errorMessage || result.errorCode)) || 'iyzico kartı silme işlemini onaylamadı') };
+  } catch (e) {
+    return { ok: false, error: 'iyzico kart silme servisine ulaşılamadı' };
+  }
 }
 function iyzBuyer(pax, ipAddr, addr) {
   const fmt = ms => new Date(ms || Date.now()).toISOString().slice(0, 19).replace('T', ' ');
@@ -3130,10 +3148,8 @@ async function api(request, env, url) {
         fee: { amount: fc.cancel_fee, wait_min: fc.wait_min, enabled: fc.enabled } });
     }
     if (path === '/api/p/card/delete' && method === 'POST') {
-      const pc = await payCfg(env);
-      if (u.card_user_key && u.card_token && pc.iyzico.ready) {
-        try { await iyzicoCall(env, pc.iyzico, '/cardstorage/card', { locale: 'tr', conversationId: u.id, cardUserKey: u.card_user_key, cardToken: u.card_token }, 'DELETE'); } catch (e) { /* yerelde yine silinir */ }
-      }
+      const removed = await deleteSavedCardAtProvider(env, u);
+      if (!removed.ok) return json({ ok: false, error: removed.error }, 502);
       await env.DB.prepare("UPDATE passengers SET card_user_key = '', card_token = '', card_last4 = '', card_brand = '', card_saved_at = NULL WHERE id = ?").bind(u.id).run();
       return json({ ok: true });
     }
