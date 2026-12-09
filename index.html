@@ -618,7 +618,7 @@ var S = {
   trips: store.get('trips', []),
   driverMode: store.get('driverMode', false),
   earnings: store.get('earnings', 0),
-  rideId:null, rideCode:null, rideStatus:null, rideExpiresIn:null,
+  rideId:null, rideCode:null, rideStatus:null, rideExpiresIn:null, shareId:null,
   me: store.get('me2', {name:'', phone:''}),
   bookingForOther:false, guestName:'', guestPhone:'',
   searchFor:'dest', routePts:null, drvPos:null, lostFor:null, stops:[], stopIdx:0, rideStops:null,
@@ -1499,6 +1499,7 @@ function viewTrip(){
     + '<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="midstop">+ Durak ekle</button>'
     + (S.endReq ? '<button class="btn ghost" disabled>İnme isteğin iletildi</button>' : '<button class="btn ghost" data-act="endreq">Burada ineceğim</button>') + '</div>'
     + '<div class="btnrow" style="margin-top:8px"><button class="btn ghost" data-act="share">Yolculuğu paylaş</button>'
+    + (S.shareId ? '<button class="btn ghost" data-act="sharestop">Paylaşımı durdur</button>' : '')
     + '<button class="btn red" data-act="sos">Acil durum</button></div>'
     + '<div class="sheetnote">Yolculuk bilgilerini yakınlarınla paylaşabilir, acil durumda 112\'yi tek dokunuşla arayabilirsin.</div>';
 }
@@ -1656,13 +1657,32 @@ function startCountdown(ms){
 }
 function stopCountdown(){ if(cdTimer){ clearInterval(cdTimer); cdTimer=null; } }
 
-function shareTrip(){
-  var plate = (S.driver && S.driver.plate) ? S.driver.plate : '';
-  var txt = 'HeroTaksi yolculuğum: ' + (S.dest ? S.dest.name : '') + (plate ? ' · Araç: ' + plate : '')
-          + (S.driver && S.driver.name ? ' · Sürücü: ' + S.driver.name : '');
-  if (navigator.share) { navigator.share({ title:'HeroTaksi yolculuğum', text: txt }).catch(function(){}); }
-  else if (navigator.clipboard) { navigator.clipboard.writeText(txt).then(function(){ toast('Yolculuk bilgisi kopyalandı'); }, function(){ toast(txt); }); }
-  else { toast(txt); }
+async function shareTrip(){
+  if(!S.ptok || !S.rideId){ toast('Güvenli paylaşım için giriş ve aktif yolculuk gerekli'); return; }
+  var name = prompt('Güvendiğin kişinin adı');
+  if(!name || name.trim().length<2) return;
+  var phone = prompt('Güvendiğin kişinin cep telefonu');
+  if(!phone) return;
+  try {
+    var contact = await api('/p/trusted-contacts',{method:'POST',body:{name:name.trim(),phone:phone}});
+    if(!contact.ok || !contact.contact || !contact.contact.id){ toast(contact.error || 'Güvenilir kişi kaydedilemedi'); return; }
+    var share = await api('/p/ride/share',{method:'POST',body:{ride_id:S.rideId,contact_id:contact.contact.id}});
+    if(!share.ok || !share.url){ toast(share.error || 'Yolculuk paylaşımı oluşturulamadı'); return; }
+    S.shareId = share.share_id || null;
+    render();
+    var text = 'HeroTaksi canlı yolculuk paylaşımı · '+(share.contact.name || name.trim())+' için. Bağlantı 12 saat geçerlidir.';
+    if(navigator.share) await navigator.share({title:'HeroTaksi yolculuğu',text:text,url:share.url});
+    else if(navigator.clipboard){ await navigator.clipboard.writeText(share.url); toast('Özel paylaşım bağlantısı kopyalandı'); }
+    else { prompt('Bu bağlantıyı yalnızca güvendiğin kişiyle paylaş',share.url); }
+  } catch(e){ toast('Paylaşım şu anda tamamlanamadı'); }
+}
+async function stopTripShare(){
+  if(!S.ptok || !S.shareId) return;
+  try {
+    var r = await api('/p/ride/share/revoke',{method:'POST',body:{share_id:S.shareId}});
+    if(r.ok){ S.shareId=null; render(); toast('Yolculuk paylaşımı durduruldu'); }
+    else toast(r.error || 'Paylaşım durdurulamadı');
+  } catch(e){ toast('Paylaşım durdurulamadı'); }
 }
 
 function viewTrips(){
@@ -2984,6 +3004,7 @@ document.addEventListener('click', function(e){
   else if(act==='msg'){ chatOpen(); }
   else if(act==='call'){ toast('Sürücüyle uygulama içi arama yakında'); }
   else if(act==='share'){ shareTrip(); }
+  else if(act==='sharestop'){ stopTripShare(); }
   else if(act==='sos'){ if(confirm('112 Acil Çağrı Merkezi aransın mı?')) location.href='tel:112'; }
   else if(act==='dmode'){
     S.driverMode = !S.driverMode;
