@@ -2108,6 +2108,7 @@ function authAct(act, v){
     }).catch(function(){ authFail({error:'Sunucuya ulaşılamadı'}); });
   }
   else if(act==='register'){
+    S.kvkkDraft={email:val('regEmail'),password:(document.getElementById('regPw')||{}).value||''};
     var body = {email:val('regEmail'),
       password:(document.getElementById('regPw')||{}).value||'',
       kvkk:!!(document.getElementById('regKvkk')||{}).checked,
