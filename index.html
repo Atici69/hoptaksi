@@ -3039,7 +3039,7 @@ document.addEventListener('click', function(e){
   else if(act==='share'){ shareTrip(); }
   else if(act==='sharelink'){ shareLinkNow(); }
   else if(act==='sharestop'){ stopTripShare(); }
-  else if(act==='sos'){ if(confirm('112 Acil Çağrı Merkezi aransın mı?')) location.href='tel:112'; }
+  else if(act==='sos'){ if(confirm('112 Acil Çağrı Merkezi aransın mı? Acil durum kaydı oluşturulur; SMS etkinse doğrulanmış güvenilir kişilere de bildirim gönderilir.')) { if(S.ptok && S.rideId) api('/p/safety/alert',{method:'POST',body:{ride_id:S.rideId}}).catch(function(){}); location.href='tel:112'; } }
   else if(act==='dmode'){
     S.driverMode = !S.driverMode;
     store.set('driverMode', S.driverMode);
