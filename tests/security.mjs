@@ -34,9 +34,9 @@ try {
   check('fabrika şifresiyle giriş "şifre değiştir" ister', f.ok && f.must_change === true && !!f.token, JSON.stringify(f));
   check('bu oturum panel verisine erişemez', (await get('/api/admin/stats', { 'x-admin-token': f.token })).status === 401);
   check('bu oturum sürücü ekleyemez', (await post('/api/admin/drivers', { name: 'x', email: 'x@x.com', password: 'sifre1234' }, { 'x-admin-token': f.token })).status === 401);
-  check('fabrika şifresi yeni şifre olarak kabul edilmez', (await post('/api/admin/password', { token: f.token, password: FACTORY + 'x'.repeat(0) })).status === 400);
-  check('kısa şifre reddedilir', (await post('/api/admin/password', { token: f.token, password: 'kisa12345' })).status === 400);
-  check('yeni şifre belirlenir', (await post('/api/admin/password', { token: f.token, password: 'GucluSifre-2026' })).ok);
+  check('fabrika şifresi yeni şifre olarak kabul edilmez', (await post('/api/admin/password', { password: FACTORY + 'x'.repeat(0) }, { 'x-admin-token': f.token })).status === 400);
+  check('kısa şifre reddedilir', (await post('/api/admin/password', { password: 'kisa12345' }, { 'x-admin-token': f.token })).status === 400);
+  check('yeni şifre belirlenir', (await post('/api/admin/password', { password: 'GucluSifre-2026' }, { 'x-admin-token': f.token })).ok);
   check('fabrika şifresi artık geçmez', (await post('/api/admin/login', { password: FACTORY }, ip(1))).status === 401);
   const ok = await post('/api/admin/login', { password: 'GucluSifre-2026' }, ip(1));
   check('yeni şifreyle tam yetkili giriş', ok.ok && !ok.must_change && (await get('/api/admin/stats', { 'x-admin-token': ok.token })).status === 200);

@@ -87,7 +87,7 @@ check('yöneticinin eski oturumu kapanır', (await get('/api/admin/stats', A)).s
 const A2 = { 'x-admin-token': (await post('/api/admin/login', { password: 'yoneticiyeni1' })).token };
 check('yönetici yeni şifreyle girer', !!A2['x-admin-token']);
 // diğer testler için eski şifreye dön
-await post('/api/admin/password', { token: A2['x-admin-token'], password: 'testpass123' });
+await post('/api/admin/password', { password: 'testpass123' }, { 'x-admin-token': A2['x-admin-token'] });
 check('yönetici şifresi geri alınır', !!(await post('/api/admin/login', { password: 'testpass123' })).token);
 
 console.log('— SMS (kapalı)');
