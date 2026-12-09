@@ -10,6 +10,17 @@ const driverMain = readFileSync(new URL('../android-sofor/java/com/herotaksi/sur
 const passengerWatcher = readFileSync(new URL('../android/java/com/herotaksi/yolcu/RideWatcherService.java', import.meta.url), 'utf8');
 const passengerPrefs = readFileSync(new URL('../android/java/com/herotaksi/yolcu/SecurePrefs.java', import.meta.url), 'utf8');
 const iosBridge = readFileSync(new URL('../ios/Shared/NativeBridge.swift', import.meta.url), 'utf8');
+const siteWorker = readFileSync(new URL('../server/site-worker.js', import.meta.url), 'utf8');
+
+console.log('— Site giriş kapısı');
+check('Kapı parolası büyük/küçük harfe duyarlıdır ve otomatik normalize edilmez',
+  /const pw = String\(form\.get\('password'\) \|\| ''\)/.test(siteWorker) &&
+  /verifyGatePassword\(pw, env\.GATE_HASH\)/.test(siteWorker) &&
+  !/pw\.toLowerCase\(\)|\.trim\(\)/.test(siteWorker));
+check('Kaynak kodda eski demo parolası bulunmaz',
+  !siteWorker.includes('demo-hero') && !worker.includes('demo-hero'));
+check('Kapı çerezi HttpOnly, Secure ve SameSite=Lax olarak ayarlanır',
+  /HttpOnly; Secure; SameSite=Lax/.test(siteWorker));
 
 console.log('— Cloudflare Worker yönetici token aktarımı');
 check('Yönetici API genel geçidi tokenı yalnızca x-admin-token başlığından alır',
