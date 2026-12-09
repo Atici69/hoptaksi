@@ -3517,6 +3517,7 @@ async function api(request, env, url) {
       if (!id) return json({ ok:false, error:'Kişi seçilmedi' }, 400);
       await env.DB.prepare('DELETE FROM trusted_contacts WHERE id = ? AND passenger_id = ?').bind(id, u.id).run();
       await env.DB.prepare('UPDATE ride_shares SET revoked = 1 WHERE contact_id = ? AND passenger_id = ?').bind(id, u.id).run();
+      await env.DB.prepare('DELETE FROM trusted_contact_codes WHERE contact_id = ? AND passenger_id = ?').bind(id, u.id).run();
       return json({ ok:true });
     }
     if (path === '/api/p/ride/share' && method === 'POST') {
