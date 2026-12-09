@@ -3,7 +3,7 @@ import { get, post, check, summary, admin } from './lib.mjs';
 const T = Date.now();
 const A = await admin();
 const email = 'silinecek' + T + '@test.com';
-const reg = await post('/api/p/register', { email, password: 'yolcu1234', kvkk: true });
+const reg = await post('/api/p/register', { email, password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1' });
 const P = { 'x-passenger-token': reg.token };
 
 console.log('— Yolcu uygulamadan siler');
@@ -23,7 +23,7 @@ console.log('— Web formu');
 check('geçersiz e-posta reddedilir', (await post('/api/account/delete-request', { email: 'yok', kind: 'yolcu' })).status === 400);
 const w = await post('/api/account/delete-request', { email: 'kimse' + T + '@test.com', kind: 'yolcu', note: 'sil' });
 check('olmayan hesapta da aynı yanıt (hesap yoklanamaz)', w.ok);
-const reg2 = await post('/api/p/register', { email: 'web' + T + '@test.com', password: 'yolcu1234', kvkk: true });
+const reg2 = await post('/api/p/register', { email: 'web' + T + '@test.com', password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1' });
 await post('/api/account/delete-request', { email: 'WEB' + T + '@test.com', kind: 'yolcu' });
 dl = await get('/api/admin/deletion-requests', A);
 check('talep hesabla eşleşir', dl.requests.some(r => r.account_id === reg2.passenger.id && r.status === 'yeni' && r.source === 'web'));
