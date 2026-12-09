@@ -91,6 +91,12 @@ check('iyzico ve Sipay yolculuk tahsilatı kampanya/borç kapanışıyla tek tra
 check('iyzico istemcide bilinmeyen IP için örnek IP uydurmaz',
   /const buyerIp = !ipAddr \|\| ipAddr === 'x' \? undefined/.test(worker) &&
   !worker.includes("ip: !ipAddr || ipAddr === 'x' ? '85.34.78.112' : ipAddr"));
+check('iyzico sahte GSM yerine yolcunun doğrulanabilir telefonunu ister',
+  !worker.includes('+905000000000') &&
+  /if \(!iyzPhone\(u\)\) return \{ error: 'iyzico ile kart ödemesi/.test(worker) &&
+  /if \(!iyzPhone\(pax\)\) return \{ ok: false/.test(worker) &&
+  /if \(!iyzPhone\(pax\)\) return json\(\{ ok: false/.test(worker) &&
+  /pc\.provider === 'iyzico' && !iyzPhone\(u\)/.test(worker));
 check('iyzico ödemesi yalnızca fraudStatus=1 ve SUCCESS ile onaylanır',
   (worker.match(/String\((?:dd|d)\.fraudStatus\) === '1'/g) || []).length >= 3 &&
   !/String\((?:dd|d)\.fraudStatus\) !== '-1'/.test(worker));
