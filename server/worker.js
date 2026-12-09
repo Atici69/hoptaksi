@@ -1729,9 +1729,10 @@ async function sipayReturn(request, env, url) {
 function plateKey(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 async function shiftConfig(env) {
   const r = await env.DB.prepare('SELECT shift_max_minutes, shift_warn_minutes, shift_rest_minutes FROM settings WHERE id = 1').first();
+  const maxMinutes = clampInt(r && r.shift_max_minutes, 60, 720, 600);
   return {
-    maxMinutes: clampInt(r && r.shift_max_minutes, 60, 720, 600),
-    warnMinutes: clampInt(r && r.shift_warn_minutes, 30, 660, 480),
+    maxMinutes,
+    warnMinutes: clampInt(r && r.shift_warn_minutes, 30, maxMinutes, Math.min(480, maxMinutes)),
     restMinutes: clampInt(r && r.shift_rest_minutes, 0, 1440, 480)
   };
 }
@@ -3564,6 +3565,7 @@ async function api(request, env, url) {
     return json({ok:true,check_id:id,status:'pending',message:'Selfie alındı. Yönetici kimliğini doğruladıktan sonra vardiya başlatabilirsin.'});
   }
   if (path === '/api/driver/identity/status' && method === 'GET') {
+    await env.DB.prepare('DELETE FROM driver_identity_checks WHERE created < ?').bind(Date.now()-7*86400000).run();
     const d=await checkDriver(env,driverTokenOf(request,{}));
     if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
     const check=await env.DB.prepare("SELECT id,status,created,reviewed_at,review_note FROM driver_identity_checks WHERE driver_id=? ORDER BY created DESC LIMIT 1").bind(d.id).first();
@@ -3849,6 +3851,11 @@ async function api(request, env, url) {
     if (nowYear - a.license_year < 2) return jsonC({ ok: false, error: 'En az 2 yıllık ehliyet gerekiyor' }, 400, origin);
     if (!a.vehicle_status) return jsonC({ ok: false, error: 'Araç durumunu seç' }, 400, origin);
     if (a.vehicle_status !== 'yok' && !/^\d{2} ?[A-Z]{1,3} ?\d{2,4}$/.test(a.plate)) return jsonC({ ok: false, error: 'Plaka 34 T 1234 biçiminde olmalı' }, 400, origin);
+    if (a.vehicle_status !== 'yok') {
+      const assigned = await env.DB.prepare("SELECT COUNT(DISTINCT driver_id) AS n FROM vehicles WHERE REPLACE(upper(plate),' ','')=? AND active=1")
+        .bind(plateKey(a.plate)).first();
+      if (num(assigned && assigned.n) >= 2) return jsonC({ok:false,error:'Bu plakada zaten iki sürücü kayıtlı. Farklı bir plaka veya araç sahibiyle görüş.'},409,origin);
+    }
     if (!body.kvkk) return jsonC({ ok: false, error: 'Aydınlatma metnini onaylaman gerekiyor' }, 400, origin);
     if (!body.truth) return jsonC({ ok: false, error: 'Bilgilerin doğru olduğunu onaylaman gerekiyor' }, 400, origin);
     const open = await env.DB.prepare(
@@ -3929,6 +3936,7 @@ async function api(request, env, url) {
       return jsonC({ok:true,config:{maxMinutes:max,warnMinutes:warn,restMinutes:rest}},200,origin);
     }
     if (path === '/api/admin/driver/identity-checks' && method === 'GET') {
+      await env.DB.prepare('DELETE FROM driver_identity_checks WHERE created < ?').bind(Date.now()-7*86400000).run();
       const rows=await env.DB.prepare(`SELECT c.id,c.driver_id,c.status,c.created,d.name,d.email,
         (SELECT plate FROM vehicles v WHERE v.driver_id=d.id AND v.active=1 ORDER BY v.updated DESC LIMIT 1) AS plate
         FROM driver_identity_checks c JOIN drivers d ON d.id=c.driver_id
