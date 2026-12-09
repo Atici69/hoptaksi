@@ -19,11 +19,11 @@ Bu belge teknik durum tespiti (due diligence) ve devir hazırlığı içindir. "
 | Alan | Mevcut denetim notu | Devirden önce kanıt |
 |---|---|---|
 | Üretim web sitesi | `cloudflare/site.toml` içinde `SITE_MODE = "yakinda"` | Alıcıya gösterilecek canlı sayfa ve istenen lansman modu |
-| Cloudflare dağıtımı | Son bilinen dağıtım iş akışı `ADMIN_PASSWORD` kontrolünde durmuştu; koşullu ilk kurulum düzeltmesi PR #83'te | PR testleri, başarılı canlı dağıtım ve Worker sağlık kontrolü |
+| Cloudflare dağıtımı | 9 Aralık 2026 denetiminde `CLOUDFLARE_API_TOKEN` doğrulandı; dağıtım `GATE_HASH` Actions Secret eksikliği ve app/site Worker'da mevcut sır bulunamaması nedeniyle ilk kontrol adımında durdu. Demo hash'leri yoksa iş akışı tümden durmaz ancak demo sunucusu/alan adı dağıtımını atlar. | Üç parola özetinin güvenli tanımlanması, başarılı dağıtım ve dört alan adı için sağlık kontrolü |
 | Yönetici hesabı | Parola hash'i D1'de tutuluyor; canlı D1 satırı bu incelemede okunmadı | Alıcıyla birlikte parola sıfırlama ve yeni yönetici hesabı doğrulaması |
-| Sürücü GPS | Web sürücüsünde GPS hatası ve sunucu reddi bildirim düzeltmesi PR #83'te | Farklı Android cihazlarda açık/arka plan GPS testi |
-| Arka plan çağrı bildirimi | Android sürücü uygulaması şu anda 5 saniyelik feed sorgulaması ve `dataSync` foreground service kullanıyor; Android 15 süre sınırı var | FCM tabanlı bildirim mimarisi ve gerçek cihaz/Android sürüm testleri |
-| Iyzico | TCKN/KVKK süreci tamamlanmadan canlı iyzico işlemi güvenli biçimde açılamaz | Sağlayıcı hesabı, hukuki süreç ve başarılı gerçek test işlemi |
+| Sürücü GPS | WebView konumu uygulama açıkken alır; sürücü manifestinde `ACCESS_BACKGROUND_LOCATION` ve `FOREGROUND_SERVICE_LOCATION` yok. Arka plan çağrı servisi GPS değil yalnızca çağrı feed'i izler. | Farklı Android cihazlarda izin, uygulama arka planı, ekran kapalı ve üretici pil kısıtları testi; gerekirse politika uyumlu konum servisi |
+| Arka plan çağrı bildirimi | Android sürücü uygulaması `CallWatcherService` ile 5 saniyede bir `/api/driver/feed` sorguluyor; `dataSync` foreground service kullanımı Android 15'te günlük 6 saat sınırına tabi. Kaynakta FCM/Firebase Messaging entegrasyonu bulunmadı. | FCM tabanlı bildirim mimarisi, Firebase yapılandırması ve gerçek cihaz/Android sürüm testleri |
+| Iyzico | Sunucu `iyzBuyer()` içinde geçerli TCKN bekliyor; ancak mevcut yolcu veritabanı şemasında `identity_number` alanı ve yolcu profil akışında bu bilgiyi güvenli kaydetme/güncelleme yolu bulunmadı. Bu nedenle normal canlı yolcu akışında iyzico ödeme başlatılamaz. | KVKK/hukuki tasarım, veri minimizasyonu ve güvenli profil alanı, erişim/saklama politikası ve sağlayıcı test işlemi |
 | Sipay | CI testleri sağlayıcı canlı hesabını kanıtlamaz | Canlı anahtarlar, callback doğrulaması ve test tahsilat/iade |
 | E-posta/SMS | Testler canlı SMTP/SMS teslimatını kanıtlamaz | Gerçek teslimat ve hata/yeniden deneme testi |
 | iOS | Kaynak kodu ve CI vardır; App Store dağıtımı kanıtı yoktur | İmzalı arşiv, Apple Developer hesabı ve mağaza durumu |

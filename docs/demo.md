@@ -13,7 +13,7 @@
 
 - Demo kapısı (yalnızca gerçek panel ve tarayıcıdan app.herotaksi.com.tr için): `https://herotaksi.com.tr/_giris` → yetkili parolayı girin. Giriş 30 gün hatırlanır, tüm `*.herotaksi.com.tr` adreslerinde geçerlidir. Çıkış: `/_cikis`.
 - Demo sunucuda (`DEMO = "1"`) yönetici şifresi, e-posta/SMS/ödeme ayarları ve demo hesaplarının şifre/profil/silme işlemleri kapalıdır; herkese açık demoyu kimse kilitleyemez. Diğer her işlem yalnızca demo veritabanını değiştirir.
-- Cloudflare dağıtımından önce GitHub Actions Secrets alanında `GATE_HASH`, `DEMO_ADMIN_HASH` ve `DEMO_USER_HASH` tanımlanmalıdır. Bunlar yeni, birbirinden farklı parolaların PBKDF2 özetleridir. Eski Git geçmişinden parola özeti geri yüklenmez. Demo parolaları kodda veya dokümanda tutulmaz.
+- Dağıtımın güvenli biçimde tamamlanması için `GATE_HASH` Actions Secret olarak tanımlanmalı (ya da aynı sır hem app hem site Worker'da önceden bulunmalı). Demo ortamının da açık kalması için ayrıca `DEMO_ADMIN_HASH` ve `DEMO_USER_HASH` Actions Secrets tanımlanmalıdır. Bu iki demo özeti yoksa dağıtım tümden durmaz; iş akışı demo sunucusu ve demo alan adı dağıtımını atlar. Demo korunacaksa bu iki özeti eksik bırakmayın. Üçü de yeni, birbirinden farklı parolaların PBKDF2 özetleri olmalıdır.
 - Demo yönetim paneli ve tanıtım hesapları yalnızca demo ortamı için ayrılmış e-posta adresleri kullanır. Her hesabın parolası gizli tutulur ve gerektiğinde yenilenir.
 - Demo panel ekranın sol altında "DEMO · örnek veriler" etiketi taşır; gerçek panelde bu etiket yoktur.
 
@@ -34,7 +34,7 @@ Düz şifre veya parola özeti depoda tutulmaz. Yeni ve birbirinden farklı paro
 node -e 'const c=require("crypto"); const h=pw=>{const s=c.randomBytes(16).toString("hex");return "pbkdf2$100000$"+s+"$"+c.pbkdf2Sync(pw,Buffer.from(s,"hex"),100000,32,"sha256").toString("hex")}; console.log("GATE_HASH:",h(process.argv[1])); console.log("DEMO_ADMIN_HASH:",h(process.argv[2])); console.log("DEMO_USER_HASH:",h(process.argv[3]));' 'KapıParolası' 'DemoYöneticiParolası' 'DemoKullanıcıParolası'
 ```
 
-`GATE_HASH`, `DEMO_ADMIN_HASH` ve `DEMO_USER_HASH` GitHub Actions Secrets olarak tanımlanır. Dağıtım iş akışı bunları doğrular; eksik veya biçimi geçersizse dağıtımı durdurur. Demo parolaları kaynak kodda sabitlenmez. Şifre değişince açık demo oturumları kapanır.
+`GATE_HASH` Actions Secret yoksa iş akışı app ve site Worker'daki mevcut `GATE_HASH` sırlarını kontrol eder; ikisinde de yoksa dağıtım durur. `DEMO_ADMIN_HASH` veya `DEMO_USER_HASH` eksik/geçersizse tüm dağıtım durmaz, ancak demo alt alanları o dağıtımda yayınlanmaz. Demo sürekliliği için üç özeti de Actions Secrets içinde geçerli tutun. Demo parolaları kaynak kodda sabitlenmez. Demo şifreleri değişince demo hesaplarının parolaları yeni değerlere geçer.
 
 ## Lansmanda
 
