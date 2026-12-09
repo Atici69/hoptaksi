@@ -15,7 +15,7 @@ const passengerStart = worker.slice(p1, worker.indexOf('// --- yolcu: ödeme + p
 
 check('biniş kodu Web Crypto ile üretilir', worker.includes('crypto.getRandomValues(bytes)') && worker.includes("padStart(6, '0')"));
 check('sürücü publicRide ortak alanında PIN yok', !publicRide.includes('verify: r.verify'));
-check('ortak yolculuk ayrıntısı rolüne göre publicRide seçer', worker.includes('publicRide(row, isDriverOwner, windowMs)'));
+check('ortak yolculuk ayrıntısı rolüne göre publicRide seçer', worker.includes('publicRide(row, isDriverOwner && !isPassengerOwner, windowMs)'));
 check('PIN yalnızca yolcu publicRide yanıtına eklenir', publicRide.includes('base.verify = r.verify'));
 check('yolcu ekranında biniş kodu açıkça gösterilir', passenger.includes('Biniş kodun') && passenger.includes('pickupPinValue') && passenger.includes('esc(d.code ||'));
 check('yolcu arayüzü artık başlangıç endpointini çağırmaz', !passenger.includes("api('/ride/start'"));
