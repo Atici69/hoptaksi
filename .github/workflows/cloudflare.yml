@@ -124,7 +124,7 @@ jobs:
           set -e
           mkdir -p _cf/app _cf/site
           cp sofor.html _cf/app/surucu.html
-          cp index.html sofor.html surucu-basvuru.html kampanyalar.html gizlilik.html kullanim-kosullari.html mesafeli-sozlesme.html iptal-iade.html sifre-yenile.html hesap-sil.html sw.js manifest.webmanifest sofor.webmanifest _cf/app/
+          cp index.html sofor.html share.html surucu-basvuru.html kampanyalar.html gizlilik.html kullanim-kosullari.html mesafeli-sozlesme.html iptal-iade.html sifre-yenile.html hesap-sil.html sw.js manifest.webmanifest sofor.webmanifest _cf/app/
           # APK'lar /dl/ altına: /herotaksi.apk, /herotaksi-surucu.apk (ve eski adlar) sunucudan geçer, indirme sayılır
           mkdir -p _cf/app/dl
           cp android/herotaksi.apk _cf/app/dl/herotaksi.apk

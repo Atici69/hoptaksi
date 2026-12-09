@@ -618,7 +618,7 @@ var S = {
   trips: store.get('trips', []),
   driverMode: store.get('driverMode', false),
   earnings: store.get('earnings', 0),
-  rideId:null, rideCode:null, rideStatus:null, rideExpiresIn:null,
+  rideId:null, rideCode:null, rideStatus:null, rideExpiresIn:null, shareId:null, shareUrl:'',
   me: store.get('me2', {name:'', phone:''}),
   bookingForOther:false, guestName:'', guestPhone:'',
   searchFor:'dest', routePts:null, drvPos:null, lostFor:null, stops:[], stopIdx:0, rideStops:null,
@@ -1499,6 +1499,8 @@ function viewTrip(){
     + '<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="midstop">+ Durak ekle</button>'
     + (S.endReq ? '<button class="btn ghost" disabled>İnme isteğin iletildi</button>' : '<button class="btn ghost" data-act="endreq">Burada ineceğim</button>') + '</div>'
     + '<div class="btnrow" style="margin-top:8px"><button class="btn ghost" data-act="share">Yolculuğu paylaş</button>'
+    + (S.shareUrl ? '<button class="btn ghost" data-act="sharelink">Bağlantıyı paylaş</button>' : '')
+    + (S.shareId ? '<button class="btn ghost" data-act="sharestop">Paylaşımı durdur</button>' : '')
     + '<button class="btn red" data-act="sos">Acil durum</button></div>'
     + '<div class="sheetnote">Yolculuk bilgilerini yakınlarınla paylaşabilir, acil durumda 112\'yi tek dokunuşla arayabilirsin.</div>';
 }
@@ -1656,13 +1658,64 @@ function startCountdown(ms){
 }
 function stopCountdown(){ if(cdTimer){ clearInterval(cdTimer); cdTimer=null; } }
 
-function shareTrip(){
-  var plate = (S.driver && S.driver.plate) ? S.driver.plate : '';
-  var txt = 'HeroTaksi yolculuğum: ' + (S.dest ? S.dest.name : '') + (plate ? ' · Araç: ' + plate : '')
-          + (S.driver && S.driver.name ? ' · Sürücü: ' + S.driver.name : '');
-  if (navigator.share) { navigator.share({ title:'HeroTaksi yolculuğum', text: txt }).catch(function(){}); }
-  else if (navigator.clipboard) { navigator.clipboard.writeText(txt).then(function(){ toast('Yolculuk bilgisi kopyalandı'); }, function(){ toast(txt); }); }
-  else { toast(txt); }
+async function shareTrip(){
+  if(!S.ptok || !S.rideId){ toast('Güvenli paylaşım için giriş ve aktif yolculuk gerekli'); return; }
+  var lang=(window.HeroI18n && window.HeroI18n.lang)||'tr';
+  var labels=lang==='en'?{pick:'Choose a trusted contact number, or enter 0 to add a new contact:',name:'Trusted contact name',phone:'Trusted contact mobile number'}:
+    lang==='ar'?{pick:'اختر رقم جهة اتصال موثوقة أو أدخل 0 لإضافة جهة جديدة:',name:'اسم جهة الاتصال الموثوقة',phone:'رقم هاتف جهة الاتصال'}:
+    {pick:'Güvenilir kişi numarasını seç veya yeni kişi eklemek için 0 yaz:',name:'Güvendiğin kişinin adı',phone:'Güvendiğin kişinin cep telefonu'};
+  try {
+    var list=await api('/p/trusted-contacts');
+    var contacts=(list && list.contacts)||[], contact=null, smsEnabled=!!(list && list.sms_enabled);
+    if(contacts.length){
+      var menu=contacts.map(function(x,i){return (i+1)+'. '+x.name+' · '+x.phone;}).join('\n');
+      var selected=prompt(labels.pick+'\n'+menu+'\n0. Yeni kişi ekle');
+      if(selected===null) return;
+      var n=Number(selected);
+      if(Number.isInteger(n) && n>=1 && n<=contacts.length) contact=contacts[n-1];
+      else if(selected.trim()!=='0'){ toast('Geçerli bir kişi numarası seç'); return; }
+    }
+    if(!contact){
+      var name=prompt(labels.name);
+      if(!name || name.trim().length<2) return;
+      var phone=prompt(labels.phone);
+      if(!phone) return;
+      var added=await api('/p/trusted-contacts',{method:'POST',body:{name:name.trim(),phone:phone}});
+      if(!added.ok || !added.contact || !added.contact.id){ toast(added.error || 'Güvenilir kişi kaydedilemedi'); return; }
+      contact=added.contact;
+      smsEnabled=!!added.sms_enabled;
+    }
+    if(smsEnabled && !contact.verified_at){
+      var sent=await api('/p/trusted-contacts/verify/send',{method:'POST',body:{contact_id:contact.id}});
+      if(!sent.ok){toast(sent.error || 'Telefon doğrulama kodu gönderilemedi');return;}
+      var code=prompt(lang==='en'?'Enter the verification code sent to this contact':lang==='ar'?'أدخل رمز التحقق المرسل إلى جهة الاتصال':'Bu kişiye SMS ile gönderilen doğrulama kodunu yaz');
+      if(!code) return;
+      var verified=await api('/p/trusted-contacts/verify',{method:'POST',body:{contact_id:contact.id,code:code}});
+      if(!verified.ok){toast(verified.error || 'Telefon doğrulanamadı');return;}
+      contact.verified_at=Date.now();
+    }
+    var share=await api('/p/ride/share',{method:'POST',body:{ride_id:S.rideId,contact_id:contact.id}});
+    if(!share.ok || !share.url){ toast(share.error || 'Yolculuk paylaşımı oluşturulamadı'); return; }
+    S.shareId=share.share_id || null;
+    S.shareUrl=share.url;
+    render();
+    toast('Özel paylaşım bağlantısı hazır. Güvendiğin kişiye gönderebilirsin.');
+  } catch(e){ toast('Paylaşım şu anda tamamlanamadı'); }
+}
+function shareLinkNow(){
+  if(!S.shareUrl) return;
+  var text='HeroTaksi canlı yolculuk paylaşımı. Bağlantı 12 saat geçerlidir.';
+  if(navigator.share){ navigator.share({title:'HeroTaksi yolculuğu',text:text,url:S.shareUrl}).catch(function(){}); }
+  else if(navigator.clipboard){ navigator.clipboard.writeText(S.shareUrl).then(function(){toast('Özel paylaşım bağlantısı kopyalandı');},function(){prompt('Bağlantıyı kopyala',S.shareUrl);}); }
+  else { prompt('Bağlantıyı kopyala',S.shareUrl); }
+}
+async function stopTripShare(){
+  if(!S.ptok || !S.shareId) return;
+  try {
+    var r = await api('/p/ride/share/revoke',{method:'POST',body:{share_id:S.shareId}});
+    if(r.ok){ S.shareId=null; S.shareUrl=''; render(); toast('Yolculuk paylaşımı durduruldu'); }
+    else toast(r.error || 'Paylaşım durdurulamadı');
+  } catch(e){ toast('Paylaşım durdurulamadı'); }
 }
 
 function viewTrips(){
@@ -2984,6 +3037,8 @@ document.addEventListener('click', function(e){
   else if(act==='msg'){ chatOpen(); }
   else if(act==='call'){ toast('Sürücüyle uygulama içi arama yakında'); }
   else if(act==='share'){ shareTrip(); }
+  else if(act==='sharelink'){ shareLinkNow(); }
+  else if(act==='sharestop'){ stopTripShare(); }
   else if(act==='sos'){ if(confirm('112 Acil Çağrı Merkezi aransın mı?')) location.href='tel:112'; }
   else if(act==='dmode'){
     S.driverMode = !S.driverMode;

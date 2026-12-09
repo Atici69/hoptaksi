@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+<title>HeroTaksi · Güvenli yolculuk paylaşımı</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+body{margin:0;background:#101a2c;color:#f6f7fb;min-height:100vh;display:grid;place-items:center;padding:20px;box-sizing:border-box}
+main{width:min(100%,520px);background:#18253a;border:1px solid #34445d;border-radius:22px;padding:24px;box-sizing:border-box}
+h1{font-size:22px;margin:0 0 8px}p{color:#c4cede;line-height:1.5}
+.row{padding:12px 0;border-bottom:1px solid #34445d;display:flex;justify-content:space-between;gap:12px}
+.row span:first-child{color:#aebbd0}.row strong{text-align:right}
+a{display:block;margin-top:18px;padding:14px;border-radius:14px;background:#ffb22b;color:#172033;text-decoration:none;text-align:center;font-weight:800}
+#status{font-weight:700;color:#ffca67}small{color:#aebbd0}
+</style>
+</head>
+<body><main>
+<h1>HeroTaksi · Yolculuk paylaşımı</h1>
+<p id="intro">Bu bağlantı, yolcunun seçtiği güvenilir kişiyle paylaştığı sınırlı yolculuk bilgilerini gösterir.</p>
+<div id="status">Yolculuk bilgileri yükleniyor…</div>
+<section id="details" hidden>
+<div class="row"><span>Durum</span><strong id="rideStatus"></strong></div>
+<div class="row"><span>Alınış</span><strong id="pickup"></strong></div>
+<div class="row"><span>Varış</span><strong id="destination"></strong></div>
+<div class="row"><span>Sürücü</span><strong id="driver"></strong></div>
+<div class="row"><span>Plaka</span><strong id="plate"></strong></div>
+<a id="map" href="#" target="_blank" rel="noopener" hidden>Canlı konumu haritada aç</a>
+</section>
+<p><small>Bu bağlantı en fazla 12 saat geçerlidir. Yolcu paylaşımı durdurursa bağlantı hemen kapanır. PIN, telefon, ödeme ve hesap bilgileri paylaşılmaz.</small></p>
+</main>
+<script>
+(function(){
+'use strict';
+var token=new URLSearchParams(location.search).get('t')||'';
+var el=function(id){return document.getElementById(id)};
+var lang=(navigator.language||'tr').toLowerCase();
+var tr=lang.startsWith('tr'), ar=lang.startsWith('ar');
+var words=tr?{load:'Yolculuk bilgileri yükleniyor…',bad:'Bu paylaşım bağlantısı geçersiz, süresi dolmuş veya durdurulmuş.',error:'Yolculuk bilgileri şu anda alınamıyor.',accepted:'Sürücü kabul etti',arriving:'Sürücü yolda',arrived:'Sürücü geldi',riding:'Yolculuk devam ediyor',done:'Yolculuk tamamlandı',map:'Canlı konumu haritada aç'}:
+ar?{load:'جارٍ تحميل تفاصيل الرحلة…',bad:'رابط المشاركة غير صالح أو منتهي أو تم إيقافه.',error:'تعذر تحميل تفاصيل الرحلة الآن.',accepted:'تم قبول الرحلة',arriving:'السائق في الطريق',arrived:'وصل السائق',riding:'الرحلة مستمرة',done:'انتهت الرحلة',map:'افتح الموقع المباشر على الخريطة'}:
+{load:'Loading trip details…',bad:'This sharing link is invalid, expired, or revoked.',error:'Trip details are temporarily unavailable.',accepted:'Driver accepted',arriving:'Driver on the way',arrived:'Driver arrived',riding:'Trip in progress',done:'Trip completed',map:'Open live location on map'};
+function safe(id,value){el(id).textContent=value||'—'}
+async function update(){
+ if(!token){el('status').textContent=words.bad;return}
+ try{
+  var r=await fetch('/api/ride/shared?token='+encodeURIComponent(token),{cache:'no-store',credentials:'omit'});
+  var j=await r.json();
+  if(!r.ok||!j.ok||!j.ride){el('status').textContent=words.bad;return}
+  var x=j.ride, status=words[x.status]||x.status;
+  el('status').textContent=status;
+  safe('rideStatus',status);safe('pickup',x.pickup);safe('destination',x.destination);
+  safe('driver',x.driver_name);safe('plate',x.driver_plate);
+  el('details').hidden=false;
+  if(x.driver_location&&Number.isFinite(Number(x.driver_location.lat))&&Number.isFinite(Number(x.driver_location.lon))){
+   var a=x.driver_location.lat,b=x.driver_location.lon;
+   el('map').href='https://www.google.com/maps?q='+encodeURIComponent(a+','+b);
+   el('map').textContent=words.map;el('map').hidden=false;
+  }else{el('map').hidden=true}
+  if(!['accepted','arriving','arrived','riding'].includes(x.status)){el('status').textContent=words.bad;return}
+ }catch(e){el('status').textContent=words.error}
+}
+el('status').textContent=words.load;update();setInterval(update,10000);
+})();
+</script></body></html>
