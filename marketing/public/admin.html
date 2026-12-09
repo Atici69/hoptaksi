@@ -146,6 +146,7 @@
       <a href="#basvurular" data-sec="basvurular">📝 Başvurular <span id="appBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px"></span></a>
       <a href="#bakiye" data-sec="bakiye">👛 Hero Cüzdan</a>
       <a href="#yolculuklar" data-sec="yolculuklar">🚕 Yolculuklar</a>
+      <a href="#safety" data-sec="safety">🛟 Acil durumlar <span id="safetyBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px"></span></a>
       <a href="#ziyaret" data-sec="ziyaret">📈 Site ve indirme</a>
       <a href="#ayarlar" data-sec="ayarlar">⚙️ Ayarlar</a>
     </nav>
@@ -806,6 +807,17 @@
       <p class="hint" style="color:var(--muted);font-size:13px;line-height:1.6;margin:4px 2px 24px">Sayaç çerez kullanmaz, IP adresi saklanmaz. Aynı kişi aynı gün içinde tek sayılır (günlük değişen anonim iz); farklı günlerdeki ziyaretleri ayrı sayılır.
         Şehir, bağlantının çıktığı yere göre yaklaşıktır (mobil hatta bazen yakın büyük şehir görünür). Yaş ve cinsiyet site ziyaretinden bilinemez.
         "İndirme" APK dosyasının indirilmesidir; kurulumu değil. Uygulama içinden ya da QR ile inenler "doğrudan" görünebilir.</p>
+    </section>
+
+    <section id="sec-safety" class="hidden">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <div><h3 style="margin:0">Acil durum bildirimleri</h3><p class="hint" style="margin:5px 0 0">Yolcunun 112 araması sırasında uygulamaya gönderdiği SOS kayıtları. Bu panel 112 hizmetinin yerine geçmez.</p></div>
+          <button class="btn ghost" id="safetyRefresh" type="button">Yenile</button>
+        </div>
+        <div id="safetyMsg" class="hint" style="margin:12px 0"></div>
+        <div class="hscroll"><table class="table" style="min-width:760px"><thead><tr><th>Zaman</th><th>Yolcu</th><th>Telefon</th><th>Yolculuk</th><th>Sürücü / plaka</th><th>Konum</th><th>Durum / işlem</th></tr></thead><tbody id="safetyRows"><tr><td colspan="7">Yükleniyor…</td></tr></tbody></table></div>
+      </div>
     </section>
 
     <section id="sec-ayarlar" class="hidden">
@@ -2343,12 +2355,37 @@ document.querySelectorAll('#siteDays [data-d]').forEach(function(b){
   });
 });
 
+async function loadSafetyEvents(){
+  var rows=$('safetyRows'), msg=$('safetyMsg');
+  if(!rows) return;
+  rows.innerHTML='<tr><td colspan="7">Yükleniyor…</td></tr>';
+  try{
+    var d=await aget('/api/admin/safety-events'), events=d.events||[];
+    var open=events.filter(function(x){return x.status==='open';}).length;
+    var badge=$('safetyBadge'); if(badge){badge.textContent=open;badge.classList.toggle('hidden',!open);}
+    msg.textContent=events.length+' kayıt · '+open+' açık bildirim';
+    rows.innerHTML=events.length?events.map(function(x){
+      var loc=x.lat!=null&&x.lon!=null?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(x.lat+','+x.lon)+'">Haritada aç</a>':'—';
+      return '<tr><td>'+esc(fdate(x.created))+'</td><td>'+esc(x.passenger_name)+'</td><td>'+esc(x.passenger_phone||'—')+'</td>'
+        +'<td>'+esc((x.pickup||'')+' → '+(x.dest_label||''))+'</td><td>'+esc((x.driver_name||'—')+' · '+(x.driver_plate||'—'))+'</td><td>'+loc+'</td>'
+        +'<td>'+esc(x.status==='open'?'Açık':x.status==='closed'?'Kapalı':'İnceleniyor')+(x.status!=='closed'?'<br><button class="btn sm ghost" data-safety-close="'+esc(x.id)+'" type="button">İncelendi / kapat</button>':'')+'</td></tr>';
+    }).join(''):'<tr><td colspan="7" style="color:var(--muted)">Acil durum bildirimi yok.</td></tr>';
+  }catch(e){rows.innerHTML='<tr><td colspan="7">Kuyruk yüklenemedi: '+esc(e.message)+'</td></tr>';}
+}
+$('safetyRefresh').addEventListener('click',loadSafetyEvents);
+$('safetyRows').addEventListener('click',async function(e){
+  var b=e.target.closest('button[data-safety-close]'); if(!b) return;
+  var note=prompt('İç yönetim notu (isteğe bağlı)')||'Yönetici tarafından incelendi';
+  try{await apost('/api/admin/safety-event/resolve',{id:b.dataset.safetyClose,note:note});await loadSafetyEvents();}
+  catch(err){$('safetyMsg').textContent=err.message;}
+});
+
 document.querySelectorAll('.sidebar nav a').forEach(function(a){
   a.addEventListener('click', function(e){
     e.preventDefault();
     document.querySelectorAll('.sidebar nav a').forEach(function(x){ x.classList.remove('active'); });
     a.classList.add('active');
-    ['genel','yolcular','soforler','vardiya','odemeler','basvurular','bakiye','yolculuklar','ziyaret','ayarlar'].forEach(function(s){
+    ['genel','yolcular','soforler','vardiya','odemeler','basvurular','bakiye','yolculuklar','safety','ziyaret','ayarlar'].forEach(function(s){
       $('sec-' + s).classList.toggle('hidden', s !== a.dataset.sec);
     });
     if(a.dataset.sec === 'ayarlar') loadCfg();
@@ -2359,6 +2396,7 @@ document.querySelectorAll('.sidebar nav a').forEach(function(a){
     if(a.dataset.sec === 'yolcular'){ $('paxDetail').classList.add('hidden'); paxTab(PAX.tab); }
     if(a.dataset.sec === 'basvurular'){ $('appDetail').classList.add('hidden'); $('appList').classList.remove('hidden'); loadApps(); }
     if(a.dataset.sec === 'bakiye') loadWallet();
+    if(a.dataset.sec === 'safety') loadSafetyEvents();
   });
 });
 
