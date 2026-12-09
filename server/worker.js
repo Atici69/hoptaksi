@@ -287,6 +287,7 @@ async function ensure(env) {
     created INTEGER NOT NULL, UNIQUE(passenger_id, phone)
   )`).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_trusted_contacts_owner ON trusted_contacts(passenger_id, created)').run();
+  try { await env.DB.prepare('ALTER TABLE trusted_contacts ADD COLUMN verified_at INTEGER').run(); } catch (e) { /* already exists */ }
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS ride_shares (
     id TEXT PRIMARY KEY, ride_id TEXT NOT NULL, passenger_id TEXT NOT NULL, contact_id TEXT NOT NULL,
     token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, revoked INTEGER DEFAULT 0, created INTEGER NOT NULL
@@ -3476,7 +3477,7 @@ async function api(request, env, url) {
       await env.DB.prepare('INSERT INTO safety_events (id, passenger_id, ride_id, event_type, lat, lon, status, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .bind(id, u.id, rideId, 'sos', lat, lon, 'open', now, now).run();
       let notified = 0;
-      const contacts = (await env.DB.prepare('SELECT id, name, phone FROM trusted_contacts WHERE passenger_id = ? ORDER BY created DESC LIMIT 20').bind(u.id).all()).results || [];
+      const contacts = (await env.DB.prepare('SELECT id, name, phone FROM trusted_contacts WHERE passenger_id = ? AND verified_at IS NOT NULL ORDER BY created DESC LIMIT 20').bind(u.id).all()).results || [];
       const smsOn = await smsEnabled(env);
       if (smsOn) {
         for (const contact of contacts) {
