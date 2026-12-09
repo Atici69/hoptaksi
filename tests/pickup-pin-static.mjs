@@ -19,6 +19,7 @@ check('ortak yolculuk ayrıntısı rolüne göre publicRide seçer', worker.incl
 check('PIN yalnızca yolcu publicRide yanıtına eklenir', publicRide.includes('base.verify = r.verify'));
 check('yolcu ekranında biniş kodu açıkça gösterilir', passenger.includes('Biniş kodun') && passenger.includes('pickupPinValue') && passenger.includes('esc(d.code ||'));
 check('yolcu arayüzü artık başlangıç endpointini çağırmaz', !passenger.includes("api('/ride/start'"));
+check('yolcu modu sürücü oturum anahtarını API isteklerine eklemez', passenger.includes("if(DTOK && S.driverMode) h['x-driver-token'] = DTOK;"));
 check('kabul yanıtı PIN döndürmez', !worker.includes('json({ ok: true, verify'));
 check('sürücü PIN kontrolü startTrip öncesinde yapılır', statusRoute.includes('pickupPinGate(env, id, sdrv.id, suppliedPin, row.verify)') && statusRoute.indexOf('pickupPinGate(') < statusRoute.indexOf('startTrip('));
 check('yanlış PIN denemeleri D1 üzerinde ortak sayaçla sınırlandırılır', worker.includes('await tooManyFails(env, key, 5)') && worker.includes('await noteFail(env, key)') && worker.includes('await clearFails(env, key)'));
