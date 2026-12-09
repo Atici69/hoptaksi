@@ -8,7 +8,7 @@ struct HeroRideAttributes: ActivityAttributes {
         var status: String
         var title: String
         var detail: String
-        var updatedAt: Date
+        var updatedAt: Int
     }
 
     var rideID: String
