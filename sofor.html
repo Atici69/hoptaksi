@@ -1957,6 +1957,33 @@ function resAct(kind, id){
   }).catch(function(){ RES.busy = false; toast('Bağlantı hatası'); });
 }
 
+var nativeActivityRideId = '';
+var nativeActivityState = '';
+function syncNativeRideActivity(){
+  try {
+    if(!window.HopNative) return;
+    var ride = S.ride;
+    if(!ride || !ride.id){
+      if(nativeActivityRideId && HopNative.stopRide) HopNative.stopRide();
+      nativeActivityRideId = ''; nativeActivityState = '';
+      return;
+    }
+    var id = String(ride.id);
+    if(id !== nativeActivityRideId){
+      nativeActivityRideId = id;
+      nativeActivityState = '';
+      if(HopNative.watchRide) HopNative.watchRide(id);
+    }
+    var status = String(ride.status || 'accepted');
+    var detail = [ride.pickup || '', ride.dest_label || ''].filter(Boolean).join(' → ');
+    var state = id + '|' + status + '|' + detail;
+    if(state !== nativeActivityState && HopNative.setRideStatus){
+      nativeActivityState = state;
+      HopNative.setRideStatus(status, '', detail);
+    }
+  } catch(e) {}
+}
+
 function render(){
   headerBlock();
   var v = '';
@@ -1979,6 +2006,7 @@ function render(){
     return '<button class="' + (S.tab===t.id?'on':'') + '" data-act="tab" data-v="' + t.id + '">'
       + ic(t.ico) + '<span style="position:relative">' + t.label + badge + '</span></button>';
   }).join('');
+  syncNativeRideActivity();
   tickCountdown();
 }
 
