@@ -1345,21 +1345,32 @@ async function finishTopup(env, pp, ok, payId, err) {
     await env.DB.prepare("UPDATE pax_payments SET status = 'failed', error = ?, updated = ? WHERE id = ? AND status = 'pending'").bind(String(err || '').slice(0, 300), now, pp.id).run();
     return false;
   }
-  const up = await env.DB.prepare("UPDATE pax_payments SET status = 'success', pay_id = ?, error = '', updated = ? WHERE id = ? AND status != 'success'")
-    .bind(payId || '', now, pp.id).run();
-  if (!up.meta || !up.meta.changes) return true;   // zaten işlendi
   let g = null;
   try { g = pp.grant_json ? JSON.parse(pp.grant_json) : null; } catch (e) { g = null; }
   const amount = r2(pp.amount), bonus = g ? r2(g.bonus) : 0;
-  await walletCredit(env, pp.passenger_id, amount, bonus);
-  await walletTx(env, { pax: pp.passenger_id, kind: 'yukleme', cash: amount, ref: pp.id, title: 'Hero Cüzdan\'a yükleme · kartla', note: pp.provider });
-  if (bonus > 0) await walletTx(env, { pax: pp.passenger_id, kind: 'hediye', bonus, ref: pp.id, campaign: g.campaign_id, title: 'Kampanya hediyesi · ' + g.title });
+  const cashTxId = crypto.randomUUID();
+  const statements = [
+    env.DB.prepare("UPDATE pax_payments SET status = 'success', pay_id = ?, error = '', updated = ? WHERE id = ? AND status != 'success' AND EXISTS (SELECT 1 FROM passengers WHERE id = ?)")
+      .bind(payId || '', now, pp.id, pp.passenger_id),
+    env.DB.prepare("UPDATE passengers SET wallet_cash = ROUND(COALESCE(wallet_cash, 0) + ?, 2), wallet_bonus = ROUND(COALESCE(wallet_bonus, 0) + ?, 2) WHERE id = ? AND changes() > 0")
+      .bind(amount, bonus, pp.passenger_id),
+    env.DB.prepare("INSERT INTO wallet_tx (id, passenger_id, kind, cash, bonus, ride_id, ride_code, ref, campaign_id, title, note, by, created) SELECT ?, ?, 'yukleme', ?, 0, '', '', ?, '', ?, ?, '', ? WHERE changes() > 0")
+      .bind(cashTxId, pp.passenger_id, amount, pp.id, "Hero Cüzdan'a yükleme · kartla", pp.provider || '', now)
+  ];
+  if (bonus > 0) {
+    statements.push(env.DB.prepare("INSERT INTO wallet_tx (id, passenger_id, kind, cash, bonus, ride_id, ride_code, ref, campaign_id, title, note, by, created) SELECT ?, ?, 'hediye', 0, ?, '', '', ?, ?, ?, '', '', ? WHERE EXISTS (SELECT 1 FROM wallet_tx WHERE id = ?)")
+      .bind(crypto.randomUUID(), pp.passenger_id, bonus, pp.id, g && g.campaign_id || '', 'Kampanya hediyesi · ' + String(g && g.title || ''), now, cashTxId));
+  }
   if (g && g.disc_pct > 0 && g.disc_rides > 0) {
-    await env.DB.prepare(
-      `INSERT INTO pax_perks (id, passenger_id, campaign_id, ref, title, pct, max_per_ride, rides_total, rides_left, expires_at, created, updated)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).bind(crypto.randomUUID(), pp.passenger_id, g.campaign_id, pp.id, g.title, g.disc_pct, g.disc_max || 0, g.disc_rides, g.disc_rides,
-      now + g.disc_days * 86400000, now, now).run();
+    statements.push(env.DB.prepare("INSERT INTO pax_perks (id, passenger_id, campaign_id, ref, title, pct, max_per_ride, rides_total, rides_left, expires_at, created, updated) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM wallet_tx WHERE id = ?)")
+      .bind(crypto.randomUUID(), pp.passenger_id, g.campaign_id, pp.id, g.title, g.disc_pct, g.disc_max || 0, g.disc_rides, g.disc_rides,
+        now + g.disc_days * 86400000, now, now, cashTxId));
+  }
+  // Ödeme durumu, cüzdan bakiyesi, hareket defteri ve kampanya hakları birlikte yazılır.
+  const results = await env.DB.batch(statements);
+  if (!results[0] || !results[0].meta || !results[0].meta.changes) {
+    const latest = await env.DB.prepare('SELECT status FROM pax_payments WHERE id = ?').bind(pp.id).first();
+    return !!(latest && latest.status === 'success');
   }
   return true;
 }
@@ -1537,8 +1548,26 @@ async function finishDebtPayment(env, payRef, provider, ok, payId, err, d) {
     await env.DB.prepare("UPDATE pax_payments SET status = 'failed', error = ?, updated = ? WHERE id = ?").bind(String(err || '').slice(0, 300), now, p.id).run();
     return { ...p, status: 'failed' };
   }
-  await env.DB.prepare("UPDATE pax_payments SET status = 'success', pay_id = ?, error = '', updated = ? WHERE id = ?").bind(payId || '', now, p.id).run();
-  await settleCharges(env, parseIds(p.charge_ids), 'kart', { provider, pay_id: payId });
+  const ids = parseIds(p.charge_ids);
+  const statements = [
+    env.DB.prepare("UPDATE pax_payments SET status = 'success', pay_id = ?, error = '', updated = ? WHERE id = ? AND status != 'success'")
+      .bind(payId || '', now, p.id),
+    ...ids.map(id => env.DB.prepare("UPDATE pax_charges SET status = 'odendi', method = 'kart', provider = ?, pay_id = ?, collector_driver_id = '', collect_ride_id = '', error = '', paid_at = ?, updated = ? WHERE id = ? AND status = 'acik'")
+      .bind(provider, payId || '', now, now, id))
+  ];
+  // Ödeme kaydı ve bağlı borçların tamamı aynı transaction'da kapanır.
+  const results = await env.DB.batch(statements);
+  if (!results[0] || !results[0].meta || !results[0].meta.changes) {
+    const latest = await env.DB.prepare('SELECT status FROM pax_payments WHERE id = ?').bind(p.id).first();
+    return { ...p, status: latest && latest.status || p.status };
+  }
+  for (let i = 0; i < ids.length; i++) {
+    const r = results[i + 1] || {};
+    if (!r.meta || !r.meta.changes) {
+      await env.DB.prepare("UPDATE pax_charges SET note = 'Mükerrer ödeme olabilir (kart) · iade gerekebilir', updated = ? WHERE id = ? AND status = 'odendi' AND method != 'kart'")
+        .bind(now, ids[i]).run();
+    }
+  }
   if (provider === 'iyzico') await rememberCard(env, p.passenger_id, d);
   return { ...p, status: 'success' };
 }
