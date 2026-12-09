@@ -75,7 +75,13 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
     }
     // Kimlik doğrulama belirteci UserDefaults yerine cihaz Keychain'inde tutulur.
     private var token: String {
-        get { Self.readKeychainToken() }
+        get {
+            let secure = Self.readKeychainToken()
+            guard secure.isEmpty, let legacy = store.string(forKey: "token"), !legacy.isEmpty else { return secure }
+            Self.writeKeychainToken(legacy)
+            store.removeObject(forKey: "token")
+            return legacy
+        }
         set {
             if newValue.isEmpty { Self.deleteKeychainToken() }
             else { Self.writeKeychainToken(newValue) }
