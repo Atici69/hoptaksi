@@ -4,7 +4,7 @@ import { check, summary } from './lib.mjs';
 const worker = fs.readFileSync('server/worker.js', 'utf8');
 const driver = fs.readFileSync('sofor.html', 'utf8');
 const p0 = worker.indexOf('function publicRide(');
-const publicRide = worker.slice(p0, worker.indexOf('\nfunction ', p0 + 10));
+const publicRide = worker.slice(p0, worker.indexOf('async function freshCode', p0));
 const s0 = worker.indexOf("if (path === '/api/ride/status'");
 const statusRoute = worker.slice(s0, worker.indexOf('// --- yolcu: yolculuğu başlat', s0));
 const p1 = worker.indexOf("if (path === '/api/ride/start'");
