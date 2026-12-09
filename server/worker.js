@@ -385,6 +385,13 @@ async function ensure(env) {
   )`).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_push_devices_user ON push_devices(uid, role)').run();
   try { await env.DB.prepare("ALTER TABLE push_devices ADD COLUMN lang TEXT DEFAULT 'tr'").run(); } catch (e) { /* column exists */ }
+  // ActivityKit push tokens are scoped to one authenticated ride and app bundle.
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS live_activity_devices (
+    push_token TEXT PRIMARY KEY, ride_id TEXT NOT NULL, uid TEXT NOT NULL,
+    role TEXT NOT NULL, bundle_id TEXT NOT NULL, lang TEXT DEFAULT 'tr',
+    created INTEGER NOT NULL, updated INTEGER NOT NULL
+  )`).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_live_activity_ride ON live_activity_devices(ride_id, role)').run();
   // ---- kartla ödeme (Sipay) ----
   for (const col of ['discount INTEGER DEFAULT 0', 'charged INTEGER DEFAULT 0', 'pay_id TEXT', 'pay_at INTEGER', "pay_error TEXT DEFAULT ''"]) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
@@ -2989,6 +2996,80 @@ export default {
    return { status: response.status };
  }
 
+ async function sendLiveActivityUpdate(env, device, state) {
+   const auth = await apnsProviderToken(env);
+   if (!auth) return { skipped: true, reason: 'APNs secrets are not configured' };
+   const host = String(env.APNS_ENV || '').toLowerCase() === 'sandbox'
+     ? 'https://api.sandbox.push.apple.com' : 'https://api.push.apple.com';
+   const now = Math.floor(Date.now() / 1000);
+   const contentState = {
+     status: str(state.status, 32),
+     title: str(state.title, 100),
+     detail: str(state.detail, 180),
+     updatedAt: now
+   };
+   const aps = { timestamp: now, event: state.end ? 'end' : 'update', 'content-state': contentState };
+   if (state.end) aps['dismissal-date'] = now + 60;
+   const response = await fetch(host + '/3/device/' + encodeURIComponent(device.push_token), {
+     method: 'POST',
+     headers: {
+       authorization: 'bearer ' + auth,
+       'apns-topic': device.bundle_id + '.push-type.liveactivity',
+       'apns-push-type': 'liveactivity',
+       'apns-priority': '5',
+       'apns-expiration': '0',
+       'content-type': 'application/json'
+     },
+     body: JSON.stringify({ aps })
+   });
+   if (response.status === 410 || (response.ok && state.end)) {
+     await env.DB.prepare('DELETE FROM live_activity_devices WHERE push_token = ?').bind(device.push_token).run();
+   }
+   return { status: response.status };
+ }
+
+ async function notifyRideLiveActivities(env, rideId, status) {
+   if (!env.APNS_KEY_ID || !env.APNS_TEAM_ID || !env.APNS_PRIVATE_KEY) return;
+   const ride = await env.DB.prepare(
+     'SELECT driver_id, pax_lang, pickup, dest_label FROM rides WHERE id = ?'
+   ).bind(rideId).first();
+   if (!ride) return;
+   const passengerCopy = {
+     accepted: { tr: 'Sürücün çağrını kabul etti', en: 'Your driver accepted', ar: 'قبل السائق طلبك' },
+     arrived: { tr: 'Taksin geldi', en: 'Your taxi has arrived', ar: 'وصل التاكسي!' },
+     riding: { tr: 'Yolculuk başladı', en: 'Your ride has started', ar: 'بدأت الرحلة' },
+     done: { tr: 'Yolculuk tamamlandı', en: 'Ride completed', ar: 'اكتملت الرحلة' },
+     cancelled: { tr: 'Yolculuk iptal edildi', en: 'Ride cancelled', ar: 'تم إلغاء الرحلة' },
+     expired: { tr: 'Sürücü bulunamadı', en: 'No driver found', ar: 'لم يتم العثور على سائق' }
+   };
+   const driverCopy = {
+     accepted: { tr: 'Çağrı kabul edildi', en: 'Ride accepted', ar: 'تم قبول الطلب' },
+     arrived: { tr: 'Alış noktasına ulaştın', en: 'You are at pickup', ar: 'وصلت إلى نقطة الالتقاء' },
+     riding: { tr: 'Yolculuk başladı', en: 'Ride started', ar: 'بدأت الرحلة' },
+     done: { tr: 'Yolculuk tamamlandı', en: 'Ride completed', ar: 'اكتملت الرحلة' },
+     cancelled: { tr: 'Yolculuk iptal edildi', en: 'Ride cancelled', ar: 'تم إلغاء الرحلة' },
+     expired: { tr: 'Çağrı sona erdi', en: 'Request expired', ar: 'انتهى الطلب' }
+   };
+   const rows = await env.DB.prepare(
+     'SELECT push_token, ride_id, uid, role, bundle_id, lang FROM live_activity_devices WHERE ride_id = ?'
+   ).bind(rideId).all();
+   const detail = [ride.pickup || '', ride.dest_label || ''].filter(Boolean).join(' → ');
+   await Promise.all((rows.results || []).map(device => {
+     const source = device.role === 'driver' ? driverCopy : passengerCopy;
+     const copy = source[status];
+     if (!copy) return Promise.resolve({ skipped: true });
+     const rawLang = device.role === 'passenger' ? ride.pax_lang : device.lang;
+     const lang = String(rawLang || 'tr').toLowerCase().startsWith('ar') ? 'ar'
+       : String(rawLang || 'tr').toLowerCase().startsWith('en') ? 'en' : 'tr';
+     return sendLiveActivityUpdate(env, device, {
+       status, title: copy[lang], detail, end: ['done', 'cancelled', 'expired'].includes(status)
+     }).catch(error => {
+       console.error('APNs Live Activity update failed', error && error.message ? error.message : 'unknown');
+       return { status: 0 };
+     });
+   }));
+ }
+
  async function notifyPassengerRideStatus(env, rideId, status) {
    if (!env.APNS_KEY_ID || !env.APNS_TEAM_ID || !env.APNS_PRIVATE_KEY) return;
    const ride = await env.DB.prepare('SELECT passenger_id, pax_lang FROM rides WHERE id = ?').bind(rideId).first();
@@ -3015,8 +3096,12 @@ export default {
  }
  function queuePassengerPush(ctx, env, rideId, status) {
    if (ctx && typeof ctx.waitUntil === 'function') {
-     ctx.waitUntil(notifyPassengerRideStatus(env, rideId, status).catch(error =>
-       console.error('APNs passenger notification failed', error && error.message ? error.message : 'unknown')));
+     ctx.waitUntil(Promise.all([
+       notifyPassengerRideStatus(env, rideId, status).catch(error =>
+         console.error('APNs passenger notification failed', error && error.message ? error.message : 'unknown')),
+       notifyRideLiveActivities(env, rideId, status).catch(error =>
+         console.error('APNs Live Activity notification failed', error && error.message ? error.message : 'unknown'))
+     ]));
    }
  }
  async function notifyDriversOfNewRide(env, ride) {
@@ -3078,6 +3163,39 @@ async function api(request, env, url, ctx) {
       `DELETE FROM push_devices WHERE uid = ? AND role = ? AND bundle_id = ?
        AND device_token NOT IN (SELECT device_token FROM push_devices WHERE uid = ? AND role = ? AND bundle_id = ? ORDER BY updated DESC LIMIT 10)`
     ).bind(account.id, role, bundle, account.id, role, bundle).run();
+    return jsonC({ ok: true, registered: true }, 200, origin);
+  }
+  // --- ActivityKit Live Activity token registration / removal ---
+  if (path === '/api/device/live-activity-token' && method === 'POST') {
+    const rawToken = str(body.token, 200);
+    const rideId = str(body.ride_id, 60);
+    const bundle = str(body.bundle_id, 100);
+    const driver = await checkDriver(env, driverTokenOf(request, body));
+    const passenger = driver ? null : await checkPassenger(env, passengerTokenOf(request, body));
+    const account = driver || passenger;
+    const role = driver ? 'driver' : passenger ? 'passenger' : '';
+    const expectedBundle = role === 'driver' ? 'com.herotaksi.surucu' : 'com.herotaksi.yolcu';
+    if (!account) return jsonC({ ok: false, error: 'Geçerli oturum gerekli' }, 401, origin);
+    if (!rideId || bundle !== expectedBundle) return jsonC({ ok: false, error: 'Yolculuk veya uygulama kimliği geçersiz' }, 400, origin);
+    const ride = await env.DB.prepare('SELECT passenger_id, driver_id FROM rides WHERE id = ?').bind(rideId).first();
+    const ownsRide = role === 'driver'
+      ? !!(ride && ride.driver_id && ride.driver_id === account.id)
+      : !!(ride && ride.passenger_id && ride.passenger_id === account.id);
+    if (!ownsRide) return jsonC({ ok: false, error: 'Bu yolculuk için yetki yok' }, 403, origin);
+    if (!rawToken) {
+      await env.DB.prepare('DELETE FROM live_activity_devices WHERE ride_id = ? AND uid = ? AND role = ? AND bundle_id = ?')
+        .bind(rideId, account.id, role, bundle).run();
+      return jsonC({ ok: true, removed: true }, 200, origin);
+    }
+    if (!/^[a-f0-9]{64,200}$/i.test(rawToken)) return jsonC({ ok: false, error: 'Live Activity token geçersiz' }, 400, origin);
+    const now = Date.now();
+    await env.DB.prepare('DELETE FROM live_activity_devices WHERE ride_id = ? AND uid = ? AND role = ? AND bundle_id = ?')
+      .bind(rideId, account.id, role, bundle).run();
+    await env.DB.prepare(
+      `INSERT INTO live_activity_devices (push_token, ride_id, uid, role, bundle_id, lang, created, updated)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(rawToken.toLowerCase(), rideId, account.id, role, bundle,
+      ['tr', 'en', 'ar'].includes(String(body.lang || '').toLowerCase()) ? String(body.lang).toLowerCase() : 'tr', now, now).run();
     return jsonC({ ok: true, registered: true }, 200, origin);
   }
   // --- site sayacı: tanıtım sitesi sayfa görüntülemesi (navigator.sendBeacon) ---

@@ -6,6 +6,23 @@
 	objectVersion = 56;
 	objects = {
 
+
+/* Begin PBXCopyFilesBuildPhase section */
+		D10D00000000000000000000 /* Embed Passenger Widget */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (C11500000000000000000000 /* HeroRidePassenger.appex in Embed App Extensions */, ); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+		D10E00000000000000000000 /* Embed Driver Widget */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (C11600000000000000000000 /* HeroRideDriver.appex in Embed App Extensions */, ); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXContainerItemProxy section */
+		C20100000000000000000000 = {isa = PBXContainerItemProxy; containerPortal = A10100000000000000000000; proxyType = 1; remoteGlobalIDString = E10300000000000000000000; remoteInfo = HeroRidePassenger; };
+		C20200000000000000000000 = {isa = PBXContainerItemProxy; containerPortal = A10100000000000000000000; proxyType = 1; remoteGlobalIDString = E10400000000000000000000; remoteInfo = HeroRideDriver; };
+/* End PBXContainerItemProxy section */
+
+
+/* Begin PBXTargetDependency section */
+		D10F00000000000000000000 /* Passenger Live Activity dependency */ = {isa = PBXTargetDependency; target = E10300000000000000000000; targetProxy = C20100000000000000000000; };
+		D11000000000000000000000 /* Driver Live Activity dependency */ = {isa = PBXTargetDependency; target = E10400000000000000000000; targetProxy = C20200000000000000000000; };
+/* End PBXTargetDependency section */
+
 /* Begin PBXBuildFile section */
 		C10100000000000000000000 /* WebShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10100000000000000000000 /* WebShellView.swift */; };
 		C10200000000000000000000 /* WebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10200000000000000000000 /* WebView.swift */; };
@@ -19,6 +36,17 @@
 		C10A00000000000000000000 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A80100000000000000000000 /* InfoPlist.strings */; };
 		C10B00000000000000000000 /* NativeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10B00000000000000000000 /* NativeBridge.swift */; };
 		C10C00000000000000000000 /* NativeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10B00000000000000000000 /* NativeBridge.swift */; };
+
+		C10D00000000000000000000 /* RideActivityAttributes.swift in Passenger Sources */ = {isa = PBXBuildFile; fileRef = B11200000000000000000000 /* RideActivityAttributes.swift */; };
+		C10E00000000000000000000 /* RideActivityController.swift in Passenger Sources */ = {isa = PBXBuildFile; fileRef = B11300000000000000000000 /* RideActivityController.swift */; };
+		C10F00000000000000000000 /* RideActivityAttributes.swift in Driver Sources */ = {isa = PBXBuildFile; fileRef = B11200000000000000000000 /* RideActivityAttributes.swift */; };
+		C11000000000000000000000 /* RideActivityController.swift in Driver Sources */ = {isa = PBXBuildFile; fileRef = B11300000000000000000000 /* RideActivityController.swift */; };
+		C11100000000000000000000 /* RideActivityAttributes.swift in Passenger Widget Sources */ = {isa = PBXBuildFile; fileRef = B11200000000000000000000 /* RideActivityAttributes.swift */; };
+		C11200000000000000000000 /* HeroRideLiveActivity.swift in Passenger Widget Sources */ = {isa = PBXBuildFile; fileRef = B11400000000000000000000 /* HeroRideLiveActivity.swift */; };
+		C11300000000000000000000 /* RideActivityAttributes.swift in Driver Widget Sources */ = {isa = PBXBuildFile; fileRef = B11200000000000000000000 /* RideActivityAttributes.swift */; };
+		C11400000000000000000000 /* HeroRideLiveActivity.swift in Driver Widget Sources */ = {isa = PBXBuildFile; fileRef = B11400000000000000000000 /* HeroRideLiveActivity.swift */; };
+		C11500000000000000000000 /* HeroRidePassenger.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B11600000000000000000000 /* HeroRidePassenger.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		C11600000000000000000000 /* HeroRideDriver.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B11700000000000000000000 /* HeroRideDriver.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -39,6 +67,13 @@
 		B10800000000000000000000 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B10900000000000000000000 /* HopTaksi.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HopTaksi.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10A00000000000000000000 /* HopTaksiSofor.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HopTaksiSofor.app; sourceTree = BUILT_PRODUCTS_DIR; };
+
+		B11200000000000000000000 /* RideActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RideActivityAttributes.swift; sourceTree = "<group>"; };
+		B11300000000000000000000 /* RideActivityController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RideActivityController.swift; sourceTree = "<group>"; };
+		B11400000000000000000000 /* HeroRideLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeroRideLiveActivity.swift; sourceTree = "<group>"; };
+		B11500000000000000000000 /* Live Activity Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B11600000000000000000000 /* HeroRidePassenger.appex */ = {isa = PBXFileReference; explicitFileType = wrapper.app-extension; includeInIndex = 0; path = HeroRidePassenger.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B11700000000000000000000 /* HeroRideDriver.appex */ = {isa = PBXFileReference; explicitFileType = wrapper.app-extension; includeInIndex = 0; path = HeroRideDriver.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -56,6 +91,9 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+
+		D10800000000000000000000 /* Passenger Widget Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		D10B00000000000000000000 /* Driver Widget Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -65,6 +103,7 @@
 				A40100000000000000000000 /* Shared */,
 				A50100000000000000000000 /* Yolcu */,
 				A60100000000000000000000 /* Sofor */,
+				A90100000000000000000000 /* LiveActivity */,
 				A30100000000000000000000 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -74,6 +113,8 @@
 			children = (
 				B10900000000000000000000 /* HopTaksi.app */,
 				B10A00000000000000000000 /* HopTaksiSofor.app */,
+				B11600000000000000000000 /* HeroRidePassenger.appex */,
+				B11700000000000000000000 /* HeroRideDriver.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -84,6 +125,8 @@
 				B10100000000000000000000 /* WebShellView.swift */,
 				B10200000000000000000000 /* WebView.swift */,
 				B10B00000000000000000000 /* NativeBridge.swift */,
+				B11200000000000000000000 /* RideActivityAttributes.swift */,
+				B11300000000000000000000 /* RideActivityController.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -110,6 +153,16 @@
 			path = Sofor;
 			sourceTree = "<group>";
 		};
+
+		A90100000000000000000000 /* LiveActivity */ = {
+			isa = PBXGroup;
+			children = (
+				B11400000000000000000000 /* HeroRideLiveActivity.swift */,
+				B11500000000000000000000 /* Live Activity Info.plist */,
+			);
+			path = LiveActivity;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -120,10 +173,12 @@
 				D10100000000000000000000 /* Sources */,
 				D10200000000000000000000 /* Frameworks */,
 				D10300000000000000000000 /* Resources */,
+				D10D00000000000000000000 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				D10F00000000000000000000 /* PBXTargetDependency */,
 			);
 			name = HopTaksi;
 			productName = HopTaksi;
@@ -137,15 +192,40 @@
 				D10400000000000000000000 /* Sources */,
 				D10500000000000000000000 /* Frameworks */,
 				D10600000000000000000000 /* Resources */,
+				D10E00000000000000000000 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				D11000000000000000000000 /* PBXTargetDependency */,
 			);
 			name = HopTaksiSofor;
 			productName = HopTaksiSofor;
 			productReference = B10A00000000000000000000 /* HopTaksiSofor.app */;
 			productType = "com.apple.product-type.application";
+		};
+
+		E10300000000000000000000 /* HeroRidePassenger */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F10400000000000000000000 /* Build configuration list for HeroRidePassenger */;
+			buildPhases = (D10700000000000000000000 /* Sources */, D10800000000000000000000 /* Frameworks */, D10900000000000000000000 /* Resources */, );
+			buildRules = ();
+			dependencies = ();
+			name = HeroRidePassenger;
+			productName = HeroRidePassenger;
+			productReference = B11600000000000000000000 /* HeroRidePassenger.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		E10400000000000000000000 /* HeroRideDriver */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F10500000000000000000000 /* Build configuration list for HeroRideDriver */;
+			buildPhases = (D10A00000000000000000000 /* Sources */, D10B00000000000000000000 /* Frameworks */, D10C00000000000000000000 /* Resources */, );
+			buildRules = ();
+			dependencies = ();
+			name = HeroRideDriver;
+			productName = HeroRideDriver;
+			productReference = B11700000000000000000000 /* HeroRideDriver.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -163,6 +243,8 @@
 					E10200000000000000000000 = {
 						CreatedOnToolsVersion = 15.0;
 					};
+					E10300000000000000000000 = { CreatedOnToolsVersion = 15.0; };
+					E10400000000000000000000 = { CreatedOnToolsVersion = 15.0; };
 				};
 			};
 			buildConfigurationList = F10100000000000000000000 /* Build configuration list for PBXProject "HopTaksi" */;
@@ -182,6 +264,8 @@
 			targets = (
 				E10100000000000000000000 /* HopTaksi */,
 				E10200000000000000000000 /* HopTaksiSofor */,
+				E10300000000000000000000 /* HeroRidePassenger */,
+				E10400000000000000000000 /* HeroRideDriver */,
 			);
 		};
 /* End PBXProject section */
@@ -205,6 +289,10 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+
+		D10900000000000000000000 /* Passenger Widget Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		D10C00000000000000000000 /* Driver Widget Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -216,6 +304,8 @@
 				C10100000000000000000000 /* WebShellView.swift in Sources */,
 				C10200000000000000000000 /* WebView.swift in Sources */,
 				C10B00000000000000000000 /* NativeBridge.swift in Sources */,
+				C10D00000000000000000000 /* RideActivityAttributes.swift in Passenger Sources */,
+				C10E00000000000000000000 /* RideActivityController.swift in Passenger Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -227,9 +317,14 @@
 				C10500000000000000000000 /* WebShellView.swift in Sources */,
 				C10600000000000000000000 /* WebView.swift in Sources */,
 				C10C00000000000000000000 /* NativeBridge.swift in Sources */,
+				C10F00000000000000000000 /* RideActivityAttributes.swift in Driver Sources */,
+				C11000000000000000000000 /* RideActivityController.swift in Driver Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+
+		D10700000000000000000000 /* Passenger Widget Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (C11100000000000000000000 /* RideActivityAttributes.swift in Passenger Widget Sources */, C11200000000000000000000 /* HeroRideLiveActivity.swift in Passenger Widget Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
+		D10A00000000000000000000 /* Driver Widget Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (C11300000000000000000000 /* RideActivityAttributes.swift in Driver Widget Sources */, C11400000000000000000000 /* HeroRideLiveActivity.swift in Driver Widget Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXVariantGroup section */
@@ -479,6 +574,11 @@
 			};
 			name = Release;
 		};
+
+		F20700000000000000000000 /* Passenger Widget Debug */ = {isa = XCBuildConfiguration; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 2; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = LiveActivity/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 16.1; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", ); MARKETING_VERSION = 1.1; PRODUCT_BUNDLE_IDENTIFIER = com.herotaksi.yolcu.HeroRideActivity; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+		F20800000000000000000000 /* Passenger Widget Release */ = {isa = XCBuildConfiguration; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 2; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = LiveActivity/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 16.1; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", ); MARKETING_VERSION = 1.1; PRODUCT_BUNDLE_IDENTIFIER = com.herotaksi.yolcu.HeroRideActivity; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
+		F20900000000000000000000 /* Driver Widget Debug */ = {isa = XCBuildConfiguration; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 2; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = LiveActivity/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 16.1; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", ); MARKETING_VERSION = 1.1; PRODUCT_BUNDLE_IDENTIFIER = com.herotaksi.surucu.HeroRideActivity; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+		F21000000000000000000000 /* Driver Widget Release */ = {isa = XCBuildConfiguration; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 2; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = LiveActivity/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 16.1; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", ); MARKETING_VERSION = 1.1; PRODUCT_BUNDLE_IDENTIFIER = com.herotaksi.surucu.HeroRideActivity; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -509,6 +609,9 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+
+		F10400000000000000000000 /* Passenger Widget Configuration List */ = {isa = XCConfigurationList; buildConfigurations = (F20700000000000000000000 /* Debug */, F20800000000000000000000 /* Release */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		F10500000000000000000000 /* Driver Widget Configuration List */ = {isa = XCConfigurationList; buildConfigurations = (F20900000000000000000000 /* Debug */, F21000000000000000000000 /* Release */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 	};
 	rootObject = A10100000000000000000000 /* Project object */;

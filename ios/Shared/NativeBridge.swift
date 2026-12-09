@@ -75,6 +75,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         nc.addObserver(self, selector: #selector(didEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         nc.addObserver(self, selector: #selector(willEnterForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
         nc.addObserver(self, selector: #selector(apnsTokenUpdated(_:)), name: .heroAPNSTokenDidChange, object: nil)
+        nc.addObserver(self, selector: #selector(liveActivityTokenUpdated(_:)), name: .heroLiveActivityTokenDidChange, object: nil)
         syncPushToken()
     }
 
@@ -202,7 +203,8 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
             setPlate: function(v){ post('setPlate', [String(v || '')]); },
             openBatterySettings: function(){ post('openAppSettings'); },
             watchRide: function(id){ post('watchRide', [String(id || '')]); },
-            stopRide: function(){ post('stopRide'); }
+            stopRide: function(){ post('stopRide'); },
+            setRideStatus: function(status, title, detail){ post('setRideStatus', [String(status || ''), String(title || ''), String(detail || '')]); }
           };
           window.HopTaksi = { mapReady: function(){ post('pageReady'); } };
           window.HeroLoc = {
@@ -287,8 +289,26 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
             if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
         case "watchRide":
             rideId = s; rideStatus = ""
+            updateRideActivity(title: t("Sürücü aranıyor", "Finding a driver", "جارٍ البحث عن سائق"),
+                               detail: t("Yolculuk hazırlanıyor", "Your ride is being prepared", "يجري تجهيز رحلتك"),
+                               status: "matching")
             askNotifications()
-        case "stopRide": rideId = ""; rideStatus = ""
+            bgTimer?.invalidate()
+            bgTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.pollRide() }
+            pollRide()
+        case "stopRide":
+            if !rideId.isEmpty {
+                updateRideActivity(title: t("Yolculuk kapatıldı", "Ride closed", "تم إغلاق الرحلة"),
+                                   detail: "", status: "done", end: true)
+            }
+            rideId = ""; rideStatus = ""; bgTimer?.invalidate(); bgTimer = nil
+        case "setRideStatus":
+            let status = s
+            let title = args.count > 1 ? (args[1] as? String ?? "") : ""
+            let detail = args.count > 2 ? (args[2] as? String ?? "") : ""
+            updateRideActivity(title: title.isEmpty ? activityTitle(for: status) : title,
+                               detail: detail, status: status,
+                               end: ["done", "cancelled", "expired"].contains(status))
         case "pageReady": onPageReady?()
         case "locRequest": requestLocation()
         case "geoOnce": geoOnce()
@@ -446,6 +466,22 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         }
     }
 
+    @objc private func liveActivityTokenUpdated(_ notification: Notification) {
+        guard let value = notification.userInfo?["token"] as? String,
+              let ride = notification.userInfo?["rideID"] as? String,
+              let activityRole = notification.userInfo?["role"] as? String,
+              activityRole == (role == .driver ? "driver" : "passenger"),
+              !ride.isEmpty, !token.isEmpty else { return }
+        request("/api/device/live-activity-token", method: "POST",
+                body: ["token": value, "ride_id": ride, "bundle_id": pushBundleID, "lang": lang]) { _, _ in }
+    }
+
+    private func removeLiveActivityToken(for ride: String) {
+        guard !ride.isEmpty, !token.isEmpty else { return }
+        request("/api/device/live-activity-token", method: "POST",
+                body: ["token": "", "ride_id": ride, "bundle_id": pushBundleID]) { _, _ in }
+    }
+
     private func syncPushToken() {
         guard !token.isEmpty, let deviceToken = store.string(forKey: "apnsDeviceToken"),
               deviceToken.range(of: "^[a-fA-F0-9]{64,200}$", options: .regularExpression) != nil else { return }
@@ -488,7 +524,10 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
             loc.startUpdatingLocation()
             seenRides.removeAll()
             bgTimer?.invalidate()
-            bgTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.pollDriverFeed() }
+            bgTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+                self?.pollDriverFeed()
+                if let self = self, !self.rideId.isEmpty { self.pollRide() }
+            }
         } else {
             loc.stopUpdatingLocation()
             guard !rideId.isEmpty else { return }
@@ -507,6 +546,11 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
             loc.showsBackgroundLocationIndicator = false
         }
         endPassengerWatch()
+        if !rideId.isEmpty {
+            bgTimer?.invalidate()
+            bgTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.pollRide() }
+            pollRide()
+        }
         if webWatching && authorized { loc.startUpdatingLocation() }
         js("if(window.__heroNative){window.__heroNative.loc='\(locStatus())';} window.dispatchEvent(new Event('herolocperm'));")
     }
@@ -560,6 +604,25 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         }
     }
 
+    private func activityTitle(for status: String) -> String {
+        switch status {
+        case "accepted", "arriving": return t("Sürücün yolda", "Your driver is on the way", "سائقك في الطريق")
+        case "arrived": return t("Taksin geldi!", "Your taxi is here", "وصل التاكسي!")
+        case "riding": return t("Yolculuk başladı", "Your ride has started", "بدأت الرحلة")
+        case "done": return t("Yolculuk tamamlandı", "Ride completed", "اكتملت الرحلة")
+        case "cancelled": return t("Yolculuk iptal edildi", "Ride cancelled", "تم إلغاء الرحلة")
+        case "expired": return t("Çağrı sona erdi", "Request expired", "انتهى الطلب")
+        default: return t("Yolculuk durumu", "Ride status", "حالة الرحلة")
+        }
+    }
+
+    private func updateRideActivity(title: String, detail: String, status: String, end: Bool = false) {
+        guard #available(iOS 16.1, *), !rideId.isEmpty else { return }
+        if end { removeLiveActivityToken(for: rideId) }
+        RideActivityController.update(rideID: rideId, role: role == .driver ? "driver" : "passenger",
+                                      title: title, detail: detail, status: status, end: end)
+    }
+
     private func pollRide() {
         let id = rideId
         guard !id.isEmpty, let q = id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { endPassengerWatch(); return }
@@ -570,7 +633,6 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
             let prev = self.rideStatus
             if st == prev { return }
             self.rideStatus = st
-            if prev.isEmpty { return }
             var who = ""
             if let d = ride["driver"] as? [String: Any] {
                 who = [d["name"] as? String ?? "", d["plate"] as? String ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
@@ -593,7 +655,10 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
                 text = self.t("Tekrar denemek için dokun", "Tap to try again", "اضغط للمحاولة مرة أخرى"); end = true
             default: break
             }
-            if let title = title { self.notify(id: "ride-" + st, title: title, body: text) }
+            let activityTitle = title ?? self.activityTitle(for: st)
+            let activityDetail = !text.isEmpty ? text : who
+            self.updateRideActivity(title: activityTitle, detail: activityDetail, status: st, end: end)
+            if let title = title, !prev.isEmpty { self.notify(id: "ride-" + st, title: title, body: text) }
             if end { self.rideId = ""; self.endPassengerWatch() }
         }
     }
