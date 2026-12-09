@@ -66,10 +66,12 @@ check('Sürücü uygulaması konum izni ve GPS hatalarını sessizce yutmaz',
   /watchPosition\(onFix, geoError, opt\)/.test(driverApp) &&
   /getCurrentPosition\(onFix, geoError, opt\)/.test(driverApp) &&
   /function geoError\(err\)/.test(driverApp));
-check('Sürücü uygulaması sunucunun GPS reddini ve konum gönderim hatasını kullanıcıya bildirir',
+check('Sürücü uygulaması GPS reddini bildirir ve geçici konum gönderim hatasını yeniden dener',
   /r\.ignored && r\.reason === 'accuracy'/.test(driverApp) &&
-  /if\(!r \|\| !r\.ok\)/.test(driverApp) &&
-  /\.catch\(function\(\)\{ locNotice\(/.test(driverApp));
+  /throw new Error\(\(r && r\.error\)/.test(driverApp) &&
+  /locRetryTimer = setTimeout\(/.test(driverApp) &&
+  /locRetryDelay = Math\.min\(locRetryDelay \* 2, 30000\)/.test(driverApp) &&
+  /locNotice\('Konum sunucuya gönderilemedi/.test(driverApp));
 check('Cloudflare dağıtımı mevcut D1 yönetici parolası varsa bootstrap sırrını zorunlu tutmaz',
   /SELECT hash FROM admin WHERE id = 1/.test(deployWorkflow) &&
   /D1 içinde yönetici parolası yok/.test(deployWorkflow) &&
