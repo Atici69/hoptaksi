@@ -1057,7 +1057,7 @@ function advance(){
     S.busy = false;
     if(r && r.__status === 401){ needLogin(); return; }
     if(r && r.ok){ S.ride.status = step.next; render(); }
-    else toast('Durum güncellenemedi');
+    else toast((r && r.error) || 'Durum güncellenemedi');
   }).catch(function(){ S.busy = false; toast('Bağlantı hatası'); });
 }
 function finishSend(fin){
