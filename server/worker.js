@@ -2976,16 +2976,15 @@ export default {
        'apns-topic': device.bundle_id,
        'apns-push-type': 'alert',
        'apns-priority': '10',
+       'apns-expiration': String(Math.floor(Date.now() / 1000) + 120),
        'content-type': 'application/json'
      },
      body: JSON.stringify(payload)
    });
-   if (response.status === 410 || response.status === 400) {
-     const detail = await response.text().catch(() => '');
-     if (response.status === 410 || /BadDeviceToken|Unregistered/i.test(detail)) {
-       await env.DB.prepare('DELETE FROM push_devices WHERE device_token = ? AND bundle_id = ?')
-         .bind(device.device_token, device.bundle_id).run();
-     }
+   if (response.status === 410) {
+     // APNs 410 means the token is no longer registered for this topic.
+     await env.DB.prepare('DELETE FROM push_devices WHERE device_token = ? AND bundle_id = ?')
+       .bind(device.device_token, device.bundle_id).run();
    }
    return { status: response.status };
  }
