@@ -2521,22 +2521,16 @@ function newPickupPin() {
   return String(bytes[0] % 1000000).padStart(6, '0');
 }
 
-// Worker isolate içinde ek savunma: kalıcı/distributed rate limit yerine geçmez.
-const pickupPinFailures = new Map();
-function pickupPinGate(rideId, driverId, supplied, expected, now = Date.now()) {
-  const key = rideId + ':' + driverId;
-  let rec = pickupPinFailures.get(key);
-  if (rec && now - rec.since >= 10 * 60 * 1000) { pickupPinFailures.delete(key); rec = null; }
-  if (rec && rec.lockedUntil > now) return { ok:false, locked:true };
+// D1 rate_hits tablosu mevcut ve Worker örnekleri arasında ortaktır.
+async function pickupPinGate(env, rideId, driverId, supplied, expected) {
+  const key = 'ridepin:' + rideId + ':' + driverId;
+  if (await tooManyFails(env, key, 5)) return { ok:false, locked:true };
   if (typeof supplied === 'string' && /^\d{4,6}$/.test(supplied) && supplied === String(expected || '')) {
-    pickupPinFailures.delete(key);
+    await clearFails(env, key);
     return { ok:true };
   }
-  if (!rec) rec = { since:now, count:0, lockedUntil:0 };
-  rec.count++;
-  if (rec.count >= 5) rec.lockedUntil = now + 10 * 60 * 1000;
-  pickupPinFailures.set(key, rec);
-  return { ok:false, locked:!!rec.lockedUntil };
+  await noteFail(env, key);
+  return { ok:false, locked: await tooManyFails(env, key, 5) };
 }
 
 async function startTrip(env, row, now) {
@@ -5685,7 +5679,7 @@ async function api(request, env, url) {
     }
 
     if (next === 'riding') {
-      const pinCheck = pickupPinGate(id, sdrv.id, str(body.pin, 6), row.verify);
+      const pinCheck = await pickupPinGate(env, id, sdrv.id, str(body.pin, 6), row.verify);
       if (!pinCheck.ok) return json({ ok:false, error:pinCheck.locked ? 'Biniş kodu deneme sınırı aşıldı. 10 dakika sonra tekrar dene.' : 'Biniş kodu hatalı. Yolcunun ekranındaki 6 haneli kodu gir.' }, 403);
       await startTrip(env, row, Date.now());
       return json({ ok: true, status: next });
