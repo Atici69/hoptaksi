@@ -33,7 +33,7 @@ Düz şifre veya parola özeti depoda tutulmaz. Yeni ve birbirinden farklı paro
 ```bash
 node -e 'const c=require("crypto"),pw=process.argv[1];
 const h=i=>{const s=c.randomBytes(16).toString("hex");return "pbkdf2$"+i+"$"+s+"$"+c.pbkdf2Sync(pw,Buffer.from(s,"hex"),i,32,"sha256").toString("hex")};
-console.log("GATE_HASH (site.toml + app.toml):", h(100000)); console.log("ADMIN_HASH/USER_HASH (tools/demo-seed.mjs):", h(100000))' 'YeniŞifre'
+console.log("GATE_HASH (site.toml + app.toml):", h(100000)); console.log("DEMO_ADMIN_HASH:", h(100000)); console.log("DEMO_USER_HASH:", h(100000))' 'YeniŞifre'
 ```
 
 `GATE_HASH`, `DEMO_ADMIN_HASH` ve `DEMO_USER_HASH` GitHub Actions Secrets olarak tanımlanır. Dağıtım iş akışı bunları doğrular; eksik veya biçimi geçersizse dağıtımı durdurur. Demo parolaları kaynak kodda sabitlenmez. Şifre değişince açık demo oturumları kapanır.
