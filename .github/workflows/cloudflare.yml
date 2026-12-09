@@ -77,6 +77,43 @@ jobs:
           printf 'GATE_HASH=%s\n' "$GATE_HASH" >> "$GITHUB_ENV"
           echo "Cloudflare anahtarı ve kapı hash kaynağı doğrulandı."
 
+      # İmzalı APK'ları aynı güvenilir dağıtım çalışmasında üret; Git'e commit etme.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;36.0.0 platforms;android-36'
+      - name: bundletool
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          echo "BUNDLETOOL=$RUNNER_TEMP/bundletool.jar" >> "$GITHUB_ENV"
+      - name: Android imza sırlarını doğrula
+        env:
+          APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+          APK_KEYSTORE_YOLCU_B64: ${{ secrets.APK_KEYSTORE_YOLCU_B64 }}
+          APK_KEYSTORE_SURUCU_B64: ${{ secrets.APK_KEYSTORE_SURUCU_B64 }}
+        run: |
+          set -e
+          for name in APK_KEYSTORE_PASSWORD APK_KEYSTORE_YOLCU_B64 APK_KEYSTORE_SURUCU_B64; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name GitHub Actions Secret tanımlı değil."
+              exit 1
+            fi
+          done
+      - name: Yolcu APK/AAB üret
+        run: bash android/build.sh "$RUNNER_TEMP/yolcu"
+        env:
+          APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+          APK_KEYSTORE_B64: ${{ secrets.APK_KEYSTORE_YOLCU_B64 }}
+      - name: Sürücü APK/AAB üret
+        run: bash android-sofor/build.sh "$RUNNER_TEMP/sofor"
+        env:
+          APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+          APK_KEYSTORE_B64: ${{ secrets.APK_KEYSTORE_SURUCU_B64 }}
+
       - name: Dosyaları hazırla
         run: |
           set -e
@@ -85,7 +122,8 @@ jobs:
           cp index.html sofor.html kampanyalar.html gizlilik.html kullanim-kosullari.html mesafeli-sozlesme.html iptal-iade.html sifre-yenile.html hesap-sil.html sw.js manifest.webmanifest sofor.webmanifest _cf/app/
           # APK'lar /dl/ altına: /herotaksi.apk, /herotaksi-surucu.apk (ve eski adlar) sunucudan geçer, indirme sayılır
           mkdir -p _cf/app/dl
-          cp herotaksi.apk herotaksi-surucu.apk _cf/app/dl/ 2>/dev/null || true
+          cp android/herotaksi.apk _cf/app/dl/herotaksi.apk
+          cp android-sofor/herotaksi-surucu.apk _cf/app/dl/herotaksi-surucu.apk
           cp -r brand _cf/app/brand
           cp -r marketing/public/. _cf/site/
           cp gizlilik.html kullanim-kosullari.html mesafeli-sozlesme.html iptal-iade.html _cf/site/
