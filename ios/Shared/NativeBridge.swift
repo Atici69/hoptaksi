@@ -450,7 +450,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         guard !token.isEmpty, let deviceToken = store.string(forKey: "apnsDeviceToken"),
               deviceToken.range(of: "^[a-fA-F0-9]{64,200}$", options: .regularExpression) != nil else { return }
         request("/api/device/push-token", method: "POST",
-                body: ["token": deviceToken, "bundle_id": pushBundleID]) { _, _ in }
+                body: ["token": deviceToken, "bundle_id": pushBundleID, "lang": lang]) { _, _ in }
     }
 
     private func askNotifications() {
