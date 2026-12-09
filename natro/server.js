@@ -62,16 +62,21 @@ export function d1(db) {
     // Natro/SQLite adaptörü de aynı atomiklik garantisini vermelidir; aksi halde
     // bakiye + yolculuk/ödeme kayıtları çok adımlı bir işlemde yarım kalabilir.
     batch: (list) => {
-      db.exec('BEGIN IMMEDIATE');
+      let started = false;
       try {
+        db.exec('BEGIN IMMEDIATE');
+        started = true;
         // SQLite işlemleri senkrondur. Await kullanma: aynı bağlantıda ikinci istek
         // transaction açıkken araya girip iç içe BEGIN çalıştırmamalıdır.
         const out = [];
         for (const s of list) out.push(s.runSync());
         db.exec('COMMIT');
+        started = false;
         return Promise.resolve(out);
       } catch (e) {
-        try { db.exec('ROLLBACK'); } catch (_) { /* transaction zaten kapanmış olabilir */ }
+        if (started) {
+          try { db.exec('ROLLBACK'); } catch (_) { /* transaction zaten kapanmış olabilir */ }
+        }
         return Promise.reject(e);
       }
     },
