@@ -1,7 +1,11 @@
 // HeroTaksi — statik uygulama + yolcu/sürücü eşleştirme API'si (D1)
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
-  'cache-control': 'no-store'
+  'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'x-frame-options': 'DENY',
+  'strict-transport-security': 'max-age=31536000'
 };
 
 const ACTIVE = ['searching', 'accepted', 'arriving', 'arrived', 'riding'];
@@ -527,6 +531,10 @@ function corsHeaders(origin) {
     'access-control-allow-methods': 'GET,POST,OPTIONS',
     'access-control-allow-headers': 'content-type,x-admin-token,x-driver-token,x-passenger-token',
     'access-control-max-age': '600',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'strict-origin-when-cross-origin',
+    'x-frame-options': 'DENY',
+    'strict-transport-security': 'max-age=31536000',
     'vary': 'Origin'
   };
 }
@@ -2600,6 +2608,10 @@ async function apkDownload(request, env, url, name) {
   const h = new Headers(res.headers);
   h.set('content-disposition', 'attachment; filename="' + (app === 'yolcu' ? 'herotaksi.apk' : 'herotaksi-surucu.apk') + '"');
   h.set('cache-control', 'no-store');
+  h.set('x-content-type-options', 'nosniff');
+  h.set('referrer-policy', 'no-referrer');
+  h.set('x-frame-options', 'DENY');
+  h.set('strict-transport-security', 'max-age=31536000');
   return new Response(res.body, { status: res.status, headers: h });
 }
 async function siteStats(env, days) {
@@ -2736,9 +2748,19 @@ export default {
         const res = await env.ASSETS.fetch(request);
         const h = new Headers(res.headers);
         h.append('set-cookie', 'ht_app=1; Path=/; Max-Age=31536000; Secure; SameSite=Lax');
+        h.set('x-content-type-options', 'nosniff');
+        h.set('referrer-policy', 'strict-origin-when-cross-origin');
+        h.set('x-frame-options', 'DENY');
+        h.set('strict-transport-security', 'max-age=31536000');
         return new Response(res.body, { status: res.status, headers: h });
       }
-      return env.ASSETS.fetch(request);
+      const assetRes = await env.ASSETS.fetch(request);
+      const assetHeaders = new Headers(assetRes.headers);
+      assetHeaders.set('x-content-type-options', 'nosniff');
+      assetHeaders.set('referrer-policy', 'strict-origin-when-cross-origin');
+      assetHeaders.set('x-frame-options', 'DENY');
+      assetHeaders.set('strict-transport-security', 'max-age=31536000');
+      return new Response(assetRes.body, { status: assetRes.status, headers: assetHeaders });
     } catch (err) {
       return json({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
     }
@@ -4891,7 +4913,11 @@ async function api(request, env, url) {
     if (!d || !d.photo) return new Response('', { status: 404, headers: { 'cache-control': 'no-store' } });
     const bin = atob(d.photo), arr = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    return new Response(arr, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, no-store' } });
+    return new Response(arr, { headers: {
+    'content-type': 'image/jpeg', 'cache-control': 'private, no-store',
+    'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
+    'x-frame-options': 'DENY', 'strict-transport-security': 'max-age=31536000'
+  } });
   }
 
   // --- çağrı durumu (yolcu yoklar) ---
