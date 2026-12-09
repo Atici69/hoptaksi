@@ -134,7 +134,7 @@ public class RideWatcherService extends Service {
             c.setReadTimeout(8000);
             int code = c.getResponseCode();
             if (code == 401) { SecurePrefs.removeString(this, PREFS, "ptoken"); finish(); return; }
-            if (code == 404) { finish(); return; }
+            if (code == 403 || code == 404) { finish(); return; }
             if (code != 200) return;
             BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
             StringBuilder sb = new StringBuilder();
