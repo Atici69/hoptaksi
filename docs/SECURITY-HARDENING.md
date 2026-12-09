@@ -83,5 +83,5 @@ Kaynak ağacından silme, daha önce commit edilmiş JKS veya eski demo erişim 
 ## iyzico canlıya geçiş notu
 
 - iyzico isteğinde sahte GSM numarası kullanılmaz. Yolcunun profilinde geçerli cep telefonu yoksa iyzico kart ödemesi başlatılmaz; kullanıcıdan profilini tamamlaması istenir.
-- `buyer.identityNumber` alanı mevcut entegrasyonda örnek değer olarak gönderilmektedir. iyzico dokümantasyonu bu alanı zorunlu gösterir ve Türkiye için TCKN olarak tanımlar. Canlıya geçmeden önce bu örnek değerin HeroTaksi üye işyeri hesabında kabul edildiği iyzico'dan yazılı olarak doğrulanmalıdır. Gerçek TCKN toplanacaksa KVKK aydınlatması, açık/uygun hukuki dayanak, erişim kısıtları, saklama ve silme süreci ayrıca tasarlanmalıdır.
+- iyzico `buyer.identityNumber` alanı Türkiye'de gerçek TCKN gerektirir. Yolcu profilinde TCKN alanı ve KVKK süreçleri henüz uygulanmadığından canlı/sandbox gerçek iyzico isteği geçerli TCKN yoksa güvenli biçimde reddedilir; örnek TCKN yalnızca otomatik test kancasında kullanılır. Canlı iyzico'yu açmadan önce veri minimizasyonu, KVKK aydınlatması/hukuki dayanak, erişim kısıtları, saklama-silme süreci ve kullanıcı doğrulaması tasarlanmalıdır. Bu tamamlanana kadar nakit veya Sipay kullanılmalıdır.
 - Gerçek IP adresi bulunamadığında örnek IP gönderilmez; opsiyonel IP alanı boş bırakılır.
