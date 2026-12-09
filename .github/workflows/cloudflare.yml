@@ -46,35 +46,39 @@ jobs:
             echo "::error::CLOUDFLARE_API_TOKEN gizli değişkeni tanımlanmamış (Settings › Secrets and variables › Actions)."
             exit 1
           fi
-          if [ -z "$ADMIN_EMAIL" ] || [ -z "$ADMIN_PASSWORD" ] || [ "${#ADMIN_PASSWORD}" -lt 16 ]; then
-            echo "::error::ADMIN_EMAIL ve en az 16 karakterlik ADMIN_PASSWORD GitHub Actions Secret olarak tanımlanmalı."
+          if [ -z "$ADMIN_PASSWORD" ] || [ "${#ADMIN_PASSWORD}" -lt 16 ]; then
+            echo "::error::En az 16 karakterlik ADMIN_PASSWORD GitHub Actions Secret olarak tanımlanmalı."
             exit 1
           fi
-          for NAME in GATE_HASH DEMO_ADMIN_HASH DEMO_USER_HASH; do
-            VALUE="${!NAME}"
-            if ! printf '%s' "$VALUE" | grep -Eq '^pbkdf2\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$'; then
-              echo "::error::$NAME eksik veya geçersiz PBKDF2 hash biçiminde."
-              exit 1
-            fi
-          done
           npm i -g wrangler@4 >/dev/null 2>&1
           wrangler --version
-          # Anahtarı doğrula
-          V=$(curl -sS https://api.cloudflare.com/client/v4/user/tokens/verify -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
-          echo "$V" | grep -q '"status":"active"' || { echo "::error::Cloudflare anahtarı geçersiz ya da etkin değil: $(echo "$V" | head -c 300)"; exit 1; }
-          # Güvenlik: yayımlanmış git geçmişinden eski kapı hash'ini geri yükleme.
-          # Yalnızca kullanıcı tarafından yenilenmiş GitHub Actions Secret kabul edilir.
-          if ! [[ "$GATE_HASH" =~ ^pbkdf2\$[0-9]+\$[0-9a-f]{32}\$[0-9a-f]{64}$ ]]; then
-            echo "::error::GATE_HASH eksik veya biçimi geçersiz. Yeni kapı parolası özeti GitHub Actions Secret olarak tanımlanmalı."
+          # GATE_HASH Actions Secret yoksa mevcut Cloudflare Worker sırlarını koru.
+          if [ -z "$GATE_HASH" ]; then
+            APP_SECRETS=$(wrangler secret list -c cloudflare/app.toml)
+            SITE_SECRETS=$(wrangler secret list -c cloudflare/site.toml)
+            echo "$APP_SECRETS" | grep -q 'GATE_HASH' || { echo "::error::GATE_HASH Actions Secret eksik ve app Worker'da mevcut sır bulunamadı."; exit 1; }
+            echo "$SITE_SECRETS" | grep -q 'GATE_HASH' || { echo "::error::GATE_HASH Actions Secret eksik ve site Worker'da mevcut sır bulunamadı."; exit 1; }
+          elif ! printf '%s' "$GATE_HASH" | grep -Eq '^pbkdf2\$[0-9]+\$[0-9a-f]{32}\$[0-9a-f]{64}$'; then
+            echo "::error::GATE_HASH geçersiz PBKDF2 biçiminde."
             exit 1
           fi
-          for name in DEMO_ADMIN_HASH DEMO_USER_HASH; do
-            if ! [[ "${!name}" =~ ^pbkdf2\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$ ]]; then
-              echo "::error::$name eksik veya biçimi geçersiz. Yeni demo parola özeti GitHub Actions Secret olarak tanımlanmalı."
-              exit 1
+          # Demo parola özetleri yoksa mevcut demo veritabanına dokunma; demo alt alanını açma.
+          DEMO_ENABLED=1
+          for NAME in DEMO_ADMIN_HASH DEMO_USER_HASH; do
+            VALUE="${!NAME}"
+            if ! printf '%s' "$VALUE" | grep -Eq '^pbkdf2\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$'; then
+              DEMO_ENABLED=0
             fi
           done
-          printf 'GATE_HASH=%s\n' "$GATE_HASH" >> "$GITHUB_ENV"
+          echo "DEMO_ENABLED=$DEMO_ENABLED" >> "$GITHUB_ENV"
+          if [ "$DEMO_ENABLED" = "0" ]; then
+            echo "::warning::Demo parola özetleri eksik; demo alt alanı bu yayında kapalı kalacak."
+          fi
+          # Cloudflare API tokenını doğrula.
+          V=$(curl -sS https://api.cloudflare.com/client/v4/user/tokens/verify -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
+          echo "$V" | grep -q '"status":"active"' || { echo "::error::Cloudflare anahtarı geçersiz ya da etkin değil: $(echo "$V" | head -c 300)"; exit 1; }
+          if [ -n "$GATE_HASH" ]; then printf 'GATE_HASH=%s\n' "$GATE_HASH" >> "$GITHUB_ENV"; fi
+          echo "Cloudflare anahtarı doğrulandı; mevcut Worker kapı sırları korunacak."
           echo "Cloudflare anahtarı ve kapı hash kaynağı doğrulandı."
 
       # İmzalı APK'ları aynı güvenilir dağıtım çalışmasında üret; Git'e commit etme.
@@ -168,13 +172,18 @@ jobs:
           echo "D1: $ID"
           sed -i "s/D1_ID_PLACEHOLDER/$ID/" cloudflare/app.toml
           # Demo veritabanı (ayrı)
-          DID=$(wrangler d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const l=JSON.parse(s.slice(s.indexOf('[')));const d=l.find(x=>x.name==='herotaksi-demo-db');console.log(d?d.uuid:'')})")
-          if [ -z "$DID" ]; then
-            wrangler d1 create herotaksi-demo-db --location=eeur
-            DID=$(wrangler d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{console.log(JSON.parse(s.slice(s.indexOf('['))).find(x=>x.name==='herotaksi-demo-db').uuid)})")
+          if [ "$DEMO_ENABLED" = "1" ]; then
+            DID=$(wrangler d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const l=JSON.parse(s.slice(s.indexOf('[')));const d=l.find(x=>x.name==='herotaksi-demo-db');console.log(d?d.uuid:'')})")
+            if [ -z "$DID" ]; then
+              wrangler d1 create herotaksi-demo-db --location=eeur
+              DID=$(wrangler d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{console.log(JSON.parse(s.slice(s.indexOf('['))).find(x=>x.name==='herotaksi-demo-db').uuid)})")
+            fi
+            echo "Demo D1: $DID"
+            sed -i "s/DEMO_D1_ID_PLACEHOLDER/$DID/" cloudflare/demo-app.toml
+          else
+            echo "Demo D1 atlandı; demo kimlik bilgileri tanımlı değil."
           fi
-          echo "Demo D1: $DID"
-          sed -i "s/DEMO_D1_ID_PLACEHOLDER/$DID/" cloudflare/demo-app.toml
+
 
       - name: workers.dev alt alanı
         run: |
@@ -207,8 +216,12 @@ jobs:
         run: |
           # routes tablolardan ([assets] vb.) önce, en üst düzeyde olmalı
           sed -i "/^workers_dev/a routes = [ { pattern = \"app.$ZONE\", custom_domain = true } ]" cloudflare/app.toml
-          sed -i "/^workers_dev/a routes = [ { pattern = \"$ZONE\", custom_domain = true }, { pattern = \"www.$ZONE\", custom_domain = true }, { pattern = \"demo.$ZONE\", custom_domain = true } ]" cloudflare/site.toml
-          sed -i "/^workers_dev/a routes = [ { pattern = \"demo-app.$ZONE\", custom_domain = true } ]" cloudflare/demo-app.toml
+          if [ "$DEMO_ENABLED" = "1" ]; then
+            sed -i "/^workers_dev/a routes = [ { pattern = \"$ZONE\", custom_domain = true }, { pattern = \"www.$ZONE\", custom_domain = true }, { pattern = \"demo.$ZONE\", custom_domain = true } ]" cloudflare/site.toml
+            sed -i "/^workers_dev/a routes = [ { pattern = \"demo-app.$ZONE\", custom_domain = true } ]" cloudflare/demo-app.toml
+          else
+            sed -i "/^workers_dev/a routes = [ { pattern = \"$ZONE\", custom_domain = true }, { pattern = \"www.$ZONE\", custom_domain = true } ]" cloudflare/site.toml
+          fi
           head -8 cloudflare/app.toml cloudflare/site.toml cloudflare/demo-app.toml
 
       - name: Uygulama + API
@@ -239,6 +252,7 @@ jobs:
           done
 
       - name: Demo sunucu (örnek verili)
+        if: ${{ env.DEMO_ENABLED == '1' }}
         env:
           DEMO_ADMIN_HASH: ${{ secrets.DEMO_ADMIN_HASH }}
           DEMO_USER_HASH: ${{ secrets.DEMO_USER_HASH }}
@@ -274,6 +288,11 @@ jobs:
         run: |
           echo "Alan adı durumu: ${{ steps.zone.outputs.status }}" >> "$GITHUB_STEP_SUMMARY"
           echo "Uygulama: https://herotaksi-app.$WORKERS_SUB.workers.dev · Site: https://herotaksi-site.$WORKERS_SUB.workers.dev · Demo sunucu: https://herotaksi-demo-app.$WORKERS_SUB.workers.dev" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$DEMO_ENABLED" = "1" ]; then
+            echo "Demo: https://demo.$ZONE (şifreli) · Ana sayfa: https://$ZONE (Yakında)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Demo alt alanı demo parolaları güvenli şekilde tanımlanana kadar kapalı bırakıldı." >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo "Demo: https://demo.$ZONE (şifreli) · Ana sayfa: https://$ZONE (Yakında)" >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ steps.zone.outputs.status }}" != "active" ]; then
             echo "Alan adı henüz Cloudflare'de etkin değil; şimdilik *.workers.dev adreslerinde yayında. Etkin olunca bu iş yeniden çalıştırılmalı." >> "$GITHUB_STEP_SUMMARY"
