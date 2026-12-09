@@ -5378,34 +5378,72 @@ async function api(request, env, url) {
       const bonusW = r2(Math.min(num(pW.bonus), totalW));
       const cashW = r2(totalW - bonusW);
       const nowW = Date.now();
-      const batchRes = await env.DB.batch([
+      const debtItems = Array.isArray(debt.items) ? debt.items : [];
+      const debtMarks = debtItems.map(() => '?').join(',');
+      const debtGuard = `
+        AND (SELECT COUNT(*) FROM pax_charges WHERE passenger_id = ? AND status = 'acik') = ?
+        AND ROUND((SELECT COALESCE(SUM(amount), 0) FROM pax_charges WHERE passenger_id = ? AND status = 'acik'), 2) = ?
+        ${debtItems.length ? `AND (SELECT COUNT(*) FROM pax_charges WHERE passenger_id = ? AND status = 'acik' AND id IN (${debtMarks})) = ?` : ''}
+      `;
+      const perkGuard = rd.perk_id
+        ? "AND EXISTS (SELECT 1 FROM pax_perks WHERE id = ? AND passenger_id = ? AND rides_left > 0 AND (expires_at IS NULL OR expires_at > ?))"
+        : '';
+      const promoGuard = rd.kind === 'ilk'
+        ? "AND NOT EXISTS (SELECT 1 FROM rides WHERE passenger_id = ? AND paid = 1 AND id != ?)"
+        : '';
+      const debitArgs = [bonusW, cashW, paxW.id, bonusW, cashW, id, paxW.id,
+        paxW.id, debtItems.length, paxW.id, debt.total];
+      if (debtItems.length) debitArgs.push(paxW.id, ...debtItems.map(x => x.id), debtItems.length);
+      if (rd.perk_id) debitArgs.push(rd.perk_id, paxW.id, nowW);
+      if (rd.kind === 'ilk') debitArgs.push(paxW.id, id);
+      const txId = crypto.randomUUID();
+      const txTitle = 'Yolculuk #' + row.code + (debt.total ? ' + önceki iptal ücreti' : '');
+      const txNote = rd.discount
+        ? (rd.kind === 'perk' ? 'Kampanya indirimi ' : 'İlk yolculuk indirimi ') + rd.discount + ' ₺'
+        : '';
+      const statements = [
         env.DB.prepare(`UPDATE passengers SET wallet_bonus = ROUND(COALESCE(wallet_bonus, 0) - ?, 2), wallet_cash = ROUND(COALESCE(wallet_cash, 0) - ?, 2)
           WHERE id = ? AND COALESCE(wallet_bonus, 0) >= ? - 0.001 AND COALESCE(wallet_cash, 0) >= ? - 0.001
-            AND EXISTS (SELECT 1 FROM rides WHERE id = ? AND paid = 0)`)
-          .bind(bonusW, cashW, paxW.id, bonusW, cashW, id),
+            AND EXISTS (SELECT 1 FROM rides WHERE id = ? AND passenger_id = ? AND status = 'done' AND paid = 0)
+            ${debtGuard} ${perkGuard} ${promoGuard}`).bind(...debitArgs),
         env.DB.prepare(`UPDATE rides SET tip = ?, stars = ?, payment = 'bakiye', paid = 1, pay_provider = '', pay_ref = NULL, pay_id = '', pay_status = 'success', pay_error = '', pay_at = ?,
           discount = ?, perk_id = ?, perk_disc = ?, charged = ?, extra_due = ?, debt_ids = ?, wallet_cash = ?, wallet_bonus = ?, updated = ?
-          WHERE id = ? AND paid = 0 AND changes() > 0`)
-          .bind(tip, stars, nowW, rd.discount, rd.perk_id, rd.kind === 'perk' ? rd.discount : 0, totalW, debt.total, debt.total ? debtIds : '',
-            cashW, bonusW, nowW, id)
-      ]);
-      const debitRes = batchRes[0] || {}, upW = batchRes[1] || {};
+          WHERE id = ? AND passenger_id = ? AND status = 'done' AND paid = 0 AND changes() > 0`)
+          .bind(tip, stars, nowW, rd.discount, rd.perk_id, rd.kind === 'perk' ? rd.discount : 0, totalW, debt.total, debtIds,
+            cashW, bonusW, nowW, id, paxW.id),
+        env.DB.prepare(`INSERT INTO wallet_tx (id, passenger_id, kind, cash, bonus, ride_id, ride_code, ref, campaign_id, title, note, by, created)
+          SELECT ?, ?, 'yolculuk', ?, ?, ?, ?, '', '', ?, ?, '', ? WHERE changes() > 0`)
+          .bind(txId, paxW.id, -cashW, -bonusW, row.id, row.code, txTitle, txNote, nowW)
+      ];
+      // Borç kalemleri, cüzdan hareketi ve kampanya hakkı aynı transaction içinde kapanır.
+      for (const item of debtItems) {
+        statements.push(env.DB.prepare(`UPDATE pax_charges SET status = 'odendi', method = 'sonraki_bakiye', provider = '', pay_id = '',
+          collector_driver_id = '', collect_ride_id = ?, error = '', paid_at = ?, updated = ?
+          WHERE id = ? AND passenger_id = ? AND status = 'acik' AND EXISTS (SELECT 1 FROM wallet_tx WHERE id = ?)`)
+          .bind(row.id, nowW, nowW, item.id, paxW.id, txId));
+      }
+      if (rd.perk_id) {
+        statements.push(env.DB.prepare(`UPDATE pax_perks SET rides_left = rides_left - 1, updated = ?
+          WHERE id = ? AND passenger_id = ? AND rides_left > 0 AND (expires_at IS NULL OR expires_at > ?)
+            AND EXISTS (SELECT 1 FROM wallet_tx WHERE id = ?)`)
+          .bind(nowW, rd.perk_id, paxW.id, nowW, txId));
+      }
+      const batchRes = await env.DB.batch(statements);
+      const debitRes = batchRes[0] || {}, upW = batchRes[1] || {}, ledgerRes = batchRes[2] || {};
       if (!debitRes.meta || !debitRes.meta.changes) {
         const latest = await env.DB.prepare('SELECT paid FROM rides WHERE id = ?').bind(id).first();
         if (latest && latest.paid) return json({ ok: true, already: true });
         const latestWallet = await walletOf(env, paxW.id);
+        if (latestWallet.total >= totalW - 0.001) {
+          return json({ ok: false, wallet: true, error: 'Borç veya kampanya durumu değişti. Lütfen ödemeyi yeniden dene.',
+            need: totalW, balance: latestWallet.total, short: 0 }, 409);
+        }
         return json({ ok: false, wallet: true, error: 'Hero Cüzdan bakiyen yetmiyor: ' + trMoney(totalW) + ' gerekli, bakiyen ' + trMoney(latestWallet.total) + '. Bakiye yükleyebilir ya da başka yöntem seçebilirsin.',
           need: totalW, balance: latestWallet.total, short: r2(totalW - latestWallet.total) }, 402);
       }
-      if (!upW.meta || !upW.meta.changes) {
-        // Bu durum normal koşullarda oluşamaz; beklenmedik bir uyumsuzlukta bakiyeyi telafi et.
-        await walletCredit(env, paxW.id, cashW, bonusW);
-        return json({ ok: false, error: 'Ödeme kaydı tamamlanamadı; cüzdan bakiyesi iade edildi.' }, 500);
+      if (!upW.meta || !upW.meta.changes || !ledgerRes.meta || !ledgerRes.meta.changes) {
+        return json({ ok: false, error: 'Ödeme işlemi doğrulanamadı; destek kaydı oluşturuldu.' }, 500);
       }
-      await walletTx(env, { pax: paxW.id, kind: 'yolculuk', cash: -cashW, bonus: -bonusW, ride: row.id, code: row.code,
-        title: 'Yolculuk #' + row.code + (debt.total ? ' + önceki iptal ücreti' : ''), note: rd.discount ? (rd.kind === 'perk' ? 'Kampanya indirimi ' : 'İlk yolculuk indirimi ') + rd.discount + ' ₺' : '' });
-      if (rd.perk_id) await usePerk(env, rd.perk_id);
-      if (debt.total) await settleCharges(env, debt.items.map(x => x.id), 'sonraki_bakiye', { ride: row.id });
       const wl = await walletOf(env, paxW.id);
       return json({ ok: true, payment: 'bakiye', paid: true, discount: rd.discount, discount_kind: rd.kind, charged: totalW, extra_due: debt.total,
         used: { cash: cashW, bonus: bonusW }, wallet: wl });
