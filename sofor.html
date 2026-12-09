@@ -1044,8 +1044,15 @@ function advance(){
     } else send();
     return;
   }
+  var startPin = '';
+  if(step.next === 'riding'){
+    startPin = (window.prompt('Yolcunun ekranında görünen 6 haneli biniş kodunu gir:') || '').trim();
+    if(!/^\\d{4,6}$/.test(startPin)){ toast('Geçerli biniş kodunu girmeden yolculuk başlayamaz'); return; }
+  }
   S.busy = true;
-  api('/ride/status', { method:'POST', body:{ id:S.ride.id, status:step.next }}).then(function(r){
+  var statusBody = { id:S.ride.id, status:step.next };
+  if(step.next === 'riding') statusBody.pin = startPin;
+  api('/ride/status', { method:'POST', body:statusBody }).then(function(r){
     S.busy = false;
     if(r && r.__status === 401){ needLogin(); return; }
     if(r && r.ok){ S.ride.status = step.next; render(); }
