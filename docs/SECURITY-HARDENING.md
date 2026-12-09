@@ -12,6 +12,8 @@ Bu belge `fix/full-audit-2026-12-09` dalındaki güvenlik düzeltmelerini ve can
 - Yolcu ve sürücü oturum belirteçleriyle yolculuk sorgulama yetkilendirilir.
 - `GET /api/ride?id=...` yalnızca yolculuğun sahibi yolcuya veya atanmış sürücüye yanıt verir.
 - Sürücü fotoğrafı artık yalnızca yetkili yolculuk sorgusundan üretilen iki dakikalık imzalı URL ile açılır. Yolculuk ID'sini bilmek tek başına fotoğraf erişimi sağlamaz.
+- Android yolcu arka plan izleyicisi oturum tokenını Android Keystore/AES-GCM ile saklar ve `x-passenger-token` başlığıyla gönderir; iOS arka plan isteği yolcu/sürücü rolüne göre doğru token başlığını kullanır.
+- Android/iOS yerel JavaScript köprüleri yalnızca tam `https://app.herotaksi.com.tr` origininde açılır; ödeme sağlayıcısı sayfalarında yerel köprüler kapalıdır.
 - Yolculuk ve fotoğraf güvenlik kontrolleri statik regresyon testlerine eklendi.
 
 ## GitHub Actions Secrets — canlı dağıtım için zorunlu
