@@ -63,8 +63,18 @@ else
   if [ -n "${APK_KEYSTORE_B64:-}" ]; then
     mkdir -p "$(dirname "$KS")"
     umask 077
-    printf '%s' "$APK_KEYSTORE_B64" | base64 --decode > "$KS"
+    # PowerShell/clipboard copies may introduce whitespace; strip it before strict decoding.
+    KEYSTORE_B64="$(printf '%s' "$APK_KEYSTORE_B64" | tr -d '[:space:]')"
+    if [[ ! "$KEYSTORE_B64" =~ ^[A-Za-z0-9+/]+={0,2}$ ]]; then
+      echo "::error::APK_KEYSTORE_B64 geçerli Base64 değil; Secret değerini JKS dosyasından yeniden üretin."
+      exit 1
+    fi
+    printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KS"
     chmod 600 "$KS"
+    if ! keytool -list -keystore "$KS" -storepass "$KS_PASS" -alias "$KEY_ALIAS" >/dev/null 2>&1; then
+      echo "::error::Keystore okunamadı veya hoptaksi alias/parolası eşleşmiyor."
+      exit 1
+    fi
   fi
   # CI'da asla yeni anahtar üretme: farklı imzalı sürüm, kurulu uygulamanın üstüne gelemez.
   if [ ! -f "$KS" ] && [ -n "${CI:-}" ]; then
