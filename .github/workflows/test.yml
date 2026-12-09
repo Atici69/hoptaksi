@@ -38,7 +38,7 @@ jobs:
         run: |
           bash natro/build.sh "$RUNNER_TEMP/ht"
           cd "$RUNNER_TEMP/ht/app"
-          TRIP_TEST=1 TRANSLATE_TEST=1 SIPAY_TEST=1 IYZICO_TEST=1 SMTP_TEST_PORT=2525 RIDE_IP_LIMIT=1000 REG_IP_LIMIT=1000 APPLY_IP_LIMIT=1000 MAIL_OUTBOX="$RUNNER_TEMP/outbox.jsonl" ADMIN_PASSWORD=testpass123 DB_PATH="$RUNNER_TEMP/t.db" PORT=3911 nohup node app.cjs > "$RUNNER_TEMP/server.log" 2>&1 &
+          SELFIE_ENCRYPTION_KEY="$(openssl rand -base64 32)" TRIP_TEST=1 TRANSLATE_TEST=1 SIPAY_TEST=1 IYZICO_TEST=1 SMTP_TEST_PORT=2525 RIDE_IP_LIMIT=1000 REG_IP_LIMIT=1000 APPLY_IP_LIMIT=1000 MAIL_OUTBOX="$RUNNER_TEMP/outbox.jsonl" ADMIN_PASSWORD=testpass123 DB_PATH="$RUNNER_TEMP/t.db" PORT=3911 nohup node app.cjs > "$RUNNER_TEMP/server.log" 2>&1 &
           sleep 3
       - name: İşlev ve güvenlik
         if: ${{ !cancelled() }}
@@ -49,6 +49,9 @@ jobs:
       - name: Sürücü vardiyası ve kimlik güvenliği
         if: ${{ !cancelled() }}
         run: node --check server/worker.js && node --check tests/driver-shifts-static.mjs && node tests/driver-shifts-static.mjs
+      - name: Sürücü vardiyası ve selfie entegrasyonu
+        if: ${{ !cancelled() }}
+        run: node tests/driver-shifts.mjs
       - name: Yönetici şifresi ve hız sınırı
         if: ${{ !cancelled() }}
         run: APP_DIR="$RUNNER_TEMP/ht/app" TMPDIR="$RUNNER_TEMP" node tests/security.mjs
