@@ -1,0 +1,45 @@
+# Sürücü vardiyası ve kimlik doğrulama
+
+## Kapsam
+- Bir plaka için en fazla iki aktif sürücü-araç kaydı.
+- Aynı plakada aynı anda yalnızca bir açık vardiya.
+- Sürücü çevrimiçi olmadan önce canlı selfie gönderir; yönetici profil fotoğrafı ile karşılaştırarak manuel onay/ret verir.
+- Onay olmadan vardiya açılamaz; vardiya olmadan yeni çağrı ve rezervasyon kabul edilemez.
+- Açık yolculuk varsa sürücü konum göndermeye ve yolculuğu bitirmeye devam edebilir; vardiya kapatma açık yolculuk bitmeden reddedilir.
+- Günlük vardiya süresi varsayılan 600 dakika (10 saat), uyarı 480 dakika (8 saat), vardiyalar arası dinlenme varsayılan 480 dakika (8 saat). Bunlar ürün ayarıdır; yasal çalışma süresi beyanı değildir.
+- Sürücü uygulaması çevrimiçi durumunu artık yalnızca yerelde tutmaz; vardiya başlatma/bitirme Worker API'sine kaydedilir.
+
+## Kimlik selfie saklama
+- Selfie, Worker içinde AES-256-GCM ile şifrelenir.
+- Şifreleme anahtarı `SELFIE_ENCRYPTION_KEY` adıyla Cloudflare Worker secret olarak tutulur; kaynak koda veya D1'e yazılmaz.
+- GitHub Actions dağıtımında aynı adlı Actions Secret varsa app Worker'a aktarılır.
+- Anahtar 32 rastgele baytın Base64 kodudur. Üretmek için güvenilir bir bilgisayarda:
+  ```bash
+  openssl rand -base64 32
+  ```
+- Bu değeri GitHub → Settings → Secrets and variables → Actions → New repository secret yolundan `SELFIE_ENCRYPTION_KEY` adıyla ekle. Değeri sohbete veya depoya koyma.
+- Anahtar yoksa selfie yükleme `503` ile güvenli biçimde kapalı kalır; sistem düz metin selfie saklamaz.
+- Selfie kayıtları en fazla 7 gün saklanır ve sonraki kimlik kontrolü/inceleme isteklerinde süresi dolan kayıtlar temizlenir.
+- Admin API selfie'yi yalnız yönetici tokenı ile açar. İnceleme tamamlandığında admin panelinden onay veya ret verilir.
+
+## Önemli sınırlar ve yayına çıkış koşulları
+1. Bu sürüm otomatik yüz eşleştirme veya canlılık (liveness) algoritması iddia etmez. Sürücü kamerasından alınan canlı selfie, yönetici tarafından hesap profil fotoğrafıyla manuel karşılaştırılır.
+2. Biyometrik veri ve fotoğraf işleme KVKK kapsamında ayrıca hukukçu ve veri sorumlusu tarafından değerlendirilmelidir. Aydınlatma metni, işleme şartı, saklama-imha politikası, erişim yetkisi ve itiraz süreci doğrulanmadan üretimde açılmamalıdır.
+3. 10 saat / 8 saat dinlenme varsayılanları ürün başlangıç ayarıdır. Sürücülerin hukuki çalışma ilişkisi ve uygulanacak mevzuat doğrulanmadan bu değerler hukuki sınır olarak sunulmamalıdır. Yönetici panelinden ayarlanabilir.
+4. Yeni Worker ve Android sürücüsü dağıtımı gereklidir. Eski APK, yeni selfie kamerası akışını içermez.
+5. Bu özellik için mevcut çalışan yolculuk/ödeme akışları değiştirilmemiştir; yalnızca çağrı kabulü, rezervasyon üstlenme, konum ve çevrimiçi vardiya geçidi eklenmiştir.
+
+## Uç noktalar
+- Sürücü: `GET /api/driver/identity/status`
+- Sürücü: `POST /api/driver/identity/selfie`
+- Sürücü: `POST /api/driver/shift/start`
+- Sürücü: `POST /api/driver/shift/end`
+- Yönetici: `GET /api/admin/driver/identity-checks`
+- Yönetici: `GET /api/admin/driver/identity-check?id=...`
+- Yönetici: `POST /api/admin/driver/identity-review`
+- Yönetici: `GET/POST /api/admin/driver-shift-config`
+- Yönetici: `GET /api/admin/driver-shifts`
+
+## Veri modeli
+- `driver_shifts`: sürücü, araç, plaka, başlangıç/bitiş ve vardiya durumu.
+- `driver_identity_checks`: selfie'nin şifreli içeriği, IV, inceleme durumu ve yönetici kararı.
