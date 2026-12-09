@@ -4,7 +4,7 @@ const T = Date.now();
 
 let memberN = 0;
 async function member(tag) {
-  const r = await post('/api/p/register', { phone: '0555' + String(T + (++memberN)).slice(-7), email: 'odeme' + tag + T + '@test.com', password: 'yolcu1234', kvkk: true });
+  const r = await post('/api/p/register', { phone: '0555' + String(T + (++memberN)).slice(-7), email: 'odeme' + tag + T + '@test.com', password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1' });
   return { 'x-passenger-token': r.token };
 }
 let drvN = 0;
