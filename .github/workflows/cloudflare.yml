@@ -34,6 +34,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;36.0.0 platforms;android-36'
       - name: Anahtar var mı
         env:
           GATE_HASH: ${{ secrets.GATE_HASH }}
@@ -41,6 +49,9 @@ jobs:
           DEMO_USER_HASH: ${{ secrets.DEMO_USER_HASH }}
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+          APK_KEYSTORE_YOLCU_B64: ${{ secrets.APK_KEYSTORE_YOLCU_B64 }}
+          APK_KEYSTORE_SURUCU_B64: ${{ secrets.APK_KEYSTORE_SURUCU_B64 }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::CLOUDFLARE_API_TOKEN gizli değişkeni tanımlanmamış (Settings › Secrets and variables › Actions)."
@@ -50,6 +61,12 @@ jobs:
             echo "::error::ADMIN_EMAIL ve en az 16 karakterlik ADMIN_PASSWORD GitHub Actions Secret olarak tanımlanmalı."
             exit 1
           fi
+          for NAME in APK_KEYSTORE_PASSWORD APK_KEYSTORE_YOLCU_B64 APK_KEYSTORE_SURUCU_B64; do
+            if [ -z "${!NAME}" ]; then
+              echo "::error::$NAME GitHub Actions Secret tanımlı değil."
+              exit 1
+            fi
+          done
           for NAME in GATE_HASH DEMO_ADMIN_HASH DEMO_USER_HASH; do
             VALUE="${!NAME}"
             if ! printf '%s' "$VALUE" | grep -Eq '^pbkdf2\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$'; then
@@ -77,15 +94,33 @@ jobs:
           printf 'GATE_HASH=%s\n' "$GATE_HASH" >> "$GITHUB_ENV"
           echo "Cloudflare anahtarı ve kapı hash kaynağı doğrulandı."
 
+      - name: İmzalı Android paketlerini üret
+        env:
+          APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+          APK_KEYSTORE_YOLCU_B64: ${{ secrets.APK_KEYSTORE_YOLCU_B64 }}
+          APK_KEYSTORE_SURUCU_B64: ${{ secrets.APK_KEYSTORE_SURUCU_B64 }}
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+        run: |
+          set -euo pipefail
+          APK_KEYSTORE_B64="$APK_KEYSTORE_YOLCU_B64" bash android/build.sh "$RUNNER_TEMP/yolcu"
+          APK_KEYSTORE_B64="$APK_KEYSTORE_SURUCU_B64" bash android-sofor/build.sh "$RUNNER_TEMP/sofor"
+          test -s android/herotaksi.apk
+          test -s android-sofor/herotaksi-surucu.apk
+          echo "İmzalı yolcu ve sürücü APK dosyaları üretildi."
+
       - name: Dosyaları hazırla
         run: |
-          set -e
+          set -euo pipefail
           mkdir -p _cf/app _cf/site
           cp sofor.html _cf/app/surucu.html
           cp index.html sofor.html kampanyalar.html gizlilik.html kullanim-kosullari.html mesafeli-sozlesme.html iptal-iade.html sifre-yenile.html hesap-sil.html sw.js manifest.webmanifest sofor.webmanifest _cf/app/
-          # APK'lar /dl/ altına: /herotaksi.apk, /herotaksi-surucu.apk (ve eski adlar) sunucudan geçer, indirme sayılır
+          # İmzalı APK'lar derleme betiklerinin gerçek çıktı yollarından alınır.
+          # Eksik dosya dağıtımı sessizce geçiştirilmez; dağıtım başarısız olur.
           mkdir -p _cf/app/dl
-          cp herotaksi.apk herotaksi-surucu.apk _cf/app/dl/ 2>/dev/null || true
+          test -s android/herotaksi.apk
+          test -s android-sofor/herotaksi-surucu.apk
+          cp android/herotaksi.apk _cf/app/dl/herotaksi.apk
+          cp android-sofor/herotaksi-surucu.apk _cf/app/dl/herotaksi-surucu.apk
           cp -r brand _cf/app/brand
           cp -r marketing/public/. _cf/site/
           cp gizlilik.html kullanim-kosullari.html mesafeli-sozlesme.html iptal-iade.html _cf/site/
