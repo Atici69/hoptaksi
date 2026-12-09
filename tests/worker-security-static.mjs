@@ -28,4 +28,26 @@ check('Geçersiz GPS doğruluğu reddedilir',
 check('GPS doğruluğu 150 metreyi aşarsa koordinat yazılmaz',
   /if \(acc > 150\) return json\(\{ ok: true, ignored: true, reason: 'accuracy' \}\)/.test(worker));
 
+
+check('Yolculuk durum ucu oturumsuz veri döndürmez',
+  /const pax = await checkPassenger\(env, passengerTokenOf\(request, \{\}\)\)/.test(worker) &&
+  /const drv = await checkDriver\(env, driverTokenOf\(request, \{\}\)\)/.test(worker) &&
+  /if \(!isPassengerOwner && !isDriverOwner\)/.test(worker));
+check('Yolcu yalnızca kendi yolculuğunu görüntüleyebilir',
+  /pax && row\.passenger_id && pax\.id === row\.passenger_id/.test(worker));
+check('Sürücü yalnızca kendisine atanmış yolculuğu görüntüleyebilir',
+  /drv && row\.driver_id && drv\.id === row\.driver_id/.test(worker));
+
+console.log('\n— Yolculuk ve sürücü fotoğrafı erişim kontrolü');
+check('Sürücü fotoğrafı URLsi yalnızca imzalı ve süreli üretilir',
+  /row\._photo_url = '\/api\/ride\/photo\?id='/.test(worker) &&
+  /signDrv\(env, 'ride-photo\|' \+ row\.id \+ '\|' \+ row\.passenger_id \+ '\|' \+ exp\)/.test(worker));
+check('Sürücü fotoğrafı uç noktası imza doğrulaması yapar',
+  /const expected = await signDrv\(env, 'ride-photo\|' \+ id \+ '\|' \+ row\.passenger_id \+ '\|' \+ exp\)/.test(worker) &&
+  /if \(!sig \|\| sig !== expected\)/.test(worker));
+check('Sürücü fotoğrafı bağlantısı en fazla iki dakika geçerlidir',
+  /exp > Date\.now\(\) \+ 2 \* 60 \* 1000 \+ 5000/.test(worker));
+check('Sürücü fotoğrafı yanıtı önbelleğe alınmaz',
+  /'cache-control': 'private, no-store'/.test(worker));
+
 process.exit(summary() ? 1 : 0);
