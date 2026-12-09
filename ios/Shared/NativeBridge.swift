@@ -75,6 +75,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         nc.addObserver(self, selector: #selector(didEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         nc.addObserver(self, selector: #selector(willEnterForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
         nc.addObserver(self, selector: #selector(apnsTokenUpdated(_:)), name: .heroAPNSTokenDidChange, object: nil)
+        nc.addObserver(self, selector: #selector(liveActivityTokenUpdated(_:)), name: .heroLiveActivityTokenDidChange, object: nil)
         syncPushToken()
     }
 
@@ -465,6 +466,22 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         }
     }
 
+    @objc private func liveActivityTokenUpdated(_ notification: Notification) {
+        guard let value = notification.userInfo?["token"] as? String,
+              let ride = notification.userInfo?["rideID"] as? String,
+              let activityRole = notification.userInfo?["role"] as? String,
+              activityRole == (role == .driver ? "driver" : "passenger"),
+              !ride.isEmpty, !token.isEmpty else { return }
+        request("/api/device/live-activity-token", method: "POST",
+                body: ["token": value, "ride_id": ride, "bundle_id": pushBundleID, "lang": lang]) { _, _ in }
+    }
+
+    private func removeLiveActivityToken(for ride: String) {
+        guard !ride.isEmpty, !token.isEmpty else { return }
+        request("/api/device/live-activity-token", method: "POST",
+                body: ["token": "", "ride_id": ride, "bundle_id": pushBundleID]) { _, _ in }
+    }
+
     private func syncPushToken() {
         guard !token.isEmpty, let deviceToken = store.string(forKey: "apnsDeviceToken"),
               deviceToken.range(of: "^[a-fA-F0-9]{64,200}$", options: .regularExpression) != nil else { return }
@@ -601,6 +618,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
 
     private func updateRideActivity(title: String, detail: String, status: String, end: Bool = false) {
         guard #available(iOS 16.1, *), !rideId.isEmpty else { return }
+        if end { removeLiveActivityToken(for: rideId) }
         RideActivityController.update(rideID: rideId, role: role == .driver ? "driver" : "passenger",
                                       title: title, detail: detail, status: status, end: end)
     }
