@@ -507,7 +507,10 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
             loc.startUpdatingLocation()
             seenRides.removeAll()
             bgTimer?.invalidate()
-            bgTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.pollDriverFeed() }
+            bgTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+                self?.pollDriverFeed()
+                if let self = self, !self.rideId.isEmpty { self.pollRide() }
+            }
         } else {
             loc.stopUpdatingLocation()
             guard !rideId.isEmpty else { return }
