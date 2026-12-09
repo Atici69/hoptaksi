@@ -25,13 +25,10 @@ public final class FloatingBubbleService extends Service {
     private WindowManager.LayoutParams params;
     private float downX, downY, touchX, touchY;
     private boolean dragged;
+    private long downAt;
 
     @Override public void onCreate() {
         super.onCreate();
-        if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
-            stopSelf();
-            return;
-        }
         createChannel();
         Intent open = new Intent(this, Main.class);
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -46,6 +43,10 @@ public final class FloatingBubbleService extends Service {
             startForeground(41, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         } else {
             startForeground(41, n);
+        }
+        if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
+            stopSelf();
+            return;
         }
         showBubble();
     }
@@ -86,7 +87,7 @@ public final class FloatingBubbleService extends Service {
             public boolean onTouch(View v, MotionEvent e) {
                 switch (e.getAction()) {
                     case MotionEvent.ACTION_DOWN:
-                        downX = e.getRawX(); downY = e.getRawY();
+                        downX = e.getRawX(); downY = e.getRawY(); downAt = android.os.SystemClock.elapsedRealtime();
                         touchX = params.x; touchY = params.y; dragged = false;
                         return true;
                     case MotionEvent.ACTION_MOVE:
@@ -99,16 +100,16 @@ public final class FloatingBubbleService extends Service {
                         }
                         return true;
                     case MotionEvent.ACTION_UP:
-                        if (!dragged) openDriver();
+                        if (!dragged) {
+                            if (android.os.SystemClock.elapsedRealtime() - downAt >= 700) {
+                                getSharedPreferences("hoptaksi", MODE_PRIVATE).edit().putBoolean("floating_enabled", false).apply();
+                                stopSelf();
+                            } else openDriver();
+                        }
                         return true;
                 }
                 return true;
             }
-        });
-        frame.setOnLongClickListener(v -> {
-            getSharedPreferences("hoptaksi", MODE_PRIVATE).edit().putBoolean("floating_enabled", false).apply();
-            stopSelf();
-            return true;
         });
         bubble = frame;
         try { window.addView(bubble, params); } catch (Exception e) { stopSelf(); }
