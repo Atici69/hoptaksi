@@ -5402,6 +5402,7 @@ async function api(request, env, url, ctx) {
           await env.DB.prepare(`UPDATE rides SET status = 'expired', updated = ? WHERE id = ?`)
             .bind(now, row.id).run();
           row.status = 'expired';
+          queuePassengerPush(ctx, env, row.id, 'expired');
         }
       }
     }
