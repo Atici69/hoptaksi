@@ -17,7 +17,6 @@ enum RideActivityController {
         observedActivityIDs.insert(activity.id)
         Task {
             for await tokenData in activity.pushTokenUpdates {
-                guard let tokenData = tokenData else { continue }
                 let token = tokenData.map { String(format: "%02x", $0) }.joined()
                 NotificationCenter.default.post(
                     name: .heroLiveActivityTokenDidChange,
@@ -27,6 +26,7 @@ enum RideActivityController {
             }
         }
     }
+
     @available(iOS 16.1, *)
     static func update(rideID: String, role: String, title: String, detail: String, status: String, end: Bool = false) {
         Task { @MainActor in
