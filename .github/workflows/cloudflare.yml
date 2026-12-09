@@ -41,9 +41,16 @@ jobs:
           DEMO_USER_HASH: ${{ secrets.DEMO_USER_HASH }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::CLOUDFLARE_API_TOKEN gizli değişknenmemiş (Settings › Secrets and variables › Actions)."
+            echo "::error::CLOUDFLARE_API_TOKEN gizli değişkeni tanımlanmamış (Settings › Secrets and variables › Actions)."
             exit 1
           fi
+          for NAME in GATE_HASH DEMO_ADMIN_HASH DEMO_USER_HASH; do
+            VALUE="${!NAME}"
+            if [[ ! "$VALUE" =~ ^pbkdf2\\$100000\\$[0-9a-f]{32}\\$[0-9a-f]{64}$ ]]; then
+              echo "::error::$NAME eksik veya geçersiz PBKDF2 hash biçiminde."
+              exit 1
+            fi
+          done
           npm i -g wrangler@4 >/dev/null 2>&1
           wrangler --version
           # Anahtarı doğrula
