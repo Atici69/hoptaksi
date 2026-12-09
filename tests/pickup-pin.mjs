@@ -24,10 +24,10 @@ check('sürücü aktif yolculuk yanıtı PIN içermez', !!feed.active && !Object
 const driverRide = await get('/api/ride?id=' + encodeURIComponent(created.id), d.H);
 check('sürücü yolculuk ayrıntısı yanıtı PIN içermez', driverRide.ride && !Object.prototype.hasOwnProperty.call(driverRide.ride, 'verify'));
 const bothSessions = await get('/api/ride?id=' + encodeURIComponent(created.id), { ...PX, ...d.H });
-check('iki oturum başlığında da yolcu sahibi PIN görür', bothSessions.ride && bothSessions.ride.verify === pin, JSON.stringify(bothSessions));
 const passengerRide = await get('/api/ride?id=' + encodeURIComponent(created.id), PX);
 const pin = passengerRide.ride && passengerRide.ride.verify;
 check('yolcu altı haneli biniş kodunu görür', String(pin || '').length === 6 && /^[0-9]{6}$/.test(String(pin)), String(pin));
+check('iki oturum başlığında da yolcu sahibi PIN görür', bothSessions.ride && bothSessions.ride.verify === pin, JSON.stringify(bothSessions));
 
 const passengerStart = await call('POST', '/api/ride/start', { id:created.id }, PX);
 check('yolcu endpointi yolculuğu başlatamaz', passengerStart.status === 403, JSON.stringify(passengerStart));
