@@ -1535,10 +1535,11 @@ function iyzBuyer(pax, ipAddr, addr) {
   const first = parts.length > 1 ? parts.slice(0, -1).join(' ') : (parts[0] || 'HeroTaksi');
   const last = parts.length > 1 ? parts[parts.length - 1] : 'Yolcu';
   const city = 'Istanbul', a = str(addr, 100) || 'İstanbul';
+  const buyerIp = !ipAddr || ipAddr === 'x' ? undefined : String(ipAddr).slice(0, 50);
   return {
     buyer: { id: pax.id, name: first, surname: last, gsmNumber: pax.phone ? '+90' + String(pax.phone).replace(/^0/, '') : '+905000000000',
       email: pax.email, identityNumber: '11111111111', lastLoginDate: fmt(Date.now()), registrationDate: fmt(pax.created),
-      registrationAddress: a, ip: !ipAddr || ipAddr === 'x' ? '85.34.78.112' : ipAddr, city, country: 'Turkey' },
+      registrationAddress: a, ip: buyerIp, city, country: 'Turkey' },
     billingAddress: { contactName: (first + ' ' + last).trim(), city, country: 'Turkey', address: a }
   };
 }
