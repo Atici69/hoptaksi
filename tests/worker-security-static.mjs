@@ -97,6 +97,20 @@ check('iyzico sahte GSM yerine yolcunun doğrulanabilir telefonunu ister',
   /if \(!iyzPhone\(pax\)\) return \{ ok: false/.test(worker) &&
   /if \(!iyzPhone\(pax\)\) return json\(\{ ok: false/.test(worker) &&
   /pc\.provider === 'iyzico' && !iyzPhone\(u\)/.test(worker));
+
+check('Canlı iyzico gerçek ve kontrol basamakları geçerli TCKN olmadan başlatılmaz',
+  /function validTckn\(value\)/.test(worker) &&
+  /function iyzBuyer\(env, pax, ipAddr, addr\)/.test(worker) &&
+  /if \(!validTckn\(suppliedIdentity\) && !testHook\)/.test(worker) &&
+  /const b = iyzBuyer\(env, u, ipAddr, ''\);\s*if \(b\.error\) return \{ error: b\.error \}/.test(worker) &&
+  /const b = iyzBuyer\(env, pax, ipAddr, addr\);\s*if \(b\.error\) return \{ ok: false, error: b\.error \}/.test(worker) &&
+  /if \(b\.error\) return json\(\{ ok: false, error: b\.error \}, 409\)/.test(worker));
+check('Sahte TCKN yalnızca test kancasında kullanılabilir; üretim isteğine yazılmaz',
+  /testHook \? '11111111111' : undefined/.test(worker));
+check('E-posta hata günlükleri sağlayıcı yanıt gövdesi veya kişisel konu bilgisini yazmaz',
+  !/await r\.text\(\)\)\.slice\(0, 200\)/.test(worker) &&
+  !/E-posta gönderilemedi \(SMTP\): ' \+ \(e && e\.message\)/.test(worker));
+
 check('iyzico ödemesi yalnızca fraudStatus=1 ve SUCCESS ile onaylanır',
   (worker.match(/String\((?:dd|d)\.fraudStatus\) === '1'/g) || []).length >= 3 &&
   !/String\((?:dd|d)\.fraudStatus\) !== '-1'/.test(worker));

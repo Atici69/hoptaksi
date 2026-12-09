@@ -15,6 +15,8 @@
 Ödeme akışı iki sağlayıcıda aynıdır: yolcu kartını sağlayıcının 3D Secure sayfasında girer; sunucu dönüşte sonucu
 sağlayıcıdan sorgular, tutar ve yolculuk eşleşirse "ödendi" sayar. Her yolculukta hangi sağlayıcıyla ödendiği (`pay_provider`) saklanır.
 
+> **Canlı iyzico notu:** Gerçek TCKN alanı ve KVKK uyumlu işleme süreci henüz bulunmadığından, doğrulanmış TCKN olmadan gerçek iyzico ödeme isteği başlatılmaz. Bu alan güvenli biçimde eklenene kadar nakit veya Sipay kullanın. Test kancası bu kuralın tek istisnasıdır.
+
 ## Sipay
 
 Yolcu yolculuk sonunda iki yöntemden birini seçer:
