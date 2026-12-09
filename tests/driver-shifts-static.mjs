@@ -1,0 +1,126 @@
+// Sürücü vardiyası ve kimlik doğrulama için statik güvenlik/regresyon kontrolleri.
+import { readFileSync } from 'node:fs';
+import { check, summary } from './lib.mjs';
+
+const worker=readFileSync(new URL('../server/worker.js',import.meta.url),'utf8');
+const driverApp=readFileSync(new URL('../sofor.html',import.meta.url),'utf8');
+const admin=readFileSync(new URL('../marketing/public/admin.html',import.meta.url),'utf8');
+const android=readFileSync(new URL('../android-sofor/java/com/herotaksi/surucu/Main.java',import.meta.url),'utf8');
+const manifest=readFileSync(new URL('../android-sofor/AndroidManifest.xml',import.meta.url),'utf8');
+const workflow=readFileSync(new URL('../.github/workflows/cloudflare.yml',import.meta.url),'utf8');
+const appToml=readFileSync(new URL('../cloudflare/app.toml',import.meta.url),'utf8');
+const natroServer=readFileSync(new URL('../natro/server.js',import.meta.url),'utf8');
+const shiftIntegration=readFileSync(new URL('./driver-shifts.mjs',import.meta.url),'utf8');
+
+console.log('— Sürücü kimlik doğrulama');
+check('Selfie ve vardiya tabloları D1 ensure şemasına eklenir',
+  worker.includes('CREATE TABLE IF NOT EXISTS driver_shifts') &&
+  worker.includes('CREATE TABLE IF NOT EXISTS driver_identity_checks'));
+check('Selfie yalnız AES-GCM ile şifrelenerek saklanır',
+  worker.includes("name:'AES-GCM'") && worker.includes('crypto.subtle.encrypt') &&
+  worker.includes('crypto.subtle.decrypt') && worker.includes('SELFIE_ENCRYPTION_KEY'));
+check('Şifreleme anahtarı yoksa selfie yükleme güvenli biçimde reddedilir',
+  /catch \(e\) \{ return json\(\{ok:false,error:'Kimlik doğrulama güvenli biçimde yapılandırılmamış/.test(worker));
+check('Selfie uç noktası sürücü oturumu ve profil fotoğrafı ister',
+  /path === '\/api\/driver\/identity\/selfie'[\s\S]{0,500}checkDriver/.test(worker) &&
+  /if \(!d\.photo\)/.test(worker));
+check('Selfie yüklemesinde JPEG imzası da doğrulanır',
+  worker.includes('selfieBytes[0]!==0xff') && worker.includes('selfieBytes[selfieBytes.length-1]!==0xd9'));
+check('Selfie yüklemesinde boyut ve MIME doğrulanır',
+  /data\.length > 300000/.test(worker) && /body\.mime !== 'image\/jpeg'/.test(worker));
+check('Selfie verisi en fazla 7 gün tutulur ve eski kayıtlar temizlenir',
+  (worker.match(/7\*86400000/g)||[]).length >= 3);
+check('Selfie onayı yalnız 30 dakika geçerlidir ve tek vardiyada tüketilir',
+  worker.includes("status='consumed'") && worker.includes('now-30*60000') &&
+  worker.includes('idx_driver_shifts_one_active_driver') && worker.includes('idx_driver_shifts_one_active_plate'));
+check('Vardiya başlangıcı onaylanmış selfie olmadan açılamaz',
+  /path === '\/api\/driver\/shift\/start'[\s\S]{0,900}ident\.status!=='approved'/.test(worker));
+check('Aynı plakada eş zamanlı ikinci vardiya engellenir',
+  /driver_shifts WHERE status='active'[\s\S]{0,250}plate/.test(worker));
+check('Vardiya kapatma açık yolculuk varken reddedilir',
+  /path === '\/api\/driver\/shift\/end'[\s\S]{0,350}hasActiveRide/.test(worker));
+check('Günlük ve kesintisiz vardiya üst sınırı, 10 saat varsayılanı ve 8 saat uyarısı uygulanır',
+  /shift_max_minutes INTEGER DEFAULT 600/.test(worker) &&
+  /shift_warn_minutes INTEGER DEFAULT 480/.test(worker) &&
+  /continuous >= cfg.maxMinutes \* 60000/.test(worker) &&
+  worker.includes('continuous_ms:continuous'));
+check('Sürücü ekranında kalan vardiya süresi ve yaklaşan limit uyarısı görünür',
+  driverApp.includes('S.shiftRemainingMs') &&
+  driverApp.includes('Vardiyan bitmek üzere'));
+check('Test ortamındaki sahte kimlik/vardiya durumu yalnız TRIP_TEST=1 ile döner',
+  /testShift=!shift && env\.TRIP_TEST==='1'/.test(worker) &&
+  /testIdentity=!check && env\.TRIP_TEST==='1'/.test(worker));
+check('Vardiya test bypass yalnız TRIP_TEST=1 yerel test ortamında çalışır',
+  /if \(env\.TRIP_TEST === '1'\) return \{ ok:true, testBypass:true \}/.test(worker));
+check('Sürücü feed, çağrı kabulü ve rezervasyon alma aktif vardiya gerektirir',
+  /requireActiveShift\(env, fdrv\.id\)/.test(worker) &&
+  /requireActiveShift\(env, drv\.id\)/.test(worker) &&
+  /path === '\/api\/driver\/reservation\/claim'[\s\S]{0,200}requireActiveShift/.test(worker));
+check('7 günlük selfie silme işlemi 5 dakikalık bakım turunda çalışır',
+  worker.indexOf('DELETE FROM driver_identity_checks WHERE created < ?', worker.indexOf('async scheduled(event')) <
+  worker.indexOf("event.cron !== '5 0 * * *'", worker.indexOf('async scheduled(event')));
+check('Süresi dolan vardiya 5 dakikalık Cron ile kapanır; açık yolculuk kesilmez',
+  appToml.includes('"*/5 * * * *"') &&
+  worker.includes("event.cron !== '5 0 * * *'") &&
+  worker.includes("end_reason='auto_limit'") &&
+  worker.includes('hasActiveRide(env, sh.driver_id)'));
+check('Açık yolculuk sırasında sürücünün konum göndermesi korunur',
+  /const hasRideForLocation = await hasActiveRide/.test(worker) &&
+  /if \(!hasRideForLocation\)/.test(worker));
+check('Plaka başına üçüncü sürücü başvurusu ve kaydı engellenir',
+  (worker.match(/Bu plakada zaten iki sürücü kayıtlı/g)||[]).length >= 3);
+
+console.log('— Yönetim ve sürücü ekranları');
+check('Yönetici bekleyen selfie listesini ve şifreli selfie incelemesini kullanabilir',
+  worker.includes('/api/admin/driver/identity-checks') &&
+  worker.includes("path === '/api/admin/driver/identity-check'") &&
+  worker.includes('/api/admin/driver/identity-review'));
+check('Yönetici vardiya ayarlarını ve geçmişini görebilir',
+  worker.includes('/api/admin/driver-shift-config') && worker.includes('/api/admin/driver-shifts'));
+check('Admin panelinde vardiya ve kimlik bölümü bulunur',
+  admin.includes('data-sec="vardiya"') && admin.includes('id="sec-vardiya"') &&
+  admin.includes('id="identityApprove"') && admin.includes('id="identityReject"'));
+check('Sürücü uygulaması gerçek kamera görüntüsü alır ve selfie API yoluna gönderir',
+  driverApp.includes('navigator.mediaDevices.getUserMedia') &&
+  driverApp.includes('toDataURL') &&
+  driverApp.includes("api('/driver/identity/selfie'") &&
+  driverApp.includes("api('/driver/shift/start'") &&
+  driverApp.includes("api('/driver/shift/end'"));
+check('Sürücü uygulaması çevrimiçi durumunu sunucu vardiyasına bağlar',
+  driverApp.includes("store.get('online', false)") &&
+  driverApp.includes("api('/driver/identity/status')") &&
+  driverApp.includes("if(S.online) endDriverShift();"));
+
+console.log('— Android kamera izin güvenliği');
+check('Sürücü Android uygulaması kamera iznini tanımlar',
+  manifest.includes('android.permission.CAMERA'));
+check('WebView kamera iznini yalnız güvenilir Hero Taksi originine verir',
+  android.includes('onPermissionRequest(final PermissionRequest request)') &&
+  android.includes('trustedOrigin(request.getOrigin().toString())') &&
+  android.includes('PermissionRequest.RESOURCE_VIDEO_CAPTURE'));
+check('Kamera izni kullanıcı onayı olmadan verilmez',
+  android.includes('requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 2002)') &&
+  android.includes('pending.deny()'));
+check('Natro test adaptörü selfie şifreleme anahtarını alır ve test anahtarı geçici üretilir',
+  natroServer.includes('SELFIE_ENCRYPTION_KEY: E.SELFIE_ENCRYPTION_KEY') &&
+  /SELFIE_ENCRYPTION_KEY=\"\$\(openssl rand -base64 32\)\"/.test(readFileSync(new URL('../.github/workflows/test.yml',import.meta.url),'utf8')));
+check('Selfie entegrasyon testi onay, tek kullanımlık vardiya ve plaka devrini kapsar',
+  shiftIntegration.includes('yönetici kimliği onaylar') &&
+  shiftIntegration.includes('tüketilen selfie yeni vardiyada tekrar kullanılamaz') &&
+  shiftIntegration.includes('aynı plakada ikinci sürücü ilk sürücü vardiyası kapanmadan başlayamaz'));
+check('Cloudflare dağıtımı selfie şifreleme secretını yalnız Actions Secret üzerinden aktarır',
+  workflow.includes('SELFIE_ENCRYPTION_KEY: ${{ secrets.SELFIE_ENCRYPTION_KEY }}') &&
+  workflow.includes('GATE_HASH SELFIE_ENCRYPTION_KEY') &&
+  workflow.includes('openssl rand -base64 32'));
+
+
+// Inline browser scripts must parse before a PR can pass.
+for (const [name, html] of [['driver',driverApp],['admin',admin]]) {
+  let ok=true;
+  for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try { new Function(match[1]); } catch (e) { ok=false; console.error(name+' inline script parse error:',e.message); }
+  }
+  check(name+' HTML inline JavaScript syntax',ok);
+}
+
+process.exit(summary()?1:0);

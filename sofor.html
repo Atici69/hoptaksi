@@ -647,6 +647,13 @@ function loadMe(){
     ME.plate = r.vehicle ? r.vehicle.plate : ''; ME.car = r.vehicle ? r.vehicle.car : '';
     ME.rating = r.summary.rating || 0; ME.freeLeft = r.summary.freeLeft || 0; ME.rate = r.summary.rate || 10;
     if(window.HopNative){ try{ HopNative.setPlate(ME.plate); }catch(e){} }
+    api('/driver/identity/status').then(function(st){
+      if(st && st.ok){
+        S.online=!!st.shift; store.set('online',S.online);
+        if(S.online){lastShiftStatusAt=0;refreshShiftClock(true);startPoll();startGeo();}else{S.shiftRemainingMs=null;stopPoll();stopGeo();}
+        render();
+      }
+    }).catch(function(){});
     render();
   }).catch(function(){});
 }
@@ -654,7 +661,7 @@ function netOf(fare){ return ME.freeLeft > 0 ? fare : Math.round(fare * (100 - M
 function netNote(){ return ME.freeLeft > 0 ? 'komisyonsuz (' + ME.freeLeft + ' hakkın kaldı)' : '%' + ME.rate + ' komisyon'; }
 
 var S = {
-  online: store.get('online', true),
+  online: store.get('online', false),
   sound: store.get('sound', true),
   bgListen: store.get('bgListen', true),
   tab: 'req',
@@ -668,7 +675,9 @@ var S = {
   cdRide: null,
   lastTrip: null,
   meter: '',
-  profileOpen: false
+  profileOpen: false,
+  shiftRemainingMs: null,
+  shiftWarned: false
 };
 /* Sürücü akışı 3 adım: Kabul et → Yolculuğu başlat → Bitir (taksimetre tutarı).
    "Yolcuya geldim" adımı yok: sürücü binme noktasına ~100 m yaklaşınca sunucu kendiliğinden "geldi" işaretler
@@ -710,14 +719,44 @@ var pollTimer = null;
 function startPoll(){ if(!pollTimer){ pollTimer = setInterval(tick, 2500); tick(); } }
 function stopPoll(){ if(pollTimer){ clearInterval(pollTimer); pollTimer = null; } }
 
+
+var lastShiftStatusAt=0;
+function refreshShiftClock(force){
+  if(!S.online||!DTOKEN||(!force&&Date.now()-lastShiftStatusAt<60000))return;
+  lastShiftStatusAt=Date.now();
+  api('/driver/identity/status').then(function(st){
+    if(!st||!st.ok)return;
+    S.shiftRemainingMs=st.remaining_ms;
+    var elapsed=Math.max(Number(st.used_ms||0),Number(st.continuous_ms||0));
+    if(elapsed>=Number(st.warn_minutes||480)*60000&&!S.shiftWarned){
+      S.shiftWarned=true;
+      toast('Vardiyan bitmek üzere. Güvenli bir noktada işini tamamlayıp dinlenmeye geç.');
+    }
+    if(!st.shift){
+      S.online=false;store.set('online',false);stopPoll();stopGeo();
+      if(window.HopNative){try{HopNative.setOnline(false);}catch(e){}}
+      render();toast('Vardiya sona erdi. Yeniden çevrimiçi olmak için kimlik kontrolünü tamamla.');return;
+    }
+    headerBlock();
+  }).catch(function(){});
+}
+
 function tick(){
   if(!S.online) return;
   if(!DTOKEN) return;
+  refreshShiftClock();
   if(S.summary){ refreshSummary(); return; }
   if(S.ride && S.ride.id) return syncRide();
   api('/driver/feed').then(function(r){
     if(r && r.__status === 401){ needLogin(); return; }
     if(!r || !r.ok) return;
+    if(r.note === 'vardiya-yok' || r.note === 'shift_limit'){
+      S.online=false;store.set('online',false);stopPoll();stopGeo();
+      if(window.HopNative){try{HopNative.setOnline(false);}catch(e){}}
+      render();
+      toast(r.note==='shift_limit'?'Günlük vardiya süren doldu. Dinlenmelisin.':'Vardiya kaydı bulunamadı. Yeniden çevrimiçi ol.');
+      return;
+    }
     if(r.active){ adoptActive(r.active); return; }
     if(S.located !== r.located || S.noVehicle !== (r.note === 'arac-yok')){ S.located = r.located; S.noVehicle = r.note === 'arac-yok'; if(!S.ride) render(); }
     var rides = (r.rides || []).filter(function(x){ return SKIP[x.id] !== (x.rounds||0); });
@@ -1031,6 +1070,61 @@ function finishSend(fin){
     }).catch(function(){ S.busy = false; toast('Bağlantı hatası'); });
 }
 
+
+var SELFIE_STREAM=null;
+function closeSelfieCapture(){
+  if(SELFIE_STREAM){SELFIE_STREAM.getTracks().forEach(function(t){t.stop();});SELFIE_STREAM=null;}
+  var m=document.getElementById('heroSelfieModal');if(m)m.remove();
+}
+async function beginSelfieCapture(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){alert('Bu cihazda kamera açılamadı. Uygulamayı güncelle veya tarayıcıdan dene.');return;}
+  try{
+    SELFIE_STREAM=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:720},height:{ideal:960}},audio:false});
+    var m=document.createElement('div');m.id='heroSelfieModal';
+    m.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(10,15,25,.94);display:flex;align-items:center;justify-content:center;padding:18px';
+    m.innerHTML='<div style="width:100%;max-width:440px;background:#fff;border-radius:20px;padding:16px;color:#172033"><h2 style="margin:0 0 8px">Canlı kimlik kontrolü</h2><p style="font-size:13px;color:#596579">Yüzün aydınlık ve net görünsün. Fotoğraf yalnızca yönetici incelemesi için şifreli saklanır; 7 gün içinde temizlenir.</p><video id="heroSelfieVideo" autoplay playsinline style="width:100%;max-height:55vh;object-fit:cover;border-radius:14px;background:#111"></video><canvas id="heroSelfieCanvas" style="display:none"></canvas><div style="display:flex;gap:8px;margin-top:12px"><button id="heroSelfieTake" class="btn lime" style="flex:1">Selfie çek ve gönder</button><button id="heroSelfieCancel" class="btn ghost">Vazgeç</button></div><div id="heroSelfieMsg" style="font-size:13px;margin-top:8px"></div></div>';
+    document.body.appendChild(m);
+    var v=document.getElementById('heroSelfieVideo');v.srcObject=SELFIE_STREAM;
+    document.getElementById('heroSelfieCancel').onclick=closeSelfieCapture;
+    document.getElementById('heroSelfieTake').onclick=async function(){
+      var c=document.getElementById('heroSelfieCanvas');
+      var w=v.videoWidth||640,h=v.videoHeight||800,scale=Math.min(1,720/Math.max(w,h));
+      c.width=Math.round(w*scale);c.height=Math.round(h*scale);
+      c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+      var data=c.toDataURL('image/jpeg',0.72).split(',')[1];
+      var b=document.getElementById('heroSelfieTake'),msg=document.getElementById('heroSelfieMsg');
+      b.disabled=true;msg.textContent='Güvenli şekilde gönderiliyor…';
+      try{
+        var r=await api('/driver/identity/selfie',{method:'POST',body:{data:data,mime:'image/jpeg'}});
+        if(!r||!r.ok)throw new Error((r&&r.error)||'Selfie gönderilemedi');
+        closeSelfieCapture();toast('Selfie gönderildi. Yönetici onayı bekleniyor.');alert('Kimlik fotoğrafın gönderildi. Yönetici onayından sonra çevrimiçi olabilirsin.');
+      }catch(err){b.disabled=false;msg.textContent=err.message;}
+    };
+  }catch(e){closeSelfieCapture();alert('Kamera açılamadı. Kamera iznini kontrol et.');}
+}
+async function startDriverShift(){
+  try{
+    var st=await api('/driver/identity/status');
+    if(st&&st.shift){S.online=true;store.set('online',true);startPoll();startGeo();render();return;}
+    if(!st||!st.identity||st.identity.status!=='approved'){await beginSelfieCapture();return;}
+    var r=await api('/driver/shift/start',{method:'POST',body:{}});
+    if(r && !r.ok && r.code==='identity_required'){await beginSelfieCapture();return;}
+    if(!r||!r.ok)throw new Error((r&&r.error)||'Vardiya başlatılamadı');
+    S.online=true;S.shiftWarned=false;S.shiftRemainingMs=null;lastShiftStatusAt=0;store.set('online',true);
+    if(window.HopNative){try{HopNative.setOnline(true);}catch(e){}}
+    startPoll();startGeo();render();toast('Vardiyan başladı · güvenli sürüşler');
+  }catch(e){alert(e.message);}
+}
+async function endDriverShift(){
+  try{
+    var r=await api('/driver/shift/end',{method:'POST',body:{reason:'driver'}});
+    if(!r||!r.ok)throw new Error((r&&r.error)||'Vardiya kapatılamadı');
+    S.online=false;store.set('online',false);
+    if(window.HopNative){try{HopNative.setOnline(false);}catch(e){}}
+    stopPoll();stopGeo();render();toast('Vardiyan kapandı · iyi dinlenmeler');
+  }catch(e){alert(e.message);}
+}
+
 document.addEventListener('click', function(e){
   var t = e.target.closest && e.target.closest('[data-act]');
   if(!t) return;
@@ -1038,12 +1132,8 @@ document.addEventListener('click', function(e){
   var v = t.getAttribute('data-v');
 
   if(act === 'online'){
-    S.online = !S.online;
-    store.set('online', S.online);
-    if(window.HopNative){ try{ HopNative.setOnline(S.online); }catch(e){} }
-    if(S.online){ startPoll(); startGeo(); toast('Çevrimiçisin · çağrılar geliyor'); }
-    else { stopPoll(); stopGeo(); toast('Mola modu · yeni çağrı gelmez'); }
-    render();
+    if(S.online) endDriverShift();
+    else startDriverShift();
   }
   else if(act === 'tab'){ S.tab = v; render(); if(S.tab==='earn'){ loadStats(); loadTrips(); } if(S.tab==='res') loadRes(true); }
   else if(act === 'resclaim'){ resAct('claim', t.getAttribute('data-id')); }
@@ -1382,7 +1472,7 @@ function sendLoc(force){
 function headerBlock(){
   var on = S.online;
   el('onlineBox').classList.toggle('on', on);
-  el('onlineLab').textContent = on ? 'ÇEVRİMİÇİ' : 'MOLA';
+  el('onlineLab').textContent = on ? (S.shiftRemainingMs == null ? 'ÇEVRİMİÇİ' : 'ÇEVRİMİÇİ · ' + Math.ceil(S.shiftRemainingMs/60000) + ' dk') : 'MOLA';
 }
 
 function viewReq(){
