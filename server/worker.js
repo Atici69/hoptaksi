@@ -3572,8 +3572,10 @@ async function api(request, env, url) {
     if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
     const check=await env.DB.prepare("SELECT id,status,created,reviewed_at,review_note FROM driver_identity_checks WHERE driver_id=? ORDER BY created DESC LIMIT 1").bind(d.id).first();
     const shift=await activeShift(env,d.id), cfg=await shiftConfig(env), now=Date.now(), used=await driverShiftUsage(env,d.id,now);
+    const continuous=shift?Math.max(0,now-num(shift.started_at)):0, maxMs=cfg.maxMinutes*60000;
+    const remaining=Math.max(0,Math.min(maxMs-used,maxMs-continuous));
     return json({ok:true,identity:check||null,shift:shift?{id:shift.id,started_at:shift.started_at,plate:shift.plate}:null,
-      used_ms:used,max_minutes:cfg.maxMinutes,warn_minutes:cfg.warnMinutes,remaining_ms:Math.max(0,cfg.maxMinutes*60000-used)});
+      used_ms:used,continuous_ms:continuous,max_minutes:cfg.maxMinutes,warn_minutes:cfg.warnMinutes,remaining_ms:remaining});
   }
   if (path === '/api/driver/shift/start' && method === 'POST') {
     const d=await checkDriver(env,driverTokenOf(request,body));
