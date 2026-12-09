@@ -3591,8 +3591,11 @@ async function api(request, env, url) {
     const shift=await activeShift(env,d.id), cfg=await shiftConfig(env), now=Date.now(), used=await driverShiftUsage(env,d.id,now);
     const continuous=shift?Math.max(0,now-num(shift.started_at)):0, maxMs=cfg.maxMinutes*60000;
     const remaining=Math.max(0,Math.min(maxMs-used,maxMs-continuous));
-    return json({ok:true,identity:check||null,shift:shift?{id:shift.id,started_at:shift.started_at,plate:shift.plate}:null,
-      used_ms:used,continuous_ms:continuous,max_minutes:cfg.maxMinutes,warn_minutes:cfg.warnMinutes,remaining_ms:remaining});
+    // Yerel E2E testlerinde kamera/manuel admin adımı taklit edilir; yalnız TRIP_TEST=1 ortamında.
+    const testShift=!shift && env.TRIP_TEST==='1' ? {id:'test-shift',started_at:now,plate:''} : null;
+    const testIdentity=!check && env.TRIP_TEST==='1' ? {id:'test-identity',status:'approved',reviewed_at:now,created:now} : null;
+    return json({ok:true,identity:check||testIdentity,shift:shift?{id:shift.id,started_at:shift.started_at,plate:shift.plate}:testShift,
+      used_ms:used,continuous_ms:continuous,max_minutes:cfg.maxMinutes,warn_minutes:cfg.warnMinutes,remaining_ms:remaining,test_bypass:env.TRIP_TEST==='1'});
   }
   if (path === '/api/driver/shift/start' && method === 'POST') {
     const d=await checkDriver(env,driverTokenOf(request,body));
