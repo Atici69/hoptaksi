@@ -650,7 +650,7 @@ function syncNativePassengerToken(){
 function api(path, opts){
   opts = opts || {};
   var h = {'content-type':'application/json'};
-  if(DTOK) h['x-driver-token'] = DTOK;
+  if(DTOK && S.driverMode) h['x-driver-token'] = DTOK;
   if(S.ptok) h['x-passenger-token'] = S.ptok;
   return fetch('/api'+path, {
     method: opts.method || 'GET',
