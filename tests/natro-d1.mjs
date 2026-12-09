@@ -39,6 +39,15 @@ const afterSuccess = raw.prepare('SELECT COUNT(*) AS n FROM ledger').get().n;
 check('Başarılı batch tüm ifadeleri birlikte kaydeder', result.length === 2 && afterSuccess === 2,
   'başarılı transaction sonrası kayıt sayısı: ' + afterSuccess);
 
+const parallel = await Promise.all([
+  db.batch([db.prepare('INSERT INTO ledger (value) VALUES (?)').bind('eşzamanlı-1')]),
+  db.batch([db.prepare('INSERT INTO ledger (value) VALUES (?)').bind('eşzamanlı-2')])
+]);
+const afterParallel = raw.prepare('SELECT COUNT(*) AS n FROM ledger').get().n;
+check('Eşzamanlı batch çağrıları aynı SQLite bağlantısında iç içe transaction açmaz',
+  parallel.every(x => x.length === 1) && afterParallel === 4,
+  'eşzamanlı batch sonrası kayıt sayısı: ' + afterParallel);
+
 raw.close();
 rmSync(temp, { recursive: true, force: true });
 process.exit(summary() ? 1 : 0);
