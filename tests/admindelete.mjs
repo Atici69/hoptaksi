@@ -24,13 +24,15 @@ await post('/api/ride/status', { id: r1.id, status: 'done', fare: 420 }, D);
 const res = await post('/api/ride', Object.assign(ride(2), { sched_at: Date.now() + 3 * 3600000 }), P);
 const del = await post('/api/admin/passenger/delete', { id: reg.passenger.id, confirm: true }, A);
 check('üye silinir, bekleyen rezervasyonu iptal olur', del.ok && del.cancelled === 1, JSON.stringify(del));
-check('rezervasyon iptal', (await get('/api/ride?id=' + res.id)).ride.status === 'cancelled');
+// Üye silindiği için oturumu düşer; çağrı durumu yönetici kaydından okunur (PR #74: /api/ride sahiplik ister).
+const adminRide = async id => (await get('/api/admin/passenger?id=' + reg.passenger.id, A)).rides.find(r => r.id === id);
+check('rezervasyon iptal', (await adminRide(res.id)).status === 'cancelled');
 check('oturumu düşer', (await get('/api/p/account', P)).status === 401);
 check('eski şifreyle giriş yapamaz', !(await post('/api/p/login', { email, password: 'yolcu1234' })).ok);
 check('listede görünmez', !(await get('/api/admin/passengers', A)).passengers.some(x => x.id === reg.passenger.id));
 const again = await post('/api/p/register', { name: 'Yeniden Üye', email, password: 'yolcu1234', kvkk: true });
 check('aynı e-postayla yeniden üye olunabilir', again.ok && again.passenger.id !== reg.passenger.id, JSON.stringify(again).slice(0, 150));
-const kept = (await get('/api/ride?id=' + r1.id)).ride;
+const kept = await adminRide(r1.id);
 check('yolculuk kaydı kalır', kept.status === 'done' && kept.fare === 420);
 const ap = await get('/api/admin/passenger?id=' + reg.passenger.id, A);
 check('kayıtta kişisel bilgi kalmaz', ap.passenger.name === 'Silinmiş üye' && !ap.passenger.phone && !/sil\d/.test(ap.passenger.email) && ap.rides.length === 2, JSON.stringify(ap.passenger).slice(0, 200));
@@ -47,6 +49,6 @@ check('sürücü oturumu düşer', (await get('/api/driver/feed', D)).status ===
 check('sürücü eski bilgilerle giriş yapamaz', !(await post('/api/driver/login', { email: dmail, password: 'sifre1234' })).ok);
 check('sürücü listesinde görünmez', !(await get('/api/admin/drivers', A)).drivers.some(x => x.id === d.id));
 check('aynı e-postayla yeni sürücü eklenebilir', (await post('/api/admin/drivers', { name: 'Yeni Sürücü', email: dmail, password: 'sifre1234' }, A)).ok);
-check('sürücünün yolculuk kaydı kalır', (await get('/api/ride?id=' + r1.id)).ride.driver.name === 'Silinecek Sürücü');
+check('sürücünün yolculuk kaydı kalır', (await adminRide(r1.id)).driver_name === 'Silinecek Sürücü');
 await post('/api/ride/cancel', { id: res2.id }, Q);
 process.exit(summary() ? 1 : 0);

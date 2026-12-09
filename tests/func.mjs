@@ -1,4 +1,4 @@
-import { get, post, check, summary, admin, mkDriver, ride, postRide, passenger } from './lib.mjs';
+import { get, getRide, post, check, summary, admin, mkDriver, ride, postRide, passenger } from './lib.mjs';
 const A = await admin();
 check('yönetici girişi', !!A['x-admin-token']);
 console.log('\n— Yetki');
@@ -43,6 +43,10 @@ check('başka yolcu bu yolculuğu ödeyemez', (await post('/api/ride/pay', { id:
 check('girişsiz ödeme reddedilir', (await post('/api/ride/pay', { id: r1.id, tip: 0, stars: 5, payment: 'nakit' })).status === 401);
 check('başkası çağrıyı iptal edemez', (await post('/api/ride/cancel', { id: r2.id }, yabanci)).status === 403);
 check('girişsiz iptal reddedilir', (await post('/api/ride/cancel', { id: r2.id })).status === 401);
+// Çağrı durumu okuma da sahiplik ister (PR #74): oturumsuz 401, başka yolcu 403, sahibi 200.
+check('girişsiz çağrı durumu reddedilir', (await get('/api/ride?id=' + r1.id, {})).status === 401);
+check('başka yolcu çağrı durumunu göremez', (await getRide(r1.id, yabanci)).status === 403);
+check('çağrı sahibi çağrı durumunu görür', (await getRide(r1.id, r1.H)).status === 200);
 
 console.log('\n— Girdi doğrulama');
 check('boş çağrı reddedilir', !(await postRide({})).ok, 'boş çağrı oluştu');

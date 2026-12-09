@@ -86,7 +86,8 @@ console.log('— Yönetim: pasif al · engelle · aktif al');
 check('gerekçesiz pasife alınmaz', !(await post('/api/admin/passenger/update', { id: me.id, fields: { status: 'passive' } }, A)).ok);
 const open = await post('/api/ride', ride(530), P);
 const pv = await post('/api/admin/passenger/update', { id: me.id, fields: { status: 'passive', reason: 'Kimlik doğrulaması bekleniyor' } }, A);
-check('pasife alınır, bekleyen çağrısı kapanır', pv.ok && pv.cancelled === 1 && (await get('/api/ride?id=' + open.id)).ride.status === 'cancelled', JSON.stringify(pv));
+// Pasife alınan yolcunun oturumu 403 alır; çağrı durumu yönetici kaydından okunur (PR #74).
+check('pasife alınır, bekleyen çağrısı kapanır', pv.ok && pv.cancelled === 1 && (await get('/api/admin/passenger?id=' + me.id, A)).rides.find(r => r.id === open.id).status === 'cancelled', JSON.stringify(pv));
 const me403 = await get('/api/p/me', P);
 check('pasif yolcu oturumu 403 + gerekçe alır', me403.status === 403 && me403.blocked && /pasif/.test(me403.error) && /Kimlik/.test(me403.error));
 check('pasif yolcu çağrı açamaz', (await post('/api/ride', ride(531), P)).status === 403);
