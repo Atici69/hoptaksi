@@ -2528,7 +2528,7 @@ function pickupPinGate(rideId, driverId, supplied, expected, now = Date.now()) {
   let rec = pickupPinFailures.get(key);
   if (rec && now - rec.since >= 10 * 60 * 1000) { pickupPinFailures.delete(key); rec = null; }
   if (rec && rec.lockedUntil > now) return { ok:false, locked:true };
-  if (typeof supplied === 'string' && /^\\d{4,6}$/.test(supplied) && supplied === String(expected || '')) {
+  if (typeof supplied === 'string' && /^\d{4,6}$/.test(supplied) && supplied === String(expected || '')) {
     pickupPinFailures.delete(key);
     return { ok:true };
   }
@@ -2689,7 +2689,7 @@ function publicRide(r, forDriver, windowMs) {
 
 async function freshCode(env) {
   for (let i = 0; i < 8; i++) {
-    const code = newPickupPin();
+    const code = String(Math.floor(1000 + Math.random() * 9000));
     const hit = await env.DB
       .prepare(`SELECT id FROM rides WHERE code = ? AND status IN ('scheduled','searching','accepted','arriving','arrived','riding')`)
       .bind(code)
@@ -2850,7 +2850,7 @@ async function reserveTick(env, force) {
     if (r.driver_id) {
       const busy = await driverActiveRide(env, r.driver_id);
       if (!busy) {
-        const verify = String(Math.floor(1000 + Math.random() * 9000));
+        const verify = newPickupPin();
         const res = await env.DB.prepare("UPDATE rides SET status = 'accepted', verify = ?, updated = ? WHERE id = ? AND status = 'scheduled'")
           .bind(verify, now, r.id).run();
         if (res.meta && res.meta.changes) await resNotify(env, r, 'Sürücün yola çıkıyor', 'Rezervasyonun için sürücün ' + (r.driver_plate || '') + ' plakalı araçla yola çıkıyor.');
@@ -5439,7 +5439,7 @@ async function api(request, env, url) {
     const cur = await driverActiveRide(env, drv.id);
     if (cur) return json({ ok: false, error: 'Devam eden bir yolculuğun var', active: publicRide(cur, true, windowMs) }, 409);
     const sum = await driverSummary(env, drv);
-    const verify = String(Math.floor(1000 + Math.random() * 9000));
+    const verify = newPickupPin();
     const res = await env.DB.prepare(
       `UPDATE rides SET status = 'accepted', driver_id = ?, driver_name = ?, driver_plate = ?, driver_car = ?,
         driver_rating = ?, verify = ?, drv_lat = ?, drv_lon = ?, drv_at = ?, updated = ? WHERE id = ? AND status = 'searching'`
