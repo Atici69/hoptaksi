@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1F1B2E">
+<title>HeroTaksi · Sürücü Başvurusu</title>
+<style>
+:root{color-scheme:light;--ink:#1F1B2E;--bg:#FFF6E3;--line:#F0E2C2;--muted:#71687A;--yellow:#FFC928;--coral:#E8553B}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Nunito,system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--ink);color:#fff;padding:22px 18px 26px;border-radius:0 0 28px 28px}
+header b{font-size:21px}header p{margin:6px 0 0;color:#e8dfef;font-size:13px}
+main{max-width:680px;margin:0 auto;padding:16px 14px 36px}
+.card{background:#fff;border:2px solid var(--line);border-radius:22px;padding:16px;margin:0 0 14px}
+h1{font-size:24px;margin:0 0 5px}h2{font-size:17px;margin:0 0 12px}
+.intro{color:var(--muted);font-size:13px;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-weight:800;font-size:12px;color:var(--muted);margin:8px 0 5px}
+input,select,textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;background:#fffaf0;color:var(--ink);font:inherit;font-size:15px;min-height:46px}
+input[type=file]{font-size:12px;padding:9px}textarea{min-height:76px;resize:vertical}
+.full{grid-column:1/-1}.hint{font-size:11px;color:var(--muted);margin-top:4px}
+.doc{padding:10px 0;border-bottom:1px solid #f1eadb}.doc:last-child{border:0}
+.doc strong{display:block;font-size:13px}.doc small{display:block;color:var(--muted);font-size:11px;margin:2px 0 5px}
+.check{display:flex;gap:9px;align-items:flex-start;font-size:12px;color:var(--muted);margin:12px 0}
+.check input{width:18px;min-height:18px;height:18px;margin:1px 0;flex:none}
+button,.back{display:block;width:100%;border:0;border-radius:99px;padding:14px 18px;background:var(--yellow);color:var(--ink);font:800 16px inherit;text-align:center;text-decoration:none;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}.back{background:#fff;border:1.5px solid var(--line);margin-top:10px;font-size:14px}
+#status{display:none;padding:12px;border-radius:14px;background:#fff5d9;border:1px solid #f0d78b;margin:0 0 12px;font-size:13px}
+#error{color:#b42e21;font-size:13px;margin:8px 0}
+@media(max-width:520px){.grid{grid-template-columns:1fr}header{padding-top:18px}.card{padding:14px}}
+</style>
+</head>
+<body>
+<header><b>🚕 HeroTaksi · Sürücü Ol</b><p>Başvurunu gönder, belgelerini güvenli şekilde ilet. Başvurun yönetici tarafından incelenecek.</p></header>
+<main>
+<section class="card">
+<h1>Sürücü başvurusu</h1>
+<p class="intro">Başvurun onaylanmadan sürücü hesabın açılmaz. Onay sonrası giriş bilgileri e-posta adresine gönderilir. SMS doğrulaması bu başvuru akışında kullanılmaz.</p>
+<div id="status" role="status" aria-live="polite"></div><div id="error" role="alert"></div>
+<form id="applyForm">
+<div class="card">
+<h2>1. Kişisel bilgiler</h2>
+<div class="grid">
+<div class="full"><label for="name">Ad soyad *</label><input id="name" name="name" autocomplete="name" required minlength="3" placeholder="Adınız Soyadınız"></div>
+<div><label for="phone">Cep telefonu *</label><input id="phone" name="phone" type="tel" autocomplete="tel" required placeholder="05xx xxx xx xx"></div>
+<div><label for="email">E-posta *</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="ornek@eposta.com"></div>
+<div><label for="birth">Doğum yılı *</label><input id="birth" name="birth_year" type="number" inputmode="numeric" min="1940" required placeholder="1990"></div>
+<div><label for="city">Çalışacağın şehir *</label><input id="city" name="city" required placeholder="İstanbul"></div>
+<div><label for="license">Ehliyet alış yılı *</label><input id="license" name="license_year" type="number" inputmode="numeric" min="1950" required placeholder="2015"></div>
+<div><label for="experience">Sürüş deneyimi</label><select id="experience" name="experience"><option value="">Seçiniz</option><option>0-3 yıl</option><option>3-10 yıl</option><option>10 yıl üzeri</option></select></div>
+</div></div>
+<div class="card">
+<h2>2. Şoför kartı ve yeterlilikler</h2>
+<label for="cardNo">Şoför kartı numarası (kartın varsa)</label><input id="cardNo" name="driver_card_number" placeholder="Kart üzerindeki numara">
+<div class="hint">Numarayı yazabilir veya aşağıya kartın fotoğrafını/PDF'ini ekleyebilirsin. İkisinden biri zorunludur.</div>
+<div class="grid">
+<div><label for="src">SRC belgesi</label><select id="src" name="src"><option value="0">Yok / sonra sunacağım</option><option value="1">Var</option></select></div>
+<div><label for="psycho">Psikoteknik</label><select id="psycho" name="psycho"><option value="0">Yok / sonra sunacağım</option><option value="1">Var</option></select></div>
+</div>
+</div>
+<div class="card">
+<h2>3. Araç bilgileri</h2>
+<label for="vehicle">Araç durumun *</label><select id="vehicle" name="vehicle_status" required><option value="">Seçiniz</option><option value="kendi">Kendi aracım var</option><option value="calisiyor">Bir araç sahibi yanında çalışıyorum</option><option value="yok">Henüz aracım yok</option></select>
+<div id="vehicleFields" class="grid" hidden>
+<div><label for="plate">Plaka *</label><input id="plate" name="plate" placeholder="34 T 1234"></div>
+<div><label for="brand">Marka</label><input id="brand" name="brand" placeholder="Fiat"></div>
+<div><label for="model">Model</label><input id="model" name="model" placeholder="Egea"></div>
+<div><label for="year">Model yılı</label><input id="year" name="year" type="number" min="1980" max="2035" placeholder="2022"></div>
+</div>
+</div>
+<div class="card">
+<h2>4. Fotoğraf ve belgeler</h2>
+<p class="intro">Fotoğraf ve ehliyet zorunludur. Araç bilgisi verdiysen ruhsat ve İBB taksi ruhsatı da gerekir. Dosyalar en fazla 1 MB olmalıdır.</p>
+<div class="doc"><strong>Profil fotoğrafı * (JPG / PNG)</strong><small>Telefon kamerasından fotoğraf çekebilir veya galeriden seçebilirsin.</small><input id="photo" type="file" accept="image/*" capture="user" required></div>
+<div class="doc"><strong>Ehliyet * (fotoğraf veya PDF)</strong><input id="licenseDoc" type="file" accept="image/*,application/pdf" required></div>
+<div class="doc"><strong>Şoför kartı (numara girmediysen zorunlu)</strong><input id="cardDoc" type="file" accept="image/*,application/pdf"></div>
+<div class="doc" id="vehicleDocs" hidden><strong>Ruhsat *</strong><input id="registrationDoc" type="file" accept="image/*,application/pdf"><strong style="margin-top:8px">İBB taksi ruhsatı *</strong><input id="taxiPermitDoc" type="file" accept="image/*,application/pdf"></div>
+<div class="doc"><strong>Sigorta (isteğe bağlı)</strong><input id="insuranceDoc" type="file" accept="image/*,application/pdf"></div>
+<div class="doc"><strong>SRC (isteğe bağlı)</strong><input id="srcDoc" type="file" accept="image/*,application/pdf"></div>
+<div class="doc"><strong>Psikoteknik (isteğe bağlı)</strong><input id="psychoDoc" type="file" accept="image/*,application/pdf"></div>
+<div class="doc"><strong>Adli sicil belgesi (isteğe bağlı)</strong><input id="criminalDoc" type="file" accept="image/*,application/pdf"></div>
+</div>
+<div class="card">
+<h2>5. Onaylar</h2>
+<label class="check"><input id="kvkk" type="checkbox" required><span><a href="/gizlilik.html" target="_blank" rel="noopener">Aydınlatma ve gizlilik metnini</a> okudum, kişisel verilerimin başvuru amacıyla işlenmesini kabul ediyorum. *</span></label>
+<label class="check"><input id="truth" type="checkbox" required><span>Verdiğim bilgilerin doğru olduğunu onaylıyorum. *</span></label>
+</div>
+<button id="submitBtn" type="submit">Başvuruyu gönder</button>
+</form>
+<a class="back" href="/sofor.html">Sürücü girişine dön</a>
+</section>
+</main>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+let draft=null, busy=false;
+const vehicle=$('vehicle'), vf=$('vehicleFields'), vd=$('vehicleDocs'), plate=$('plate');
+vehicle.addEventListener('change',()=>{
+ const has=vehicle.value && vehicle.value!=='yok';
+ vf.hidden=!has; vd.hidden=!has; plate.required=!!has;
+});
+function sayError(s){$('error').textContent=s||'';}
+function sayStatus(s){$('status').style.display='block';$('status').textContent=s;}
+async function api(path,body){
+ const res=await fetch('/api'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+ let data={};try{data=await res.json();}catch(e){}
+ if(!res.ok||!data.ok) throw new Error(data.error||'İşlem tamamlanamadı');
+ return data;
+}
+function readFile(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>reject(new Error('Dosya okunamadı'));r.readAsDataURL(file);});}
+async function imageAsJpeg(file){
+ const url=URL.createObjectURL(file);
+ try{
+  const img=new Image();img.src=url;await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;});
+  const scale=Math.min(1,700/Math.max(img.naturalWidth,img.naturalHeight));
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.naturalWidth*scale));c.height=Math.max(1,Math.round(img.naturalHeight*scale));
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  let q=.78,data=c.toDataURL('image/jpeg',q);
+  while(data.length>190000&&q>.42){q-=.08;data=c.toDataURL('image/jpeg',q);}
+  if(data.length>200000)throw new Error('Fotoğraf boyutu küçültülemedi; daha küçük bir fotoğraf seç.');
+  return data;
+ }finally{URL.revokeObjectURL(url);}
+}
+async function upload(kind,inputId,photo){
+ const file=$(inputId).files[0];if(!file)return false;
+ if(!photo&&file.size>1024*1024)throw new Error(file.name+' 1 MB sınırını aşıyor.');
+ let data,mime;
+ if(photo){data=await imageAsJpeg(file);mime='image/jpeg';}
+ else {data=await readFile(file);mime=file.type||'application/octet-stream';if(data.length>1500000)throw new Error(file.name+' 1 MB sınırını aşıyor.');}
+ await api('/apply/doc',{id:draft.id,key:draft.key,kind:kind,name:file.name,mime:mime,data:data});
+ return true;
+}
+$('applyForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(busy)return;busy=true;$('submitBtn').disabled=true;sayError('');
+ try{
+  const y=new Date().getFullYear();
+  const payload={
+   name:$('name').value.trim(),phone:$('phone').value.trim(),email:$('email').value.trim(),
+   birth_year:Number($('birth').value),city:$('city').value.trim(),license_year:Number($('license').value),
+   driver_card:!!$('cardNo').value.trim(),driver_card_number:$('cardNo').value.trim(),
+   src:$('src').value==='1',psycho:$('psycho').value==='1',
+   vehicle_status:vehicle.value,plate:$('plate').value.trim(),class:'standart',
+   brand:$('brand').value.trim(),model:$('model').value.trim(),year:Number($('year').value)||0,
+   experience:$('experience').value,message:'',kvkk:$('kvkk').checked,truth:$('truth').checked
+  };
+  if(!draft){sayStatus('Başvuru kaydı oluşturuluyor…');draft=await api('/apply',payload);}
+  sayStatus('Fotoğraf ve belgeler güvenli şekilde yükleniyor…');
+  await upload('fotograf','photo',true);
+  await upload('ehliyet','licenseDoc',false);
+  await upload('sofor_karti','cardDoc',false);
+  if(payload.vehicle_status!=='yok'){
+   await upload('ruhsat','registrationDoc',false);
+   await upload('ibb_taksi_ruhsati','taxiPermitDoc',false);
+  }
+  await upload('sigorta','insuranceDoc',false);
+  await upload('src','srcDoc',false);
+  await upload('psikoteknik','psychoDoc',false);
+  await upload('adli_sicil','criminalDoc',false);
+  sayStatus('Başvurun gönderiliyor…');
+  await api('/apply/submit',{id:draft.id,key:draft.key});
+  $('applyForm').hidden=true;$('status').textContent='Başvurun başarıyla alındı. Yönetici belgelerini inceledikten sonra sonucu e-posta veya telefonla bildirecek. Onaylanınca sürücü hesabın açılacak.';sayError('');
+ }catch(err){sayError(err.message||'Başvuru gönderilemedi. Bilgilerini ve belgelerini kontrol et.');}
+ finally{busy=false;$('submitBtn').disabled=false;}
+});
+})();
+</script>
+</body></html>
