@@ -34,7 +34,7 @@ enum RideActivityController {
                 status: status,
                 title: title,
                 detail: detail,
-                updatedAt: Date()
+                updatedAt: Int(Date().timeIntervalSince1970)
             )
             let existing = Activity<HeroRideAttributes>.activities.first { $0.attributes.rideID == rideID }
             if let existing { observePushTokenUpdates(for: existing) }
