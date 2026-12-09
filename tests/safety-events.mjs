@@ -17,6 +17,7 @@ check('acil durum testi için aktif yolculuk hazır', approved.ok && shift.ok &&
 
 const event = await post('/api/p/safety/alert', { ride_id:created.id }, P);
 check('yolcu acil durum bildirimi sunucuya kaydedilir', event.ok && event.event_id, JSON.stringify(event));
+check('telefonu doğrulanmamış kişi acil SMS listesine alınmaz', event.contacts === 0, JSON.stringify(event));
 const queue = await get('/api/admin/safety-events', A);
 const row = (queue.events || []).find(x=>x.id===event.event_id);
 check('yönetici acil durum kuyruğunda olayı görür',
