@@ -5391,7 +5391,7 @@ async function api(request, env, url) {
       const promoGuard = rd.kind === 'ilk'
         ? "AND NOT EXISTS (SELECT 1 FROM rides WHERE passenger_id = ? AND paid = 1 AND id != ?)"
         : '';
-      const debitArgs = [bonusW, cashW, paxW.id, bonusW, cashW, id, paxW.id,
+      const debitArgs = [bonusW, cashW, paxW.id, bonusW, cashW, num(pW.bonus), num(pW.cash), id, paxW.id,
         paxW.id, debtItems.length, paxW.id, debt.total];
       if (debtItems.length) debitArgs.push(paxW.id, ...debtItems.map(x => x.id), debtItems.length);
       if (rd.perk_id) debitArgs.push(rd.perk_id, paxW.id, nowW);
@@ -5403,7 +5403,8 @@ async function api(request, env, url) {
         : '';
       const statements = [
         env.DB.prepare(`UPDATE passengers SET wallet_bonus = ROUND(COALESCE(wallet_bonus, 0) - ?, 2), wallet_cash = ROUND(COALESCE(wallet_cash, 0) - ?, 2)
-          WHERE id = ? AND COALESCE(wallet_bonus, 0) >= ? - 0.001 AND COALESCE(wallet_cash, 0) >= ? - 0.001
+          WHERE id = ? AND status = 'active' AND COALESCE(wallet_bonus, 0) >= ? - 0.001 AND COALESCE(wallet_cash, 0) >= ? - 0.001
+            AND ROUND(COALESCE(wallet_bonus, 0), 2) = ? AND ROUND(COALESCE(wallet_cash, 0), 2) = ?
             AND EXISTS (SELECT 1 FROM rides WHERE id = ? AND passenger_id = ? AND status = 'done' AND paid = 0)
             ${debtGuard} ${perkGuard} ${promoGuard}`).bind(...debitArgs),
         env.DB.prepare(`UPDATE rides SET tip = ?, stars = ?, payment = 'bakiye', paid = 1, pay_provider = '', pay_ref = NULL, pay_id = '', pay_status = 'success', pay_error = '', pay_at = ?,
