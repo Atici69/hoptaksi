@@ -20,7 +20,7 @@ const ownerView = await get('/api/ride?id=' + r1.id);
 check('yolculuk sahibi ayrıntıları görüntüler', ownerView.ok && ownerView.ride && ownerView.ride.id === r1.id);
 check('oturumsuz kullanıcı yolculuk ayrıntılarını göremez', (await get('/api/ride?id=' + r1.id, {})).status === 401);
 const otherPassenger = await passenger('05550000999');
-check('başka yolcu bu yolculuğun ayrıntılarını göremez', (await get('/api/ride?id=' + r1.id, otherPassenger)).status === 401);
+check('başka yolcu bu yolculuğun ayrıntılarını göremez', (await get('/api/ride?id=' + r1.id, otherPassenger)).status === 403);
 const feed = await get('/api/driver/feed', d1.H);
 check('çağrı sürücü akışında görünür', (feed.rides || []).some(x => x.id === r1.id));
 const both = await Promise.all([post('/api/ride/accept', { id: r1.id }, d1.H), post('/api/ride/accept', { id: r1.id }, d2.H)]);
