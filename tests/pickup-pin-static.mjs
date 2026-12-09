@@ -3,6 +3,7 @@ import { check, summary } from './lib.mjs';
 
 const worker = fs.readFileSync('server/worker.js', 'utf8');
 const driver = fs.readFileSync('sofor.html', 'utf8');
+const passenger = fs.readFileSync('index.html', 'utf8');
 const p0 = worker.indexOf('function publicRide(');
 const publicRide = worker.slice(p0, worker.indexOf('async function freshCode', p0));
 const s0 = worker.indexOf("if (path === '/api/ride/status'");
@@ -13,9 +14,11 @@ const passengerStart = worker.slice(p1, worker.indexOf('// --- yolcu: ödeme + p
 check('biniş kodu Web Crypto ile üretilir', worker.includes('crypto.getRandomValues(bytes)') && worker.includes("padStart(6, '0')"));
 check('sürücü publicRide ortak alanında PIN yok', !publicRide.includes('verify: r.verify'));
 check('PIN yalnızca yolcu publicRide yanıtına eklenir', publicRide.includes('base.verify = r.verify'));
+check('yolcu ekranında biniş kodu açıkça gösterilir', passenger.includes('Biniş kodun') && passenger.includes('esc(d.code ||'));
+check('yolcu arayüzü artık başlangıç endpointini çağırmaz', !passenger.includes("api('/ride/start'"));
 check('kabul yanıtı PIN döndürmez', !worker.includes('json({ ok: true, verify'));
 check('sürücü PIN kontrolü startTrip öncesinde yapılır', statusRoute.includes('pickupPinGate(id, sdrv.id, str(body.pin, 6), row.verify)') && statusRoute.indexOf('pickupPinGate(') < statusRoute.indexOf('startTrip('));
 check('yanlış PIN denemeleri D1 üzerinde ortak sayaçla sınırlandırılır', worker.includes('await tooManyFails(env, key, 5)') && worker.includes('await noteFail(env, key)') && worker.includes('await clearFails(env, key)'));
 check('yolcu başlangıç endpointi yolculuğu başlatmaz', passengerStart.includes('Yolculuğu yalnızca sürücü') && !passengerStart.includes('await startTrip('));
 check('sürücü arayüzü PIN ister ve sunucuya gönderir', driver.includes('id="pickupPinInput"') && driver.includes("var pinField = el('pickupPinInput')") && driver.includes('statusBody.pin = startPin'));
-summary();
+if (summary()) process.exitCode = 1;
