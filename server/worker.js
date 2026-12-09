@@ -292,7 +292,7 @@ async function ensure(env) {
       akey TEXT NOT NULL,
       status TEXT DEFAULT 'taslak',
       name TEXT, email TEXT, phone TEXT, birth_year INTEGER DEFAULT 0, city TEXT DEFAULT '',
-      license_year INTEGER DEFAULT 0, driver_card INTEGER DEFAULT 0, src INTEGER DEFAULT 0, psycho INTEGER DEFAULT 0,
+      license_year INTEGER DEFAULT 0, driver_card INTEGER DEFAULT 0, driver_card_number TEXT DEFAULT '', src INTEGER DEFAULT 0, psycho INTEGER DEFAULT 0,
       vehicle_status TEXT DEFAULT '', plate TEXT DEFAULT '', class TEXT DEFAULT 'standart',
       brand TEXT DEFAULT '', model TEXT DEFAULT '', year INTEGER DEFAULT 0,
       experience TEXT DEFAULT '', message TEXT DEFAULT '',
@@ -300,6 +300,7 @@ async function ensure(env) {
       created INTEGER, updated INTEGER
     )`
   ).run();
+  try { await env.DB.prepare("ALTER TABLE applications ADD COLUMN driver_card_number TEXT DEFAULT ''").run(); } catch (e) { /* var */ }
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_app_status ON applications(status)').run();
   await env.DB.prepare(
     `CREATE TABLE IF NOT EXISTS app_docs (
@@ -1718,8 +1719,9 @@ function cleanB64(v) { return String(v || '').replace(/^data:[^,]*,/, ''); }
 
 // ---- sürücü başvurusu ----
 // Diğer taksi uygulamalarının (BiTaksi, Uber Taksi) ve İBB şoför kartının istediği bilgiler esas alındı.
-const APP_DOC_KINDS = ['fotograf', 'ehliyet', 'sofor_karti', 'adli_sicil', 'ruhsat', 'sigorta', 'src', 'psikoteknik'];
-const APP_REQUIRED = ['fotograf', 'ehliyet', 'sofor_karti', 'adli_sicil'];
+const APP_DOC_KINDS = ['fotograf', 'ehliyet', 'sofor_karti', 'adli_sicil', 'ruhsat', 'ibb_taksi_ruhsati', 'sigorta', 'src', 'psikoteknik'];
+// Adli sicil, SRC ve psikoteknik başvuru sırasında isteğe bağlıdır. Şoför kartı belge veya numara ile sunulur.
+const APP_REQUIRED = ['fotograf', 'ehliyet'];
 const APP_VEHICLE = ['kendi', 'calisiyor', 'yok'];
 const APP_STATUS = ['yeni', 'inceleniyor', 'onaylandi', 'reddedildi'];
 // Gizlilik politikası: reddedilen başvuruların belgeleri 6 ay sonra silinir (yönetim paneli açıldıkça, günde bir kez)
@@ -3672,7 +3674,7 @@ async function api(request, env, url) {
       name: str(body.name, 60), email: normEmail(body.email), phone: normPhone(body.phone),
       birth_year: clampInt(body.birth_year, 0, 2100, 0), city: str(body.city, 40),
       license_year: clampInt(body.license_year, 0, 2100, 0),
-      driver_card: body.driver_card ? 1 : 0, src: body.src ? 1 : 0, psycho: body.psycho ? 1 : 0,
+      driver_card: body.driver_card ? 1 : 0, driver_card_number: str(body.driver_card_number, 40).replace(/[^A-Za-z0-9/-]/g, ''), src: body.src ? 1 : 0, psycho: body.psycho ? 1 : 0,
       vehicle_status: APP_VEHICLE.includes(body.vehicle_status) ? body.vehicle_status : '',
       plate: str(body.plate, 16).toUpperCase().replace(/\s+/g, ' '),
       class: VEHICLE_CLASSES.includes(body.class) ? body.class : 'standart',
@@ -3688,7 +3690,6 @@ async function api(request, env, url) {
     if (!a.city) return jsonC({ ok: false, error: 'Çalışacağın şehri seç' }, 400, origin);
     if (!a.license_year || a.license_year > nowYear || a.license_year < a.birth_year + 17) return jsonC({ ok: false, error: 'Ehliyet alış yılını yaz' }, 400, origin);
     if (nowYear - a.license_year < 2) return jsonC({ ok: false, error: 'En az 2 yıllık ehliyet gerekiyor' }, 400, origin);
-    if (!a.driver_card) return jsonC({ ok: false, error: 'Taksi şoför kartı (İBB / belediye) gerekiyor' }, 400, origin);
     if (!a.vehicle_status) return jsonC({ ok: false, error: 'Araç durumunu seç' }, 400, origin);
     if (a.vehicle_status !== 'yok' && !/^\d{2} ?[A-Z]{1,3} ?\d{2,4}$/.test(a.plate)) return jsonC({ ok: false, error: 'Plaka 34 T 1234 biçiminde olmalı' }, 400, origin);
     if (!body.kvkk) return jsonC({ ok: false, error: 'Aydınlatma metnini onaylaman gerekiyor' }, 400, origin);
@@ -3702,13 +3703,13 @@ async function api(request, env, url) {
     }
     const id = crypto.randomUUID(), akey = randHex(24), now = Date.now();
     await env.DB.prepare(
-      `INSERT INTO applications (id, akey, status, name, email, phone, birth_year, city, license_year, driver_card, src, psycho,
+      `INSERT INTO applications (id, akey, status, name, email, phone, birth_year, city, license_year, driver_card, driver_card_number, src, psycho,
          vehicle_status, plate, class, brand, model, year, experience, message, ip, created, updated)
-       VALUES (?, ?, 'taslak', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).bind(id, akey, a.name, a.email, a.phone, a.birth_year, a.city, a.license_year, a.driver_card, a.src, a.psycho,
+       VALUES (?, ?, 'taslak', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(id, akey, a.name, a.email, a.phone, a.birth_year, a.city, a.license_year, a.driver_card, a.driver_card_number, a.src, a.psycho,
       a.vehicle_status, a.vehicle_status === 'yok' ? '' : a.plate, a.class, a.brand, a.model, a.year, a.experience, a.message,
       ipAddr, now, now).run();
-    return jsonC({ ok: true, id, key: akey, required: APP_REQUIRED.concat(a.vehicle_status === 'yok' ? [] : ['ruhsat']) }, 200, origin);
+    return jsonC({ ok: true, id, key: akey, required: APP_REQUIRED.concat(a.vehicle_status === 'yok' ? [] : ['ruhsat', 'ibb_taksi_ruhsati']), driver_card_alternative: true }, 200, origin);
   }
 
   if ((path === '/api/apply/doc' || path === '/api/apply/submit') && method === 'POST') {
@@ -3735,9 +3736,10 @@ async function api(request, env, url) {
     }
     const have = await env.DB.prepare('SELECT kind FROM app_docs WHERE app_id = ?').bind(app.id).all();
     const kinds = (have.results || []).map(r => r.kind);
-    const need = APP_REQUIRED.concat(app.vehicle_status === 'yok' ? [] : ['ruhsat']).filter(k => !kinds.includes(k));
-    if (need.length) return jsonC({ ok: false, error: 'Eksik belge', missing: need }, 400, origin);
-    await env.DB.prepare("UPDATE applications SET status = 'yeni', akey = ?, updated = ? WHERE id = ?").bind(randHex(24), Date.now(), app.id).run();
+    const need = APP_REQUIRED.concat(app.vehicle_status === 'yok' ? [] : ['ruhsat', 'ibb_taksi_ruhsati']).filter(k => !kinds.includes(k));
+    if (!kinds.includes('sofor_karti') && !str(app.driver_card_number, 40)) need.push('sofor_karti');
+    if (need.length) return jsonC({ ok: false, error: 'Eksik zorunlu bilgi veya belge', missing: need }, 400, origin);
+    await env.DB.prepare("UPDATE applications SET status = 'yeni', driver_card = ?, akey = ?, updated = ? WHERE id = ?").bind(kinds.includes('sofor_karti') || !!str(app.driver_card_number, 40) ? 1 : 0, randHex(24), Date.now(), app.id).run();
     const first = app.name.split(' ')[0];
     try {
       await sendMail(env, app.email, 'Sürücü başvurun alındı · HeroTaksi',
