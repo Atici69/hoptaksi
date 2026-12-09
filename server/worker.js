@@ -2515,6 +2515,30 @@ async function saveTripStep(env, row, lat, lon, now, extraGps) {
   return Object.assign({}, row, st, { trip_pts: (row.trip_pts || 0) + 1, trip_gps: (row.trip_gps || 0) + (extraGps ? 1 : 0) });
 }
 // Yolculuk başlarken biniş noktası: sürücünün son konumu (2 dk'dan yeni) yoksa alınış noktası
+function newPickupPin() {
+  const bytes = new Uint32Array(1);
+  crypto.getRandomValues(bytes);
+  return String(bytes[0] % 1000000).padStart(6, '0');
+}
+
+// Worker isolate içinde ek savunma: kalıcı/distributed rate limit yerine geçmez.
+const pickupPinFailures = new Map();
+function pickupPinGate(rideId, driverId, supplied, expected, now = Date.now()) {
+  const key = rideId + ':' + driverId;
+  let rec = pickupPinFailures.get(key);
+  if (rec && now - rec.since >= 10 * 60 * 1000) { pickupPinFailures.delete(key); rec = null; }
+  if (rec && rec.lockedUntil > now) return { ok:false, locked:true };
+  if (typeof supplied === 'string' && /^\\d{4,6}$/.test(supplied) && supplied === String(expected || '')) {
+    pickupPinFailures.delete(key);
+    return { ok:true };
+  }
+  if (!rec) rec = { since:now, count:0, lockedUntil:0 };
+  rec.count++;
+  if (rec.count >= 5) rec.lockedUntil = now + 10 * 60 * 1000;
+  pickupPinFailures.set(key, rec);
+  return { ok:false, locked:!!rec.lockedUntil };
+}
+
 async function startTrip(env, row, now) {
   let lat = row.pickup_lat, lon = row.pickup_lon, gps = 0;
   if (row.driver_id) {
@@ -2624,7 +2648,6 @@ function publicRide(r, forDriver, windowMs) {
     no_show: r.no_show || 0,
     cancel_by: r.cancel_by || '',
     extra_due: r.extra_due || 0,
-    verify: r.verify || null,
     rounds: r.rounds || 0,
     stops: parseStops(r.stops),
     stop_idx: r.stop_idx || 0,
@@ -2646,6 +2669,7 @@ function publicRide(r, forDriver, windowMs) {
     if (r.status === 'done') base.pax_stars = r.pax_stars || 0;
     if (r.status !== 'searching') base.client_phone = r.client_phone || '';
   } else {
+    base.verify = r.verify || null; // PIN yalnızca yolcuya gösterilir.
     base.driver = r.driver_name
       ? {
           name: r.driver_name,
@@ -2665,7 +2689,7 @@ function publicRide(r, forDriver, windowMs) {
 
 async function freshCode(env) {
   for (let i = 0; i < 8; i++) {
-    const code = String(Math.floor(1000 + Math.random() * 9000));
+    const code = newPickupPin();
     const hit = await env.DB
       .prepare(`SELECT id FROM rides WHERE code = ? AND status IN ('scheduled','searching','accepted','arriving','arrived','riding')`)
       .bind(code)
@@ -5406,7 +5430,7 @@ async function api(request, env, url) {
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
     // Aynı sürücü kabulü tekrar gönderdiyse (cevap telefona ulaşmadıysa) başarı say.
     if (row.driver_id === drv.id && ['accepted', 'arriving', 'arrived', 'riding'].includes(row.status)) {
-      return json({ ok: true, verify: row.verify, nav: drv.nav, ride: publicRide(row, true, windowMs) });
+      return json({ ok: true, nav: drv.nav, ride: publicRide(row, true, windowMs) });
     }
     if (row.status !== 'searching') return json({ ok: false, error: 'Bu çağrı artık müsait değil' }, 409);
     if (Date.now() - row.updated > windowMs) {
@@ -5431,7 +5455,7 @@ async function api(request, env, url) {
       await env.DB.prepare('UPDATE rides SET accept_lat = ?, accept_lon = ?, accept_dist = ? WHERE id = ?')
         .bind(drv.last_lat, drv.last_lon, Math.round(haversineKm(drv.last_lat, drv.last_lon, row.pickup_lat, row.pickup_lon) * 1000), id).run();
     }
-    return json({ ok: true, verify, nav: drv.nav });
+    return json({ ok: true, nav: drv.nav });
   }
 
   // --- yolcu: yolculuk sırasında durak ekle (önce buraya / varıştan önce) ---
@@ -5661,6 +5685,8 @@ async function api(request, env, url) {
     }
 
     if (next === 'riding') {
+      const pinCheck = pickupPinGate(id, sdrv.id, str(body.pin, 6), row.verify);
+      if (!pinCheck.ok) return json({ ok:false, error:pinCheck.locked ? 'Biniş kodu deneme sınırı aşıldı. 10 dakika sonra tekrar dene.' : 'Biniş kodu hatalı. Yolcunun ekranındaki 6 haneli kodu gir.' }, 403);
       await startTrip(env, row, Date.now());
       return json({ ok: true, status: next });
     }
@@ -5677,6 +5703,8 @@ async function api(request, env, url) {
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
     const gateStart = await rideOwnerGate(env, request, body, row, 'start');
     if (gateStart) return gateStart;
+    // Yolcu ekranı yalnızca sürücünün başlattığı durumu izler; yolcu bu endpoint ile başlatamaz.
+    return json({ ok:false, error:'Yolculuğu yalnızca sürücü, yolcunun biniş kodunu doğrulayarak başlatabilir.' }, 403);
     if (['accepted', 'arriving', 'arrived'].indexOf(row.status) < 0) {
       return json({ ok: false, error: 'Yolculuk bu durumda başlatılamaz' }, 409);
     }
