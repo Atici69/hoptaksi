@@ -70,7 +70,7 @@ check('şifre boş bırakılınca kayıtlı şifre kullanılır', again.ok, JSON
 
 console.log('— Şifre yenileme e-postası');
 const pmail = 'smtpyolcu' + Date.now() + '@test.com';
-await post('/api/p/register', { email: pmail, password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1' });
+await post('/api/p/register', { email: pmail, password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1', terms: true, noticeVersion: '2026-12-09-v1' });
 const n1 = got.length;
 check('"şifremi unuttum" isteği alınır', (await post('/api/auth/forgot', { kind: 'p', email: pmail })).ok);
 for (let i = 0; i < 20 && got.length === n1; i++) await new Promise(r => setTimeout(r, 100));
