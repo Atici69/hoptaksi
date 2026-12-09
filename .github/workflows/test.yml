@@ -22,9 +22,7 @@ jobs:
       - name: Cloudflare kapı hash güvenlik kontrolü
         run: |
           set -e
-          grep -Fq 'GATE_HASH: ${{ secrets.GATE_HASH }}' .github/workflows/cloudflare.yml
-          grep -Fq 'DEMO_ADMIN_HASH: ${{ secrets.DEMO_ADMIN_HASH }}' .github/workflows/cloudflare.yml
-          grep -Fq 'DEMO_USER_HASH: ${{ secrets.DEMO_USER_HASH }}' .github/workflows/cloudflare.yml
+          node -e 'const fs=require("fs"); const w=fs.readFileSync(".github/workflows/cloudflare.yml","utf8"); for (const n of ["GATE_HASH","DEMO_ADMIN_HASH","DEMO_USER_HASH"]) { const marker=n+": "+"$"+"{{ secrets."+n+" }}"; if (!w.includes(marker)) { console.error("Eksik secret referansı:",n); process.exit(1); } }'
           if grep -Fq 'git log --format=%H -- cloudflare/app.toml' .github/workflows/cloudflare.yml; then
             echo "::error::Dağıtım iş akışı eski kapı hash'ini git geçmişinden alamaz."
             exit 1
