@@ -31,9 +31,7 @@ son 3 haftada ~180 yolculuk, şikâyetler, kayıp eşya, sürücü başvuruları
 Düz şifre veya parola özeti depoda tutulmaz. Yeni ve birbirinden farklı parolalar için PBKDF2 özetleri üretin ve ilgili GitHub Actions Secrets alanlarına kaydedin:
 
 ```bash
-node -e 'const c=require("crypto"),pw=process.argv[1];
-const h=i=>{const s=c.randomBytes(16).toString("hex");return "pbkdf2$"+i+"$"+s+"$"+c.pbkdf2Sync(pw,Buffer.from(s,"hex"),i,32,"sha256").toString("hex")};
-console.log("GATE_HASH (site.toml + app.toml):", h(100000)); console.log("DEMO_ADMIN_HASH:", h(100000)); console.log("DEMO_USER_HASH:", h(100000))' 'YeniŞifre'
+node -e 'const c=require("crypto"); const h=pw=>{const s=c.randomBytes(16).toString("hex");return "pbkdf2$100000$"+s+"$"+c.pbkdf2Sync(pw,Buffer.from(s,"hex"),100000,32,"sha256").toString("hex")}; console.log("GATE_HASH:",h(process.argv[1])); console.log("DEMO_ADMIN_HASH:",h(process.argv[2])); console.log("DEMO_USER_HASH:",h(process.argv[3]));' 'KapıParolası' 'DemoYöneticiParolası' 'DemoKullanıcıParolası'
 ```
 
 `GATE_HASH`, `DEMO_ADMIN_HASH` ve `DEMO_USER_HASH` GitHub Actions Secrets olarak tanımlanır. Dağıtım iş akışı bunları doğrular; eksik veya biçimi geçersizse dağıtımı durdurur. Demo parolaları kaynak kodda sabitlenmez. Şifre değişince açık demo oturumları kapanır.
