@@ -26,6 +26,9 @@ check('Selfie yüklemesinde boyut ve MIME doğrulanır',
   /data\.length > 300000/.test(worker) && /body\.mime !== 'image\/jpeg'/.test(worker));
 check('Selfie verisi en fazla 7 gün tutulur ve eski kayıtlar temizlenir',
   (worker.match(/7\*86400000/g)||[]).length >= 3);
+check('Selfie onayı yalnız 30 dakika geçerlidir ve tek vardiyada tüketilir',
+  worker.includes("status='consumed'") && worker.includes('now-30*60000') &&
+  worker.includes('idx_driver_shifts_one_active_driver') && worker.includes('idx_driver_shifts_one_active_plate'));
 check('Vardiya başlangıcı onaylanmış selfie olmadan açılamaz',
   /path === '\/api\/driver\/shift\/start'[\s\S]{0,900}ident\.status!=='approved'/.test(worker));
 check('Aynı plakada eş zamanlı ikinci vardiya engellenir',
