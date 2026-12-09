@@ -620,6 +620,7 @@ var S = {
   earnings: store.get('earnings', 0),
   rideId:null, rideCode:null, rideStatus:null, rideExpiresIn:null,
   me: store.get('me2', {name:'', phone:''}),
+  bookingForOther:false, guestName:'', guestPhone:'',
   searchFor:'dest', routePts:null, drvPos:null, lostFor:null, stops:[], stopIdx:0, rideStops:null,
   /* üyelik: giriş anahtarı ve hesap bilgisi */
   ptok: store.get('ptok', ''), user: store.get('puser', null),
@@ -1306,6 +1307,14 @@ function viewConfirm(){
     + '<span class="tag">'+ic('shield')+'Sigortalı yolculuk</span></div>';
 
   h += whenHtml();   /* önce ne zaman: şimdi ya da rezervasyon */
+  h += '<div class="card" style="text-align:left;padding:12px 14px"><div class="krow"><b>Yolculuk kimin için?</b></div><div class="row">'
+    + '<button class="btn '+(!S.bookingForOther?'lime':'ghost')+'" data-act="bookfor" data-id="self">Kendim için</button>'
+    + '<button class="btn '+(S.bookingForOther?'lime':'ghost')+'" data-act="bookfor" data-id="other">Başkası için</button></div>'
+    + (S.bookingForOther
+      ? '<input id="guestName" type="text" maxlength="40" autocomplete="name" placeholder="Yolcunun adı soyadı" value="'+esc(S.guestName)+'" style="width:100%;padding:13px;margin:8px 0 6px;border-radius:14px;background:var(--bg);border:1px solid var(--line);color:var(--text)">'
+        + '<input id="guestPhone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="Yolcunun telefon numarası" value="'+esc(S.guestPhone)+'" style="width:100%;padding:13px;margin:4px 0 6px;border-radius:14px;background:var(--bg);border:1px solid var(--line);color:var(--text)">'
+        + '<div class="muted sm">Sürücü bu yolcuyu arar. Ödeme ve yolculuk kaydı senin hesabında kalır.</div>'
+      : '<div class="muted sm">Kendi yolculuğun için devam et.</div>') + '</div>';
   var est = fareEstimate(S.dist,S.dur,S.vehicle), rng = fareRange(S.dist,S.dur,S.vehicle);
   h += '<div class="card" style="text-align:left;padding:12px 14px">'
     + '<div class="krow"><span>Açılış ücreti</span><span>'+tl(est.open)+'</span></div>'
@@ -2680,18 +2689,32 @@ function searchAddr(q){
   }, 300);
 }
 
+function bookingPayload(){
+  if(!S.bookingForOther) return {booking_for:0, guest_name:'', guest_phone:''};
+  var name = (document.getElementById('guestName') ? document.getElementById('guestName').value : S.guestName).trim();
+  var rawPhone = (document.getElementById('guestPhone') ? document.getElementById('guestPhone').value : S.guestPhone).trim();
+  var digits = rawPhone.replace(/\\D/g, '');
+  if(digits.indexOf('90')===0 && digits.length===12) digits='0'+digits.slice(2);
+  if(digits.length===10 && digits.charAt(0)==='5') digits='0'+digits;
+  if(name.length<2){ toast('Yolcunun adını ve soyadını yaz'); return null; }
+  if(!/^05\\d{9}$/.test(digits)){ toast('Yolcunun geçerli cep telefonu gerekli'); return null; }
+  S.guestName = name; S.guestPhone = digits;
+  return {booking_for:1, guest_name:name, guest_phone:digits};
+}
+
 function orderRide(){
   unlockAudio();
   if(!S.ptok || !S.user){ toast('Taksi çağırmak için üye girişi yap'); S.afterAuth=true; S.authMode = 'register'; S.authMsg=''; S.tab='acc'; render(); return; }
   if(!PICKUP.real){ toast('Önce alınış noktasını seç'); S.searchFor='pickup'; S.phase='search'; render(); return; }
   var fare = fareFor(S.dist,S.dur,S.vehicle);
   if(S.whenMode==='later' && resCfg().enabled){ orderReservation(fare); return; }
+  var booking = bookingPayload(); if(!booking) return;
   S.fare = fare;
   S.phase = 'matching';
   render();
   api('/ride',{method:'POST', body:{
     pickup: PICKUP.label, dest_label: S.dest.name, vehicle: S.vehicle,
-    fare: fare, dist: S.dist, dur: S.dur, client: S.me.name, client_phone: S.me.phone,
+    fare: fare, dist: S.dist, dur: S.dur, booking_for:booking.booking_for, guest_name:booking.guest_name, guest_phone:booking.guest_phone,
     pickup_lat: PICKUP.lat, pickup_lon: PICKUP.lon, dest_lat: S.dest.lat, dest_lon: S.dest.lon,
     stops: S.stops.map(function(st){ return {label: st.name, lat: st.lat, lon: st.lon}; })
   }}).then(function(r){
@@ -2711,10 +2734,12 @@ function orderReservation(fare){
   if(!at || at - Date.now() < c.min_lead_min*60000 - 30000){ toast('Rezervasyon en az '+c.min_lead_min+' dakika sonrası için yapılabilir'); return; }
   if(at - Date.now() > c.max_days*86400000){ toast('Rezervasyon en çok '+c.max_days+' gün sonrası için yapılabilir'); return; }
   if(S.resBusy) return;
+  var booking = bookingPayload(); if(!booking) return;
   S.resBusy = true;
   api('/ride',{method:'POST', body:{
     pickup: PICKUP.label, dest_label: S.dest.name, vehicle: S.vehicle,
     fare: fare, dist: S.dist, dur: S.dur, sched_at: at,
+    booking_for:booking.booking_for, guest_name:booking.guest_name, guest_phone:booking.guest_phone,
     pickup_lat: PICKUP.lat, pickup_lon: PICKUP.lon, dest_lat: S.dest.lat, dest_lon: S.dest.lon,
     stops: S.stops.map(function(st){ return {label: st.name, lat: st.lat, lon: st.lon}; })
   }}).then(function(r){
@@ -2937,6 +2962,7 @@ document.addEventListener('click', function(e){
   else if(act==='again'){ pickPlace(id); }
   else if(act==='veh'){ S.vehicle=id; render(); }
   else if(act==='when'){ S.whenMode = id; if(id==='later' && !S.whenTime) resDefaultTime(); render(); }
+  else if(act==='bookfor'){ S.bookingForOther = id==='other'; render(); }
   else if(act==='rescancel'){ resCancel(id); }
   else if(act==='pay'){ setPay(nextPay()); }
   else if(act==='order'){ orderRide(); }
@@ -2985,6 +3011,8 @@ document.addEventListener('change', function(e){
   else if(t && t.id==='whenTime'){ S.whenTime = t.value; render(); }
 });
 document.addEventListener('input', function(e){
+  if(e.target && e.target.id==='guestName'){ S.guestName = e.target.value; return; }
+  if(e.target && e.target.id==='guestPhone'){ S.guestPhone = e.target.value; return; }
   if(e.target && e.target.id==='topIn'){
     /* tutar yazılırken ekran yeniden çizilmez; yalnız özet ve düğmeler güncellenir */
     S.topAmt = parseInt(e.target.value, 10) || 0; S.topErr = '';
