@@ -28,19 +28,31 @@ const clean = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 :
 class Statement {
   constructor(db, sql, args = []) { this.db = db; this.sql = sql; this.args = args; }
   bind(...args) { return new Statement(this.db, this.sql, args.map(clean)); }
-  first(col) {
+  firstSync(col) {
     const row = this.db.prepare(this.sql).get(...this.args);
     if (!row) return null;
     const obj = { ...row };
     return col ? (obj[col] ?? null) : obj;
   }
-  all() {
+  first(col) {
+    try { return Promise.resolve(this.firstSync(col)); }
+    catch (e) { return Promise.reject(e); }
+  }
+  allSync() {
     const rows = this.db.prepare(this.sql).all(...this.args).map((r) => ({ ...r }));
     return { results: rows, success: true, meta: {} };
   }
-  run() {
+  all() {
+    try { return Promise.resolve(this.allSync()); }
+    catch (e) { return Promise.reject(e); }
+  }
+  runSync() {
     const r = this.db.prepare(this.sql).run(...this.args);
     return { success: true, meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } };
+  }
+  run() {
+    try { return Promise.resolve(this.runSync()); }
+    catch (e) { return Promise.reject(e); }
   }
 }
 export function d1(db) {
@@ -55,7 +67,7 @@ export function d1(db) {
         // SQLite işlemleri senkrondur. Await kullanma: aynı bağlantıda ikinci istek
         // transaction açıkken araya girip iç içe BEGIN çalıştırmamalıdır.
         const out = [];
-        for (const s of list) out.push(s.run());
+        for (const s of list) out.push(s.runSync());
         db.exec('COMMIT');
         return Promise.resolve(out);
       } catch (e) {
