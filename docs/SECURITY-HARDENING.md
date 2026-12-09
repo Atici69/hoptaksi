@@ -8,7 +8,7 @@ Bu belge `fix/full-audit-2026-12-09` dalındaki güvenlik düzeltmelerini ve can
 - PR doğrulamalarında APK'lar imzasız üretilir; üretim imza anahtarları PR işlerine aktarılmaz.
 - Android imzalama anahtarları kaynak ağacından çıkarılmıştır. Git geçmişindeki eski kopyalar otomatik silinmiş sayılmaz.
 - Demo/kapı parolalarının sabit değerleri kaynak dosyalardan kaldırılmış, Worker ve Actions Secret'larına taşınmıştır.
-- Üretimde sabit/fabrika yönetici parolası tamamen kaldırılmıştır; ilk yönetici girişi için zorunlu `ADMIN_PASSWORD` Secret'ı gerekir.
+- Üretimde sabit/fabrika yönetici parolası kullanılmaz. D1'de yönetici hash'i varsa mevcut parola D1 üzerinden yönetilir; `ADMIN_PASSWORD` yalnızca boş/yeni veritabanında ilk yönetici kurulumu için (en az 16 karakter) gerekir.
 - Android sürücü oturum anahtarı Android Keystore ile; iOS oturum anahtarı Keychain ile saklanır.
 - Yolcu ve sürücü oturum belirteçleriyle yolculuk sorgulama yetkilendirilir.
 - `GET /api/ride?id=...` yalnızca yolculuğun sahibi yolcuya veya atanmış sürücüye yanıt verir.
@@ -24,13 +24,13 @@ Bu belge `fix/full-audit-2026-12-09` dalındaki güvenlik düzeltmelerini ve can
 
 ## GitHub Actions Secrets — canlı dağıtım için zorunlu
 
-GitHub deposunda **Settings → Secrets and variables → Actions → New repository secret** yoluyla aşağıdaki sırlar tanımlanmalıdır. Secret değerleri GitHub bağlantısından okunamaz; varlıkları ve doğruluğu kullanıcı tarafından GitHub arayüzünde kontrol edilmelidir.
+GitHub deposunda **Settings → Secrets and variables → Actions → New repository secret** yoluyla aşağıdaki sırlar tanımlanmalıdır. Secret değerleri GitHub bağlantısından okunamaz; varlıkları ve doğruluğu kullanıcı tarafından GitHub arayüzünde kontrol edilmelidir. Mevcut D1 yönetici hesabı olan kurulumda `ADMIN_PASSWORD` her dağıtım için zorunlu değildir.
 
 | Secret | Amaç |
 |---|---|
 | `CLOUDFLARE_API_TOKEN` | Cloudflare Worker ve D1 dağıtımı |
 | `ADMIN_EMAIL` | Yönetici kurtarma e-posta adresi |
-| `ADMIN_PASSWORD` | İlk yönetici parolası; en az 16 karakter |
+| `ADMIN_PASSWORD` | Yalnızca boş/yeni D1 kurulumu için ilk yönetici parolası; en az 16 karakter |
 | `GATE_HASH` | Ana site/demo giriş kapısının PBKDF2 özeti |
 | `DEMO_ADMIN_HASH` | Demo yönetici parolasının PBKDF2 özeti |
 | `DEMO_USER_HASH` | Demo yolcu/sürücü parolasının PBKDF2 özeti |
