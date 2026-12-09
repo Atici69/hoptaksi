@@ -30,6 +30,8 @@ import java.util.concurrent.TimeUnit;
 public class RideWatcherService extends Service {
 
     public static final String PREFS = "herotaksi";
+    /** Yolcu oturum anahtarı; web sayfası HopNative.setToken ile yazar. */
+    static final String TOKEN_KEY = "passengerToken";
     static final String CH_FG = "ride_fg";
     static final String CH_RIDE = "ride_updates";
     private static final String RIDE_URL = "https://app.herotaksi.com.tr/api/ride?id=";
@@ -124,12 +126,17 @@ public class RideWatcherService extends Service {
         if (System.currentTimeMillis() - startedAt > MAX_MS) { finish(); return; }
         HttpURLConnection c = null;
         try {
+            String tok = SecurePrefs.getString(this, PREFS, TOKEN_KEY);
+            // Anahtar sayfadan biraz gecikebilir: ilk 2 dakika bekle, sonra izlemeyi bırak.
+            if (tok.isEmpty()) { if (System.currentTimeMillis() - startedAt > 120000) finish(); return; }
             URL u = new URL(RIDE_URL + URLEncoder.encode(rideId, "UTF-8"));
             c = (HttpURLConnection) u.openConnection();
-            c.setRequestProperty("User-Agent", "HeroTaksi/2.2 (bg)");
+            c.setRequestProperty("x-passenger-token", tok);
+            c.setRequestProperty("User-Agent", "HeroTaksi/3.0 (bg)");
             c.setConnectTimeout(8000);
             c.setReadTimeout(8000);
             int code = c.getResponseCode();
+            if (code == 401) { SecurePrefs.removeString(this, PREFS, TOKEN_KEY); finish(); return; }
             if (code == 404) { finish(); return; }
             if (code != 200) return;
             BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
