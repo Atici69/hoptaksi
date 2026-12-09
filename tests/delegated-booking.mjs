@@ -8,6 +8,7 @@ const sent = await post('/api/driver/identity/selfie', { data:JPEG, mime:'image/
 const approved = await post('/api/admin/driver/identity-review', { id:sent.check_id, status:'approved', note:'Delegated booking test' }, A);
 const shift = await post('/api/driver/shift/start', {}, d.H);
 check('test sürücüsü kimlik onayı ve vardiya açılışı', approved.ok && shift.ok);
+await post('/api/driver/location', { lat:41.037, lon:28.985 }, d.H);
 
 const bookerPhone = '0555' + String(stamp).slice(-7);
 const guestPhone = '0555' + String(stamp + 1).slice(-7);
