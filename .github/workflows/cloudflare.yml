@@ -39,9 +39,15 @@ jobs:
           GATE_HASH: ${{ secrets.GATE_HASH }}
           DEMO_ADMIN_HASH: ${{ secrets.DEMO_ADMIN_HASH }}
           DEMO_USER_HASH: ${{ secrets.DEMO_USER_HASH }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::CLOUDFLARE_API_TOKEN gizli değişkeni tanımlanmamış (Settings › Secrets and variables › Actions)."
+            exit 1
+          fi
+          if [ -z "$ADMIN_EMAIL" ] || [ -z "$ADMIN_PASSWORD" ] || [ "${#ADMIN_PASSWORD}" -lt 16 ]; then
+            echo "::error::ADMIN_EMAIL ve en az 16 karakterlik ADMIN_PASSWORD GitHub Actions Secret olarak tanımlanmalı."
             exit 1
           fi
           for NAME in GATE_HASH DEMO_ADMIN_HASH DEMO_USER_HASH; do
