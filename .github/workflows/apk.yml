@@ -47,7 +47,7 @@ jobs:
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -75,40 +75,27 @@ jobs:
               exit 1
             fi
           done
-      - name: Yolcu APK
+      - name: Yolcu APK ve AAB
         run: bash android/build.sh "$RUNNER_TEMP/yolcu"
         env:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
           APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
           APK_KEYSTORE_B64: ${{ secrets.APK_KEYSTORE_YOLCU_B64 }}
-      - name: Sürücü APK
+      - name: Sürücü APK ve AAB
         run: bash android-sofor/build.sh "$RUNNER_TEMP/sofor"
         env:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
           APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
           APK_KEYSTORE_B64: ${{ secrets.APK_KEYSTORE_SURUCU_B64 }}
-      - name: APK'ları depoya koy
-        run: |
-          cp android/herotaksi.apk herotaksi.apk
-          cp android-sofor/herotaksi-surucu.apk herotaksi-surucu.apk
-          git rm -q --ignore-unmatch hoptaksi.apk hoptaksi-sofor.apk herotaksi-sofor.apk
-          git config user.name "github-actions[bot]"
-          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add herotaksi.apk herotaksi-surucu.apk
-          git diff --cached --quiet || git commit -m "APK'lar yeniden derlendi [skip ci]"
-          git pull --rebase -q origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: herotaksi-apk
-          path: |
-            herotaksi.apk
-            herotaksi-surucu.apk
-          if-no-files-found: error
-      - name: Google Play AAB'leri
+      # Release dosyaları Git'e commit edilmez; yalnızca Actions artifact olarak sunulur.
+      - name: İmzalı APK ve AAB dosyalarını artifact olarak yükle
         uses: actions/upload-artifact@v4
         with:
-          name: herotaksi-google-play-aab
+          name: herotaksi-signed-android-release
           path: |
+            android/herotaksi.apk
             android/herotaksi.aab
+            android-sofor/herotaksi-surucu.apk
             android-sofor/herotaksi-surucu.aab
           if-no-files-found: error
+          retention-days: 30
