@@ -46,7 +46,21 @@ class Statement {
 export function d1(db) {
   return {
     prepare: (sql) => new Statement(db, sql),
-    batch: async (list) => { const out = []; for (const s of list) out.push(await s.run()); return out; },
+    // Cloudflare D1 batch() işlemleri tek transaction içinde yürütür.
+    // Natro/SQLite adaptörü de aynı atomiklik garantisini vermelidir; aksi halde
+    // bakiye + yolculuk/ödeme kayıtları çok adımlı bir işlemde yarım kalabilir.
+    batch: async (list) => {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const out = [];
+        for (const s of list) out.push(await s.run());
+        db.exec('COMMIT');
+        return out;
+      } catch (e) {
+        try { db.exec('ROLLBACK'); } catch (_) { /* transaction zaten kapanmış olabilir */ }
+        throw e;
+      }
+    },
     exec: async (sql) => { db.exec(sql); return { count: 1 }; }
   };
 }
