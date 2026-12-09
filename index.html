@@ -1659,18 +1659,35 @@ function stopCountdown(){ if(cdTimer){ clearInterval(cdTimer); cdTimer=null; } }
 
 async function shareTrip(){
   if(!S.ptok || !S.rideId){ toast('Güvenli paylaşım için giriş ve aktif yolculuk gerekli'); return; }
-  var name = prompt('Güvendiğin kişinin adı');
-  if(!name || name.trim().length<2) return;
-  var phone = prompt('Güvendiğin kişinin cep telefonu');
-  if(!phone) return;
+  var lang=(window.HeroI18n && window.HeroI18n.lang)||'tr';
+  var labels=lang==='en'?{pick:'Choose a trusted contact number, or enter 0 to add a new contact:',name:'Trusted contact name',phone:'Trusted contact mobile number'}:
+    lang==='ar'?{pick:'اختر رقم جهة اتصال موثوقة أو أدخل 0 لإضافة جهة جديدة:',name:'اسم جهة الاتصال الموثوقة',phone:'رقم هاتف جهة الاتصال'}:
+    {pick:'Güvenilir kişi numarasını seç veya yeni kişi eklemek için 0 yaz:',name:'Güvendiğin kişinin adı',phone:'Güvendiğin kişinin cep telefonu'};
   try {
-    var contact = await api('/p/trusted-contacts',{method:'POST',body:{name:name.trim(),phone:phone}});
-    if(!contact.ok || !contact.contact || !contact.contact.id){ toast(contact.error || 'Güvenilir kişi kaydedilemedi'); return; }
-    var share = await api('/p/ride/share',{method:'POST',body:{ride_id:S.rideId,contact_id:contact.contact.id}});
+    var list=await api('/p/trusted-contacts');
+    var contacts=(list && list.contacts)||[], contact=null;
+    if(contacts.length){
+      var menu=contacts.map(function(x,i){return (i+1)+'. '+x.name+' · '+x.phone;}).join('\n');
+      var selected=prompt(labels.pick+'\n'+menu+'\n0. Yeni kişi ekle');
+      if(selected===null) return;
+      var n=Number(selected);
+      if(Number.isInteger(n) && n>=1 && n<=contacts.length) contact=contacts[n-1];
+      else if(selected.trim()!=='0'){ toast('Geçerli bir kişi numarası seç'); return; }
+    }
+    if(!contact){
+      var name=prompt(labels.name);
+      if(!name || name.trim().length<2) return;
+      var phone=prompt(labels.phone);
+      if(!phone) return;
+      var added=await api('/p/trusted-contacts',{method:'POST',body:{name:name.trim(),phone:phone}});
+      if(!added.ok || !added.contact || !added.contact.id){ toast(added.error || 'Güvenilir kişi kaydedilemedi'); return; }
+      contact=added.contact;
+    }
+    var share=await api('/p/ride/share',{method:'POST',body:{ride_id:S.rideId,contact_id:contact.id}});
     if(!share.ok || !share.url){ toast(share.error || 'Yolculuk paylaşımı oluşturulamadı'); return; }
-    S.shareId = share.share_id || null;
+    S.shareId=share.share_id || null;
     render();
-    var text = 'HeroTaksi canlı yolculuk paylaşımı · '+(share.contact.name || name.trim())+' için. Bağlantı 12 saat geçerlidir.';
+    var text='HeroTaksi canlı yolculuk paylaşımı · '+(share.contact.name || contact.name)+' için. Bağlantı 12 saat geçerlidir.';
     if(navigator.share) await navigator.share({title:'HeroTaksi yolculuğu',text:text,url:share.url});
     else if(navigator.clipboard){ await navigator.clipboard.writeText(share.url); toast('Özel paylaşım bağlantısı kopyalandı'); }
     else { prompt('Bu bağlantıyı yalnızca güvendiğin kişiyle paylaş',share.url); }
