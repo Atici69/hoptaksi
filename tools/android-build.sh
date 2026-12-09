@@ -12,11 +12,22 @@ OUT="${3:-$APP_DIR/build}"
 SDK="${ANDROID_HOME:-/tmp/and/sdk}"
 BT="$SDK/build-tools/${BUILD_TOOLS:-36.0.0}"
 PLATFORM="$SDK/platforms/android-${PLATFORM_API:-36}/android.jar"
-KS="$APP_DIR/hoptaksi-keystore.jks"
 KS_PASS="${APK_KEYSTORE_PASSWORD:-}"
 KEY_ALIAS="hoptaksi"
 
 rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
+# CI anahtarını uygulama kaynak ağacına yazma. Yerel geliştirmede mevcut kalıcı anahtar korunur.
+if [ -n "${APK_KEYSTORE_PATH:-}" ]; then
+  KS="$APK_KEYSTORE_PATH"
+elif [ -n "${CI:-}" ]; then
+  : "${RUNNER_TEMP:=${TMPDIR:-/tmp}}"
+  KS="$RUNNER_TEMP/${NAME}-signing-${GITHUB_RUN_ID:-local}.jks"
+else
+  KS="$APP_DIR/hoptaksi-keystore.jks"
+fi
+if [ -n "${CI:-}" ]; then
+  trap 'rm -f "$KS"' EXIT
+fi
 cd "$OUT"
 
 echo "1/8 kaynaklar derleniyor (aapt2 compile)"
@@ -50,7 +61,10 @@ else
   fi
   echo "6/8 imzalama anahtarı"
   if [ -n "${APK_KEYSTORE_B64:-}" ]; then
-    printf '%s' "$APK_KEYSTORE_B64" | base64 -d > "$KS"
+    mkdir -p "$(dirname "$KS")"
+    umask 077
+    printf '%s' "$APK_KEYSTORE_B64" | base64 --decode > "$KS"
+    chmod 600 "$KS"
   fi
   # CI'da asla yeni anahtar üretme: farklı imzalı sürüm, kurulu uygulamanın üstüne gelemez.
   if [ ! -f "$KS" ] && [ -n "${CI:-}" ]; then
@@ -85,7 +99,9 @@ else
     jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore "$KS" \
       -storepass "$KS_PASS" -keypass "$KS_PASS" "$APP_DIR/$NAME.aab" "$KEY_ALIAS" >/dev/null
     jarsigner -verify "$APP_DIR/$NAME.aab" | tail -1
-    java -jar "$BUNDLETOOL" validate --bundle="$APP_DIR/$NAME.aab" | head -3 || true
+    test -s "$APP_DIR/$NAME.aab"
+    java -jar "$BUNDLETOOL" validate --bundle="$APP_DIR/$NAME.aab"
+    echo "AAB doğrulaması başarılı."
   fi
 fi
 
