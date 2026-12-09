@@ -3022,7 +3022,7 @@ document.addEventListener('click', function(e){
   else if(act==='call'){ toast('Sürücüyle uygulama içi arama yakında'); }
   else if(act==='share'){ shareTrip(); }
   else if(act==='sharestop'){ stopTripShare(); }
-  else if(act==='sos'){ if(confirm('112 Acil Çağrı Merkezi aransın mı?')) location.href='tel:112'; }
+  else if(act==='sos'){ if(confirm('112 Acil Çağrı Merkezi aransın mı? Acil durum bildirimi ve güvenilir kişilere uyarı da gönderilmeye çalışılacak.')) { if(S.ptok && S.rideId) api('/p/safety/alert',{method:'POST',body:{ride_id:S.rideId}}).catch(function(){}); location.href='tel:112'; } }
   else if(act==='dmode'){
     S.driverMode = !S.driverMode;
     store.set('driverMode', S.driverMode);
