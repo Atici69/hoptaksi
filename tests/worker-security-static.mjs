@@ -61,12 +61,13 @@ check('iyzico ödemesi yalnızca fraudStatus=1 ve SUCCESS ile onaylanır',
   !/String\((?:dd|d)\.fraudStatus\) !== '-1'/.test(worker));
 check('Kayıtlı kart tahsilatında eksik paymentStatus kabul edilmez',
   !/!d\.paymentStatus \|\| d\.paymentStatus === 'SUCCESS'/.test(worker));
-const walletBatchStart = worker.indexOf('const batchRes = await env.DB.batch([');
-const walletBatchEnd = worker.indexOf('const debitRes = batchRes[0]', walletBatchStart);
+const walletBatchStart = worker.indexOf('const statements = [', worker.indexOf("if (payment === 'bakiye')"));
+const walletBatchEnd = worker.indexOf('const batchRes = await env.DB.batch(statements)', walletBatchStart);
 const walletBatch = worker.slice(walletBatchStart, walletBatchEnd);
 check('Cüzdan düşümü ve yolculuk ödemesi aynı D1 batch işlemindedir',
-  walletBatchStart >= 0 && walletBatch.includes('UPDATE passengers') &&
-  walletBatch.includes('UPDATE rides') && walletBatch.includes('changes() > 0'));
+  walletBatchStart >= 0 && walletBatchEnd > walletBatchStart &&
+  walletBatch.includes('UPDATE passengers') && walletBatch.includes('UPDATE rides') &&
+  walletBatch.includes('changes() > 0'));
 check('İptal borçlarının toplu tahsil kaydı transaction kullanır',
   /const results = await env\.DB\.batch\(stmts\)/.test(worker));
 
