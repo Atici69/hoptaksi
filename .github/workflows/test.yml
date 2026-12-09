@@ -32,6 +32,8 @@ jobs:
         run: node tests/natro-d1.mjs
       - name: PBKDF2 secret üreticisi
         run: node tests/hash-password.mjs
+      - name: Yönetim workflow SQL ve demo yayın güvenliği
+        run: node tests/workflow-security-static.mjs
       - name: Sunucuyu başlat
         run: |
           bash natro/build.sh "$RUNNER_TEMP/ht"
