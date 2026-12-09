@@ -11,7 +11,7 @@ async function driver(n, cls = 'standart') {
   return { id: d.id, H: { 'x-driver-token': (await post('/api/driver/login', { email, password: 'sifre1234' })).token } };
 }
 async function member(tag) {
-  const r = await post('/api/p/register', { email: 'rez' + tag + T + '@test.com', password: 'yolcu1234', kvkk: true, name: 'Rez Yolcu' });
+  const r = await post('/api/p/register', { email: 'rez' + tag + T + '@test.com', password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1', name: 'Rez Yolcu' });
   return { 'x-passenger-token': r.token };
 }
 const shift = (id, sched_at, updated) => post('/api/test/res-shift', { id, sched_at, updated });
