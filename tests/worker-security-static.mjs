@@ -21,6 +21,11 @@ check('Kaynak kodda eski demo parolası bulunmaz',
   !siteWorker.includes('demo-hero') && !worker.includes('demo-hero'));
 check('Kapı çerezi HttpOnly, Secure ve SameSite=Lax olarak ayarlanır',
   /HttpOnly; Secure; SameSite=Lax/.test(siteWorker));
+check('Uygulama/API yanıtları güvenlik başlıklarını içerir',
+  worker.includes("'x-content-type-options': 'nosniff'") &&
+  worker.includes("'referrer-policy': 'strict-origin-when-cross-origin'") &&
+  worker.includes("'x-frame-options': 'DENY'") &&
+  worker.includes("'strict-transport-security': 'max-age=31536000'"));
 check('Site yanıtları temel güvenlik başlıklarını içerir',
   siteWorker.includes("h.set('x-content-type-options', 'nosniff')") &&
   siteWorker.includes("h.set('referrer-policy', 'no-referrer')") &&
