@@ -3022,7 +3022,7 @@ export default {
      },
      body: JSON.stringify({ aps })
    });
-   if (response.status === 410) {
+   if (response.status === 410 || (response.ok && state.end)) {
      await env.DB.prepare('DELETE FROM live_activity_devices WHERE push_token = ?').bind(device.push_token).run();
    }
    return { status: response.status };
