@@ -75,4 +75,28 @@ assert.match(worker, /lang = excluded\.lang/, "Device locale must be updated on 
 assert.match(worker, /checkDriver\(env, driverTokenOf\(request, body\)\)/);
 assert.match(worker, /checkPassenger\(env, passengerTokenOf\(request, body\)\)/);
 assert.doesNotMatch(worker, /APNS_PRIVATE_KEY\s*=\s*['"][^'"]+['"]/, "APNs private key must never be hard-coded");
+
+const liveAttributes = read("ios/Shared/RideActivityAttributes.swift");
+const liveController = read("ios/Shared/RideActivityController.swift");
+const liveWidget = read("ios/LiveActivity/HeroRideLiveActivity.swift");
+const liveInfo = read("ios/LiveActivity/Info.plist");
+const passengerLiveInfo = read("ios/Yolcu/Info.plist");
+const driverLiveInfo = read("ios/Sofor/Info.plist");
+const driverWeb = read("sofor.html");
+assert.match(liveAttributes, /ActivityAttributes/, "Live Activity attributes must be shared by both apps");
+assert.match(liveController, /Activity\.request/, "Native apps must be able to start a Live Activity");
+assert.match(liveController, /\.update\(using:/, "Ride status must update an active Live Activity");
+assert.match(liveController, /\.end\(using:/, "Completed rides must end the Live Activity");
+assert.match(liveWidget, /ActivityConfiguration/, "Widget extension must render the Live Activity");
+assert.match(liveWidget, /DynamicIslandExpandedRegion/, "Dynamic Island expanded presentation is required");
+assert.match(liveWidget, /compactLeading|compactTrailing|minimal/, "Dynamic Island compact presentations are required");
+assert.match(liveInfo, /com\.apple\.widgetkit-extension/, "Live Activity widget extension point is required");
+assert.match(passengerLiveInfo, /NSSupportsLiveActivities/, "Passenger app must enable Live Activities");
+assert.match(driverLiveInfo, /NSSupportsLiveActivities/, "Driver app must enable Live Activities");
+assert.match(project, /HeroRidePassenger/);
+assert.match(project, /HeroRideDriver/);
+assert.match(project, /Embed App Extensions/);
+assert.match(native, /setRideStatus/, "Web app must be able to update native ride activity state");
+assert.match(driverWeb, /syncNativeRideActivity/, "Driver ride lifecycle must feed the Live Activity");
+
 console.log("iOS parity static checks passed (passenger + driver).");
