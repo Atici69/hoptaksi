@@ -2130,7 +2130,7 @@ async function openApp(id){
     + row('Şehir', esc(a.city || '—'))
     + row('Ehliyet', a.license_year ? a.license_year + ' (' + (yr - a.license_year) + ' yıllık)' : '—')
     + row('Taksi deneyimi', esc(a.experience || '—'))
-    + row('Taksi şoför kartı', a.driver_card_number ? 'Numara: ' + esc(a.driver_card_number) : yn(a.driver_card)) + row('Adli sicil (isteğe bağlı)', yn((APPS.data.documents || []).some(function(x){ return x.kind === 'adli_sicil'; }))) + row('SRC (isteğe bağlı)', yn((APPS.data.documents || []).some(function(x){ return x.kind === 'src'; }))) + row('Psikoteknik (isteğe bağlı)', yn((APPS.data.documents || []).some(function(x){ return x.kind === 'psikoteknik'; })))
+    + row('Taksi şoför kartı', a.driver_card_number ? 'Numara: ' + esc(a.driver_card_number) : yn(a.driver_card)) + row('Adli sicil (isteğe bağlı)', ((APPS.data.documents || []).some(function(x){ return x.kind === 'adli_sicil'; }) ? 'Yüklendi' : 'İsteğe bağlı · yüklenmedi')) + row('SRC (isteğe bağlı)', ((APPS.data.documents || []).some(function(x){ return x.kind === 'src'; }) ? 'Yüklendi' : 'İsteğe bağlı · yüklenmedi')) + row('Psikoteknik (isteğe bağlı)', ((APPS.data.documents || []).some(function(x){ return x.kind === 'psikoteknik'; }) ? 'Yüklendi' : 'İsteğe bağlı · yüklenmedi'))
     + row('Araç', esc(VEHS[a.vehicle_status] || '—'))
     + (a.plate ? row('Plaka', esc(a.plate)) + row('Taksi türü', esc(CLS[a.class] || a.class)) + row('Marka / model / yıl', esc([a.brand, a.model, a.year || ''].filter(Boolean).join(' · ') || '—')) : '')
     + (a.message ? '<div style="margin-top:10px;font-size:14px"><span style="color:var(--muted)">Not:</span> ' + esc(a.message) + '</div>' : '');
