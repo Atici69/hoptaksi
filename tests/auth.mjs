@@ -23,6 +23,8 @@ const phone = '0532' + String(Date.now()).slice(-7);
 check('üyeliksiz çağrı açılamaz', (await post('/api/ride', ride(900))).status === 401);
 check('eksik bilgiyle üye olunamaz', !(await post('/api/p/register', { name: 'A', email, phone, password: 'x', ...notice })).ok);
 check('gizlilik onayı olmadan üye olunamaz', !(await post('/api/p/register', { name: 'Ali Veli', email, phone, password: 'gizli1234', terms: true, noticeVersion: '2026-12-09-v1' })).ok);
+check('kullanım koşulları kabul edilmeden üye olunamaz', !(await post('/api/p/register', { name: 'Ali Veli', email, phone, password: 'gizli1234', kvkk: true, noticeVersion: '2026-12-09-v1' })).ok);
+check('aydınlatma sürümü gönderilmeden üye olunamaz', !(await post('/api/p/register', { name: 'Ali Veli', email, phone, password: 'gizli1234', kvkk: true, terms: true })).ok);
 const reg = await post('/api/p/register', { name: 'Ali Veli', email: email.toUpperCase(), phone: phone.replace(/^0/, '+90 '), password: 'gizli1234', ...notice });
 check('e-posta + şifreyle üye olunur', reg.ok && reg.token && reg.passenger.phone === phone && reg.passenger.email === email, JSON.stringify(reg));
 check('aynı e-postayla ikinci üyelik açılamaz', (await post('/api/p/register', { name: 'Ali Veli', email, phone: '05329998877', password: 'gizli1234', ...notice })).status === 409);
