@@ -4431,7 +4431,7 @@ async function api(request, env, url) {
         ).bind(vid, did, a.plate, a.brand, a.model, a.year, a.class, now, now).run();
       }
       for (const x of docs) {
-        const onVehicle = (x.kind === 'ruhsat' || x.kind === 'sigorta') ? vid : '';
+        const onVehicle = (x.kind === 'ruhsat' || x.kind === 'ibb_taksi_ruhsati' || x.kind === 'sigorta') ? vid : '';
         await env.DB.prepare(
           `INSERT INTO documents (id, driver_id, vehicle_id, kind, name, mime, size, expires, data, created)
            VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?)`
