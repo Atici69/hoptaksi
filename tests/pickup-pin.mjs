@@ -28,7 +28,7 @@ const passengerStart = await call('POST', '/api/ride/start', { id:created.id }, 
 check('yolcu endpointi yolculuğu başlatamaz', passengerStart.status === 403, JSON.stringify(passengerStart));
 const missing = await call('POST', '/api/ride/status', { id:created.id, status:'riding' }, d.H);
 check('sürücü PIN olmadan başlatamaz', missing.status === 403, JSON.stringify(missing));
-const wrong = await call('POST', '/api/ride/status', { id:created.id, status:'riding', pin:'000000' }, d.H);
+const wrong = await call('POST', '/api/ride/status', { id:created.id, status:'riding', pin:String(pin) === '000000' ? '000001' : '000000' }, d.H);
 check('yanlış PIN reddedilir', wrong.status === 403, JSON.stringify(wrong));
 const started = await call('POST', '/api/ride/status', { id:created.id, status:'riding', pin:String(pin) }, d.H);
 check('doğru PIN ile yolculuk başlar', started.ok && started.status === 'riding', JSON.stringify(started));
