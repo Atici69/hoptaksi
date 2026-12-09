@@ -3,8 +3,9 @@ import { B, get, post, check, summary, ride, admin } from './lib.mjs';
 const T = Date.now();
 const A = await admin();
 
+let memberN = 0;
 async function member(tag) {
-  const r = await post('/api/p/register', { email: 'cuzdan' + tag + T + '@test.com', password: 'yolcu1234', kvkk: true });
+  const r = await post('/api/p/register', { phone: '0555' + String(T + (++memberN)).slice(-7), email: 'cuzdan' + tag + T + '@test.com', password: 'yolcu1234', kvkk: true });
   return { 'x-passenger-token': r.token, id: r.passenger && r.passenger.id };
 }
 const H = P => ({ 'x-passenger-token': P['x-passenger-token'] });
@@ -166,6 +167,23 @@ check('kampanya kapatılabilir', (await post('/api/admin/wallet/campaign', { id:
 check('kampanya silinir, yüklemelerin kaydı kalır', (await post('/api/admin/wallet/campaign/delete', { id: big.campaign.id }, A)).ok
   && !(await get('/api/admin/wallet', A)).campaigns.some(c => c.id === big.campaign.id));
 check('geçersiz ayar reddedilir', (await post('/api/admin/wallet/config', { min_topup: 500, max_topup: 100 }, A)).status === 400);
+
+
+console.log('— Eşzamanlı cüzdan ödemesi');
+const P6 = await member(6);
+await post('/api/admin/passenger/wallet', { id: P6.id, cash: 1000, note: 'Eşzamanlı ödeme regresyon testi' }, A);
+const r6 = await doneRide(P6);
+const before6 = (await wallet(P6)).wallet.total;
+const [pay6a, pay6b] = await Promise.all([
+  post('/api/ride/pay', { id: r6.id, tip: 0, stars: 5, payment: 'bakiye' }, H(P6)),
+  post('/api/ride/pay', { id: r6.id, tip: 0, stars: 5, payment: 'bakiye' }, H(P6))
+]);
+const after6 = (await wallet(P6)).wallet.total;
+const success6 = [pay6a, pay6b].filter(x => x.ok && x.paid);
+const already6 = [pay6a, pay6b].filter(x => x.ok && x.already);
+check('Aynı yolculuğa iki eşzamanlı cüzdan isteği yalnız bir kez tahsil eder',
+  success6.length === 1 && already6.length === 1 && Math.abs((before6 - after6) - success6[0].charged) < 0.01,
+  JSON.stringify({ pay6a, pay6b, before6, after6 }));
 
 console.log('— Kapatma');
 const P5 = await member(5);

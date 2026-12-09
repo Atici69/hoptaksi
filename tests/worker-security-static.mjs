@@ -4,6 +4,36 @@ import { check, summary } from './lib.mjs';
 
 const worker = readFileSync(new URL('../server/worker.js', import.meta.url), 'utf8');
 const admin = readFileSync(new URL('../marketing/public/admin.html', import.meta.url), 'utf8');
+const passengerApp = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const passengerMain = readFileSync(new URL('../android/java/com/herotaksi/yolcu/Main.java', import.meta.url), 'utf8');
+const driverMain = readFileSync(new URL('../android-sofor/java/com/herotaksi/surucu/Main.java', import.meta.url), 'utf8');
+const passengerWatcher = readFileSync(new URL('../android/java/com/herotaksi/yolcu/RideWatcherService.java', import.meta.url), 'utf8');
+const passengerPrefs = readFileSync(new URL('../android/java/com/herotaksi/yolcu/SecurePrefs.java', import.meta.url), 'utf8');
+const iosBridge = readFileSync(new URL('../ios/Shared/NativeBridge.swift', import.meta.url), 'utf8');
+const siteWorker = readFileSync(new URL('../server/site-worker.js', import.meta.url), 'utf8');
+
+console.log('— Site giriş kapısı');
+check('Kapı parolası büyük/küçük harfe duyarlıdır ve otomatik normalize edilmez',
+  /const pw = String\(form\.get\('password'\) \|\| ''\)/.test(siteWorker) &&
+  /verifyGatePassword\(pw, env\.GATE_HASH\)/.test(siteWorker) &&
+  !/pw\.toLowerCase\(\)|\.trim\(\)/.test(siteWorker));
+check('Kaynak kodda eski demo parolası bulunmaz',
+  !siteWorker.includes('demo-hero') && !worker.includes('demo-hero'));
+check('Kapı çerezi HttpOnly, Secure ve SameSite=Lax olarak ayarlanır',
+  /HttpOnly; Secure; SameSite=Lax/.test(siteWorker));
+check('Uygulama/API yanıtları güvenlik başlıklarını içerir',
+  worker.includes("'x-content-type-options': 'nosniff'") &&
+  worker.includes("'referrer-policy': 'strict-origin-when-cross-origin'") &&
+  worker.includes("'x-frame-options': 'DENY'") &&
+  worker.includes("'strict-transport-security': 'max-age=31536000'"));
+check('Site yanıtları temel güvenlik başlıklarını içerir',
+  siteWorker.includes("h.set('x-content-type-options', 'nosniff')") &&
+  siteWorker.includes("h.set('referrer-policy', 'no-referrer')") &&
+  siteWorker.includes("h.set('x-frame-options', 'DENY')") &&
+  siteWorker.includes("h.set('strict-transport-security', 'max-age=31536000')"));
+
+check('Production CORS allowlist eski preview alan adlarını içermez',
+  !worker.includes('freebuff.site') && !worker.includes('atici69.github.io'));
 
 console.log('— Cloudflare Worker yönetici token aktarımı');
 check('Yönetici API genel geçidi tokenı yalnızca x-admin-token başlığından alır',
@@ -16,6 +46,9 @@ check('Yönetici ayar uç noktası URL tokenını kabul etmez',
 check('Yönetici şifre uç noktası gövde tokenını kabul etmez',
   /checkToken\(env, request\.headers\.get\('x-admin-token'\), true\)/.test(worker) &&
   !/checkToken\(env, body\.token \|\| request\.headers\.get\('x-admin-token'\), true\)/.test(worker));
+check('Üretimde sabit/fabrika yönetici parolası kabul edilmez',
+  !worker.includes('DEFAULT_ADMIN_HASH') &&
+  /async function factoryHash\(env\)[\s\S]{0,180}return env\.ADMIN_FACTORY_TEST \? sha256hex\([\s\S]{0,100}: ''/.test(worker));
 check('Yönetim paneli kurulum tokenını başlıkta gönderir',
   /headers:\s*\{[^}]*'x-admin-token': SETUP_TOKEN/.test(admin) &&
   !/JSON\.stringify\(\{token:\s*SETUP_TOKEN/.test(admin));
@@ -27,5 +60,129 @@ check('Geçersiz GPS doğruluğu reddedilir',
   /if \(!Number\.isFinite\(acc\) \|\| acc < 0\) return json\(\{ ok: false, error: 'konum doğruluğu geçersiz' \}, 400\)/.test(worker));
 check('GPS doğruluğu 150 metreyi aşarsa koordinat yazılmaz',
   /if \(acc > 150\) return json\(\{ ok: true, ignored: true, reason: 'accuracy' \}\)/.test(worker));
+
+
+check('Yolculuk durum ucu oturumsuz veri döndürmez',
+  /const pax = await checkPassenger\(env, passengerTokenOf\(request, \{\}\)\)/.test(worker) &&
+  /const drv = await checkDriver\(env, driverTokenOf\(request, \{\}\)\)/.test(worker) &&
+  /if \(!isPassengerOwner && !isDriverOwner\)/.test(worker));
+check('Yolcu yalnızca kendi yolculuğunu görüntüleyebilir',
+  /pax && row\.passenger_id && pax\.id === row\.passenger_id/.test(worker));
+check('Sürücü yalnızca kendisine atanmış yolculuğu görüntüleyebilir',
+  /drv && row\.driver_id && drv\.id === row\.driver_id/.test(worker));
+
+console.log('\n— Yolculuk ve sürücü fotoğrafı erişim kontrolü');
+check('Sürücü fotoğrafı URLsi yalnızca imzalı ve süreli üretilir',
+  /row\._photo_url = '\/api\/ride\/photo\?id='/.test(worker) &&
+  /signDrv\(env, 'ride-photo\|' \+ row\.id \+ '\|' \+ row\.passenger_id \+ '\|' \+ exp\)/.test(worker));
+check('Sürücü fotoğrafı uç noktası imza doğrulaması yapar',
+  /const expected = await signDrv\(env, 'ride-photo\|' \+ id \+ '\|' \+ row\.passenger_id \+ '\|' \+ exp\)/.test(worker) &&
+  /if \(!sig \|\| sig !== expected\)/.test(worker));
+check('Sürücü fotoğrafı bağlantısı en fazla iki dakika geçerlidir',
+  /exp > Date\.now\(\) \+ 2 \* 60 \* 1000 \+ 5000/.test(worker));
+check('Sürücü fotoğrafı yanıtı önbelleğe alınmaz',
+  /'cache-control': 'private, no-store'/.test(worker));
+
+check('iyzico ve Sipay yolculuk tahsilatı kampanya/borç kapanışıyla tek transaction içindedir',
+  /async function finalizeRideCardPayment[\s\S]{0,2600}env\.DB\.batch\(statements\)/.test(worker) &&
+  /finalizeRideCardPayment\(env, row, 'iyzico'/.test(worker) &&
+  /finalizeRideCardPayment\(env, row, 'sipay'/.test(worker) &&
+  /changes\(\) > 0/.test(worker));
+check('iyzico istemcide bilinmeyen IP için örnek IP uydurmaz',
+  /const buyerIp = !ipAddr \|\| ipAddr === 'x' \? undefined/.test(worker) &&
+  !worker.includes("ip: !ipAddr || ipAddr === 'x' ? '85.34.78.112' : ipAddr"));
+check('iyzico sahte GSM yerine yolcunun doğrulanabilir telefonunu ister',
+  !worker.includes('+905000000000') &&
+  /if \(!iyzPhone\(u\)\) return \{ error: 'iyzico ile kart ödemesi/.test(worker) &&
+  /if \(!iyzPhone\(pax\)\) return \{ ok: false/.test(worker) &&
+  /if \(!iyzPhone\(pax\)\) return json\(\{ ok: false/.test(worker) &&
+  /pc\.provider === 'iyzico' && !iyzPhone\(u\)/.test(worker));
+check('iyzico ödemesi yalnızca fraudStatus=1 ve SUCCESS ile onaylanır',
+  (worker.match(/String\((?:dd|d)\.fraudStatus\) === '1'/g) || []).length >= 3 &&
+  !/String\((?:dd|d)\.fraudStatus\) !== '-1'/.test(worker));
+check('Kayıtlı kart tahsilatında eksik paymentStatus kabul edilmez',
+  !/!d\.paymentStatus \|\| d\.paymentStatus === 'SUCCESS'/.test(worker));
+const walletBatchStart = worker.indexOf('const statements = [', worker.indexOf("if (payment === 'bakiye')"));
+const walletBatchEnd = worker.indexOf('const batchRes = await env.DB.batch(statements)', walletBatchStart);
+const walletBatch = worker.slice(walletBatchStart, walletBatchEnd);
+check('Cüzdan düşümü ve yolculuk ödemesi aynı D1 batch işlemindedir',
+  walletBatchStart >= 0 && walletBatchEnd > walletBatchStart &&
+  walletBatch.includes('UPDATE passengers') && walletBatch.includes('UPDATE rides') &&
+  walletBatch.includes('changes() > 0'));
+check('İptal borçlarının toplu tahsil kaydı transaction kullanır',
+  /const results = await env\.DB\.batch\(stmts\)/.test(worker));
+
+check('Bakiye yüklemesi, bakiye hareketi ve kampanya hakkı tek transaction içinde yazılır',
+  /async function finishTopup[\s\S]{0,3200}env\.DB\.batch\(statements\)/.test(worker) &&
+  /INSERT INTO wallet_tx/.test(worker) && /INSERT INTO pax_perks/.test(worker));
+check('Kartla borç ödemesi ve borç kalemleri tek transaction içinde kapanır',
+  /async function finishDebtPayment[\s\S]{0,2200}env\.DB\.batch\(statements\)/.test(worker) &&
+  /UPDATE pax_charges SET status = 'odendi'/.test(worker));
+
+check('Yolcu hesabına bağlı olmayan eski çağrılarda başlatma/ödeme/iptal yetkisizdir',
+  /async function rideOwnerGate[\s\S]{0,900}Bu eski yolculuk bir yolcu hesabına bağlı değil; işlem yapılamaz/.test(worker) &&
+  !/if \(!row \|\| !row\.passenger_id\) return null/.test(worker));
+check('Kayıtlı iyzico kartı sağlayıcıdan onay almadan yerelden silinmez',
+  /async function deleteSavedCardAtProvider[\s\S]{0,1200}\/cardstorage\/card[\s\S]{0,500}result\.status === 'success'/.test(worker) &&
+  /async function erasePassenger[\s\S]{0,500}deleteSavedCardAtProvider\(env, card\)/.test(worker) &&
+  /const removed = await deleteSavedCardAtProvider\(env, u\)/.test(worker));
+check('Hesap silmede yolcu ve sürücü mesajları/çevirileri temizlenir',
+  worker.includes("DELETE FROM ride_msg_tr WHERE msg_id IN (SELECT id FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE passenger_id = ?))") &&
+  worker.includes("DELETE FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE passenger_id = ?)") &&
+  worker.includes("DELETE FROM ride_msg_tr WHERE msg_id IN (SELECT id FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE driver_id = ?))") &&
+  worker.includes("DELETE FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE driver_id = ?)") &&
+  worker.includes("DELETE FROM notifications WHERE uid = ?") &&
+  worker.includes("DELETE FROM resets WHERE uid = ? AND kind = 'd'") &&
+  worker.includes("DELETE FROM resets WHERE uid = ? AND kind != 'd'"));
+
+console.log('\n— Mobil yolcu oturumu ve arka plan erişimi');
+check('Android yolcu oturum anahtarı Android Keystore AES-GCM ile korunur',
+  passengerPrefs.includes('AndroidKeyStore') && passengerPrefs.includes('AES/GCM/NoPadding'));
+check('Android yolcu köprüsü tokenı güvenli depoya yazar ve temizler',
+  /public void setToken\(String value\)[\s\S]{0,220}SecurePrefs\.putString/.test(passengerMain) &&
+  /public void clearToken\(\)[\s\S]{0,180}SecurePrefs\.removeString/.test(passengerMain));
+check('Android arka plan yolculuk sorgusu x-passenger-token gönderir',
+  passengerWatcher.includes('SecurePrefs.getString(this, PREFS, "ptoken")') &&
+  passengerWatcher.includes('setRequestProperty("x-passenger-token", token)'));
+check('Yolcu web oturumu native arka plan servisine aktarılır',
+  passengerApp.includes('function syncNativePassengerToken') &&
+  passengerApp.includes('HopNative.setToken(token)') &&
+  passengerApp.includes('syncNativePassengerToken();'));
+check('iOS arka plan sorgusu yolcu ve sürücü tokenlarını ayrı başlıkta gönderir',
+  iosBridge.includes('role == .driver ? "x-driver-token" : "x-passenger-token"'));
+
+check('Android yerel köprüleri ödeme sağlayıcılarında kapalıdır',
+  /private void syncBridges\(String url\)[\s\S]{0,220}trustedOrigin\(url\)/.test(passengerMain) &&
+  /private void syncBridges\(String url\)[\s\S]{0,220}trustedOrigin\(url\)/.test(driverMain) &&
+  !/private void syncBridges\(String url\)[\s\S]{0,220}inAppUrl\(Uri\.parse\(url\)\)/.test(passengerMain) &&
+  !/private void syncBridges\(String url\)[\s\S]{0,220}inAppUrl\(Uri\.parse\(url\)\)/.test(driverMain));
+check('Android native bridge yalnızca tam app.herotaksi.com.tr origininde açılır',
+  passengerMain.includes('"app.herotaksi.com.tr".equalsIgnoreCase(u.getHost())') &&
+  driverMain.includes('"app.herotaksi.com.tr".equalsIgnoreCase(u.getHost())'));
+check('iOS native bridge yalnızca tam app.herotaksi.com.tr originini kabul eder',
+  iosBridge.includes('trustedHosts = ["app.herotaksi.com.tr"]') &&
+  iosBridge.includes('return trustedHosts.contains { h == $0 }'));
+
+check('iOS yerel köprüsü yalnız HTTPS ana çerçeveden çağrılabilir',
+  iosBridge.includes('let callerScheme = message.frameInfo.request.url?.scheme?.lowercased() ?? ""') &&
+  iosBridge.includes('guard callerScheme == "https", NativeBridge.isTrustedHost(callerHost) else { return }'));
+
+const walletPayStart = worker.indexOf("if (payment === 'bakiye')");
+const walletPayEnd = worker.indexOf("// ---- kart ----", walletPayStart);
+const walletPayBlock = worker.slice(walletPayStart, walletPayEnd);
+check('Cüzdan ödeme yanıtı gerçek düşülen cashW/bonusW tutarlarını döndürür',
+  walletPayBlock.includes('used: { cash: cashW, bonus: bonusW }') && !walletPayBlock.includes('deb.cash'));
+
+check('Android/iOS yolcu arka plan izleyicisi 401/403/404 durumunda durur',
+  passengerWatcher.includes('code == 403 || code == 404') &&
+  iosBridge.includes('code == 401 || code == 403 || code == 404'));
+
+check('Android yolcu ve sürücü WebView yerel dosya erişimini kapatır',
+  passengerMain.includes('s.setAllowFileAccess(false)') &&
+  passengerMain.includes('s.setAllowFileAccessFromFileURLs(false)') &&
+  passengerMain.includes('s.setAllowUniversalAccessFromFileURLs(false)') &&
+  driverMain.includes('s.setAllowFileAccess(false)') &&
+  driverMain.includes('s.setAllowFileAccessFromFileURLs(false)') &&
+  driverMain.includes('s.setAllowUniversalAccessFromFileURLs(false)'));
 
 process.exit(summary() ? 1 : 0);

@@ -5,7 +5,7 @@ const A = await admin();
 const KEY = 'sandbox-ApiKeyTest1234', SECRET = 'sandbox-SecretKeyTest5678';
 
 async function member(tag) {
-  const r = await post('/api/p/register', { email: 'iyz' + tag + T + '@test.com', password: 'yolcu1234', kvkk: true });
+  const r = await post('/api/p/register', { email: 'iyz' + tag + T + '@test.com', phone: '0555' + String(T + tag).slice(-7), password: 'yolcu1234', kvkk: true });
   return { 'x-passenger-token': r.token };
 }
 const demail = 'iyzsurucu' + T + '@test.com';
@@ -63,6 +63,31 @@ g = (await get('/api/ride?id=' + r1.id)).ride;
 check('yolculuk kartla ödendi', g.paid === 1 && g.pay_status === 'success' && g.tip === 20);
 const det = await get('/api/admin/driver?id=' + D.id, A);
 check('yönetimde ödeme sağlayıcısı iyzico görünür', det.trips.some(t => t.id === r1.id && t.pay_provider === 'iyzico'));
+
+console.log('— Kayıtlı kartın sağlayıcıdan kaldırılması');
+const cardReg = await post('/api/p/register', {
+  email: 'kartkaydet' + T + '@test.com', phone: '0555' + String(T + 4).slice(-7), password: 'yolcu1234', kvkk: true
+});
+const PC = { 'x-passenger-token': cardReg.token };
+const cardRide = await doneRide(PC, 4);
+const cardInit = await post('/api/ride/pay', { id: cardRide.id, tip: 0, stars: 5, payment: 'kart' }, PC);
+await callback(new URL(cardInit.url).searchParams.get('token'));
+const cardBefore = await get('/api/p/account', PC);
+check('iyzico başarılı ödemeden sonra kart saklanır', !!cardBefore.card && cardBefore.card.last4 === '0008', JSON.stringify(cardBefore.card));
+const cardRemoved = await post('/api/p/card/delete', {}, PC);
+const cardAfter = await get('/api/p/account', PC);
+check('Kart silme isteği sağlayıcıyı ve yerel kaydı temizler', cardRemoved.ok && !cardAfter.card, JSON.stringify({ cardRemoved, card: cardAfter.card }));
+
+const eraseReg = await post('/api/p/register', {
+  email: 'kartkaydet-sil' + T + '@test.com', phone: '0555' + String(T + 5).slice(-7), password: 'yolcu1234', kvkk: true
+});
+const PE = { 'x-passenger-token': eraseReg.token };
+const eraseRide = await doneRide(PE, 5);
+const eraseInit = await post('/api/ride/pay', { id: eraseRide.id, tip: 0, stars: 5, payment: 'kart' }, PE);
+await callback(new URL(eraseInit.url).searchParams.get('token'));
+const eraseAccount = await post('/api/admin/passenger/delete', { id: eraseReg.passenger.id, confirm: true }, A);
+check('Hesap silme kayıtlı kartı ödeme kuruluşundan kaldırdıktan sonra tamamlanır',
+  eraseAccount.ok, JSON.stringify(eraseAccount));
 
 console.log('— Kart reddedilirse');
 const r2 = await doneRide(P1, 2);

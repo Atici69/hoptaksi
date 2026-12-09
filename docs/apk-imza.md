@@ -1,31 +1,43 @@
-# APK imza anahtarları
+# Android APK imza anahtarları
 
-Telefondaki uygulamanın silinmeden güncellenebilmesi için her sürüm **aynı anahtarla** imzalanmalı.
-Bu anahtarlar şu an depoda `android/hoptaksi-keystore.jks` ve `android-sofor/hoptaksi-keystore.jks` olarak duruyor.
-Depo gizli olsa da anahtarın depoda olması risklidir: depoya erişen herkes HeroTaksi adına sahte bir güncelleme imzalayabilir.
+Yolcu ve sürücü uygulamaları ayrı Android paketleridir; her birinin imza anahtarı ayrı tutulur. Bir uygulama dağıtıldıktan sonra güncelleme yayımlarken aynı imza anahtarı gerekir.
 
-## Anahtarları GitHub gizli değişkenine taşıma (bir kerelik)
+## Önemli güvenlik notu
 
-1. Bilgisayarında depoyu güncelle ve şu iki komutu çalıştır (çıktılar tek satırlık uzun metinlerdir):
+Önceki `.jks` dosyaları herkese açık Git geçmişinde bulunduğu için **ele geçirilmiş kabul edilmelidir**. Bu dosyaları yeniden kullanmayın ve Git geçmişinden indirmeyin. Yeni, birbirinden ayrı iki anahtar üretin. Henüz uygulamaları başka kişilere dağıtmadığınız ve Google Play'e yüklemediğiniz doğrulanmadan yeni anahtara geçiş yapmayın; mevcut kurulumlar varsa imza değişikliği güncellemeyi engelleyebilir.
 
-   ```bash
-   base64 -w0 android/hoptaksi-keystore.jks        # macOS: base64 -i android/hoptaksi-keystore.jks
-   base64 -w0 android-sofor/hoptaksi-keystore.jks
-   ```
+## GitHub Actions Secrets
 
-2. GitHub → depo → **Settings › Secrets and variables › Actions › New repository secret**:
-   - `APK_KEYSTORE_YOLCU_B64` → ilk komutun çıktısı
-   - `APK_KEYSTORE_SURUCU_B64` → ikinci komutun çıktısı
-   - `APK_KEYSTORE_PASSWORD` zaten tanımlı, dokunma.
-3. **Actions › APK derle › Run workflow** ile derlemeyi çalıştır; yeşil biterse anahtarlar gizli değişkenden okunuyor demektir.
-4. İki `.jks` dosyasını **kendi bilgisayarında güvenli bir yere yedekle** (kaybolursa uygulama bir daha aynı adla güncellenemez), sonra depodan sil:
+Aşağıdaki üç Repository Secret gereklidir:
 
-   ```bash
-   git rm --cached android/hoptaksi-keystore.jks android-sofor/hoptaksi-keystore.jks
-   git commit -m "İmza anahtarları depodan çıkarıldı" && git push
-   ```
+- `APK_KEYSTORE_PASSWORD`: iki yeni anahtar için belirleyeceğiniz güçlü parola.
+- `APK_KEYSTORE_YOLCU_B64`: yolcu uygulamasının yeni JKS dosyasının tek satır Base64 içeriği.
+- `APK_KEYSTORE_SURUCU_B64`: sürücü uygulamasının yeni JKS dosyasının tek satır Base64 içeriği.
 
-Not: Dosyalar git geçmişinde kalmaya devam eder. Depo gizli kaldığı sürece bu kabul edilebilir;
-depo bir gün herkese açılacaksa önce geçmiş temizlenmeli ya da (Play Store'a çıkmadan önce) yeni anahtara geçilmeli.
+Her iki JKS dosyasında anahtar takma adı `hoptaksi` olmalıdır. Derleme betiği bu takma adını kullanır. İki dosya için aynı güçlü parolayı kullanın; parola Git deposuna, sohbete veya ekran görüntüsüne yazılmamalıdır.
 
-CI artık anahtar bulamazsa **yeni anahtar üretmez**, hata verip durur.
+GitHub'da: **Settings → Secrets and variables → Actions → New repository secret**. Secret değerlerini yalnızca GitHub'ın bu alanlarına girin.
+
+## Windows bilgisayarda Base64 üretme
+
+Yeni JKS dosyalarını oluşturduktan sonra PowerShell'de dosya yollarını kendi konumunuza göre düzenleyerek çalıştırın:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\HeroTaksi-Keys\yolcu.jks"))
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\HeroTaksi-Keys\surucu.jks"))
+```
+
+İlk çıktıyı `APK_KEYSTORE_YOLCU_B64`, ikinci çıktıyı `APK_KEYSTORE_SURUCU_B64` Secret alanına yapıştırın. Çıktıları sohbete veya GitHub dosyalarına koymayın.
+
+## Güvenli saklama
+
+- JKS dosyalarını depo klasörünün dışında saklayın.
+- Şifreli ve çevrimdışı en az bir yedek oluşturun.
+- `.jks`, parola ve Base64 değerlerini Git'e eklemeyin.
+- Kaybolan anahtar, aynı uygulamanın imzalı güncellemesini yayımlamayı engelleyebilir.
+
+## Derleme ve doğrulama
+
+Pull request denetimi imzasız APK üretir; üretim imza sırlarını kullanmaz. İmzalı üretim derlemesi yalnızca `main` dalındaki güvenilir iş akışında çalışır ve üç Secret'ın da tanımlı olmasını zorunlu tutar. Üretim yayınına geçmeden önce Actions sonucunda yolcu ve sürücü APK/AAB çıktılarının oluştuğunu, imza doğrulamasının başarılı olduğunu kontrol edin.
+
+Eski anahtar dosyalarının mevcut dalda silinmesi, Git geçmişindeki kopyalarını silmez. Herkese açık geçmişteki anahtarları tamamen kaldırmak için bilgisayarda koordineli Git geçmişi temizliği ve kontrollü force-push gerekir; bu işlem tamamlanmadan geçmişteki anahtarların erişilemez olduğu varsayılmamalıdır.

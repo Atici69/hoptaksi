@@ -22,11 +22,11 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
 
     /// Yerel köprüyü yalnızca bu alan adları (ve nokta sınırlı alt alan adları) kullanabilir.
     /// "evilherotaksi.com.tr" gibi benzer adlar eşleşmez.
-    static let trustedHosts = ["herotaksi.com.tr"]
+    static let trustedHosts = ["app.herotaksi.com.tr"]
     static func isTrustedHost(_ raw: String) -> Bool {
         let h = raw.lowercased()
         if h.isEmpty { return false }
-        return trustedHosts.contains { h == $0 || h.hasSuffix("." + $0) }
+        return trustedHosts.contains { h == $0 }
     }
 
     let role: AppRole
@@ -239,7 +239,8 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         guard message.frameInfo.isMainFrame else { return }
         let originHost = message.frameInfo.securityOrigin.host
         let callerHost = originHost.isEmpty ? (webView?.url?.host ?? "") : originHost
-        guard NativeBridge.isTrustedHost(callerHost) else { return }
+        let callerScheme = message.frameInfo.request.url?.scheme?.lowercased() ?? ""
+        guard callerScheme == "https", NativeBridge.isTrustedHost(callerHost) else { return }
 
         guard let body = message.body as? [String: Any], let fn = body["fn"] as? String else { return }
         let args = body["args"] as? [Any] ?? []
@@ -458,7 +459,9 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         r.httpMethod = method
         r.setValue("application/json", forHTTPHeaderField: "content-type")
         r.setValue(role == .driver ? "HeroTaksiSurucu-iOS/1.1 (bg)" : "HeroTaksi-iOS/1.1 (bg)", forHTTPHeaderField: "User-Agent")
-        if role == .driver, !token.isEmpty { r.setValue(token, forHTTPHeaderField: "x-driver-token") }
+        if !token.isEmpty {
+            r.setValue(token, forHTTPHeaderField: role == .driver ? "x-driver-token" : "x-passenger-token")
+        }
         if let body = body { r.httpBody = try? JSONSerialization.data(withJSONObject: body) }
         URLSession.shared.dataTask(with: r) { data, resp, _ in
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
@@ -498,7 +501,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         guard !id.isEmpty, let q = id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { endPassengerWatch(); return }
         request("/api/ride?id=" + q) { [weak self] code, json in
             guard let self = self else { return }
-            if code == 404 { self.rideId = ""; self.endPassengerWatch(); return }
+            if code == 401 || code == 403 || code == 404 { self.rideId = ""; self.endPassengerWatch(); return }
             guard code == 200, let ride = json?["ride"] as? [String: Any], let st = ride["status"] as? String else { return }
             let prev = self.rideStatus
             if st == prev { return }

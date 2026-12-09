@@ -1,7 +1,11 @@
 // HeroTaksi — statik uygulama + yolcu/sürücü eşleştirme API'si (D1)
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
-  'cache-control': 'no-store'
+  'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'x-frame-options': 'DENY',
+  'strict-transport-security': 'max-age=31536000'
 };
 
 const ACTIVE = ['searching', 'accepted', 'arriving', 'arrived', 'riding'];
@@ -505,19 +509,13 @@ async function ensure(env) {
 
 // ---- yönetim paneli: şifre, oturum, CORS ----
 const ADMIN_SALT = 'hoptaksi-admin-v1';
-// Fabrika şifresinin (eski) SHA-256 özeti. Yalnızca hiç şifre belirlenmemiş kurulumda kabul edilir ve
-// bu şifreyle açılan oturum panele giremez: önce yeni şifre belirlenmesi zorunludur.
-const DEFAULT_ADMIN_HASH = '3f476a663e228b4fa5c13cf923c81faec23dc30448fbfae69eba3c1f926d3ea6';
+// Üretimde varsayılan/fabrika parolası yoktur; testlerde yalnız ADMIN_FACTORY_TEST kullanılabilir.
 const ADMIN_ORIGINS = [
   'https://herotaksi.com.tr',
   'https://www.herotaksi.com.tr',
   'https://app.herotaksi.com.tr',
   'https://demo.herotaksi.com.tr',
   'https://demo-app.herotaksi.com.tr',
-  'https://hoptaksi-tanitim-4ykvzd.freebuff.site',
-  'https://hoptaksi-tanitim-4ykvzd-preview.freebuff.site',
-  'https://atici69.github.io',
-  'https://hoptaksi-test-qz0b8g.freebuff.site'
 ];
 
 function corsHeaders(origin) {
@@ -527,6 +525,10 @@ function corsHeaders(origin) {
     'access-control-allow-methods': 'GET,POST,OPTIONS',
     'access-control-allow-headers': 'content-type,x-admin-token,x-driver-token,x-passenger-token',
     'access-control-max-age': '600',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'strict-origin-when-cross-origin',
+    'x-frame-options': 'DENY',
+    'strict-transport-security': 'max-age=31536000',
     'vary': 'Origin'
   };
 }
@@ -558,9 +560,9 @@ async function adminHash(env) {
   return factoryHash(env);
 }
 
-// Testlerde fabrika şifresi ADMIN_FACTORY_TEST ile verilir (canlıda tanımlanmaz)
+// Test-only: üretimde ADMIN_FACTORY_TEST tanımlanmaz; boş kurulum parola kabul etmez.
 async function factoryHash(env) {
-  return env.ADMIN_FACTORY_TEST ? sha256hex(ADMIN_SALT + ':' + String(env.ADMIN_FACTORY_TEST)) : DEFAULT_ADMIN_HASH;
+  return env.ADMIN_FACTORY_TEST ? sha256hex(ADMIN_SALT + ':' + String(env.ADMIN_FACTORY_TEST)) : '';
 }
 
 function sameStr(a, b) {
@@ -783,11 +785,15 @@ async function paxGate(env, request, body, msg401) {
 // passenger_id boş olan eski/üyeliksiz kayıtlarda davranış değişmez (çalışan akış bozulmasın).
 // Yetkisiz denemeler sunucu kaydına (console) yazılır.
 async function rideOwnerGate(env, request, body, row, what) {
-  if (!row || !row.passenger_id) return null;
+  if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
   const u = await checkPassenger(env, passengerTokenOf(request, body));
-  if (u && u.id === row.passenger_id) return null;
+  // Sahibi doğrulanamayan eski/üyeliksiz yolculuklara ID tahminiyle işlem yapılamaz.
+  if (u && row.passenger_id && u.id === row.passenger_id) return null;
+  const msg = !row.passenger_id
+    ? 'Bu eski yolculuk bir yolcu hesabına bağlı değil; işlem yapılamaz'
+    : u ? 'Bu çağrı senin hesabına ait değil' : 'Bu çağrı için giriş yapmalısın';
   try { console.warn('yetkisiz yolculuk işlemi:', what, row.id, request.headers.get('cf-connecting-ip') || '-'); } catch (e) {}
-  return json({ ok: false, error: u ? 'Bu çağrı senin hesabına ait değil' : 'Bu çağrı için giriş yapmalısın', login: !u }, u ? 403 : 401);
+  return json({ ok: false, error: msg, login: !u }, u ? 403 : 401);
 }
 function passengerTokenOf(request, body) {
   return request.headers.get('x-passenger-token') || (body && body.passenger_token) || '';
@@ -1053,6 +1059,26 @@ async function iyzicoCall(env, iyz, uri, body, httpMethod) {
   return r.json().catch(() => ({ status: 'failure', errorMessage: 'Ödeme sağlayıcısının yanıtı okunamadı (' + r.status + ')' }));
 }
 // iyzico'nun dönüşü: sonucu iyzico'dan sorgula, tutar ve sepet eşleşirse yolculuğu ödendi say, uygulamaya yönlendir
+// Kartla tamamlanan yolculukta ödeme, kampanya hakkı ve önceki iptal borçlarını
+// tek transaction içinde kesinleştir. Böylece callback tekrarlandığında hak/borç iki kez işlenmez.
+async function finalizeRideCardPayment(env, row, provider, payId, now) {
+  const statements = [
+    env.DB.prepare("UPDATE rides SET paid = 1, pay_status = 'success', pay_id = ?, pay_at = ?, pay_error = '', updated = ? WHERE id = ? AND paid = 0")
+      .bind(payId || '', now, now, row.id)
+  ];
+  if (row.perk_id) {
+    // changes() yalnızca hemen önceki yolculuk ödeme UPDATE'i yeni satır değiştirdiyse 1 olur.
+    statements.push(env.DB.prepare("UPDATE pax_perks SET rides_left = rides_left - 1, updated = ? WHERE id = ? AND rides_left > 0 AND changes() > 0")
+      .bind(now, row.perk_id));
+  }
+  for (const chargeId of parseIds(row.debt_ids)) {
+    statements.push(env.DB.prepare("UPDATE pax_charges SET status = 'odendi', method = 'sonraki_kart', provider = ?, pay_id = ?, collector_driver_id = '', collect_ride_id = ?, error = '', paid_at = ?, updated = ? WHERE id = ? AND status = 'acik' AND EXISTS (SELECT 1 FROM rides WHERE id = ? AND paid = 1 AND pay_id = ?)")
+      .bind(provider, payId || '', row.id, now, now, chargeId, row.id, payId || ''));
+  }
+  const results = await env.DB.batch(statements);
+  return !!(results[0] && results[0].meta && results[0].meta.changes);
+}
+
 async function iyzicoCallback(request, env, url) {
   let token = url.searchParams.get('token') || '';
   if (request.method === 'POST') {
@@ -1076,7 +1102,7 @@ async function iyzicoCallback(request, env, url) {
     let dd;
     try { dd = await iyzicoCall(env, (await payCfg(env)).iyzico, '/payment/iyzipos/checkoutform/auth/ecom/detail', { locale: 'tr', conversationId: pp.id, token }); }
     catch (e) { dd = { status: 'failure', errorMessage: 'Ödeme sağlayıcısına ulaşılamadı' }; }
-    const okD = dd && dd.status === 'success' && dd.paymentStatus === 'SUCCESS' && String(dd.fraudStatus) !== '-1' &&
+    const okD = dd && dd.status === 'success' && dd.paymentStatus === 'SUCCESS' && String(dd.fraudStatus) === '1' &&
       (!dd.basketId || dd.basketId === pp.id) && Math.abs(Number(dd.paidPrice) - num(pp.amount)) < 0.01;
     const whyD = okD ? '' : ((dd && (dd.errorMessage || (dd.paymentStatus && dd.paymentStatus !== 'SUCCESS' ? 'Ödeme onaylanmadı' : ''))) || 'Ödeme doğrulanamadı');
     if (pp.kind === 'bakiye') {
@@ -1092,7 +1118,7 @@ async function iyzicoCallback(request, env, url) {
   let d;
   try { d = await iyzicoCall(env, cfg.iyzico, '/payment/iyzipos/checkoutform/auth/ecom/detail', { locale: 'tr', conversationId: row.id, token }); }
   catch (e) { d = { status: 'failure', errorMessage: 'Ödeme sağlayıcısına ulaşılamadı' }; }
-  const paidOk = d && d.status === 'success' && d.paymentStatus === 'SUCCESS' && String(d.fraudStatus) !== '-1' &&
+  const paidOk = d && d.status === 'success' && d.paymentStatus === 'SUCCESS' && String(d.fraudStatus) === '1' &&
     (!d.basketId || d.basketId === row.id) && Math.abs(Number(d.paidPrice) - num(row.charged)) < 0.01;
   const now = Date.now();
   if (!paidOk) {
@@ -1100,12 +1126,14 @@ async function iyzicoCallback(request, env, url) {
     await env.DB.prepare("UPDATE rides SET pay_status = 'failed', pay_error = ?, updated = ? WHERE id = ? AND paid = 0").bind(String(why).slice(0, 300), now, row.id).run();
     return back(false, row.id, why);
   }
-  const upI = await env.DB.prepare("UPDATE rides SET paid = 1, pay_status = 'success', pay_id = ?, pay_at = ?, pay_error = '', updated = ? WHERE id = ? AND paid = 0")
-    .bind(String(d.paymentId || ''), now, now, row.id).run();
-  if (upI.meta && upI.meta.changes && row.perk_id) await usePerk(env, row.perk_id);
-  // yolculuğa eklenen önceki iptal ücretleri kapanır; kart saklandıysa kaydedilir
-  if (row.debt_ids) await settleCharges(env, parseIds(row.debt_ids), 'sonraki_kart', { provider: 'iyzico', pay_id: String(d.paymentId || ''), ride: row.id });
-  await rememberCard(env, row.passenger_id, d);
+  const paymentId = String(d.paymentId || '');
+  const finalized = await finalizeRideCardPayment(env, row, 'iyzico', paymentId, now);
+  if (!finalized) {
+    const latest = await env.DB.prepare('SELECT paid FROM rides WHERE id = ?').bind(row.id).first();
+    if (!latest || !latest.paid) return back(false, row.id, 'Ödeme kaydı tamamlanamadı; lütfen destekle iletişime geç');
+  }
+  // Kartı saklamak isteğe bağlıdır; kayıt hatası başarılı tahsilatı geri çevirmemeli.
+  try { await rememberCard(env, row.passenger_id, d); } catch (e) { /* tahsilat tamamlandı; kart saklama başarısız olabilir */ }
   return back(true, row.id);
 }
 // Anahtarları dener: iyzico'nun taksit sorgusu imzalı istek ister; yanlış anahtarda hata döner, ücret çıkmaz
@@ -1138,6 +1166,10 @@ function promoAmount(fare) { return Math.min(PROMO_MAX, Math.round(num(fare) * P
 // Üyeyi siler: kişisel bilgiler, şifre, kayıtlı kart, bildirimler silinir; yolculuk ve ödeme kayıtları muhasebe
 // (vergi mevzuatı) için "Silinmiş üye" adıyla kalır. Hediye bakiye ve indirim hakları sona erer.
 async function erasePassenger(env, id, reason) {
+  // Yerel tokenı silmeden önce kartı ödeme kuruluşundan da kaldır; başarısızsa kişisel veri silme işlemini yarım bırakma.
+  const card = await env.DB.prepare('SELECT id, card_user_key, card_token FROM passengers WHERE id = ?').bind(id).first();
+  const cardRemoval = await deleteSavedCardAtProvider(env, card);
+  if (!cardRemoval.ok) throw new Error(cardRemoval.error);
   const now = Date.now();
   const res = await env.DB.prepare("UPDATE rides SET status = 'cancelled', updated = ? WHERE passenger_id = ? AND status = 'scheduled'").bind(now, id).run();
   await env.DB.prepare(
@@ -1147,9 +1179,12 @@ async function erasePassenger(env, id, reason) {
      WHERE id = ?`
   ).bind(reason, 'silindi-' + id + '@silindi.invalid', now, id).run();
   await env.DB.prepare("UPDATE rides SET client = 'Silinmiş üye', client_phone = '' WHERE passenger_id = ?").bind(id).run();
+  // Gizlilik metninde belirtildiği gibi mesaj içeriği ve çevirileri silinir; muhasebe için yolculuk kaydı kalır.
+  await env.DB.prepare("DELETE FROM ride_msg_tr WHERE msg_id IN (SELECT id FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE passenger_id = ?))").bind(id).run();
+  await env.DB.prepare("DELETE FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE passenger_id = ?)").bind(id).run();
   await env.DB.prepare('DELETE FROM notifications WHERE uid = ?').bind(id).run();
   try { await env.DB.prepare('UPDATE pax_perks SET rides_left = 0, updated = ? WHERE passenger_id = ?').bind(now, id).run(); } catch (e) { /* yoksay */ }
-  try { await env.DB.prepare("DELETE FROM resets WHERE uid = ? AND kind != 'driver'").bind(id).run(); } catch (e) { /* yoksay */ }
+  try { await env.DB.prepare("DELETE FROM resets WHERE uid = ? AND kind != 'd'").bind(id).run(); } catch (e) { /* yoksay */ }
   return (res.meta && res.meta.changes) || 0;
 }
 // Hesap silme talepleri (Google Play: uygulamayı açamayan da web'den silme isteyebilmeli) ve yolcunun kendi sildiği,
@@ -1328,10 +1363,6 @@ async function rideDiscount(env, paxId, rideId, fare) {
   if (perk && pd > promo) return { discount: pd, perk_id: perk.id, kind: 'perk', title: perk.title, pct: num(perk.pct) };
   return { discount: promo, perk_id: '', kind: promo ? 'ilk' : '', pct: PROMO_PCT };
 }
-async function usePerk(env, perkId) {
-  if (!perkId) return;
-  await env.DB.prepare('UPDATE pax_perks SET rides_left = rides_left - 1, updated = ? WHERE id = ? AND rides_left > 0').bind(Date.now(), perkId).run();
-}
 async function walletOf(env, paxId) {
   const p = await env.DB.prepare('SELECT COALESCE(wallet_cash, 0) AS cash, COALESCE(wallet_bonus, 0) AS bonus FROM passengers WHERE id = ?').bind(paxId).first() || {};
   const perks = (await activePerks(env, paxId)).map(x => ({ id: x.id, title: x.title, pct: num(x.pct), max: num(x.max_per_ride),
@@ -1345,21 +1376,32 @@ async function finishTopup(env, pp, ok, payId, err) {
     await env.DB.prepare("UPDATE pax_payments SET status = 'failed', error = ?, updated = ? WHERE id = ? AND status = 'pending'").bind(String(err || '').slice(0, 300), now, pp.id).run();
     return false;
   }
-  const up = await env.DB.prepare("UPDATE pax_payments SET status = 'success', pay_id = ?, error = '', updated = ? WHERE id = ? AND status != 'success'")
-    .bind(payId || '', now, pp.id).run();
-  if (!up.meta || !up.meta.changes) return true;   // zaten işlendi
   let g = null;
   try { g = pp.grant_json ? JSON.parse(pp.grant_json) : null; } catch (e) { g = null; }
   const amount = r2(pp.amount), bonus = g ? r2(g.bonus) : 0;
-  await walletCredit(env, pp.passenger_id, amount, bonus);
-  await walletTx(env, { pax: pp.passenger_id, kind: 'yukleme', cash: amount, ref: pp.id, title: 'Hero Cüzdan\'a yükleme · kartla', note: pp.provider });
-  if (bonus > 0) await walletTx(env, { pax: pp.passenger_id, kind: 'hediye', bonus, ref: pp.id, campaign: g.campaign_id, title: 'Kampanya hediyesi · ' + g.title });
+  const cashTxId = crypto.randomUUID();
+  const statements = [
+    env.DB.prepare("UPDATE pax_payments SET status = 'success', pay_id = ?, error = '', updated = ? WHERE id = ? AND status != 'success' AND EXISTS (SELECT 1 FROM passengers WHERE id = ?)")
+      .bind(payId || '', now, pp.id, pp.passenger_id),
+    env.DB.prepare("UPDATE passengers SET wallet_cash = ROUND(COALESCE(wallet_cash, 0) + ?, 2), wallet_bonus = ROUND(COALESCE(wallet_bonus, 0) + ?, 2) WHERE id = ? AND changes() > 0")
+      .bind(amount, bonus, pp.passenger_id),
+    env.DB.prepare("INSERT INTO wallet_tx (id, passenger_id, kind, cash, bonus, ride_id, ride_code, ref, campaign_id, title, note, by, created) SELECT ?, ?, 'yukleme', ?, 0, '', '', ?, '', ?, ?, '', ? WHERE changes() > 0")
+      .bind(cashTxId, pp.passenger_id, amount, pp.id, "Hero Cüzdan'a yükleme · kartla", pp.provider || '', now)
+  ];
+  if (bonus > 0) {
+    statements.push(env.DB.prepare("INSERT INTO wallet_tx (id, passenger_id, kind, cash, bonus, ride_id, ride_code, ref, campaign_id, title, note, by, created) SELECT ?, ?, 'hediye', 0, ?, '', '', ?, ?, ?, '', '', ? WHERE EXISTS (SELECT 1 FROM wallet_tx WHERE id = ?)")
+      .bind(crypto.randomUUID(), pp.passenger_id, bonus, pp.id, g && g.campaign_id || '', 'Kampanya hediyesi · ' + String(g && g.title || ''), now, cashTxId));
+  }
   if (g && g.disc_pct > 0 && g.disc_rides > 0) {
-    await env.DB.prepare(
-      `INSERT INTO pax_perks (id, passenger_id, campaign_id, ref, title, pct, max_per_ride, rides_total, rides_left, expires_at, created, updated)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).bind(crypto.randomUUID(), pp.passenger_id, g.campaign_id, pp.id, g.title, g.disc_pct, g.disc_max || 0, g.disc_rides, g.disc_rides,
-      now + g.disc_days * 86400000, now, now).run();
+    statements.push(env.DB.prepare("INSERT INTO pax_perks (id, passenger_id, campaign_id, ref, title, pct, max_per_ride, rides_total, rides_left, expires_at, created, updated) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM wallet_tx WHERE id = ?)")
+      .bind(crypto.randomUUID(), pp.passenger_id, g.campaign_id, pp.id, g.title, g.disc_pct, g.disc_max || 0, g.disc_rides, g.disc_rides,
+        now + g.disc_days * 86400000, now, now, cashTxId));
+  }
+  // Ödeme durumu, cüzdan bakiyesi, hareket defteri ve kampanya hakları birlikte yazılır.
+  const results = await env.DB.batch(statements);
+  if (!results[0] || !results[0].meta || !results[0].meta.changes) {
+    const latest = await env.DB.prepare('SELECT status FROM pax_payments WHERE id = ?').bind(pp.id).first();
+    return !!(latest && latest.status === 'success');
   }
   return true;
 }
@@ -1369,6 +1411,7 @@ function topupBack(env, ok, msg) {
 // Kartla tek kalemlik ödeme sayfası açar (iyzico Ödeme Formu ya da Sipay ödeme bağlantısı)
 async function startCardPage(env, pc, u, ipAddr, o) {
   if (pc.provider === 'iyzico') {
+    if (!iyzPhone(u)) return { error: 'iyzico ile kart ödemesi için hesap ayarlarından geçerli cep telefonu ekle.' };
     const b = iyzBuyer(u, ipAddr, '');
     const reqI = { locale: 'tr', conversationId: o.pid, price: money2(o.amount), paidPrice: money2(o.amount), currency: 'TRY', basketId: o.pid,
       paymentGroup: 'PRODUCT', callbackUrl: appUrl(env) + '/api/pay/iyzico/callback', enabledInstallments: [1], buyer: b.buyer, billingAddress: b.billingAddress,
@@ -1465,16 +1508,35 @@ async function paxDebt(env, paxId) {
 function savedCard(u) {
   return u && u.card_user_key && u.card_token ? { last4: u.card_last4 || '', brand: u.card_brand || '', saved_at: u.card_saved_at || null } : null;
 }
+async function deleteSavedCardAtProvider(env, pax) {
+  if (!pax || !pax.card_user_key || !pax.card_token) return { ok: true };
+  const cfg = await payCfg(env);
+  if (!cfg.iyzico.ready) return { ok: false, error: 'Kayıtlı kart ödeme kuruluşundan silinemedi: iyzico bağlantısı hazır değil.' };
+  try {
+    const result = await iyzicoCall(env, cfg.iyzico, '/cardstorage/card', {
+      locale: 'tr', conversationId: pax.id, cardUserKey: pax.card_user_key, cardToken: pax.card_token
+    }, 'DELETE');
+    if (result && result.status === 'success') return { ok: true };
+    return { ok: false, error: String((result && (result.errorMessage || result.errorCode)) || 'iyzico kartı silme işlemini onaylamadı') };
+  } catch (e) {
+    return { ok: false, error: 'iyzico kart silme servisine ulaşılamadı' };
+  }
+}
+function iyzPhone(pax) {
+  const phone = normPhone(pax && pax.phone);
+  return phone ? '+90' + phone.slice(1) : '';
+}
 function iyzBuyer(pax, ipAddr, addr) {
   const fmt = ms => new Date(ms || Date.now()).toISOString().slice(0, 19).replace('T', ' ');
   const parts = String(pax.name || '').trim().split(/\s+/).filter(Boolean);
   const first = parts.length > 1 ? parts.slice(0, -1).join(' ') : (parts[0] || 'HeroTaksi');
   const last = parts.length > 1 ? parts[parts.length - 1] : 'Yolcu';
   const city = 'Istanbul', a = str(addr, 100) || 'İstanbul';
+  const buyerIp = !ipAddr || ipAddr === 'x' ? undefined : String(ipAddr).slice(0, 50);
   return {
-    buyer: { id: pax.id, name: first, surname: last, gsmNumber: pax.phone ? '+90' + String(pax.phone).replace(/^0/, '') : '+905000000000',
+    buyer: { id: pax.id, name: first, surname: last, gsmNumber: iyzPhone(pax),
       email: pax.email, identityNumber: '11111111111', lastLoginDate: fmt(Date.now()), registrationDate: fmt(pax.created),
-      registrationAddress: a, ip: !ipAddr || ipAddr === 'x' ? '85.34.78.112' : ipAddr, city, country: 'Turkey' },
+      registrationAddress: a, ip: buyerIp, city, country: 'Turkey' },
     billingAddress: { contactName: (first + ' ' + last).trim(), city, country: 'Turkey', address: a }
   };
 }
@@ -1489,6 +1551,7 @@ async function chargeSavedCard(env, pax, ch, addr, ipAddr) {
   const cfg = await payCfg(env);
   if (!cfg.iyzico.ready) return { ok: false, error: 'iyzico tanımlı değil' };
   if (!savedCard(pax)) return { ok: false, error: 'Kayıtlı kart yok' };
+  if (!iyzPhone(pax)) return { ok: false, error: 'Karttan çekim için hesabına geçerli cep telefonu ekle.' };
   const price = money2(ch.amount);
   const b = iyzBuyer(pax, ipAddr, addr);
   const req = {
@@ -1499,24 +1562,29 @@ async function chargeSavedCard(env, pax, ch, addr, ipAddr) {
   };
   let d;
   try { d = await iyzicoCall(env, cfg.iyzico, '/payment/auth', req); } catch (e) { d = { status: 'failure', errorMessage: 'Ödeme sağlayıcısına ulaşılamadı' }; }
-  const ok = d && d.status === 'success' && (!d.paymentStatus || d.paymentStatus === 'SUCCESS') && String(d.fraudStatus) !== '-1' &&
+  const ok = d && d.status === 'success' && d.paymentStatus === 'SUCCESS' && String(d.fraudStatus) === '1' &&
     Math.abs(Number(d.paidPrice) - num(ch.amount)) < 0.01;
   return ok ? { ok: true, pay_id: String(d.paymentId || '') } : { ok: false, error: String((d && (d.errorMessage || d.errorCode)) || 'Kart çekimi onaylanmadı').slice(0, 300) };
 }
 // Borç kalemlerini ödendi say. method: kart_oto · kart · sonraki_kart · sonraki_nakit · yonetici_nakit
 async function settleCharges(env, ids, method, o = {}) {
   const now = Date.now();
+  if (!Array.isArray(ids) || !ids.length) return 0;
+  // Tüm açık borç kalemlerini aynı transaction'da kapat; ödeme başarılıyken yarım
+  // bir borç listesi bırakma. D1 ve Natro/SQLite aynı atomiklik garantisini sağlar.
+  const stmts = ids.map(id => env.DB.prepare(
+    `UPDATE pax_charges SET status = 'odendi', method = ?, provider = ?, pay_id = ?, collector_driver_id = ?, collect_ride_id = ?,
+       note = CASE WHEN ? != '' THEN ? ELSE note END, error = '', paid_at = ?, updated = ? WHERE id = ? AND status = 'acik'`
+  ).bind(method, o.provider || '', o.pay_id || '', o.collector || '', o.ride || '', o.note || '', o.note || '', now, now, id));
+  const results = await env.DB.batch(stmts);
   let n = 0;
-  for (const id of ids) {
-    const r = await env.DB.prepare(
-      `UPDATE pax_charges SET status = 'odendi', method = ?, provider = ?, pay_id = ?, collector_driver_id = ?, collect_ride_id = ?,
-         note = CASE WHEN ? != '' THEN ? ELSE note END, error = '', paid_at = ?, updated = ? WHERE id = ? AND status = 'acik'`
-    ).bind(method, o.provider || '', o.pay_id || '', o.collector || '', o.ride || '', o.note || '', o.note || '', now, now, id).run();
+  for (let i = 0; i < ids.length; i++) {
+    const r = results[i] || {};
     if (r.meta && r.meta.changes) n++;
     else {
-      // aynı borç iki yoldan ödendiyse yöneticinin iade edebilmesi için not düşülür
+      // Aynı borç daha önce başka bir yoldan ödendiyse olası mükerrer tahsilatı işaretle.
       await env.DB.prepare("UPDATE pax_charges SET note = 'Mükerrer ödeme olabilir (' || ? || ') · iade gerekebilir', updated = ? WHERE id = ? AND status = 'odendi' AND method != ?")
-        .bind(method, now, id, method).run();
+        .bind(method, now, ids[i], method).run();
     }
   }
   return n;
@@ -1532,8 +1600,26 @@ async function finishDebtPayment(env, payRef, provider, ok, payId, err, d) {
     await env.DB.prepare("UPDATE pax_payments SET status = 'failed', error = ?, updated = ? WHERE id = ?").bind(String(err || '').slice(0, 300), now, p.id).run();
     return { ...p, status: 'failed' };
   }
-  await env.DB.prepare("UPDATE pax_payments SET status = 'success', pay_id = ?, error = '', updated = ? WHERE id = ?").bind(payId || '', now, p.id).run();
-  await settleCharges(env, parseIds(p.charge_ids), 'kart', { provider, pay_id: payId });
+  const ids = parseIds(p.charge_ids);
+  const statements = [
+    env.DB.prepare("UPDATE pax_payments SET status = 'success', pay_id = ?, error = '', updated = ? WHERE id = ? AND status != 'success'")
+      .bind(payId || '', now, p.id),
+    ...ids.map(id => env.DB.prepare("UPDATE pax_charges SET status = 'odendi', method = 'kart', provider = ?, pay_id = ?, collector_driver_id = '', collect_ride_id = '', error = '', paid_at = ?, updated = ? WHERE id = ? AND status = 'acik'")
+      .bind(provider, payId || '', now, now, id))
+  ];
+  // Ödeme kaydı ve bağlı borçların tamamı aynı transaction'da kapanır.
+  const results = await env.DB.batch(statements);
+  if (!results[0] || !results[0].meta || !results[0].meta.changes) {
+    const latest = await env.DB.prepare('SELECT status FROM pax_payments WHERE id = ?').bind(p.id).first();
+    return { ...p, status: latest && latest.status || p.status };
+  }
+  for (let i = 0; i < ids.length; i++) {
+    const r = results[i + 1] || {};
+    if (!r.meta || !r.meta.changes) {
+      await env.DB.prepare("UPDATE pax_charges SET note = 'Mükerrer ödeme olabilir (kart) · iade gerekebilir', updated = ? WHERE id = ? AND status = 'odendi' AND method != 'kart'")
+        .bind(now, ids[i]).run();
+    }
+  }
   if (provider === 'iyzico') await rememberCard(env, p.passenger_id, d);
   return { ...p, status: 'success' };
 }
@@ -1589,10 +1675,12 @@ async function sipayReturn(request, env, url) {
       .bind(pending ? 'pending' : 'failed', String(why).slice(0, 300), now, row.id).run();
     return back(false, row.id, why);
   }
-  const upS = await env.DB.prepare("UPDATE rides SET paid = 1, pay_status = 'success', pay_id = ?, pay_at = ?, pay_error = '', updated = ? WHERE id = ? AND paid = 0")
-    .bind(String(d.order_id || d.transaction_id || ''), now, now, row.id).run();
-  if (upS.meta && upS.meta.changes && row.perk_id) await usePerk(env, row.perk_id);
-  if (row.debt_ids) await settleCharges(env, parseIds(row.debt_ids), 'sonraki_kart', { provider: 'sipay', pay_id: String(d.order_id || d.transaction_id || ''), ride: row.id });
+  const paymentId = String(d.order_id || d.transaction_id || '');
+  const finalized = await finalizeRideCardPayment(env, row, 'sipay', paymentId, now);
+  if (!finalized) {
+    const latest = await env.DB.prepare('SELECT paid FROM rides WHERE id = ?').bind(row.id).first();
+    if (!latest || !latest.paid) return back(false, row.id, 'Ödeme kaydı tamamlanamadı; lütfen destekle iletişime geç');
+  }
   return back(true, row.id);
 }
 
@@ -2450,7 +2538,7 @@ function publicRide(r, forDriver, windowMs) {
           car: r.driver_car,
           rating: r.driver_rating,
           level: r.driver_level || '',
-          photo: r._photo_at ? '/api/ride/photo?id=' + encodeURIComponent(r.id) + '&v=' + r._photo_at : '',
+          photo: r._photo_url || '',
           lat: r.drv_lat == null ? null : r.drv_lat,
           lon: r.drv_lon == null ? null : r.drv_lon,
           at: r.drv_at || null
@@ -2538,6 +2626,10 @@ async function apkDownload(request, env, url, name) {
   const h = new Headers(res.headers);
   h.set('content-disposition', 'attachment; filename="' + (app === 'yolcu' ? 'herotaksi.apk' : 'herotaksi-surucu.apk') + '"');
   h.set('cache-control', 'no-store');
+  h.set('x-content-type-options', 'nosniff');
+  h.set('referrer-policy', 'no-referrer');
+  h.set('x-frame-options', 'DENY');
+  h.set('strict-transport-security', 'max-age=31536000');
   return new Response(res.body, { status: res.status, headers: h });
 }
 async function siteStats(env, days) {
@@ -2674,9 +2766,19 @@ export default {
         const res = await env.ASSETS.fetch(request);
         const h = new Headers(res.headers);
         h.append('set-cookie', 'ht_app=1; Path=/; Max-Age=31536000; Secure; SameSite=Lax');
+        h.set('x-content-type-options', 'nosniff');
+        h.set('referrer-policy', 'strict-origin-when-cross-origin');
+        h.set('x-frame-options', 'DENY');
+        h.set('strict-transport-security', 'max-age=31536000');
         return new Response(res.body, { status: res.status, headers: h });
       }
-      return env.ASSETS.fetch(request);
+      const assetRes = await env.ASSETS.fetch(request);
+      const assetHeaders = new Headers(assetRes.headers);
+      assetHeaders.set('x-content-type-options', 'nosniff');
+      assetHeaders.set('referrer-policy', 'strict-origin-when-cross-origin');
+      assetHeaders.set('x-frame-options', 'DENY');
+      assetHeaders.set('strict-transport-security', 'max-age=31536000');
+      return new Response(assetRes.body, { status: assetRes.status, headers: assetHeaders });
     } catch (err) {
       return json({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
     }
@@ -3043,10 +3145,8 @@ async function api(request, env, url) {
         fee: { amount: fc.cancel_fee, wait_min: fc.wait_min, enabled: fc.enabled } });
     }
     if (path === '/api/p/card/delete' && method === 'POST') {
-      const pc = await payCfg(env);
-      if (u.card_user_key && u.card_token && pc.iyzico.ready) {
-        try { await iyzicoCall(env, pc.iyzico, '/cardstorage/card', { locale: 'tr', conversationId: u.id, cardUserKey: u.card_user_key, cardToken: u.card_token }, 'DELETE'); } catch (e) { /* yerelde yine silinir */ }
-      }
+      const removed = await deleteSavedCardAtProvider(env, u);
+      if (!removed.ok) return json({ ok: false, error: removed.error }, 502);
       await env.DB.prepare("UPDATE passengers SET card_user_key = '', card_token = '', card_last4 = '', card_brand = '', card_saved_at = NULL WHERE id = ?").bind(u.id).run();
       return json({ ok: true });
     }
@@ -3056,6 +3156,7 @@ async function api(request, env, url) {
       if (!debt.total) return json({ ok: true, paid: true, debt: 0 });
       const pc = await payCfg(env);
       if (!pc.provider) return json({ ok: false, error: 'Kartla ödeme şu an kapalı. Borcun bir sonraki yolculuğunda nakit ödenebilir.' }, 503);
+      if (pc.provider === 'iyzico' && !iyzPhone(u)) return json({ ok: false, error: 'iyzico ile kart ödemesi için hesap ayarlarından geçerli cep telefonu ekle.' }, 400);
       const ids = debt.items.map(x => x.id);
       if (body.saved && savedCard(u) && pc.iyzico.ready) {
         const pseudo = { id: 'borc-' + crypto.randomUUID().slice(0, 18), amount: debt.total, title: 'İptal ücreti' };
@@ -4362,6 +4463,11 @@ async function api(request, env, url) {
         `UPDATE drivers SET status = 'deleted', email = ?, phone = '', pw = '', tok_ver = COALESCE(tok_ver, 0) + 1, photo = NULL, photo_at = NULL,
            note = '', last_lat = NULL, last_lon = NULL, last_at = NULL, updated = ? WHERE id = ?`
       ).bind('silindi-' + id + '@silindi.invalid', now, id).run();
+      // Sürücüye ait yolculuk mesajları ve çevirileri silinir; yolculuk/hakediş kayıtları korunur.
+      await env.DB.prepare("DELETE FROM ride_msg_tr WHERE msg_id IN (SELECT id FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE driver_id = ?))").bind(id).run();
+      await env.DB.prepare("DELETE FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE driver_id = ?)").bind(id).run();
+      await env.DB.prepare('DELETE FROM notifications WHERE uid = ?').bind(id).run();
+      await env.DB.prepare("DELETE FROM resets WHERE uid = ? AND kind = 'd'").bind(id).run();
       await env.DB.prepare('DELETE FROM documents WHERE driver_id = ?').bind(id).run();
       await env.DB.prepare('UPDATE vehicles SET active = 0 WHERE driver_id = ?').bind(id).run();
       return jsonC({ ok: true, released: (rel.meta && rel.meta.changes) || 0, open_payouts: (open && open.n) || 0 }, 200, origin);
@@ -4812,15 +4918,28 @@ async function api(request, env, url) {
 
   // --- yolcu: eşleşen sürücünün fotoğrafı (yalnızca çağrı numarasını bilen görür) ---
   if (path === '/api/ride/photo' && method === 'GET') {
-    const row = await env.DB.prepare('SELECT driver_id, status FROM rides WHERE id = ?').bind(str(url.searchParams.get('id'), 60)).first();
-    if (!row || !row.driver_id || !['accepted', 'arriving', 'arrived', 'riding', 'done'].includes(row.status)) {
-      return new Response('', { status: 404 });
+    const id = str(url.searchParams.get('id'), 60);
+    const exp = Number(url.searchParams.get('exp'));
+    const sig = str(url.searchParams.get('sig'), 100);
+    const row = await env.DB.prepare('SELECT driver_id, passenger_id, status FROM rides WHERE id = ?').bind(id).first();
+    // Fotoğraf bağlantısı yalnızca yetkili yolculuk sorgusundan üretilen, iki dakikalık imzalı URL ile açılır.
+    // Yolculuk ID'sini bilmek tek başına sürücü fotoğrafına erişim sağlamaz.
+    if (!row || !row.driver_id || !row.passenger_id ||
+        !['accepted', 'arriving', 'arrived', 'riding', 'done'].includes(row.status) ||
+        !Number.isSafeInteger(exp) || exp <= Date.now() || exp > Date.now() + 2 * 60 * 1000 + 5000) {
+      return new Response('', { status: 404, headers: { 'cache-control': 'no-store' } });
     }
+    const expected = await signDrv(env, 'ride-photo|' + id + '|' + row.passenger_id + '|' + exp);
+    if (!sig || sig !== expected) return new Response('', { status: 404, headers: { 'cache-control': 'no-store' } });
     const d = await env.DB.prepare('SELECT photo FROM drivers WHERE id = ?').bind(row.driver_id).first();
-    if (!d || !d.photo) return new Response('', { status: 404 });
+    if (!d || !d.photo) return new Response('', { status: 404, headers: { 'cache-control': 'no-store' } });
     const bin = atob(d.photo), arr = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    return new Response(arr, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=86400' } });
+    return new Response(arr, { headers: {
+    'content-type': 'image/jpeg', 'cache-control': 'private, no-store',
+    'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
+    'x-frame-options': 'DENY', 'strict-transport-security': 'max-age=31536000'
+  } });
   }
 
   // --- çağrı durumu (yolcu yoklar) ---
@@ -4828,6 +4947,18 @@ async function api(request, env, url) {
     const id = str(url.searchParams.get('id'), 60);
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
+
+    // Yolculuk ayrıntıları yalnızca çağrının sahibi olan yolcuya veya atanmış sürücüye verilir.
+    // ID tek başına yetki değildir; eski/üyeliksiz kayıtlar da oturumsuz okunamaz.
+    const pax = await checkPassenger(env, passengerTokenOf(request, {}));
+    const drv = await checkDriver(env, driverTokenOf(request, {}));
+    const isPassengerOwner = !!(pax && row.passenger_id && pax.id === row.passenger_id);
+    const isDriverOwner = !!(drv && row.driver_id && drv.id === row.driver_id);
+    if (!isPassengerOwner && !isDriverOwner) {
+      const authenticated = !!(pax || drv);
+      try { console.warn('yetkisiz yolculuk görüntüleme:', row.id, request.headers.get('cf-connecting-ip') || '-'); } catch (e) {}
+      return json({ ok: false, error: authenticated ? 'Bu yolculuğu görüntüleme yetkin yok' : 'Yolculuk bilgisi için giriş yapmalısın', login: !authenticated }, authenticated ? 403 : 401);
+    }
 
     let rebroadcast = false;
     if (row.status === 'searching' && !row.sched_at) {
@@ -4853,6 +4984,11 @@ async function api(request, env, url) {
     if (row.driver_id) {
       const ph = await env.DB.prepare("SELECT photo_at FROM drivers WHERE id = ? AND photo IS NOT NULL AND photo != ''").bind(row.driver_id).first();
       row._photo_at = ph ? (ph.photo_at || 1) : 0;
+      if (row._photo_at && row.passenger_id) {
+        const exp = Date.now() + 2 * 60 * 1000;
+        const sig = await signDrv(env, 'ride-photo|' + row.id + '|' + row.passenger_id + '|' + exp);
+        row._photo_url = '/api/ride/photo?id=' + encodeURIComponent(row.id) + '&exp=' + exp + '&sig=' + encodeURIComponent(sig) + '&v=' + row._photo_at;
+      }
     }
     const out = publicRide(row, false, windowMs);
     out.rebroadcast = rebroadcast;
@@ -5303,29 +5439,87 @@ async function api(request, env, url) {
       const fareW = num(row.fare);
       const ride = r2(Math.max(1, fareW - rd.discount));
       const totalW = r2(ride + tip + debt.total);
-      const deb = await walletDebit(env, paxW.id, totalW);
-      if (!deb.ok) {
-        return json({ ok: false, wallet: true, error: 'Hero Cüzdan bakiyen yetmiyor: ' + trMoney(totalW) + ' gerekli, bakiyen ' + trMoney(deb.balance) + '. Bakiye yükleyebilir ya da başka yöntem seçebilirsin.',
-          need: totalW, balance: deb.balance, short: r2(totalW - deb.balance) }, 402);
+      // Bakiye düşümü ve yolculuğun ödendi işaretlenmesi tek transaction'da yapılır.
+      // İkinci eşzamanlı istek aynı yolculuğu ödenmiş görür ve cüzdandan tekrar çekemez.
+      const pW = await env.DB.prepare('SELECT COALESCE(wallet_cash, 0) AS cash, COALESCE(wallet_bonus, 0) AS bonus FROM passengers WHERE id = ?').bind(paxW.id).first();
+      const originalBalance = r2(num(pW && pW.cash) + num(pW && pW.bonus));
+      if (originalBalance < totalW - 0.001) {
+        return json({ ok: false, wallet: true, error: 'Hero Cüzdan bakiyen yetmiyor: ' + trMoney(totalW) + ' gerekli, bakiyen ' + trMoney(originalBalance) + '. Bakiye yükleyebilir ya da başka yöntem seçebilirsin.',
+          need: totalW, balance: originalBalance, short: r2(totalW - originalBalance) }, 402);
       }
+      const bonusW = r2(Math.min(num(pW.bonus), totalW));
+      const cashW = r2(totalW - bonusW);
       const nowW = Date.now();
-      const upW = await env.DB.prepare(
-        `UPDATE rides SET tip = ?, stars = ?, payment = 'bakiye', paid = 1, pay_provider = '', pay_ref = NULL, pay_id = '', pay_status = 'success', pay_error = '', pay_at = ?,
-           discount = ?, perk_id = ?, perk_disc = ?, charged = ?, extra_due = ?, debt_ids = ?, wallet_cash = ?, wallet_bonus = ?, updated = ? WHERE id = ? AND paid = 0`
-      ).bind(tip, stars, nowW, rd.discount, rd.perk_id, rd.kind === 'perk' ? rd.discount : 0, totalW, debt.total, debt.total ? debtIds : '',
-        deb.cash, deb.bonus, nowW, id).run();
-      if (!upW.meta || !upW.meta.changes) {
-        // bu arada başka yoldan ödendi: düşülen bakiye geri yazılır
-        await walletCredit(env, paxW.id, deb.cash, deb.bonus);
-        return json({ ok: true, already: true });
+      const debtItems = Array.isArray(debt.items) ? debt.items : [];
+      const debtMarks = debtItems.map(() => '?').join(',');
+      const debtGuard = `
+        AND (SELECT COUNT(*) FROM pax_charges WHERE passenger_id = ? AND status = 'acik') = ?
+        AND ROUND((SELECT COALESCE(SUM(amount), 0) FROM pax_charges WHERE passenger_id = ? AND status = 'acik'), 2) = ?
+        ${debtItems.length ? `AND (SELECT COUNT(*) FROM pax_charges WHERE passenger_id = ? AND status = 'acik' AND id IN (${debtMarks})) = ?` : ''}
+      `;
+      const perkGuard = rd.perk_id
+        ? "AND EXISTS (SELECT 1 FROM pax_perks WHERE id = ? AND passenger_id = ? AND rides_left > 0 AND (expires_at IS NULL OR expires_at > ?))"
+        : '';
+      const promoGuard = rd.kind === 'ilk'
+        ? "AND NOT EXISTS (SELECT 1 FROM rides WHERE passenger_id = ? AND paid = 1 AND id != ?)"
+        : '';
+      const debitArgs = [bonusW, cashW, paxW.id, bonusW, cashW, num(pW.bonus), num(pW.cash), id, paxW.id,
+        paxW.id, debtItems.length, paxW.id, debt.total];
+      if (debtItems.length) debitArgs.push(paxW.id, ...debtItems.map(x => x.id), debtItems.length);
+      if (rd.perk_id) debitArgs.push(rd.perk_id, paxW.id, nowW);
+      if (rd.kind === 'ilk') debitArgs.push(paxW.id, id);
+      const txId = crypto.randomUUID();
+      const txTitle = 'Yolculuk #' + row.code + (debt.total ? ' + önceki iptal ücreti' : '');
+      const txNote = rd.discount
+        ? (rd.kind === 'perk' ? 'Kampanya indirimi ' : 'İlk yolculuk indirimi ') + rd.discount + ' ₺'
+        : '';
+      const statements = [
+        env.DB.prepare(`UPDATE passengers SET wallet_bonus = ROUND(COALESCE(wallet_bonus, 0) - ?, 2), wallet_cash = ROUND(COALESCE(wallet_cash, 0) - ?, 2)
+          WHERE id = ? AND status = 'active' AND COALESCE(wallet_bonus, 0) >= ? - 0.001 AND COALESCE(wallet_cash, 0) >= ? - 0.001
+            AND ROUND(COALESCE(wallet_bonus, 0), 2) = ? AND ROUND(COALESCE(wallet_cash, 0), 2) = ?
+            AND EXISTS (SELECT 1 FROM rides WHERE id = ? AND passenger_id = ? AND status = 'done' AND paid = 0)
+            ${debtGuard} ${perkGuard} ${promoGuard}`).bind(...debitArgs),
+        env.DB.prepare(`UPDATE rides SET tip = ?, stars = ?, payment = 'bakiye', paid = 1, pay_provider = '', pay_ref = NULL, pay_id = '', pay_status = 'success', pay_error = '', pay_at = ?,
+          discount = ?, perk_id = ?, perk_disc = ?, charged = ?, extra_due = ?, debt_ids = ?, wallet_cash = ?, wallet_bonus = ?, updated = ?
+          WHERE id = ? AND passenger_id = ? AND status = 'done' AND paid = 0 AND changes() > 0`)
+          .bind(tip, stars, nowW, rd.discount, rd.perk_id, rd.kind === 'perk' ? rd.discount : 0, totalW, debt.total, debtIds,
+            cashW, bonusW, nowW, id, paxW.id),
+        env.DB.prepare(`INSERT INTO wallet_tx (id, passenger_id, kind, cash, bonus, ride_id, ride_code, ref, campaign_id, title, note, by, created)
+          SELECT ?, ?, 'yolculuk', ?, ?, ?, ?, '', '', ?, ?, '', ? WHERE changes() > 0`)
+          .bind(txId, paxW.id, -cashW, -bonusW, row.id, row.code, txTitle, txNote, nowW)
+      ];
+      // Borç kalemleri, cüzdan hareketi ve kampanya hakkı aynı transaction içinde kapanır.
+      for (const item of debtItems) {
+        statements.push(env.DB.prepare(`UPDATE pax_charges SET status = 'odendi', method = 'sonraki_bakiye', provider = '', pay_id = '',
+          collector_driver_id = '', collect_ride_id = ?, error = '', paid_at = ?, updated = ?
+          WHERE id = ? AND passenger_id = ? AND status = 'acik' AND EXISTS (SELECT 1 FROM wallet_tx WHERE id = ?)`)
+          .bind(row.id, nowW, nowW, item.id, paxW.id, txId));
       }
-      await walletTx(env, { pax: paxW.id, kind: 'yolculuk', cash: -deb.cash, bonus: -deb.bonus, ride: row.id, code: row.code,
-        title: 'Yolculuk #' + row.code + (debt.total ? ' + önceki iptal ücreti' : ''), note: rd.discount ? (rd.kind === 'perk' ? 'Kampanya indirimi ' : 'İlk yolculuk indirimi ') + rd.discount + ' ₺' : '' });
-      if (rd.perk_id) await usePerk(env, rd.perk_id);
-      if (debt.total) await settleCharges(env, debt.items.map(x => x.id), 'sonraki_bakiye', { ride: row.id });
+      if (rd.perk_id) {
+        statements.push(env.DB.prepare(`UPDATE pax_perks SET rides_left = rides_left - 1, updated = ?
+          WHERE id = ? AND passenger_id = ? AND rides_left > 0 AND (expires_at IS NULL OR expires_at > ?)
+            AND EXISTS (SELECT 1 FROM wallet_tx WHERE id = ?)`)
+          .bind(nowW, rd.perk_id, paxW.id, nowW, txId));
+      }
+      const batchRes = await env.DB.batch(statements);
+      const debitRes = batchRes[0] || {}, upW = batchRes[1] || {}, ledgerRes = batchRes[2] || {};
+      if (!debitRes.meta || !debitRes.meta.changes) {
+        const latest = await env.DB.prepare('SELECT paid FROM rides WHERE id = ?').bind(id).first();
+        if (latest && latest.paid) return json({ ok: true, already: true });
+        const latestWallet = await walletOf(env, paxW.id);
+        if (latestWallet.total >= totalW - 0.001) {
+          return json({ ok: false, wallet: true, error: 'Borç veya kampanya durumu değişti. Lütfen ödemeyi yeniden dene.',
+            need: totalW, balance: latestWallet.total, short: 0 }, 409);
+        }
+        return json({ ok: false, wallet: true, error: 'Hero Cüzdan bakiyen yetmiyor: ' + trMoney(totalW) + ' gerekli, bakiyen ' + trMoney(latestWallet.total) + '. Bakiye yükleyebilir ya da başka yöntem seçebilirsin.',
+          need: totalW, balance: latestWallet.total, short: r2(totalW - latestWallet.total) }, 402);
+      }
+      if (!upW.meta || !upW.meta.changes || !ledgerRes.meta || !ledgerRes.meta.changes) {
+        return json({ ok: false, error: 'Ödeme işlemi doğrulanamadı; destek kaydı oluşturuldu.' }, 500);
+      }
       const wl = await walletOf(env, paxW.id);
       return json({ ok: true, payment: 'bakiye', paid: true, discount: rd.discount, discount_kind: rd.kind, charged: totalW, extra_due: debt.total,
-        used: { cash: deb.cash, bonus: deb.bonus }, wallet: wl });
+        used: { cash: cashW, bonus: bonusW }, wallet: wl });
     }
     // ---- kart ----
     const pg = await paxGate(env, request, body, 'Kartla ödemek için üye girişi yap');
@@ -5334,15 +5528,17 @@ async function api(request, env, url) {
     if (row.passenger_id !== pax.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
     const pcfg = await payCfg(env);
     if (!pcfg.provider) return json({ ok: false, card: false, error: 'Kartla ödeme şu an kapalı. Nakit seçebilirsin.' }, 503);
-    const rdK = await rideDiscount(env, pax.id, row.id, row.fare);
-    const discount = rdK.discount;
-    const fare = num(row.fare);
+    // Sipay fatura adı/soyadı alanları için yolcu adını ayır.
     const nameParts = String(pax.name || '').trim().split(/\s+/).filter(Boolean);
     const first = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : (nameParts[0] || 'HeroTaksi');
     const last = nameParts.length > 1 ? nameParts[nameParts.length - 1] : 'Yolcu';
+    const rdK = await rideDiscount(env, pax.id, row.id, row.fare);
+    const discount = rdK.discount;
+    const fare = num(row.fare);
     if (pcfg.provider === 'iyzico') {
-      const city = 'Istanbul', addr = str(row.pickup, 100) || 'İstanbul';
-      const fmt = ms => new Date(ms || Date.now()).toISOString().slice(0, 19).replace('T', ' ');
+      if (!iyzPhone(pax)) return json({ ok: false, error: 'iyzico ile kart ödemesi için hesap ayarlarından geçerli cep telefonu ekle.' }, 400);
+      const addr = str(row.pickup, 100) || 'İstanbul';
+      const b = iyzBuyer(pax, ipAddr, addr);
       // sepet: taksimetre (indirim düşülmüş) + bahşiş; iyzico sepet toplamının price'a eşit olmasını ister
       const bItems = [{ id: 'taksi', name: 'Taksi yolculuğu #' + row.code, category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(Math.max(1, fare - discount)) }];
       if (tip > 0) bItems.push({ id: 'bahsis', name: 'Sürücü bahşişi', category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(tip) });
@@ -5351,12 +5547,8 @@ async function api(request, env, url) {
       const reqI = {
         locale: 'tr', conversationId: row.id, price: money2(iTotal), paidPrice: money2(iTotal), currency: 'TRY',
         basketId: row.id, paymentGroup: 'PRODUCT', callbackUrl: appUrl(env) + '/api/pay/iyzico/callback', enabledInstallments: [1],
-        buyer: {
-          id: pax.id, name: first, surname: last, gsmNumber: pax.phone ? '+90' + String(pax.phone).replace(/^0/, '') : '+905000000000',
-          email: pax.email, identityNumber: '11111111111', lastLoginDate: fmt(Date.now()), registrationDate: fmt(pax.created),
-          registrationAddress: addr, ip: ipAddr === 'x' ? '85.34.78.112' : ipAddr, city, country: 'Turkey'
-        },
-        billingAddress: { contactName: (first + ' ' + last).trim(), city, country: 'Turkey', address: addr },
+        buyer: b.buyer,
+        billingAddress: b.billingAddress,
         basketItems: bItems
       };
       let ri;

@@ -1,64 +1,87 @@
-# Hero Taksi — Güvenlik düzeltmeleri ve canlıya geçiş kontrolü
+# HeroTaksi — Güvenlik düzeltmeleri ve canlıya geçiş kapısı
 
-Bu belge `security/hardening-2026-12-08` dalındaki güvenlik değişikliklerinin kapsamını ve canlıya geçmeden önce gereken tek seferlik hazırlığı açıklar.
+Bu belge `fix/full-audit-2026-12-09` dalındaki güvenlik düzeltmelerini ve canlıya geçmeden önce yapılması gereken işlemleri açıklar.
 
-## Bu dalda yapılanlar
+## Bu dalda yapılan güvenlik düzeltmeleri
 
-- Cloudflare dağıtımını tetikleyen `workflow_run` yalnızca aynı depodaki `main` dalının başarılı iş akışlarında çalışır.
-- Elle başlatılan üretim dağıtımı yalnızca `main` dalında çalışır.
-- PR kodları imzalı APK anahtarlarına veya parolalarına erişemez; PR APK denetimi imzasız yapılır.
-- Üretim APK imzalama işlemi yalnızca `main` dalı veya `main` üzerinde elle başlatılan çalışmada yapılır.
-- Demo/kapı parolasının PBKDF2 özeti `cloudflare/app.toml` ve `cloudflare/site.toml` içindeki düz metin değişkenlerinden çıkarılıp Cloudflare Worker Secret olarak dağıtılacak şekilde düzenlenmiştir.
-- Android sürücü oturum belirteci AES-GCM ile Android Keystore anahtarı kullanılarak saklanır; eski SharedPreferences kaydı ilk erişimde taşınır.
-- iOS oturum belirteci UserDefaults yerine Keychain'de saklanır; eski kayıt ilk erişimde taşınır.
-- Demo yönetici/sürücü/yolcu parola özetleri 10.000'den 100.000 PBKDF2 iterasyonuna yükseltildi; demo parolası değişmedi.
-- Test, iOS ve yönetim iş akışlarının GITHUB_TOKEN izinleri azaltılmış; write yetkili yardımcı iş akışları main dalıyla sınırlandırılmıştır.
-- Bozuk E2E test satırları, önceki geçerli test sürümü temel alınarak düzeltilmiş; Chrome başlatma ve sekme oluşturma dayanıklılığı korunmuştur.
+- Cloudflare dağıtımı yalnızca aynı depodaki `main` dalının başarılı testinden sonra çalışır.
+- PR doğrulamalarında APK'lar imzasız üretilir; üretim imza anahtarları PR işlerine aktarılmaz.
+- Android imzalama anahtarları kaynak ağacından çıkarılmıştır. Git geçmişindeki eski kopyalar otomatik silinmiş sayılmaz.
+- Demo/kapı parolalarının sabit değerleri kaynak dosyalardan kaldırılmış, Worker ve Actions Secret'larına taşınmıştır.
+- Üretimde sabit/fabrika yönetici parolası tamamen kaldırılmıştır; ilk yönetici girişi için zorunlu `ADMIN_PASSWORD` Secret'ı gerekir.
+- Android sürücü oturum anahtarı Android Keystore ile; iOS oturum anahtarı Keychain ile saklanır.
+- Yolcu ve sürücü oturum belirteçleriyle yolculuk sorgulama yetkilendirilir.
+- `GET /api/ride?id=...` yalnızca yolculuğun sahibi yolcuya veya atanmış sürücüye yanıt verir.
+- Sürücü fotoğrafı artık yalnızca yetkili yolculuk sorgusundan üretilen iki dakikalık imzalı URL ile açılır. Yolculuk ID'sini bilmek tek başına fotoğraf erişimi sağlamaz.
+- Android yolcu arka plan izleyicisi oturum tokenını Android Keystore/AES-GCM ile saklar ve `x-passenger-token` başlığıyla gönderir; iOS arka plan isteği yolcu/sürücü rolüne göre doğru token başlığını kullanır.
+- Android/iOS yerel JavaScript köprüleri yalnızca tam `https://app.herotaksi.com.tr` origininde açılır; ödeme sağlayıcısı sayfalarında yerel köprüler kapalıdır.
+- Yolculuk ve fotoğraf güvenlik kontrolleri statik regresyon testlerine eklendi.
+- Site giriş kapısı parolası büyük/küçük harfe duyarlıdır; eski demo parolası kaynak kod yorumlarından da kaldırılmıştır.
+- Site, uygulama, API, APK indirme ve sürücü fotoğrafı yanıtlarına temel güvenlik başlıkları (HSTS, nosniff, frame koruması ve uygun Referrer-Policy) eklendi.
+- Yolcu veya sürücü hesabı silindiğinde ilgili yolculuk mesajları ve çeviri kopyaları da silinir; muhasebe için gerekli yolculuk/hakediş kayıtları korunur.
+- Kayıtlı iyzico kartı, hesap silme veya kart kaldırma sırasında önce ödeme kuruluşundan silinmesi doğrulanır; sağlayıcı onaylamazsa yerel kart kaydı sessizce temizlenip işlem başarılı gösterilmez.
+- iyzico ve Sipay yolculuk ödeme callback'lerinde ödeme, kampanya hakkı ve önceki iptal borçları tek D1 transaction içinde kesinleştirilir; tekrar callback kampanya hakkını ikinci kez düşürmez.
 
-## Canlıya geçmeden önce GitHub Actions Secrets
+## GitHub Actions Secrets — canlı dağıtım için zorunlu
 
-GitHub deposunda **Settings → Secrets and variables → Actions** bölümünde aşağıdaki değerler kontrol edilebilir; ilk GATE_HASH taşıması için kullanıcı işlemi gerekmez.
+GitHub deposunda **Settings → Secrets and variables → Actions → New repository secret** yoluyla aşağıdaki sırlar tanımlanmalıdır. Secret değerleri GitHub bağlantısından okunamaz; varlıkları ve doğruluğu kullanıcı tarafından GitHub arayüzünde kontrol edilmelidir.
 
-| Secret adı | Değerin kaynağı |
+| Secret | Amaç |
 |---|---|
-| `GATE_HASH` | İsteğe bağlı override/rotasyon Secret'ı. İlk güvenilir dağıtım, mevcut PBKDF2 özetini Git geçmişindeki önceki güvenilir commit'ten alıp Worker Secret'a taşır. Sonradan parola/hash yenilenirse bu Secret eklenerek üzerine yazılabilir. |
-| `APK_KEYSTORE_PASSWORD` | Mevcut iki keystore dosyasının parolası; eski APK derlemeleri çalıştığı için muhtemelen zaten tanımlıdır, yine de doğrulanmalıdır. |
-| `APK_KEYSTORE_YOLCU_B64` | Keystore taşıma aşamasında eklenecek; şimdilik mevcut dosyadan derleme yapılabilir. |
-| `APK_KEYSTORE_SURUCU_B64` | Keystore taşıma aşamasında eklenecek; şimdilik mevcut dosyadan derleme yapılabilir. |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare Worker ve D1 dağıtımı |
+| `ADMIN_EMAIL` | Yönetici kurtarma e-posta adresi |
+| `ADMIN_PASSWORD` | İlk yönetici parolası; en az 16 karakter |
+| `GATE_HASH` | Ana site/demo giriş kapısının PBKDF2 özeti |
+| `DEMO_ADMIN_HASH` | Demo yönetici parolasının PBKDF2 özeti |
+| `DEMO_USER_HASH` | Demo yolcu/sürücü parolasının PBKDF2 özeti |
+| `MAIL_FROM` | E-posta gönderici adı/adresi (isteğe bağlı) |
+| `RESEND_API_KEY` | Resend e-posta sağlayıcısı (SMTP yerine kullanılacaksa) |
+| `NETGSM_USER`, `NETGSM_PASS`, `NETGSM_HEADER` | Netgsm SMS gönderimi (SMS kullanılacaksa) |
+| `SIPAY_APP_ID`, `SIPAY_APP_SECRET`, `SIPAY_MERCHANT_KEY` | Sipay kart ödemeleri |
+| `SIPAY_BASE_URL` | Sipay API uç adresi (isteğe bağlı; varsayılan uygulama değeri kullanılır) |
+| `APK_KEYSTORE_PASSWORD` | Yeni Android imzalama anahtarlarının parolası |
+| `APK_KEYSTORE_YOLCU_B64` | Yolcu uygulamasının yeni JKS dosyasının tek satır Base64 içeriği |
+| `APK_KEYSTORE_SURUCU_B64` | Sürücü uygulamasının yeni JKS dosyasının tek satır Base64 içeriği |
 
-Mevcut APK imzalama akışı `APK_KEYSTORE_PASSWORD` ve depodaki keystore dosyalarıyla geçici olarak çalışmayı sürdürür. Keystore dosyalarını depodan kaldırmadan önce iki Base64 Secret'ı ekleyin, yedek alın ve imzalı APK derlemesini doğrulayın. İmza anahtarları değişirse mevcut uygulamalar normal güncelleme alamayabilir.
+Iyzico anahtarları `pay_config` tablosuna yönetim panelinden girilebilir. Worker ortam değişkeni olarak kullanılacaksa `IYZICO_API_KEY`, `IYZICO_SECRET_KEY` ve isteğe bağlı `IYZICO_BASE_URL` ayrıca Worker Secret olarak tanımlanmalıdır; mevcut dağıtım iş akışı bu üç değişkeni otomatik aktarmıyor.
 
-Base64 üretme komutları (kendi bilgisayarında, depo kök dizininde):
+Demo hash'leri `pbkdf2$100000$...` biçiminde olmalıdır. Hash'ler kaynak dosyaya, issue'ya, log'a veya sohbete yazılmamalıdır.
 
-```bash
-base64 -w0 android/hoptaksi-keystore.jks
-base64 -w0 android-sofor/hoptaksi-keystore.jks
-```
+Hash üretmek için yerel Windows/Node terminalinde depoyu açıp `node tools/hash-password.mjs` komutunu çalıştır. Parolayı ekrana gir; araç yalnızca PBKDF2 hash'ini gösterir. `GATE_HASH`, `DEMO_ADMIN_HASH` ve `DEMO_USER_HASH` için komutu ayrı ayrı üç kez çalıştır; her biri için farklı güçlü parola kullan. Hash çıktısını ilgili GitHub Actions Secret alanına yapıştır. Parolanın kendisini komut satırına, dosyaya veya sohbete yazma. APK imza anahtarı Secret'ları için ayrıntı: [apk-imza.md](apk-imza.md).
 
-macOS üzerinde `base64 -i dosya` kullanılabilir. Base64 çıktısını sohbet, issue, log veya herkese açık bir yere göndermeyin.
+## Çok önemli: Android imza anahtarları
 
-## Değişmeden bırakılanlar
+Eski JKS dosyaları herkese açık Git geçmişinde bulunduğu için ele geçirilmiş kabul edilmelidir. Yeni anahtara geçmeden önce şu durum doğrulanmalıdır:
 
-- Canlı D1 veritabanı, kullanıcı kayıtları ve mevcut kullanıcı PBKDF2 parola özetleri değiştirilmedi.
-- Android keystore dosyaları depodan silinmedi.
-- Cloudflare, iyzico, Sipay, Netgsm ve e-posta sağlayıcı anahtarları iptal edilmedi veya yenilenmedi.
-- Canlı sunucuya dağıtım yapılmadı.
-- Android Keystore ve iOS Keychain geçişleri kodda hazırlandı; PR CI doğrulaması tamamlanmadan canlı uygulamaya dağıtılmamalıdır.
-- `main` dalı için GitHub branch protection etkinleştirilmedi; mevcut bağlantı bu yönetim ayarını değiştirmeyi desteklemiyor.
-- Depo kökündeki `.gitignore` yerel `.env` ve imza anahtarı dosyalarının yanlışlıkla yeniden eklenmesini önleyecek şekilde genişletildi; zaten takip edilen iki `.jks` dosyası hâlâ depoda duruyor.
+1. Yolcu ve sürücü APK'ları başka kullanıcılara dağıtıldı mı?
+2. Google Play Console'da uygulama yayımlandı mı ve Play App Signing etkin mi?
+3. Mevcut kullanıcıların uygulama güncellemesini alabilmesi için hangi imza anahtarı gerekiyor?
 
-## Erişim ve doğrulama sınırları
+Yeni anahtar, mevcut kurulu uygulamanın imzasıyla eşleşmezse doğrudan güncelleme kurulamayabilir. Bu nedenle eski anahtarları yeniden kullanmayın; fakat dağıtım/Play durumu doğrulanmadan üretim imzasını değiştirmeyin. İmza sırrı eksikse üretim APK iş akışı güvenli biçimde başarısız olur; imzasız PR APK'sı üretim APK'sı yerine kullanılmamalıdır.
 
-- GitHub Actions Secret değerleri okunamaz; Secret adlarının mevcut olup olmadığı bu incelemede doğrulanamadı.
-- Cloudflare Dashboard'daki mevcut Worker Secret değerleri, Natro canlı ortam değişkenleri ve D1 içindeki ödeme/e-posta ayarları doğrudan okunmadı.
-- Git geçmişinin tamamında gizli anahtar taraması yapılmadı; bu dal yalnızca mevcut kaynak ağacındaki önemli dosyaları ve workflow'ları kapsar.
-- Android/iOS kodu CI derlemesinden geçiyor; gerçek telefonlarda oturum taşıma ve yeniden giriş senaryosu ayrıca denenmelidir.
+## Git geçmişi temizliği
 
-## Kontrol ve birleştirme sırası
+Kaynak ağacından silme, daha önce commit edilmiş JKS veya eski demo erişim bilgilerinin Git geçmişindeki kopyalarını silmez. Bu dalda geçmiş yeniden yazılmamıştır. Geçmiş temizliği için bütün ekip/CI klonlarının durumu koordine edilmeli, yeni anahtarlar oluşturulmalı ve kontrollü force-push planlanmalıdır. Bu işlem tamamlanana kadar geçmişteki sırlar ifşa olmuş kabul edilir.
 
-1. PR #71 içindeki tüm CI kontrolleri başarılı olmalıdır.
-2. PR incelenir ve `main` dalına birleştirilir. İlk başarılı dağıtım mevcut `GATE_HASH` değerini otomatik olarak Worker Secret'a taşır.
-3. Birleştirmeden sonra APK derlemesi ve Cloudflare dağıtımı kontrol edilir.
-4. Daha sonraki taşıma aşamasında iki Base64 Secret eklenir; mevcut kurulu APK'lar aynı imza ile güncellenebildiği doğrulanmadan keystore dosyaları depodan kaldırılmaz.
+## Test ve dağıtım sınırları
 
-**Önemli:** GitHub Secret değerleri daha sonra arayüzden okunamaz. Yanlış değer girilirse yeni değerle güncellenir. Hiçbir gerçek şifre veya API anahtarı sohbet üzerinden paylaşılmamalıdır.
+- PR doğrulama derlemesi imzasız APK üretir; gerçek imza doğrulaması değildir.
+- GitHub Actions Secret değerleri, Cloudflare Dashboard Worker Secret'ları, canlı D1 verisi ve Natro ortam değişkenleri bu incelemede okunmamıştır.
+- CI testlerinin geçmesi gerçek telefon, GPS, SMS/e-posta sağlayıcısı, Sipay/iyzico hesabı veya canlı ödeme işleminin çalıştığını kanıtlamaz.
+- Canlı D1 veritabanı, gerçek kullanıcı kayıtları ve canlı ödeme hesapları bu dalda değiştirilmemiştir.
+- Bu dalın CI sonuçları başarılı olmadan ve gerekli Secret'lar doğrulanmadan `main` dalına birleştirme veya canlı dağıtım yapılmamalıdır.
+
+## Önerilen yayın sırası
+
+1. Bu dalın tüm GitHub Actions testlerini ve iki Android imzasız doğrulama derlemesini kontrol edin.
+2. Gerekli GitHub Actions Secret'larını GitHub arayüzünde tanımlayın.
+3. APK imza/Play App Signing durumunu netleştirin ve anahtar geçişini buna göre planlayın.
+4. Cloudflare dağıtımını yalnızca testler başarılı olduktan sonra yapın.
+5. Gerçek cihazlarda yolcu girişi, sürücü girişi, çağrı oluşturma, sürücüye düşme, kabul, GPS, yolculuğu bitirme, ödeme ve hesap silme senaryolarını test edin.
+
+
+## iyzico canlıya geçiş notu
+
+- iyzico isteğinde sahte GSM numarası kullanılmaz. Yolcunun profilinde geçerli cep telefonu yoksa iyzico kart ödemesi başlatılmaz; kullanıcıdan profilini tamamlaması istenir.
+- `buyer.identityNumber` alanı mevcut entegrasyonda örnek değer olarak gönderilmektedir. iyzico dokümantasyonu bu alanı zorunlu gösterir ve Türkiye için TCKN olarak tanımlar. Canlıya geçmeden önce bu örnek değerin HeroTaksi üye işyeri hesabında kabul edildiği iyzico'dan yazılı olarak doğrulanmalıdır. Gerçek TCKN toplanacaksa KVKK aydınlatması, açık/uygun hukuki dayanak, erişim kısıtları, saklama ve silme süreci ayrıca tasarlanmalıdır.
+- Gerçek IP adresi bulunamadığında örnek IP gönderilmez; opsiyonel IP alanı boş bırakılır.

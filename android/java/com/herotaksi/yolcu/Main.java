@@ -41,6 +41,14 @@ public class Main extends Activity {
     /** Web sayfasının yolculuk izleyicisini başlatıp durdurduğu köprü (window.HopNative) */
     private class NativeBridge {
         @JavascriptInterface
+        public void setToken(String value) {
+            SecurePrefs.putString(Main.this, RideWatcherService.PREFS, "ptoken", value == null ? "" : value);
+        }
+        @JavascriptInterface
+        public void clearToken() {
+            SecurePrefs.removeString(Main.this, RideWatcherService.PREFS, "ptoken");
+        }
+        @JavascriptInterface
         public void watchRide(final String id) {
             runOnUiThread(new Runnable() { public void run() {
                 if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -87,7 +95,7 @@ public class Main extends Activity {
 
     /* Uygulama içinde açılmasına izin verilen alan adları: tam eşleşme ya da nokta sınırlı alt alan adı.
        Böylece "evilherotaksi.com.tr" gibi benzer adlı alan adları eşleşmez. */
-    private static final String[] TRUSTED_HOSTS = { "herotaksi.com.tr" };
+    private static final String[] TRUSTED_HOSTS = { "app.herotaksi.com.tr" };
     /* Ödeme sağlayıcılarının yönlendirme adresleri ayrı izin listesinde tutulur. */
     private static final String[] PAYMENT_HOSTS = { "iyzipay.com", "iyzico.com", "sipay.com.tr" };
 
@@ -111,7 +119,7 @@ public class Main extends Activity {
         if (origin == null) return false;
         try {
             Uri u = Uri.parse(origin);
-            return "https".equals(u.getScheme()) && hostIn(u.getHost(), TRUSTED_HOSTS);
+            return "https".equals(u.getScheme()) && "app.herotaksi.com.tr".equalsIgnoreCase(u.getHost());
         } catch (Exception e) { return false; }
     }
 
@@ -126,7 +134,8 @@ public class Main extends Activity {
 
     private void syncBridges(String url) {
         boolean on;
-        try { on = inAppUrl(Uri.parse(url)); } catch (Exception e) { on = false; }
+        // Ödeme sağlayıcıları WebView içinde kalabilir; ancak yerel JS köprüleri yalnızca app origin'inde açık olmalı.
+        try { on = trustedOrigin(url); } catch (Exception e) { on = false; }
         if (on == bridgesOn) return;
         bridgesOn = on;
         if (on) {
@@ -267,6 +276,9 @@ public class Main extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
         s.setUseWideViewPort(true);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);

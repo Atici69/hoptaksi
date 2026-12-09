@@ -124,13 +124,17 @@ public class RideWatcherService extends Service {
         if (System.currentTimeMillis() - startedAt > MAX_MS) { finish(); return; }
         HttpURLConnection c = null;
         try {
+            String token = SecurePrefs.getString(this, PREFS, "ptoken");
+            if (token.isEmpty()) { finish(); return; }
             URL u = new URL(RIDE_URL + URLEncoder.encode(rideId, "UTF-8"));
             c = (HttpURLConnection) u.openConnection();
-            c.setRequestProperty("User-Agent", "HeroTaksi/2.2 (bg)");
+            c.setRequestProperty("x-passenger-token", token);
+            c.setRequestProperty("User-Agent", "HeroTaksi/2.3 (bg)");
             c.setConnectTimeout(8000);
             c.setReadTimeout(8000);
             int code = c.getResponseCode();
-            if (code == 404) { finish(); return; }
+            if (code == 401) { SecurePrefs.removeString(this, PREFS, "ptoken"); finish(); return; }
+            if (code == 403 || code == 404) { finish(); return; }
             if (code != 200) return;
             BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
             StringBuilder sb = new StringBuilder();

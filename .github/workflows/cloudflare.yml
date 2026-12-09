@@ -4,7 +4,7 @@ name: Cloudflare'e yayınla
 # herotaksi.com.tr           → "Yakında" sayfası + yasal sayfalar; /admin.html demo şifresiyle
 # demo.herotaksi.com.tr      → şifreli tam tanıtım sitesi + DEMO yönetim paneli
 # demo-app.herotaksi.com.tr  → DEMO sunucu (ayrı, örnek verili D1: herotaksi-demo-db) · ayrıntı: docs/demo.md
-# Gerekli gizli değişken: CLOUDFLARE_API_TOKEN (isteğe bağlı: ADMIN_PASSWORD, ADMIN_EMAIL, RESEND_API_KEY, MAIL_FROM, NETGSM_*, SIPAY_*)
+# Gerekli gizli değişkenler: CLOUDFLARE_API_TOKEN, GATE_HASH, DEMO_ADMIN_HASH, DEMO_USER_HASH.
 on:
   workflow_run:
     workflows: ['Testler']
@@ -37,28 +37,43 @@ jobs:
       - name: Anahtar var mı
         env:
           GATE_HASH: ${{ secrets.GATE_HASH }}
+          DEMO_ADMIN_HASH: ${{ secrets.DEMO_ADMIN_HASH }}
+          DEMO_USER_HASH: ${{ secrets.DEMO_USER_HASH }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::CLOUDFLARE_API_TOKEN gizli değişknenmemiş (Settings › Secrets and variables › Actions)."
+            echo "::error::CLOUDFLARE_API_TOKEN gizli değişkeni tanımlanmamış (Settings › Secrets and variables › Actions)."
             exit 1
           fi
+          if [ -z "$ADMIN_EMAIL" ] || [ -z "$ADMIN_PASSWORD" ] || [ "${#ADMIN_PASSWORD}" -lt 16 ]; then
+            echo "::error::ADMIN_EMAIL ve en az 16 karakterlik ADMIN_PASSWORD GitHub Actions Secret olarak tanımlanmalı."
+            exit 1
+          fi
+          for NAME in GATE_HASH DEMO_ADMIN_HASH DEMO_USER_HASH; do
+            VALUE="${!NAME}"
+            if ! printf '%s' "$VALUE" | grep -Eq '^pbkdf2\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$'; then
+              echo "::error::$NAME eksik veya geçersiz PBKDF2 hash biçiminde."
+              exit 1
+            fi
+          done
           npm i -g wrangler@4 >/dev/null 2>&1
           wrangler --version
           # Anahtarı doğrula
           V=$(curl -sS https://api.cloudflare.com/client/v4/user/tokens/verify -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
           echo "$V" | grep -q '"status":"active"' || { echo "::error::Cloudflare anahtarı geçersiz ya da etkin değil: $(echo "$V" | head -c 300)"; exit 1; }
-          # İlk geçişte mevcut hash'i yalnızca güvenilir git geçmişinden bir kez taşı.
-          # Sonraki yayınlarda Worker Secret korunur; istenirse GitHub Secret GATE_HASH ile üzerine yazılabilir.
-          if [ -z "$GATE_HASH" ]; then
-            for HASH_COMMIT in $(git log --format=%H -- cloudflare/app.toml); do
-              GATE_HASH=$(git show "$HASH_COMMIT:cloudflare/app.toml" | sed -n 's/^[[:space:]]*GATE_HASH[[:space:]]*=[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' | head -n 1)
-              if [ -n "$GATE_HASH" ]; then break; fi
-            done
-          fi
-          if [ -z "$GATE_HASH" ]; then
-            echo "::error::GATE_HASH bulunamadı; mevcut Worker Secret korunmalı veya GitHub Actions Secret GATE_HASH eklenmeli."
+          # Güvenlik: yayımlanmış git geçmişinden eski kapı hash'ini geri yükleme.
+          # Yalnızca kullanıcı tarafından yenilenmiş GitHub Actions Secret kabul edilir.
+          if ! [[ "$GATE_HASH" =~ ^pbkdf2\$[0-9]+\$[0-9a-f]{32}\$[0-9a-f]{64}$ ]]; then
+            echo "::error::GATE_HASH eksik veya biçimi geçersiz. Yeni kapı parolası özeti GitHub Actions Secret olarak tanımlanmalı."
             exit 1
           fi
+          for name in DEMO_ADMIN_HASH DEMO_USER_HASH; do
+            if ! [[ "${!name}" =~ ^pbkdf2\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$ ]]; then
+              echo "::error::$name eksik veya biçimi geçersiz. Yeni demo parola özeti GitHub Actions Secret olarak tanımlanmalı."
+              exit 1
+            fi
+          done
           printf 'GATE_HASH=%s\n' "$GATE_HASH" >> "$GITHUB_ENV"
           echo "Cloudflare anahtarı ve kapı hash kaynağı doğrulandı."
 
@@ -186,6 +201,9 @@ jobs:
           done
 
       - name: Demo sunucu (örnek verili)
+        env:
+          DEMO_ADMIN_HASH: ${{ secrets.DEMO_ADMIN_HASH }}
+          DEMO_USER_HASH: ${{ secrets.DEMO_USER_HASH }}
         run: |
           set -e
           cd cloudflare

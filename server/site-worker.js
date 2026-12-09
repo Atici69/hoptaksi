@@ -84,12 +84,26 @@ ${error ? '<div class="err">' + esc(error) + '</div>' : ''}
 <button type="submit">Giriş yap</button>
 </form></body></html>`, {
     status: error ? 401 : 200,
-    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' }
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-robots-tag': 'noindex, nofollow',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+      'x-frame-options': 'DENY',
+      'strict-transport-security': 'max-age=31536000'
+    }
   });
 }
 
 function redirect(to, extra) {
-  const h = new Headers({ location: to, 'cache-control': 'no-store' });
+  const h = new Headers({
+    location: to, 'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+    'x-frame-options': 'DENY',
+    'strict-transport-security': 'max-age=31536000'
+  });
   if (extra) for (const [k, v] of extra) h.append(k, v);
   return new Response(null, { status: 302, headers: h });
 }
@@ -105,11 +119,13 @@ async function asset(request, env, pathname, opts) {
     res = await env.ASSETS.fetch(new Request(u.toString(), { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers: request.headers }));
     if (res.status !== 404) break;
   }
-  if (opts && (opts.noindex || opts.status)) {
-    const h = new Headers(res.headers);
-    if (opts.noindex) { h.set('x-robots-tag', 'noindex, nofollow'); h.set('cache-control', 'no-store'); }
-    res = new Response(res.body, { status: opts.status || res.status, headers: h });
-  }
+  const h = new Headers(res.headers);
+  h.set('x-content-type-options', 'nosniff');
+  h.set('referrer-policy', 'no-referrer');
+  h.set('x-frame-options', 'DENY');
+  h.set('strict-transport-security', 'max-age=31536000');
+  if (opts && opts.noindex) { h.set('x-robots-tag', 'noindex, nofollow'); h.set('cache-control', 'no-store'); }
+  res = new Response(res.body, { status: (opts && opts.status) || res.status, headers: h });
   return res;
 }
 
@@ -126,9 +142,9 @@ export default {
         let form;
         try { form = await request.formData(); } catch (e) { form = new FormData(); }
         const next = safeNext(form.get('next'));
-        const pw = String(form.get('password') || '').trim();
-        // büyük/küçük harf ve baştaki/sondaki boşluk fark etmez (telefon klavyesi ilk harfi büyütebilir)
-        if (!(await verifyGatePassword(pw, env.GATE_HASH)) && !(await verifyGatePassword(pw.toLowerCase(), env.GATE_HASH))) {
+        const pw = String(form.get('password') || '');
+        // Parolalar büyük/küçük harfe duyarlıdır; sessiz normalizasyon parola güvenliğini zayıflatır.
+        if (!(await verifyGatePassword(pw, env.GATE_HASH))) {
           await new Promise((r) => setTimeout(r, 700));
           return loginPage(next, 'Şifre hatalı.');
         }
@@ -144,7 +160,7 @@ export default {
     if (path.startsWith('/brand/')) return asset(request, env, path);
 
     // --- demo.herotaksi.com.tr: herkese açık tanıtım sayfası + örnek verili demo paneli (indirme yok) ---
-    // Demo panelinin kendi girişi var (demo-app sunucusu, şifre demo-hero); gerçek veriye dokunmaz.
+    // Demo panelinin kendi girişi vardır ve ayrı demo veritabanını kullanır; gerçek veriye dokunmaz.
     if (demo) {
       if (path === '/' || path === '/index.html') return asset(request, env, '/_demo/index.html', { noindex: true });
       if (path === '/admin' || path === '/admin.html') return asset(request, env, '/_demo/admin.html', { noindex: true });
