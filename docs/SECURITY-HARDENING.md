@@ -17,6 +17,7 @@ Bu belge `fix/full-audit-2026-12-09` dalındaki güvenlik düzeltmelerini ve can
 - Yolculuk ve fotoğraf güvenlik kontrolleri statik regresyon testlerine eklendi.
 - Site giriş kapısı parolası büyük/küçük harfe duyarlıdır; eski demo parolası kaynak kod yorumlarından da kaldırılmıştır.
 - Site, uygulama, API, APK indirme ve sürücü fotoğrafı yanıtlarına temel güvenlik başlıkları (HSTS, nosniff, frame koruması ve uygun Referrer-Policy) eklendi.
+- Yolcu veya sürücü hesabı silindiğinde ilgili yolculuk mesajları ve çeviri kopyaları da silinir; muhasebe için gerekli yolculuk/hakediş kayıtları korunur.
 - iyzico ve Sipay yolculuk ödeme callback'lerinde ödeme, kampanya hakkı ve önceki iptal borçları tek D1 transaction içinde kesinleştirilir; tekrar callback kampanya hakkını ikinci kez düşürmez.
 
 ## GitHub Actions Secrets — canlı dağıtım için zorunlu
