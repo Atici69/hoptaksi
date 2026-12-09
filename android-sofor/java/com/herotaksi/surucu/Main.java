@@ -1,6 +1,7 @@
 package com.herotaksi.surucu;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Build;
@@ -64,6 +65,53 @@ public class Main extends Activity {
     private boolean splashGone = false;
     private long splashStart = 0;
     private final Handler ui = new Handler();
+
+    private static final int REQUEST_FLOATING_OVERLAY = 3001;
+    private void offerFloatingLogo() {
+        final SharedPreferences prefs = getSharedPreferences(CallWatcherService.PREFS, MODE_PRIVATE);
+        if (prefs.getBoolean("floating_prompted", false)) return;
+        prefs.edit().putBoolean("floating_prompted", true).apply();
+        new AlertDialog.Builder(this)
+            .setTitle("Hero Taksi yüzen logo")
+            .setMessage("Sürücü uygulamasına başka uygulamalardayken de tek dokunuşla dönmek için Hero Taksi logosunu ekranın üzerinde gösterebilirsin. İstediğin zaman kapatabilirsin.")
+            .setNegativeButton("Şimdi değil", (d, w) -> { })
+            .setPositiveButton("Etkinleştir", (d, w) -> {
+                prefs.edit().putBoolean("floating_enabled", true).apply();
+                if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(Main.this)) {
+                    Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:" + getPackageName()));
+                    startActivityForResult(i, REQUEST_FLOATING_OVERLAY);
+                } else {
+                    startFloatingLogo();
+                }
+            }).show();
+    }
+
+    private void startFloatingLogo() {
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) return;
+        Intent i = new Intent(this, FloatingBubbleService.class);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(i);
+        else startService(i);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        SharedPreferences p = getSharedPreferences(CallWatcherService.PREFS, MODE_PRIVATE);
+        if (p.getBoolean("floating_enabled", false)) {
+            if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) startFloatingLogo();
+            else p.edit().putBoolean("floating_enabled", false).apply();
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_FLOATING_OVERLAY) {
+            if (Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(this)) startFloatingLogo();
+            else getSharedPreferences(CallWatcherService.PREFS, MODE_PRIVATE)
+                .edit().putBoolean("floating_enabled", false).apply();
+        }
+    }
+
 
     /* Uygulama içinde açılmasına izin verilen alan adları: tam eşleşme ya da nokta sınırlı alt alan adı.
        Böylece "evilherotaksi.com.tr" gibi benzer adlı alan adları eşleşmez. */
@@ -466,6 +514,7 @@ public class Main extends Activity {
         root.addView(splash, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         fitSystemBars(root, INK, BG);
+        offerFloatingLogo();
     }
 
     /** Ekranın ortasında HeroTaksi logosu + "harita yükleniyor" notu. */
