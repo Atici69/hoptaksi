@@ -792,7 +792,7 @@ async function rideOwnerGate(env, request, body, row, what) {
   const msg = !row.passenger_id
     ? 'Bu eski yolculuk bir yolcu hesabına bağlı değil; işlem yapılamaz'
     : u ? 'Bu çağrı senin hesabına ait değil' : 'Bu çağrı için giriş yapmalısın';
-  try { console.warn('yetkisiz yolculuk işlemi:', what, row.id, request.headers.get('cf-connecting-ip') || '-'); } catch (e) {}
+  try { console.warn('yetkisiz yolculuk işlemi:', what); } catch (e) {}
   return json({ ok: false, error: msg, login: !u }, u ? 403 : 401);
 }
 function passengerTokenOf(request, body) {
@@ -899,19 +899,19 @@ async function sendMail(env, to, subject, text, html) {
   const c = await mailCfg(env);
   if (c) {
     try { return await smtpSend(env, c, { to, subject, text, html }); }
-    catch (e) { console.log('E-posta gönderilemedi (SMTP): ' + (e && e.message)); return false; }
+    catch (e) { console.warn('E-posta gönderilemedi (SMTP)'); return false; }
   }
   if (typeof env.MAIL_HOOK === 'function') {
     await env.MAIL_HOOK({ from: env.MAIL_FROM || 'HeroTaksi <noreply@herotaksi.com.tr>', to: [to], subject, text, html });
     return true;
   }
-  if (!env.RESEND_API_KEY) { console.log('E-posta gönderilmedi (SMTP ya da RESEND_API_KEY yok): ' + subject); return false; }
+  if (!env.RESEND_API_KEY) { console.warn('E-posta gönderilmedi: sağlayıcı yapılandırılmamış'); return false; }
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { 'authorization': 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
     body: JSON.stringify({ from: env.MAIL_FROM || 'HeroTaksi <noreply@herotaksi.com.tr>', to: [to], subject, text, html })
   });
-  if (!r.ok) console.log('E-posta gönderilemedi: ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  if (!r.ok) console.warn('E-posta gönderilemedi: HTTP ' + r.status);
   return r.ok;
 }
 const MAIL_LOGO = '<p style="margin:0 0 18px"><img src="https://app.herotaksi.com.tr/brand/herotaksi-logo.png" width="240" height="71" alt="HeroTaksi" style="display:block;border-radius:12px"></p>';
@@ -1412,7 +1412,8 @@ function topupBack(env, ok, msg) {
 async function startCardPage(env, pc, u, ipAddr, o) {
   if (pc.provider === 'iyzico') {
     if (!iyzPhone(u)) return { error: 'iyzico ile kart ödemesi için hesap ayarlarından geçerli cep telefonu ekle.' };
-    const b = iyzBuyer(u, ipAddr, '');
+    const b = iyzBuyer(env, u, ipAddr, '');
+    if (b.error) return { error: b.error };
     const reqI = { locale: 'tr', conversationId: o.pid, price: money2(o.amount), paidPrice: money2(o.amount), currency: 'TRY', basketId: o.pid,
       paymentGroup: 'PRODUCT', callbackUrl: appUrl(env) + '/api/pay/iyzico/callback', enabledInstallments: [1], buyer: b.buyer, billingAddress: b.billingAddress,
       basketItems: [{ id: o.item, name: o.label, category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(o.amount) }] };
@@ -1526,7 +1527,21 @@ function iyzPhone(pax) {
   const phone = normPhone(pax && pax.phone);
   return phone ? '+90' + phone.slice(1) : '';
 }
-function iyzBuyer(pax, ipAddr, addr) {
+function validTckn(value) {
+  const s = String(value || '').replace(/\\D/g, '');
+  if (!/^[1-9]\\d{10}$/.test(s)) return false;
+  const d = s.split('').map(Number);
+  const odd = d[0] + d[2] + d[4] + d[6] + d[8];
+  const even = d[1] + d[3] + d[5] + d[7];
+  return ((odd * 7 - even) % 10 + 10) % 10 === d[9] &&
+    d.slice(0, 10).reduce((sum, digit) => sum + digit, 0) % 10 === d[10];
+}
+function iyzBuyer(env, pax, ipAddr, addr) {
+  const suppliedIdentity = String(pax && (pax.identity_number || pax.identityNumber) || '').replace(/\\D/g, '');
+  const testHook = typeof env.IYZICO_HOOK === 'function';
+  if (!validTckn(suppliedIdentity) && !testHook) {
+    return { error: 'Canlı iyzico ödemesi için doğrulanmış T.C. kimlik numarası gerekir. Bu bilgi güvenli ve KVKK uyumlu biçimde eklenene kadar nakit veya Sipay kullan.' };
+  }
   const fmt = ms => new Date(ms || Date.now()).toISOString().slice(0, 19).replace('T', ' ');
   const parts = String(pax.name || '').trim().split(/\s+/).filter(Boolean);
   const first = parts.length > 1 ? parts.slice(0, -1).join(' ') : (parts[0] || 'HeroTaksi');
@@ -1535,7 +1550,7 @@ function iyzBuyer(pax, ipAddr, addr) {
   const buyerIp = !ipAddr || ipAddr === 'x' ? undefined : String(ipAddr).slice(0, 50);
   return {
     buyer: { id: pax.id, name: first, surname: last, gsmNumber: iyzPhone(pax),
-      email: pax.email, identityNumber: '11111111111', lastLoginDate: fmt(Date.now()), registrationDate: fmt(pax.created),
+      email: pax.email, identityNumber: validTckn(suppliedIdentity) ? suppliedIdentity : (testHook ? '11111111111' : undefined), lastLoginDate: fmt(Date.now()), registrationDate: fmt(pax.created),
       registrationAddress: a, ip: buyerIp, city, country: 'Turkey' },
     billingAddress: { contactName: (first + ' ' + last).trim(), city, country: 'Turkey', address: a }
   };
@@ -1553,7 +1568,8 @@ async function chargeSavedCard(env, pax, ch, addr, ipAddr) {
   if (!savedCard(pax)) return { ok: false, error: 'Kayıtlı kart yok' };
   if (!iyzPhone(pax)) return { ok: false, error: 'Karttan çekim için hesabına geçerli cep telefonu ekle.' };
   const price = money2(ch.amount);
-  const b = iyzBuyer(pax, ipAddr, addr);
+  const b = iyzBuyer(env, pax, ipAddr, addr);
+  if (b.error) return { ok: false, error: b.error };
   const req = {
     locale: 'tr', conversationId: ch.id, price, paidPrice: price, currency: 'TRY', installment: 1, basketId: ch.id,
     paymentChannel: 'WEB', paymentGroup: 'PRODUCT', paymentCard: { cardUserKey: pax.card_user_key, cardToken: pax.card_token },
@@ -3171,7 +3187,8 @@ async function api(request, env, url) {
       const label = debt.items.length === 1 ? 'İptal ücreti #' + (debt.items[0].ride_code || '') : debt.items.length + ' iptal ücreti';
       let url2 = '', ref = '';
       if (pc.provider === 'iyzico') {
-        const b = iyzBuyer(u, ipAddr, '');
+        const b = iyzBuyer(env, u, ipAddr, '');
+        if (b.error) return json({ ok: false, error: b.error }, 409);
         const reqI = { locale: 'tr', conversationId: pid, price: money2(debt.total), paidPrice: money2(debt.total), currency: 'TRY', basketId: pid,
           paymentGroup: 'PRODUCT', callbackUrl: appUrl(env) + '/api/pay/iyzico/callback', enabledInstallments: [1], buyer: b.buyer, billingAddress: b.billingAddress,
           basketItems: [{ id: 'iptal', name: label, category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(debt.total) }] };
@@ -4958,7 +4975,7 @@ async function api(request, env, url) {
     const isDriverOwner = !!(drv && row.driver_id && drv.id === row.driver_id);
     if (!isPassengerOwner && !isDriverOwner) {
       const authenticated = !!(pax || drv);
-      try { console.warn('yetkisiz yolculuk görüntüleme:', row.id, request.headers.get('cf-connecting-ip') || '-'); } catch (e) {}
+      try { console.warn('yetkisiz yolculuk görüntüleme'); } catch (e) {}
       return json({ ok: false, error: authenticated ? 'Bu yolculuğu görüntüleme yetkin yok' : 'Yolculuk bilgisi için giriş yapmalısın', login: !authenticated }, authenticated ? 403 : 401);
     }
 
@@ -5540,7 +5557,8 @@ async function api(request, env, url) {
     if (pcfg.provider === 'iyzico') {
       if (!iyzPhone(pax)) return json({ ok: false, error: 'iyzico ile kart ödemesi için hesap ayarlarından geçerli cep telefonu ekle.' }, 400);
       const addr = str(row.pickup, 100) || 'İstanbul';
-      const b = iyzBuyer(pax, ipAddr, addr);
+      const b = iyzBuyer(env, pax, ipAddr, addr);
+      if (b.error) return json({ ok: false, error: b.error }, 409);
       // sepet: taksimetre (indirim düşülmüş) + bahşiş; iyzico sepet toplamının price'a eşit olmasını ister
       const bItems = [{ id: 'taksi', name: 'Taksi yolculuğu #' + row.code, category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(Math.max(1, fare - discount)) }];
       if (tip > 0) bItems.push({ id: 'bahsis', name: 'Sürücü bahşişi', category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(tip) });
