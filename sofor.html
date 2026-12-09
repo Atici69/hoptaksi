@@ -1285,7 +1285,7 @@ function initMap(){
 }
 
 /* ---------- canlı konum ---------- */
-var GEO = null, lastSent = 0, lastFix = 0, lastGeoError = 0, lastLocNotice = 0;
+var GEO = null, lastSent = 0, lastAttempt = 0, lastFix = 0, lastGeoError = 0, lastLocNotice = 0, locSending = false, locRetryTimer = 0, locRetryDelay = 3000;
 function geoError(err){
   var now = Date.now();
   if(now - lastGeoError < 30000) return;
@@ -1346,22 +1346,36 @@ document.addEventListener('visibilitychange', function(){ if(!document.hidden) r
 window.addEventListener('focus', function(){ if(Date.now() - lastFix > 8000) restartGeo(); });
 function stopGeo(){ if(GEO != null && navigator.geolocation){ navigator.geolocation.clearWatch(GEO); } GEO = null; }
 function sendLoc(force){
-  if(!LAST || !DTOKEN) return;
+  if(!LAST || !DTOKEN || !S.online || locSending) return;
   var gap = (S.ride && S.ride.status && S.ride.status !== 'searching') ? 4000 : 15000;
-  if(!force && Date.now() - lastSent < gap) return;
-  lastSent = Date.now();
-  api('/driver/location', { method:'POST', body:{ lat: LAST.lat, lon: LAST.lon, acc: Math.round(LAST.acc || 0) } })
-    .then(function(r){
-      if(r && r.__status === 401){ needLogin(); return; }
-      if(r && r.ignored && r.reason === 'accuracy'){
+  if(!force && Date.now() - lastAttempt < gap) return;
+  lastAttempt = Date.now();
+  if(locRetryTimer){ clearTimeout(locRetryTimer); locRetryTimer = 0; }
+  var fix = { lat: LAST.lat, lon: LAST.lon, acc: Math.round(LAST.acc || 0) };
+  locSending = true;
+  api('/driver/location', { method:'POST', body:fix }).then(function(r){
+    if(r && r.__status === 401){ needLogin(); return; }
+    if(r && r.ok){
+      if(r.ignored && r.reason === 'accuracy'){
         locNotice('GPS doğruluğu düşük. Daha açık bir alanda konumun netleşmesini bekle.');
         return;
       }
-      if(!r || !r.ok){
-        locNotice((r && r.error) || 'Konum sunucuya gönderilemedi. İnternet bağlantısını kontrol et.');
-      }
-    })
-    .catch(function(){ locNotice('Konum sunucuya gönderilemedi. İnternet bağlantısını kontrol et.'); });
+      lastSent = Date.now();
+      locRetryDelay = 3000;
+      return;
+    }
+    throw new Error((r && r.error) || 'Konum sunucuya kaydedilemedi');
+  }).catch(function(err){
+    if(!locRetryTimer && DTOKEN && S.online){
+      locRetryTimer = setTimeout(function(){
+        locRetryTimer = 0;
+        sendLoc(true);
+      }, locRetryDelay);
+      locRetryDelay = Math.min(locRetryDelay * 2, 30000);
+    }
+    if(window.console && console.warn) console.warn('Sürücü konumu gönderilemedi:', err && err.message ? err.message : err);
+    locNotice('Konum sunucuya gönderilemedi. İnternet bağlantısını kontrol et.');
+  }).then(function(){ locSending = false; }, function(){ locSending = false; });
 }
 
 function headerBlock(){
