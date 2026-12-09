@@ -211,6 +211,15 @@ body.riding #tabbar{display:none}
   transition:.25s;pointer-events:none;max-width:86%;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #tabbar .nb{position:absolute;transform:translate(13px,-9px);background:#FF5A6A;color:#fff;border-radius:99px;font-size:9.5px;font-weight:800;padding:1px 5px;min-width:16px;text-align:center}
+#kvkkOv{position:fixed;inset:0;z-index:980;background:rgba(31,27,46,.58);display:flex;align-items:center;justify-content:center;padding:12px;backdrop-filter:blur(4px)}
+#kvkkBox{width:100%;max-width:760px;height:min(92vh,860px);background:var(--surf);border:1px solid var(--line);border-radius:22px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 60px rgba(31,27,46,.25)}
+#kvkkScroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:14px;padding:14px;background:#fff;color:#23272f}
+#kvkkScroll h1{font-size:23px;line-height:1.2}#kvkkScroll h2{font-size:17px;margin:22px 0 7px;color:#8b6500}
+#kvkkScroll p,#kvkkScroll li{font-size:13px;line-height:1.55;color:#30343b}
+#kvkkScroll table{width:100%;border-collapse:collapse;font-size:12px}#kvkkScroll th,#kvkkScroll td{padding:7px;border-bottom:1px solid #e5e5e5;text-align:left;vertical-align:top}
+#kvkkScroll a{color:#805900;text-decoration:underline}
+#kvkkBox .kvkk-actions{display:flex;gap:8px}#kvkkBox .kvkk-actions .btn{flex:1;padding:13px;font-size:14px}
+#kvkkBox .btn:disabled{opacity:.45;cursor:not-allowed}
 #noteOv{position:fixed;inset:0;z-index:950;background:rgba(35,39,47,.35);display:flex;align-items:center;justify-content:center;padding:22px;backdrop-filter:blur(3px)}
 #noteOv .nbox{width:100%;max-width:380px;background:var(--surf);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 20px 60px rgba(60,50,20,.12);animation:up .26s ease}
 .note{padding:12px 0;border-top:1px solid var(--line);text-align:left}
@@ -615,6 +624,7 @@ var S = {
   /* üyelik: giriş anahtarı ve hesap bilgisi */
   ptok: store.get('ptok', ''), user: store.get('puser', null),
   authMode:'login', authMsg:'', authOk:false, smsOn:false, smsSent:false, afterAuth:false,
+  kvkkOpen:false, kvkkRead:false, kvkkAtEnd:false,
   notes:[], unread:0,
   /* cari hesap: iptal ücreti borcu, kayıtlı kart */
   debt:0, card:null, acct:null, acctBusy:false, noshowInfo:null, arrivedAt:null, noshowCfg:null, cancelInfo:null, cancelling:false,
@@ -1944,6 +1954,32 @@ function authMsgHtml(){
 function linkBtn(act, label, v){
   return '<button data-act="'+act+'"'+(v?' data-v="'+v+'"':'')+' style="display:block;margin:12px auto 0;color:var(--muted);font-size:13px;font-weight:700;text-decoration:underline">'+label+'</button>';
 }
+window.heroLoadKvkkNotice = function(){
+  var box = document.getElementById('kvkkScroll'), content = document.getElementById('kvkkContent');
+  if(!box || !content) return;
+  fetch('/gizlilik.html', {cache:'no-store'}).then(function(r){
+    if(!r.ok) throw new Error('Aydınlatma metni alınamadı');
+    return r.text();
+  }).then(function(html){
+    var parsed = new DOMParser().parseFromString(html, 'text/html');
+    var source = parsed.querySelector('[data-hero-doc]');
+    if(!source) throw new Error('Aydınlatma metni bulunamadı');
+    content.innerHTML = source.innerHTML;
+    content.querySelectorAll('a').forEach(function(a){ a.target='_blank'; a.rel='noopener'; });
+    function checkEnd(){
+      var atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 24;
+      if(atEnd){
+        S.kvkkAtEnd = true;
+        var done = document.getElementById('kvkkDone');
+        if(done) done.disabled = false;
+      }
+    }
+    box.addEventListener('scroll', checkEnd, {passive:true});
+    checkEnd();
+  }).catch(function(){
+    content.textContent = 'Aydınlatma metni şu anda yüklenemedi. Lütfen bağlantını kontrol edip yeniden dene.';
+  });
+};
 function viewAuth(){
   var m = S.authMode, h = '<div class="grab"></div>';
   h += '<div data-hero-lang></div>';
@@ -1957,8 +1993,11 @@ function viewAuth(){
   if(m==='register'){
     h += '<input id="regEmail" type="email" maxlength="120" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="E-posta" style="'+INP+'">'
       + '<input id="regPw" type="password" maxlength="200" autocomplete="new-password" placeholder="Şifre (en az 8 karakter)" style="'+INP+'">'
-      + '<label class="sm muted" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0 0"><input id="regKvkk" type="checkbox" style="margin-top:2px">'
-      + '<span>Okudum ve kabul ediyorum: <a href="kullanim-kosullari.html" style="color:var(--lime-ink)">Kullanım koşulları</a> · <a href="gizlilik.html" style="color:var(--lime-ink)">Gizlilik politikası</a></span></label>'
+      + '<button class="btn ghost" data-act="kvkk-open" style="margin-top:10px">KVKK Aydınlatma Metnini oku</button>'
+      + '<label class="sm muted" style="display:flex;gap:8px;align-items:flex-start;margin:10px 0 0"><input id="regKvkk" type="checkbox" '+(S.kvkkRead?'':'disabled')+' style="margin-top:2px">'
+      + '<span>KVKK Aydınlatma Metnini okudum ve bilgi edindim.</span></label>'
+      + '<label class="sm muted" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0 0"><input id="regTerms" type="checkbox" style="margin-top:2px">'
+      + '<span><a href="kullanim-kosullari.html" target="_blank" rel="noopener" style="color:var(--lime-ink)">Kullanım Koşullarını</a> okudum ve kabul ediyorum.</span></label>'
       + authMsgHtml() + '<button class="btn" data-act="register">Üye ol</button>';
   } else if(m==='forgot'){
     h += '<b>Şifremi unuttum</b><div class="muted sm" style="margin:6px 0 8px">Üye olurken yazdığın e-postayı gir, şifreni yenilemen için bir bağlantı gönderelim.</div>'
@@ -1984,6 +2023,15 @@ function viewAuth(){
       : '<button class="btn ghost" disabled style="margin-top:10px;opacity:.5">SMS kodu ile giriş · yakında</button>';
   }
   h += '<div class="sheetnote">Üyelik için e-posta ve şifre yeterli. İstersen adını ve telefonunu sonra Hesap ekranından ekleyebilirsin.</div>';
+  if(m==='register' && S.kvkkOpen){
+    h += '<div id="kvkkOv"><section id="kvkkBox" role="dialog" aria-modal="true" aria-labelledby="kvkkTitle">'
+      + '<b id="kvkkTitle">KVKK Aydınlatma Metni</b>'
+      + '<div class="sm muted">Metni aşağıya kadar kaydır. Sonuna ulaştığında devam düğmesi açılacak.</div>'
+      + '<div id="kvkkScroll"><div id="kvkkContent" class="sm">Aydınlatma metni yükleniyor…</div></div>'
+      + '<div class="kvkk-actions"><button class="btn ghost" data-act="kvkk-close">Geri dön</button>'
+      + '<button id="kvkkDone" class="btn" data-act="kvkk-done" disabled>Metni okudum</button></div>'
+      + '</section></div>';
+  }
   return h;
 }
 
@@ -2050,7 +2098,7 @@ function authNote(msg, ok){
 function authFail(r){ authNote((r && r.error) || 'İşlem yapılamadı', false); }
 function val(id){ return ((document.getElementById(id)||{}).value||'').trim(); }
 function authAct(act, v){
-  if(act==='authmode'){ S.authMode = v; S.authMsg = ''; S.smsSent = false; render(); return; }
+  if(act==='authmode'){ S.authMode = v; S.authMsg = ''; S.smsSent = false; if(v!=='register'){ S.kvkkOpen=false; S.kvkkRead=false; S.kvkkAtEnd=false; } render(); return; }
   if(act==='login'){
     var em = val('lgEmail'), pw = (document.getElementById('lgPw')||{}).value||'';
     S.lastEmail = em;
@@ -2061,8 +2109,12 @@ function authAct(act, v){
   }
   else if(act==='register'){
     var body = {email:val('regEmail'),
-      password:(document.getElementById('regPw')||{}).value||'', kvkk:!!(document.getElementById('regKvkk')||{}).checked};
-    if(!body.kvkk){ authFail({error:'Gizlilik politikasını onaylaman gerekiyor'}); return; }
+      password:(document.getElementById('regPw')||{}).value||'',
+      kvkk:!!(document.getElementById('regKvkk')||{}).checked,
+      terms:!!(document.getElementById('regTerms')||{}).checked,
+      noticeVersion:'2026-12-09-v1'};
+    if(!body.kvkk){ authFail({error:'Önce KVKK Aydınlatma Metnini okuyup bilgi edindiğini işaretle'}); return; }
+    if(!body.terms){ authFail({error:'Üyelik için Kullanım Koşullarını kabul etmen gerekiyor'}); return; }
     api('/p/register',{method:'POST', body:body}).then(function(r){
       if(r && r.ok) authDone(r, 'Üyeliğin oluşturuldu'); else authFail(r);
     }).catch(function(){ authFail({error:'Sunucuya ulaşılamadı'}); });
@@ -2832,7 +2884,13 @@ document.addEventListener('click', function(e){
   var id = el.getAttribute('data-id');
   var v = el.getAttribute('data-v');
 
-  if(act==='tab'){ S.tab = el.getAttribute('data-tab'); if(S.phase==='pickmap') endMapPick();
+  if(act==='kvkk-open'){ S.kvkkOpen=true; S.kvkkAtEnd=false; render(); window.heroLoadKvkkNotice(); }
+  else if(act==='kvkk-close'){ S.kvkkOpen=false; render(); }
+  else if(act==='kvkk-done'){
+    if(!S.kvkkAtEnd){ toast('Devam etmek için metnin sonuna kadar kaydır'); return; }
+    S.kvkkRead=true; S.kvkkOpen=false; render();
+  }
+  else if(act==='tab'){ S.tab = el.getAttribute('data-tab'); if(S.phase==='pickmap') endMapPick();
     if(S.midStop){ S.phase = S.midStop.ret; S.midStop = null; S.midPick = null; S.searchFor = 'dest'; } if(S.tab!=='home' && !S.rideId) S.phase='idle'; render();
     if(S.tab==='pay'){ S.payView = ''; loadAccount(); loadWallet(); } }
   else if(act==='gopay'){ S.noshowInfo = null; S.tab = 'pay'; S.payView = ''; if(!S.rideId) S.phase='idle'; render(); loadAccount(); loadWallet(); }
