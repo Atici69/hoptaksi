@@ -88,7 +88,7 @@ check('Cloudflare dağıtımı selfie şifreleme secretını yalnız Actions Sec
 // Inline browser scripts must parse before a PR can pass.
 for (const [name, html] of [['driver',driverApp],['admin',admin]]) {
   let ok=true;
-  for (const match of html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)) {
+  for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
     try { new Function(match[1]); } catch (e) { ok=false; console.error(name+' inline script parse error:',e.message); }
   }
   check(name+' HTML inline JavaScript syntax',ok);
