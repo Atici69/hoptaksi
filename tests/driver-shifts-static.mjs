@@ -9,6 +9,8 @@ const android=readFileSync(new URL('../android-sofor/java/com/herotaksi/surucu/M
 const manifest=readFileSync(new URL('../android-sofor/AndroidManifest.xml',import.meta.url),'utf8');
 const workflow=readFileSync(new URL('../.github/workflows/cloudflare.yml',import.meta.url),'utf8');
 const appToml=readFileSync(new URL('../cloudflare/app.toml',import.meta.url),'utf8');
+const natroServer=readFileSync(new URL('../natro/server.js',import.meta.url),'utf8');
+const shiftIntegration=readFileSync(new URL('./driver-shifts.mjs',import.meta.url),'utf8');
 
 console.log('— Sürücü kimlik doğrulama');
 check('Selfie ve vardiya tabloları D1 ensure şemasına eklenir',
@@ -99,6 +101,13 @@ check('WebView kamera iznini yalnız güvenilir Hero Taksi originine verir',
 check('Kamera izni kullanıcı onayı olmadan verilmez',
   android.includes('requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 2002)') &&
   android.includes('pending.deny()'));
+check('Natro test adaptörü selfie şifreleme anahtarını alır ve test anahtarı geçici üretilir',
+  natroServer.includes('SELFIE_ENCRYPTION_KEY: E.SELFIE_ENCRYPTION_KEY') &&
+  /SELFIE_ENCRYPTION_KEY=\"\$\(openssl rand -base64 32\)\"/.test(readFileSync(new URL('../.github/workflows/test.yml',import.meta.url),'utf8')));
+check('Selfie entegrasyon testi onay, tek kullanımlık vardiya ve plaka devrini kapsar',
+  shiftIntegration.includes('yönetici kimliği onaylar') &&
+  shiftIntegration.includes('tüketilen selfie yeni vardiyada tekrar kullanılamaz') &&
+  shiftIntegration.includes('aynı plakada ikinci sürücü ilk sürücü vardiyası kapanmadan başlayamaz'));
 check('Cloudflare dağıtımı selfie şifreleme secretını yalnız Actions Secret üzerinden aktarır',
   workflow.includes('SELFIE_ENCRYPTION_KEY: ${{ secrets.SELFIE_ENCRYPTION_KEY }}') &&
   workflow.includes('GATE_HASH SELFIE_ENCRYPTION_KEY') &&
