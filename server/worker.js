@@ -1711,7 +1711,7 @@ function vehicleLabel(v) {
 const NAV_APPS = ['google', 'yandex', 'waze', 'apple'];
 const PAYOUT_METHODS = ['iban', 'papara', 'nakit'];
 const VEHICLE_CLASSES = ['standart', 'konfor', 'xl', 'luks'];
-const DOC_KINDS = ['ehliyet', 'sofor_karti', 'ruhsat', 'sigorta', 'muayene', 'src', 'psikoteknik', 'adli_sicil', 'fotograf', 'diger'];
+const DOC_KINDS = ['ehliyet', 'sofor_karti', 'ruhsat', 'ibb_taksi_ruhsati', 'sigorta', 'muayene', 'src', 'psikoteknik', 'adli_sicil', 'fotograf', 'diger'];
 const DOC_MAX = 1500000; // base64 uzunluğu (~1,1 MB dosya)
 const PHOTO_MAX = 200000; // sürücü profil fotoğrafı (base64, ~150 KB)
 const B64_RE = /^[A-Za-z0-9+/=]+$/;
