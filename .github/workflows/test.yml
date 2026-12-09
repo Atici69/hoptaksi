@@ -49,6 +49,9 @@ jobs:
       - name: Cloudflare Worker biniş PIN güvenliği
         if: ${{ !cancelled() }}
         run: node --check tests/pickup-pin-static.mjs && node tests/pickup-pin-static.mjs
+      - name: Biniş PIN uçtan uca güvenlik testi
+        if: ${{ !cancelled() }}
+        run: node --check tests/pickup-pin.mjs && node tests/pickup-pin.mjs
       - name: Sürücü vardiyası ve kimlik güvenliği
         if: ${{ !cancelled() }}
         run: node --check server/worker.js && node --check tests/driver-shifts-static.mjs && node tests/driver-shifts-static.mjs
