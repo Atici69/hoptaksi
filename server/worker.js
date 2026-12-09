@@ -516,10 +516,6 @@ const ADMIN_ORIGINS = [
   'https://app.herotaksi.com.tr',
   'https://demo.herotaksi.com.tr',
   'https://demo-app.herotaksi.com.tr',
-  'https://hoptaksi-tanitim-4ykvzd.freebuff.site',
-  'https://hoptaksi-tanitim-4ykvzd-preview.freebuff.site',
-  'https://atici69.github.io',
-  'https://hoptaksi-test-qz0b8g.freebuff.site'
 ];
 
 function corsHeaders(origin) {
