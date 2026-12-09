@@ -130,9 +130,13 @@ try {
   ok('SMS ile giriş "yakında" olarak kapalı görünür', (await P.text()).includes('SMS kodu ile giriş · yakında'));
   ok('üyelik formu ad soyad ve telefon istemez', !(await P.ev(`!!(document.getElementById('regName')||document.getElementById('regPhone'))`)));
   await P.ev(`document.getElementById('regEmail').value='ayse@test.com'; document.getElementById('regPw').value='ayse12345';`);
-  await P.click('[data-act="register"]'); await sleep(800);
-  ok('gizlilik onayı olmadan üye olunamaz', (await P.text()).includes('Gizlilik politikasını onaylaman'));
-  await P.ev(`document.getElementById('regKvkk').checked=true`);
+  await P.click('[data-act="register"]'); await sleep(300);
+  ok('KVKK metni okunmadan üyelik tamamlanamaz', (await P.text()).includes('KVKK'));
+  await P.click('[data-act="kvkk-open"]'); await sleep(500);
+  await P.ev(`document.getElementById('kvkkScroll').scrollTop=document.getElementById('kvkkScroll').scrollHeight`); await sleep(250);
+  ok('KVKK metni sonuna kadar kaydırılınca okudum düğmesi açılır', !(await P.ev(`document.getElementById('kvkkDone').disabled`)));
+  await P.click('[data-act="kvkk-done"]');
+  await P.ev(`document.getElementById('regKvkk').checked=true; document.getElementById('regTerms').checked=true`);
   await P.shot('/tmp/e2e-1b-yolcu-uyelik.png');
   await P.click('[data-act="register"]'); await sleep(1000);
   ok('üye olunca onay ekranına geri dönülür', !!(await P.ev(`!!document.querySelector('[data-act="order"]')`)), (await P.text()).slice(0, 200));
