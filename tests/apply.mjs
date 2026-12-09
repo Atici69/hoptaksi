@@ -86,7 +86,7 @@ check('ikinci kez onaylanamaz', (await post('/api/admin/application/approve', { 
 const nd = await get('/api/admin/driver?id=' + appr.driver_id, A);
 check('sürücüye fotoğraf, araç ve belgeler aktarılır',
   nd.driver.photo.startsWith('data:image/jpeg') && nd.vehicles.length === 1 && nd.vehicles[0].plate === '34 TK 4321' && nd.documents.length === 5
-  && nd.documents.filter(x => x.kind === 'ruhsat')[0].vehicle_id === nd.vehicles[0].id, JSON.stringify({ v: nd.vehicles, d: nd.documents.map(x => x.kind) }));
+  && nd.documents.filter(x => x.kind === 'ruhsat')[0].vehicle_id === nd.vehicles[0].id && nd.documents.filter(x => x.kind === 'ibb_taksi_ruhsati')[0].vehicle_id === nd.vehicles[0].id, JSON.stringify({ v: nd.vehicles, d: nd.documents.map(x => x.kind) }));
 check('onaylanan sürücü başvurudaki e-posta ve şifreyle giriş yapar', (await post('/api/driver/login', { email: ae, password: 'aday12345' })).ok);
 check('aynı e-postayla yeniden başvurulamaz (hesap var)', (await post('/api/apply', { ...base, phone: '05339990000' })).status === 409);
 
