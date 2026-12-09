@@ -15,7 +15,7 @@ check('sürücü publicRide ortak alanında PIN yok', !publicRide.includes('veri
 check('PIN yalnızca yolcu publicRide yanıtına eklenir', publicRide.includes('base.verify = r.verify'));
 check('kabul yanıtı PIN döndürmez', !worker.includes('json({ ok: true, verify'));
 check('sürücü PIN kontrolü startTrip öncesinde yapılır', statusRoute.includes('pickupPinGate(id, sdrv.id, str(body.pin, 6), row.verify)') && statusRoute.indexOf('pickupPinGate(') < statusRoute.indexOf('startTrip('));
-check('yanlış PIN denemeleri için geçici kilit bulunur', worker.includes('rec.count >= 5') && worker.includes('10 * 60 * 1000'));
+check('yanlış PIN denemeleri için geçici kilit bulunur', worker.includes('await tooManyFails(env, key, 5)') && worker.includes('await noteFail(env, key)') && worker.includes('await clearFails(env, key)'));
 check('yolcu başlangıç endpointi yolculuğu başlatmaz', passengerStart.includes('Yolculuğu yalnızca sürücü') && !passengerStart.includes('await startTrip('));
-check('sürücü arayüzü PIN ister ve sunucuya gönderir', driver.includes("window.prompt('Yolcunun ekranında görünen biniş kodunu gir (4–6 hane):") && driver.includes('statusBody.pin = startPin'));
+check('sürücü arayüzü PIN ister ve sunucuya gönderir', driver.includes('id="pickupPinInput"') && driver.includes("var pinField = el('pickupPinInput')") && driver.includes('statusBody.pin = startPin'));
 summary();
