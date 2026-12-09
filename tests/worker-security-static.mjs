@@ -32,6 +32,9 @@ check('Site yanıtları temel güvenlik başlıklarını içerir',
   siteWorker.includes("h.set('x-frame-options', 'DENY')") &&
   siteWorker.includes("h.set('strict-transport-security', 'max-age=31536000')"));
 
+check('Production CORS allowlist eski preview alan adlarını içermez',
+  !worker.includes('freebuff.site') && !worker.includes('atici69.github.io'));
+
 console.log('— Cloudflare Worker yönetici token aktarımı');
 check('Yönetici API genel geçidi tokenı yalnızca x-admin-token başlığından alır',
   /const atoken = request\.headers\.get\('x-admin-token'\) \|\| ''/.test(worker) &&
