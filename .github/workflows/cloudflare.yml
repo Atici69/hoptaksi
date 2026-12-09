@@ -272,6 +272,15 @@ jobs:
               printf '%s' "$VAL" | wrangler secret put "$NAME" -c app.toml
             fi
           done
+          # Şifreleme anahtarı Actions Secret'ta yoksa mevcut Worker anahtarını koru; ilk kurulumda bir kez üret.
+          if [ -z "$SELFIE_ENCRYPTION_KEY" ]; then
+            APP_SECRETS=$(wrangler secret list -c app.toml)
+            if ! echo "$APP_SECRETS" | grep -q 'SELFIE_ENCRYPTION_KEY'; then
+              SELFIE_ENCRYPTION_KEY=$(openssl rand -base64 32)
+              printf '%s' "$SELFIE_ENCRYPTION_KEY" | wrangler secret put SELFIE_ENCRYPTION_KEY -c app.toml
+              echo "Selfie şifreleme anahtarı ilk kurulum için oluşturuldu ve Worker secret olarak saklandı."
+            fi
+          fi
 
       - name: Demo sunucu (örnek verili)
         if: ${{ env.DEMO_ENABLED == '1' }}
