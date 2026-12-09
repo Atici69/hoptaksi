@@ -21,6 +21,11 @@ check('Kaynak kodda eski demo parolası bulunmaz',
   !siteWorker.includes('demo-hero') && !worker.includes('demo-hero'));
 check('Kapı çerezi HttpOnly, Secure ve SameSite=Lax olarak ayarlanır',
   /HttpOnly; Secure; SameSite=Lax/.test(siteWorker));
+check('Site yanıtları temel güvenlik başlıklarını içerir',
+  siteWorker.includes("h.set('x-content-type-options', 'nosniff')") &&
+  siteWorker.includes("h.set('referrer-policy', 'no-referrer')") &&
+  siteWorker.includes("h.set('x-frame-options', 'DENY')") &&
+  siteWorker.includes("h.set('strict-transport-security', 'max-age=31536000')"));
 
 console.log('— Cloudflare Worker yönetici token aktarımı');
 check('Yönetici API genel geçidi tokenı yalnızca x-admin-token başlığından alır',
