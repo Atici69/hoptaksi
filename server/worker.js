@@ -3572,6 +3572,9 @@ async function api(request, env, url) {
     const data = cleanB64(body.data);
     if (!data || data.length > 300000 || !B64_RE.test(data)) return json({ok:false,error:'Selfie fotoğrafı geçersiz veya çok büyük.'},400);
     if (body.mime && body.mime !== 'image/jpeg') return json({ok:false,error:'Selfie yalnızca JPEG olmalı.'},400);
+    const selfieBytes=b64Bytes(data);
+    if(selfieBytes.length<4||selfieBytes[0]!==0xff||selfieBytes[1]!==0xd8||selfieBytes[selfieBytes.length-2]!==0xff||selfieBytes[selfieBytes.length-1]!==0xd9)
+      return json({ok:false,error:'Selfie dosyası geçerli bir JPEG değil.'},400);
     let encrypted;
     try { encrypted = await encryptSelfie(env,data); }
     catch (e) { return json({ok:false,error:'Kimlik doğrulama güvenli biçimde yapılandırılmamış. Yöneticiyle görüş.'},503); }
