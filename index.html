@@ -626,6 +626,17 @@ function initials(n){ n=String(n||'').trim(); if(!n) return '🙂'; var p=n.spli
 
 /* ---------- sunucu (yolcu ↔ sürücü) ---------- */
 var DTOK = store.get('dtok', '');
+var nativePassengerToken = null;
+function syncNativePassengerToken(){
+  if(!window.HopNative) return;
+  var token = S.ptok || '';
+  if(token === nativePassengerToken) return;
+  nativePassengerToken = token;
+  try {
+    if(token && HopNative.setToken) HopNative.setToken(token);
+    else if(!token && HopNative.clearToken) HopNative.clearToken();
+  } catch(e) { nativePassengerToken = null; }
+}
 function api(path, opts){
   opts = opts || {};
   var h = {'content-type':'application/json'};
@@ -697,7 +708,7 @@ function notesHtml(){
 
 var ridePoll=null;
 /* Android uygulamasında süren yolculuk arka planda da izlenir (bildirim için) */
-function nativeWatch(){ try{ if(window.HopNative && HopNative.watchRide && S.rideId) HopNative.watchRide(String(S.rideId)); }catch(e){} }
+function nativeWatch(){ try{ syncNativePassengerToken(); if(window.HopNative && HopNative.watchRide && S.rideId) HopNative.watchRide(String(S.rideId)); }catch(e){} }
 function nativeStop(){ try{ if(window.HopNative && HopNative.stopRide) HopNative.stopRide(); }catch(e){} }
 function startRidePoll(){
   stopRidePoll();
@@ -2018,6 +2029,7 @@ function viewAcc(){
 function setUser(token, user){
   S.ptok = token || ''; S.user = user || null;
   store.set('ptok', S.ptok); store.set('puser', S.user);
+  syncNativePassengerToken();
   S.me = user ? {name:user.name, phone:user.phone} : {name:'', phone:''};
   store.set('me2', S.me);
 }
