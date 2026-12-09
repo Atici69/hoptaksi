@@ -1528,8 +1528,8 @@ function iyzPhone(pax) {
   return phone ? '+90' + phone.slice(1) : '';
 }
 function validTckn(value) {
-  const s = String(value || '').replace(/\\D/g, '');
-  if (!/^[1-9]\\d{10}$/.test(s)) return false;
+  const s = String(value || '').replace(/\D/g, '');
+  if (!/^[1-9]\d{10}$/.test(s)) return false;
   const d = s.split('').map(Number);
   const odd = d[0] + d[2] + d[4] + d[6] + d[8];
   const even = d[1] + d[3] + d[5] + d[7];
@@ -1537,7 +1537,7 @@ function validTckn(value) {
     d.slice(0, 10).reduce((sum, digit) => sum + digit, 0) % 10 === d[10];
 }
 function iyzBuyer(env, pax, ipAddr, addr) {
-  const suppliedIdentity = String(pax && (pax.identity_number || pax.identityNumber) || '').replace(/\\D/g, '');
+  const suppliedIdentity = String(pax && (pax.identity_number || pax.identityNumber) || '').replace(/\D/g, '');
   const testHook = typeof env.IYZICO_HOOK === 'function';
   if (!validTckn(suppliedIdentity) && !testHook) {
     return { error: 'Canlı iyzico ödemesi için doğrulanmış T.C. kimlik numarası gerekir. Bu bilgi güvenli ve KVKK uyumlu biçimde eklenene kadar nakit veya Sipay kullan.' };
