@@ -5681,7 +5681,7 @@ async function api(request, env, url) {
     if (next === 'riding') {
       const suppliedPin = typeof body.pin === 'string' ? body.pin.trim() : '';
       const pinCheck = await pickupPinGate(env, id, sdrv.id, suppliedPin, row.verify);
-      if (!pinCheck.ok) return json({ ok:false, error:pinCheck.locked ? 'Biniş kodu deneme sınırı aşıldı. 10 dakika sonra tekrar dene.' : 'Biniş kodu hatalı. Yolcunun ekranındaki 6 haneli kodu gir.' }, 403);
+      if (!pinCheck.ok) return json({ ok:false, error:pinCheck.locked ? 'Biniş kodu deneme sınırı aşıldı. 10 dakika sonra tekrar dene.' : 'Biniş kodu hatalı. Yolcunun ekranındaki 4–6 haneli kodu gir.' }, 403);
       await startTrip(env, row, Date.now());
       return json({ ok: true, status: next });
     }
