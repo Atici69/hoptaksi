@@ -47,10 +47,11 @@ console.log('— Sürücü başvurusu');
 const ae = 'aday' + T + '@test.com', aphone = '0533' + String(T).slice(-7);
 const base = {
   name: 'Mehmet Aday', phone: aphone, email: ae, birth_year: nowYear - 35, city: 'İstanbul', license_year: nowYear - 10,
-  driver_card: true, src: true, psycho: false, vehicle_status: 'kendi', plate: '34 tk 4321', class: 'standart',
+  driver_card: false, driver_card_number: 'IBB-123456', src: true, psycho: false, vehicle_status: 'kendi', plate: '34 tk 4321', class: 'standart',
   brand: 'Fiat', model: 'Egea', year: 2021, experience: '3-10 yıl', message: 'Hafta içi gündüz', kvkk: true, truth: true
 };
-check('şoför kartı olmadan başvurulamaz', (await post('/api/apply', { ...base, driver_card: false })).status === 400);
+check('şoför kartı numarası alternatif olarak kabul edilir', (await post('/api/apply', { ...base, email: 'kartno' + ae })).ok);
+check('kart numarası çok kısa ise reddedilir', (await post('/api/apply', { ...base, driver_card_number: '1', email: 'kisa' + ae })).status === 400);
 check('2 yıldan yeni ehliyetle başvurulamaz', (await post('/api/apply', { ...base, license_year: nowYear })).status === 400);
 check('yaş sınırı (22–66) uygulanır', (await post('/api/apply', { ...base, birth_year: nowYear - 20 })).status === 400);
 check('aracı olan plaka yazmalı', (await post('/api/apply', { ...base, plate: 'abc' })).status === 400);
@@ -60,22 +61,22 @@ check('başvuru açılır, yükleme anahtarı döner', ap.ok && ap.key && ap.req
 check('yanlış anahtarla belge yüklenemez', (await post('/api/apply/doc', { id: ap.id, key: 'x', kind: 'ehliyet', mime: 'image/jpeg', data: JPEG })).status === 403);
 check('profil fotoğrafı PDF olamaz', (await post('/api/apply/doc', { id: ap.id, key: ap.key, kind: 'fotograf', mime: 'application/pdf', data: JPEG })).status === 400);
 const up = k => post('/api/apply/doc', { id: ap.id, key: ap.key, kind: k, name: k + '.jpg', mime: 'image/jpeg', data: JPEG });
-for (const k of ['fotograf', 'ehliyet', 'sofor_karti']) await up(k);
+for (const k of ['fotograf', 'ehliyet']) await up(k);
 const miss = await post('/api/apply/submit', { id: ap.id, key: ap.key });
-check('eksik belgeyle başvuru tamamlanmaz', !miss.ok && miss.missing.includes('adli_sicil') && miss.missing.includes('ruhsat'), JSON.stringify(miss));
+check('adli sicil, SRC ve psikoteknik olmadan da başvuru ilerler; araç evrakları eksikse engellenir', !miss.ok && miss.missing.includes('ruhsat') && miss.missing.includes('ibb_taksi_ruhsati') && !miss.missing.includes('adli_sicil'), JSON.stringify(miss));
 check('taslak başvuru yöneticiye görünmez', !(await get('/api/admin/applications', A)).applications.some(a => a.id === ap.id));
-await up('adli_sicil'); await up('ruhsat'); await up('sigorta');
+await up('ruhsat'); await up('ibb_taksi_ruhsati'); await up('sigorta');
 check('başvuru tamamlanır', (await post('/api/apply/submit', { id: ap.id, key: ap.key })).ok);
 check('tamamlanan başvuruya belge eklenemez', (await up('src')).status === 403);
 check('aynı kişi ikinci başvuru açamaz', (await post('/api/apply', base)).status === 409);
 check('başvurular yöneticisiz okunamaz', (await get('/api/admin/applications')).status === 401);
 const list = await get('/api/admin/applications', A);
 const row = list.applications.find(a => a.id === ap.id);
-check('başvuru yönetici listesine düşer', row && row.status === 'yeni' && row.docs === 6 && row.plate === '34 TK 4321', JSON.stringify(row));
+check('başvuru yönetici listesine düşer', row && row.status === 'yeni' && row.docs === 5 && row.plate === '34 TK 4321', JSON.stringify(row));
 check('panelde bekleyen başvuru sayısı görünür', (await get('/api/admin/stats', A)).applications.open >= 1);
 const ad = await get('/api/admin/application?id=' + ap.id, A);
 check('başvuru ayrıntısı: bilgiler, belgeler, fotoğraf (anahtar dönmez)',
-  ad.application.name === 'Mehmet Aday' && ad.documents.length === 6 && ad.photo.startsWith('data:image/jpeg') && !('akey' in ad.application));
+  ad.application.name === 'Mehmet Aday' && ad.application.driver_card_number === 'IBB-123456' && ad.documents.length === 5 && ad.photo.startsWith('data:image/jpeg') && !('akey' in ad.application));
 const doc = await get('/api/admin/application/doc?id=' + ad.documents[0].id, A);
 check('belge açılır', doc.ok && doc.document.data === JPEG);
 check('başvuru "inceleniyor" yapılır', (await post('/api/admin/application/update', { id: ap.id, status: 'inceleniyor', note: 'Adli sicil kontrol' }, A)).ok);
@@ -84,15 +85,23 @@ check('onaylanınca sürücü hesabı açılır', appr.ok && appr.driver_id, JSO
 check('ikinci kez onaylanamaz', (await post('/api/admin/application/approve', { id: ap.id }, A)).status === 409);
 const nd = await get('/api/admin/driver?id=' + appr.driver_id, A);
 check('sürücüye fotoğraf, araç ve belgeler aktarılır',
-  nd.driver.photo.startsWith('data:image/jpeg') && nd.vehicles.length === 1 && nd.vehicles[0].plate === '34 TK 4321' && nd.documents.length === 6
-  && nd.documents.filter(x => x.kind === 'ruhsat')[0].vehicle_id === nd.vehicles[0].id, JSON.stringify({ v: nd.vehicles, d: nd.documents.map(x => x.kind) }));
+  nd.driver.photo.startsWith('data:image/jpeg') && nd.vehicles.length === 1 && nd.vehicles[0].plate === '34 TK 4321' && nd.documents.length === 5
+  && nd.documents.filter(x => x.kind === 'ruhsat')[0].vehicle_id === nd.vehicles[0].id && nd.documents.filter(x => x.kind === 'ibb_taksi_ruhsati')[0].vehicle_id === nd.vehicles[0].id, JSON.stringify({ v: nd.vehicles, d: nd.documents.map(x => x.kind) }));
 check('onaylanan sürücü başvurudaki e-posta ve şifreyle giriş yapar', (await post('/api/driver/login', { email: ae, password: 'aday12345' })).ok);
 check('aynı e-postayla yeniden başvurulamaz (hesap var)', (await post('/api/apply', { ...base, phone: '05339990000' })).status === 409);
 
 const ap2 = await post('/api/apply', { ...base, email: 'yok' + ae, phone: '0534' + String(T).slice(-7), vehicle_status: 'yok', plate: '' });
 check('aracı olmayan için ruhsat gerekmez', ap2.ok && !ap2.required.includes('ruhsat'), JSON.stringify(ap2));
-for (const k of ['fotograf', 'ehliyet', 'sofor_karti', 'adli_sicil']) await post('/api/apply/doc', { id: ap2.id, key: ap2.key, kind: k, mime: 'image/jpeg', data: JPEG });
-check('aracı olmayan başvuru tamamlanır', (await post('/api/apply/submit', { id: ap2.id, key: ap2.key })).ok);
+for (const k of ['fotograf', 'ehliyet']) await post('/api/apply/doc', { id: ap2.id, key: ap2.key, kind: k, mime: 'image/jpeg', data: JPEG });
+check('aracı olmayan başvuru adli sicil, SRC ve psikoteknik olmadan tamamlanır', (await post('/api/apply/submit', { id: ap2.id, key: ap2.key })).ok);
+
+const ap3 = await post('/api/apply', { ...base, email: 'kartdosya' + ae, phone: '0535' + String(T).slice(-7), vehicle_status: 'yok', plate: '', driver_card: false, driver_card_number: '' });
+await post('/api/apply/doc', { id: ap3.id, key: ap3.key, kind: 'fotograf', mime: 'image/jpeg', data: JPEG });
+await post('/api/apply/doc', { id: ap3.id, key: ap3.key, kind: 'ehliyet', mime: 'image/jpeg', data: JPEG });
+const noCard = await post('/api/apply/submit', { id: ap3.id, key: ap3.key });
+check('şoför kartı ne numara ne belge olarak verilirse başvuru tamamlanmaz', !noCard.ok && noCard.missing.includes('sofor_karti'));
+await post('/api/apply/doc', { id: ap3.id, key: ap3.key, kind: 'sofor_karti', mime: 'image/jpeg', data: JPEG });
+check('şoför kartı yalnız belge yüklenerek de başvuru tamamlanır', (await post('/api/apply/submit', { id: ap3.id, key: ap3.key })).ok);
 check('başvuru reddedilir', (await post('/api/admin/application/update', { id: ap2.id, status: 'reddedildi', note: 'Şoför kartı okunmuyor' }, A)).ok);
 check('reddedilen başvuruda not saklanır', (await get('/api/admin/application?id=' + ap2.id, A)).application.admin_note === 'Şoför kartı okunmuyor');
 

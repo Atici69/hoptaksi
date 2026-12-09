@@ -97,10 +97,10 @@ form.af{display:flex;flex-direction:column;gap:18px}
       <h3>Başvuru için gerekenler</h3>
       <ul>
         <li><b>22–66 yaş</b> arasında olmak, en az <b>2 yıllık B sınıfı ehliyet</b></li>
-        <li>Belediyeden alınmış <b>taksi şoför kartı</b> (İstanbul'da İBB TUHİM)</li>
-        <li>e-Devlet'ten alınmış, son 6 ay içinde tarihli <b>adli sicil kaydı</b></li>
-        <li>Yüzünün net göründüğü <b>profil fotoğrafı</b> (güneş gözlüğü ve şapka olmadan) · yolcular seni bu fotoğrafla tanır</li>
-        <li>Ticari taksi için <b>araç ruhsatı</b>; varsa trafik sigortası, SRC ve psikoteknik belgesi</li>
+        <li>Belediyeden alınmış <b>taksi şoför kartı</b>: kart görselini yükleyebilir veya kart numaranı yazabilirsin</li>
+        <li>Yüzünün net göründüğü <b>profil fotoğrafı</b> · yolcular seni bu fotoğrafla tanır</li>
+        <li>Araç varsa <b>araç ruhsatı</b> ve <b>İBB Taksi Çalışma Ruhsatı (karekodlu)</b></li>
+        <li><b>Adli sicil, SRC ve psikoteknik</b> belgeleri isteğe bağlıdır; yüklemeden devam edebilirsin</li>
       </ul>
     </div>
 
@@ -130,9 +130,9 @@ form.af{display:flex;flex-direction:column;gap:18px}
             <option value="">Seç</option><option value="Yeni başlıyorum">Yeni başlıyorum</option><option value="1 yıldan az">1 yıldan az</option>
             <option value="1-3 yıl">1–3 yıl</option><option value="3-10 yıl">3–10 yıl</option><option value="10 yıldan fazla">10 yıldan fazla</option></select></label>
           <div class="full chks">
-            <label class="chk"><input type="checkbox" name="driver_card"> <span><b>Taksi şoför kartım var</b> (İBB / belediye)</span></label>
-            <label class="chk"><input type="checkbox" name="src"> <span>SRC belgem var</span></label>
-            <label class="chk"><input type="checkbox" name="psycho"> <span>Psikoteknik raporum var</span></label>
+            <label class="f full">Şoför kartı numarası (kart görseli yüklemeyeceksen)<input type="text" name="driver_card_number" maxlength="40" placeholder="Kart üzerindeki numara"></label>
+            <label class="chk"><input type="checkbox" name="src"> <span>SRC belgem var (isteğe bağlı)</span></label>
+            <label class="chk"><input type="checkbox" name="psycho"> <span>Psikoteknik raporum var (isteğe bağlı)</span></label>
           </div>
         </div>
       </div>
@@ -166,17 +166,19 @@ form.af{display:flex;flex-direction:column;gap:18px}
           <label class="doc" data-kind="ehliyet"><input type="file" accept="image/*,application/pdf"><span class="th">🪪</span>
             <span><span class="must">ZORUNLU</span><b>Ehliyet</b><small>Ön yüz, okunaklı</small></span></label>
           <label class="doc" data-kind="sofor_karti"><input type="file" accept="image/*,application/pdf"><span class="th">🚕</span>
-            <span><span class="must">ZORUNLU</span><b>Taksi şoför kartı</b><small>İBB / belediye kartının fotoğrafı</small></span></label>
+            <span><span class="must">ZORUNLU — BİRİ YETERLİ</span><b>Şoför kartı</b><small>Kartın fotoğrafını/PDF'ini yükle veya yukarıya kart numaranı yaz.</small></span></label>
           <label class="doc" data-kind="adli_sicil"><input type="file" accept="image/*,application/pdf"><span class="th">📄</span>
-            <span><span class="must">ZORUNLU</span><b>Adli sicil kaydı</b><small>e-Devlet'ten barkodlu PDF, son 6 ay</small></span></label>
+            <span><span class="must">İSTEĞE BAĞLI</span><b>Adli sicil kaydı</b><small>İstersen yükle. Yüklemeden de devam edebilirsin; şimdilik atlayabilirsin.</small></span></label>
           <label class="doc" data-kind="ruhsat"><input type="file" accept="image/*,application/pdf"><span class="th">📘</span>
-            <span><span class="must" id="ruhsatMust">ZORUNLU</span><b>Araç ruhsatı</b><small>Ticari taksi ruhsatı</small></span></label>
+            <span><span class="must" id="ruhsatMust">ARAÇ VARSA ZORUNLU</span><b>Araç ruhsatı</b><small>Ticari taksi ruhsatı</small></span></label>
+          <label class="doc" data-kind="ibb_taksi_ruhsati"><input type="file" accept="image/*,application/pdf"><span class="th">🔳</span>
+            <span><span class="must" id="ibbMust">ARAÇ VARSA ZORUNLU</span><b>İBB Taksi Çalışma Ruhsatı</b><small>Karekodun tamamı net ve okunaklı görünmeli.</small></span></label>
           <label class="doc" data-kind="sigorta"><input type="file" accept="image/*,application/pdf"><span class="th">🛡️</span>
-            <span><b>Trafik sigortası</b><small>İsteğe bağlı</small></span></label>
+            <span><span class="must">İSTEĞE BAĞLI</span><b>Trafik sigortası</b><small>İstersen yükle; boş bırakarak devam edebilirsin.</small></span></label>
           <label class="doc" data-kind="src"><input type="file" accept="image/*,application/pdf"><span class="th">🎓</span>
-            <span><b>SRC belgesi</b><small>İsteğe bağlı</small></span></label>
+            <span><span class="must">İSTEĞE BAĞLI</span><b>SRC belgesi</b><small>İstersen yükle; "Şimdilik atla" diyerek devam edebilirsin.</small></span></label>
           <label class="doc" data-kind="psikoteknik"><input type="file" accept="image/*,application/pdf"><span class="th">🧠</span>
-            <span><b>Psikoteknik raporu</b><small>İsteğe bağlı</small></span></label>
+            <span><span class="must">İSTEĞE BAĞLI</span><b>Psikoteknik raporu</b><small>İstersen yükle; yüklemeden başvurunu gönderebilirsin.</small></span></label>
         </div>
       </div>
 
@@ -184,7 +186,7 @@ form.af{display:flex;flex-direction:column;gap:18px}
         <h2>Eklemek istediklerin</h2>
         <label class="f" style="margin-bottom:14px">Not (isteğe bağlı)<textarea name="message" rows="3" maxlength="1000" placeholder="Çalışma saatlerin, bölgen…"></textarea></label>
         <div class="chks">
-          <label class="chk"><input type="checkbox" name="kvkk"> <span><a href="https://app.herotaksi.com.tr/gizlilik" target="_blank" rel="noopener" style="color:var(--accent)">Aydınlatma metnini</a> okudum. Başvurumun değerlendirilmesi için kişisel verilerimin ve belgelerimin, <b>adli sicil kaydım dâhil</b> (özel nitelikli kişisel veri), işlenmesine açık rıza veriyorum.</span></label>
+          <label class="chk"><input type="checkbox" name="kvkk"> <span><a href="https://app.herotaksi.com.tr/gizlilik" target="_blank" rel="noopener" style="color:var(--accent)">Aydınlatma metnini</a> okudum. Başvurumun değerlendirilmesi için gerekli kişisel verilerimin işlenmesi hakkında bilgilendirildim.</span></label>
           <label class="chk"><input type="checkbox" name="truth"> <span>Verdiğim bilgilerin ve belgelerin doğru ve güncel olduğunu beyan ederim.</span></label>
         </div>
       </div>
@@ -223,7 +225,7 @@ var API = (location.hostname === 'herotaksi.com.tr' || location.hostname === 'ww
   ? 'https://app.herotaksi.com.tr' : '';
 var F = document.getElementById('af');
 var FILES = {};           // tür → { mime, data, name }
-var LABEL = { fotograf:'Profil fotoğrafı', ehliyet:'Ehliyet', sofor_karti:'Taksi şoför kartı', adli_sicil:'Adli sicil kaydı', ruhsat:'Araç ruhsatı',
+var LABEL = { fotograf:'Profil fotoğrafı', ehliyet:'Ehliyet', sofor_karti:'Taksi şoför kartı', adli_sicil:'Adli sicil kaydı', ruhsat:'Araç ruhsatı', ibb_taksi_ruhsati:'İBB Taksi Çalışma Ruhsatı',
   sigorta:'Trafik sigortası', src:'SRC belgesi', psikoteknik:'Psikoteknik raporu' };
 
 function msg(t, bad){ var m = document.getElementById('msg'); m.textContent = t || ''; m.className = 'msg' + (bad ? ' err' : ''); }
@@ -231,7 +233,8 @@ function vstatus(){ var c = F.querySelector('input[name=vehicle_status]:checked'
 function syncVeh(){
   var none = vstatus() === 'yok';
   document.getElementById('vehBox').classList.toggle('hidden', none);
-  document.getElementById('ruhsatMust').textContent = none ? 'GEREKMİYOR' : 'ZORUNLU';
+  document.getElementById('ruhsatMust').textContent = none ? 'GEREKMİYOR' : 'ARAÇ VARSA ZORUNLU';
+  document.getElementById('ibbMust').textContent = none ? 'GEREKMİYOR' : 'ARAÇ VARSA ZORUNLU';
 }
 F.querySelectorAll('input[name=vehicle_status]').forEach(function(r){ r.addEventListener('change', syncVeh); });
 
@@ -305,17 +308,20 @@ function setProg(p){ var b = document.getElementById('prog'); b.style.display = 
 
 F.addEventListener('submit', async function(e){
   e.preventDefault();
-  var need = ['fotograf', 'ehliyet', 'sofor_karti', 'adli_sicil'].concat(vstatus() && vstatus() !== 'yok' ? ['ruhsat'] : []);
+  var need = ['fotograf', 'ehliyet'].concat(vstatus() && vstatus() !== 'yok' ? ['ruhsat', 'ibb_taksi_ruhsati'] : []);
   var missing = need.filter(function(k){ return !FILES[k]; });
   F.querySelectorAll('.doc').forEach(function(b){ b.classList.toggle('bad', missing.indexOf(b.dataset.kind) >= 0); });
   var E = F.elements;
+  var cardNumber = E.driver_card_number.value.trim();
+  var hasCardUpload = !!FILES.sofor_karti;
   var body = {
     name: E.name.value.trim(), phone: E.phone.value, email: E.email.value.trim(), birth_year: E.birth_year.value, city: E.city.value,
-    license_year: E.license_year.value, experience: E.experience.value, driver_card: E.driver_card.checked, src: E.src.checked, psycho: E.psycho.checked,
+    license_year: E.license_year.value, experience: E.experience.value, driver_card: hasCardUpload || !!cardNumber, driver_card_number: cardNumber, src: E.src.checked, psycho: E.psycho.checked,
     vehicle_status: vstatus(), plate: E.plate.value, class: E['class'].value, brand: E.brand.value, model: E.model.value, year: E.year.value,
     message: E.message.value, kvkk: E.kvkk.checked, truth: E.truth.checked
   };
   if(!body.vehicle_status) return msg('Araç durumunu seç.', true);
+  if(!hasCardUpload && !cardNumber) return msg('Şoför kartını yükle veya şoför kartı numaranı yaz.', true);
   if(missing.length) return msg('Eksik: ' + missing.map(function(k){ return LABEL[k]; }).join(', '), true);
   var btn = document.getElementById('sendBtn'); btn.disabled = true;
   msg('Bilgiler gönderiliyor…'); setProg(4);
