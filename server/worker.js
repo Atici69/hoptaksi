@@ -2902,6 +2902,19 @@ export default {
   async scheduled(event, env, ctx) {
     await ensure(env);
     try { await reserveTick(env, true); } catch (e) { /* rezervasyon turu sonraki istekte yinelenir */ }
+    // Beş dakikalık bakım: süresi dolmuş vardiyaları kapat; açık yolculuğu olan sürücüyü kesme.
+    try {
+      const cfg = await shiftConfig(env), now = Date.now();
+      const expired = (await env.DB.prepare("SELECT id,driver_id FROM driver_shifts WHERE status='active' AND started_at <= ?")
+        .bind(now - cfg.maxMinutes * 60000).all()).results || [];
+      for (const sh of expired) {
+        if (!(await hasActiveRide(env, sh.driver_id))) {
+          await env.DB.prepare("UPDATE driver_shifts SET status='ended',ended_at=?,end_reason='auto_limit',updated=? WHERE id=? AND status='active'")
+            .bind(now,now,sh.id).run();
+        }
+      }
+    } catch (e) { /* vardiya bakımını sonraki turda yinele */ }
+    if (event && event.cron !== '5 0 * * *') return;
     try { await env.DB.prepare('DELETE FROM site_events WHERE ts < ?').bind(Date.now() - 400 * 86400000).run(); } catch (e) { /* yoksay */ }
     try { await env.DB.prepare('DELETE FROM driver_identity_checks WHERE created < ?').bind(Date.now() - 7 * 86400000).run(); } catch (e) { /* selfie saklama süresi */ }
     try {   // seviyeler her gün yeniden hesaplanır (90 günlük pencere kaydıkça düşenler de güncellenir)
