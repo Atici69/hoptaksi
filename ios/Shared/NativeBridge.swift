@@ -459,6 +459,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         r.setValue("application/json", forHTTPHeaderField: "content-type")
         r.setValue(role == .driver ? "HeroTaksiSurucu-iOS/1.1 (bg)" : "HeroTaksi-iOS/1.1 (bg)", forHTTPHeaderField: "User-Agent")
         if role == .driver, !token.isEmpty { r.setValue(token, forHTTPHeaderField: "x-driver-token") }
+        if role == .passenger, !token.isEmpty { r.setValue(token, forHTTPHeaderField: "x-passenger-token") }
         if let body = body { r.httpBody = try? JSONSerialization.data(withJSONObject: body) }
         URLSession.shared.dataTask(with: r) { data, resp, _ in
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
@@ -496,8 +497,10 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
     private func pollRide() {
         let id = rideId
         guard !id.isEmpty, let q = id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { endPassengerWatch(); return }
+        if token.isEmpty { return }   // oturum anahtarı sayfadan henüz gelmedi
         request("/api/ride?id=" + q) { [weak self] code, json in
             guard let self = self else { return }
+            if code == 401 { self.token = ""; self.rideId = ""; self.endPassengerWatch(); return }
             if code == 404 { self.rideId = ""; self.endPassengerWatch(); return }
             guard code == 200, let ride = json?["ride"] as? [String: Any], let st = ride["status"] as? String else { return }
             let prev = self.rideStatus
