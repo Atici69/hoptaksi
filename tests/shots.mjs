@@ -21,7 +21,7 @@ async function driver(n, name, plate) {
   return { id: d.id, tok, H: { 'x-driver-token': tok } };
 }
 async function member(name, tag) {
-  const r = await post('/api/p/register', { name, email: 'tanitim' + tag + T + '@test.com', password: 'yolcu1234', kvkk: true });
+  const r = await post('/api/p/register', { name, email: 'tanitim' + tag + T + '@test.com', password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1' });
   return { tok: r.token, user: r.passenger, H: { 'x-passenger-token': r.token } };
 }
 const at = (days, h, m) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, m, 0, 0); return d.getTime(); };
