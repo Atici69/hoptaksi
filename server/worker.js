@@ -321,6 +321,24 @@ async function ensure(env) {
     )`
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_app_docs ON app_docs(app_id)').run();
+  // ---- sürücü vardiyası, plaka ortaklığı ve kimlik selfie incelemesi ----
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS driver_shifts (
+    id TEXT PRIMARY KEY, driver_id TEXT NOT NULL, vehicle_id TEXT NOT NULL, plate TEXT NOT NULL,
+    started_at INTEGER NOT NULL, ended_at INTEGER, status TEXT DEFAULT 'active',
+    end_reason TEXT DEFAULT '', identity_check_id TEXT DEFAULT '', created INTEGER, updated INTEGER
+  )`).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_driver_shifts_driver ON driver_shifts(driver_id, started_at)').run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_driver_shifts_plate ON driver_shifts(plate, status)').run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS driver_identity_checks (
+    id TEXT PRIMARY KEY, driver_id TEXT NOT NULL, status TEXT DEFAULT 'pending',
+    image_enc TEXT NOT NULL, image_iv TEXT NOT NULL, created INTEGER NOT NULL,
+    reviewed_at INTEGER, reviewed_by TEXT DEFAULT '', review_note TEXT DEFAULT ''
+  )`).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_driver_identity_pending ON driver_identity_checks(status, created)').run();
+  for (const col of ['shift_max_minutes INTEGER DEFAULT 600', 'shift_warn_minutes INTEGER DEFAULT 480', 'shift_rest_minutes INTEGER DEFAULT 480']) {
+    try { await env.DB.prepare('ALTER TABLE settings ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+
   // ---- yolcu yönetimi: durum gerekçesi, yönetici notu; sürücü şikâyetleri; uygulama içi bildirimler ----
   for (const col of ["note TEXT DEFAULT ''", "status_reason TEXT DEFAULT ''", 'status_at INTEGER']) {
     try { await env.DB.prepare('ALTER TABLE passengers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
@@ -1705,6 +1723,73 @@ async function sipayReturn(request, env, url) {
     if (!latest || !latest.paid) return back(false, row.id, 'Ödeme kaydı tamamlanamadı; lütfen destekle iletişime geç');
   }
   return back(true, row.id);
+}
+
+
+function plateKey(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+async function shiftConfig(env) {
+  const r = await env.DB.prepare('SELECT shift_max_minutes, shift_warn_minutes, shift_rest_minutes FROM settings WHERE id = 1').first();
+  return {
+    maxMinutes: clampInt(r && r.shift_max_minutes, 60, 720, 600),
+    warnMinutes: clampInt(r && r.shift_warn_minutes, 30, 660, 480),
+    restMinutes: clampInt(r && r.shift_rest_minutes, 0, 1440, 480)
+  };
+}
+async function activeShift(env, driverId) {
+  return env.DB.prepare("SELECT * FROM driver_shifts WHERE driver_id = ? AND status = 'active' ORDER BY started_at DESC LIMIT 1").bind(driverId).first();
+}
+async function driverShiftUsage(env, driverId, now) {
+  const dayStart = istanbulDayStart();
+  const r = await env.DB.prepare(`SELECT COALESCE(SUM(
+    CASE WHEN ended_at IS NULL THEN MAX(0, ? - MAX(started_at, ?))
+    ELSE MAX(0, MIN(ended_at, ?) - MAX(started_at, ?)) END
+  ), 0) AS ms FROM driver_shifts WHERE driver_id = ? AND started_at < ? AND (ended_at IS NULL OR ended_at > ?)`)
+    .bind(now, dayStart, now, dayStart, driverId, now, dayStart).first();
+  return Math.max(0, num(r && r.ms));
+}
+function b64Bytes(s) {
+  const raw = atob(s), out = new Uint8Array(raw.length);
+  for (let i=0;i<raw.length;i++) out[i]=raw.charCodeAt(i);
+  return out;
+}
+function bytesB64(a) {
+  let raw=''; for (const b of new Uint8Array(a)) raw+=String.fromCharCode(b);
+  return btoa(raw);
+}
+async function selfieKey(env) {
+  const raw = String(env.SELFIE_ENCRYPTION_KEY || '');
+  if (!raw) throw new Error('SELFIE_ENCRYPTION_KEY tanımlı değil');
+  const key = b64Bytes(raw);
+  if (key.length !== 32) throw new Error('SELFIE_ENCRYPTION_KEY 32 bayt base64 olmalı');
+  return crypto.subtle.importKey('raw', key, {name:'AES-GCM'}, false, ['encrypt','decrypt']);
+}
+async function encryptSelfie(env, data) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await selfieKey(env);
+  const enc = await crypto.subtle.encrypt({name:'AES-GCM',iv}, key, b64Bytes(data));
+  return { enc:bytesB64(enc), iv:bytesB64(iv) };
+}
+async function decryptSelfie(env, enc, iv) {
+  const key = await selfieKey(env);
+  const raw = await crypto.subtle.decrypt({name:'AES-GCM',iv:b64Bytes(iv)}, key, b64Bytes(enc));
+  return bytesB64(raw);
+}
+async function hasActiveRide(env, driverId) {
+  return !!(await env.DB.prepare("SELECT id FROM rides WHERE driver_id = ? AND status IN ('accepted','arriving','arrived','riding') LIMIT 1").bind(driverId).first());
+}
+async function requireActiveShift(env, driverId) {
+  const shift = await activeShift(env, driverId);
+  if (!shift) return { ok:false, error:'Vardiyan başlamamış. Önce kimlik kontrolünü tamamlayıp çevrimiçi ol.', code:'shift_required' };
+  const cfg = await shiftConfig(env), now = Date.now();
+  const used = await driverShiftUsage(env, driverId, now);
+  if (used >= cfg.maxMinutes * 60000) {
+    if (!(await hasActiveRide(env, driverId))) {
+      await env.DB.prepare("UPDATE driver_shifts SET status='ended', ended_at=?, end_reason='limit', updated=? WHERE id=? AND status='active'")
+        .bind(now, now, shift.id).run();
+      return { ok:false, error:'Günlük vardiya süren doldu. Yeni çağrı alamazsın.', code:'shift_limit' };
+    }
+  }
+  return { ok:true, shift, used, config:cfg };
 }
 
 async function activeVehicle(env, driverId) {
@@ -3458,6 +3543,67 @@ async function api(request, env, url) {
     return jsonC({ ok: true, enabled: !!on }, 200, origin);
   }
 
+
+  // --- sürücü kimlik doğrulama: canlı selfie gönder, yönetici incelemesi bekle ---
+  if (path === '/api/driver/identity/selfie' && method === 'POST') {
+    const d = await checkDriver(env, driverTokenOf(request, body));
+    if (!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
+    if (!d.photo) return json({ok:false,error:'Önce profil fotoğrafını tamamla.'},409);
+    const data = cleanB64(body.data);
+    if (!data || data.length > 300000 || !B64_RE.test(data)) return json({ok:false,error:'Selfie fotoğrafı geçersiz veya çok büyük.'},400);
+    if (body.mime && body.mime !== 'image/jpeg') return json({ok:false,error:'Selfie yalnızca JPEG olmalı.'},400);
+    let encrypted;
+    try { encrypted = await encryptSelfie(env,data); }
+    catch (e) { return json({ok:false,error:'Kimlik doğrulama güvenli biçimde yapılandırılmamış. Yöneticiyle görüş.'},503); }
+    const now=Date.now(), id=crypto.randomUUID();
+    await env.DB.prepare("UPDATE driver_identity_checks SET status='superseded' WHERE driver_id=? AND status='pending'").bind(d.id).run();
+    await env.DB.prepare(`INSERT INTO driver_identity_checks
+      (id,driver_id,status,image_enc,image_iv,created) VALUES(?,?,'pending',?,?,?)`)
+      .bind(id,d.id,encrypted.enc,encrypted.iv,now).run();
+    return json({ok:true,check_id:id,status:'pending',message:'Selfie alındı. Yönetici kimliğini doğruladıktan sonra vardiya başlatabilirsin.'});
+  }
+  if (path === '/api/driver/identity/status' && method === 'GET') {
+    const d=await checkDriver(env,driverTokenOf(request,{}));
+    if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
+    const check=await env.DB.prepare("SELECT id,status,created,reviewed_at,review_note FROM driver_identity_checks WHERE driver_id=? ORDER BY created DESC LIMIT 1").bind(d.id).first();
+    const shift=await activeShift(env,d.id), cfg=await shiftConfig(env), now=Date.now(), used=await driverShiftUsage(env,d.id,now);
+    return json({ok:true,identity:check||null,shift:shift?{id:shift.id,started_at:shift.started_at,plate:shift.plate}:null,
+      used_ms:used,max_minutes:cfg.maxMinutes,warn_minutes:cfg.warnMinutes,remaining_ms:Math.max(0,cfg.maxMinutes*60000-used)});
+  }
+  if (path === '/api/driver/shift/start' && method === 'POST') {
+    const d=await checkDriver(env,driverTokenOf(request,body));
+    if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
+    const existing=await activeShift(env,d.id);
+    if(existing) return json({ok:true,shift_id:existing.id,already:true});
+    const ident=await env.DB.prepare("SELECT id,status FROM driver_identity_checks WHERE driver_id=? ORDER BY created DESC LIMIT 1").bind(d.id).first();
+    if(!ident || ident.status!=='approved') return json({ok:false,error:'Canlı selfie doğrulaması yönetici tarafından onaylanmalı.',code:'identity_required'},409);
+    const veh=await activeVehicle(env,d.id);
+    if(!veh) return json({ok:false,error:'Hesabına kayıtlı aktif araç yok.'},409);
+    const plate=plateKey(veh.plate), now=Date.now(), cfg=await shiftConfig(env);
+    const busy=await env.DB.prepare("SELECT id,driver_id FROM driver_shifts WHERE status='active' AND replace(replace(upper(plate),' ',''),'-','')=? LIMIT 1").bind(plate).first();
+    if(busy && busy.driver_id!==d.id) return json({ok:false,error:'Bu plakada başka sürücünün vardiyası açık. Önce vardiya devri tamamlanmalı.'},409);
+    const used=await driverShiftUsage(env,d.id,now);
+    if(used>=cfg.maxMinutes*60000) return json({ok:false,error:'Günlük vardiya süren doldu.'},409);
+    const prior=await env.DB.prepare("SELECT ended_at FROM driver_shifts WHERE driver_id=? AND status='ended' ORDER BY ended_at DESC LIMIT 1").bind(d.id).first();
+    if(prior && cfg.restMinutes>0 && now-num(prior.ended_at)<cfg.restMinutes*60000)
+      return json({ok:false,error:'Zorunlu dinlenme süresi henüz tamamlanmadı.',rest_remaining_ms:cfg.restMinutes*60000-(now-num(prior.ended_at))},409);
+    const id=crypto.randomUUID();
+    await env.DB.prepare(`INSERT INTO driver_shifts(id,driver_id,vehicle_id,plate,started_at,status,identity_check_id,created,updated)
+      VALUES(?,?,?,?,?,'active',?,?,?)`).bind(id,d.id,veh.id,veh.plate,now,ident.id,now,now).run();
+    return json({ok:true,shift_id:id,started_at:now,max_minutes:cfg.maxMinutes,warn_minutes:cfg.warnMinutes});
+  }
+  if (path === '/api/driver/shift/end' && method === 'POST') {
+    const d=await checkDriver(env,driverTokenOf(request,body));
+    if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
+    if(await hasActiveRide(env,d.id)) return json({ok:false,error:'Devam eden yolculuk bitmeden vardiya kapatılamaz.'},409);
+    const sh=await activeShift(env,d.id);
+    if(!sh) return json({ok:true,already:true});
+    const now=Date.now();
+    await env.DB.prepare("UPDATE driver_shifts SET status='ended',ended_at=?,end_reason=?,updated=? WHERE id=? AND status='active'")
+      .bind(now,str(body.reason||'driver',40),now,sh.id).run();
+    return json({ok:true,ended_at:now});
+  }
+
   // --- sürücü: profil ---
   if (path === '/api/driver/me' && method === 'GET') {
     const d = await checkDriver(env, driverTokenOf(request, {}));
@@ -3501,10 +3647,10 @@ async function api(request, env, url) {
           `SELECT id FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding') LIMIT 1`
         ).bind(d.id).first();
         if (busy) return json({ ok: false, error: 'Devam eden yolculuk varken plaka değiştirilemez' }, 409);
-        const other = await env.DB.prepare(
-          "SELECT v.id FROM vehicles v WHERE REPLACE(v.plate, ' ', '') = ? AND v.driver_id != ? AND v.active = 1 LIMIT 1"
-        ).bind(norm(np), d.id).first();
-        if (other) return json({ ok: false, error: 'Bu plaka başka bir sürücünün aracında kayıtlı' }, 409);
+        const shared = await env.DB.prepare(
+          "SELECT COUNT(DISTINCT driver_id) AS n FROM vehicles WHERE REPLACE(upper(plate), ' ', '') = ? AND driver_id != ? AND active = 1"
+        ).bind(norm(np).toUpperCase(), d.id).first();
+        if (num(shared && shared.n) >= 2) return json({ ok:false,error:'Bu plakada zaten iki sürücü kayıtlı. Üçüncü sürücü eklenemez.' },409);
         const now = Date.now();
         if (veh) {
           await env.DB.prepare('UPDATE vehicles SET plate = ?, updated = ? WHERE id = ?').bind(np, now, veh.id).run();
@@ -3560,6 +3706,8 @@ async function api(request, env, url) {
     if (!d) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
     const lat = num(body.lat, NaN), lon = num(body.lon, NaN);
     if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return json({ ok: false, error: 'konum geçersiz' }, 400);
+    const hasRideForLocation = await hasActiveRide(env,d.id);
+    if (!hasRideForLocation) { const sg = await requireActiveShift(env,d.id); if(!sg.ok) return json({ok:false,error:sg.error,code:sg.code},409); }
     const acc = num(body.acc, 0);
     if (!Number.isFinite(acc) || acc < 0) return json({ ok: false, error: 'konum doğruluğu geçersiz' }, 400);
     // Çok düşük doğruluklu GPS ölçümleri sürücü veya yolculuk konumunu güncellemez.
@@ -3764,6 +3912,41 @@ async function api(request, env, url) {
     // Varsayılan: buraya ulaşan her yönetim ucu tam yetkili oturum ister (giriş/şifre uçları yukarıda ayrıca ele alınır)
     if (!['/api/admin/login', '/api/admin/password'].includes(path) && !(await checkToken(env, atoken))) {
       return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+    }
+
+
+    if (path === '/api/admin/driver/identity-checks' && method === 'GET') {
+      const rows=await env.DB.prepare(`SELECT c.id,c.driver_id,c.status,c.created,d.name,d.email,
+        (SELECT plate FROM vehicles v WHERE v.driver_id=d.id AND v.active=1 ORDER BY v.updated DESC LIMIT 1) AS plate
+        FROM driver_identity_checks c JOIN drivers d ON d.id=c.driver_id
+        WHERE c.status='pending' ORDER BY c.created ASC LIMIT 100`).all();
+      return jsonC({ok:true,checks:rows.results||[]},200,origin);
+    }
+    if (path === '/api/admin/driver/identity-check' && method === 'GET') {
+      const id=str(url.searchParams.get('id'),60);
+      const c=await env.DB.prepare('SELECT * FROM driver_identity_checks WHERE id=?').bind(id).first();
+      if(!c) return jsonC({ok:false,error:'Kimlik kontrolü bulunamadı'},404,origin);
+      const d=await env.DB.prepare('SELECT id,name,email,photo FROM drivers WHERE id=?').bind(c.driver_id).first();
+      try {
+        const selfie=await decryptSelfie(env,c.image_enc,c.image_iv);
+        return jsonC({ok:true,check:{id:c.id,status:c.status,created:c.created,reviewed_at:c.reviewed_at,review_note:c.review_note},
+          driver:d?{id:d.id,name:d.name,email:d.email,photo:d.photo?'data:image/jpeg;base64,'+d.photo:''}:null,
+          selfie:'data:image/jpeg;base64,'+selfie},200,origin);
+      } catch(e) { return jsonC({ok:false,error:'Selfie şifreli kaydı açılamadı; anahtar kontrol edilmeli.'},503,origin); }
+    }
+    if (path === '/api/admin/driver/identity-review' && method === 'POST') {
+      const id=str(body.id,60), status=body.status==='approved'?'approved':(body.status==='rejected'?'rejected':'');
+      if(!id||!status) return jsonC({ok:false,error:'Onay veya ret durumu gerekli'},400,origin);
+      const now=Date.now();
+      const res=await env.DB.prepare("UPDATE driver_identity_checks SET status=?,reviewed_at=?,reviewed_by='admin',review_note=? WHERE id=? AND status='pending'")
+        .bind(status,now,str(body.note,500),id).run();
+      if(!res.meta||!res.meta.changes) return jsonC({ok:false,error:'Bekleyen kimlik kontrolü bulunamadı'},409,origin);
+      return jsonC({ok:true,status},200,origin);
+    }
+    if (path === '/api/admin/driver-shifts' && method === 'GET') {
+      const rows=await env.DB.prepare(`SELECT s.*,d.name,d.email FROM driver_shifts s JOIN drivers d ON d.id=s.driver_id
+        WHERE s.started_at>=? ORDER BY s.started_at DESC LIMIT 300`).bind(Date.now()-14*86400000).all();
+      return jsonC({ok:true,shifts:rows.results||[],config:await shiftConfig(env)},200,origin);
     }
 
     if (path === '/api/admin/drivers' && method === 'GET') {
@@ -4314,7 +4497,15 @@ async function api(request, env, url) {
       const now = Date.now();
       const active = body.active === false ? 0 : 1;
       let id = str(body.id, 60);
-      if (active) await env.DB.prepare('UPDATE vehicles SET active = 0 WHERE driver_id = ?').bind(driverId).run();
+      if (active) {
+        const shared = await env.DB.prepare("SELECT COUNT(DISTINCT driver_id) AS n FROM vehicles WHERE REPLACE(upper(plate),' ','')=? AND driver_id != ? AND active=1")
+          .bind(plateKey(plate),driverId).first();
+        if (num(shared && shared.n) >= 2) return jsonC({ok:false,error:'Bu plakada zaten iki sürücü kayıtlı. Üçüncü sürücü eklenemez.'},409,origin);
+        const current = await activeVehicle(env,driverId);
+        if (current && current.plate && plateKey(current.plate)!==plateKey(plate) && await hasActiveRide(env,driverId))
+          return jsonC({ok:false,error:'Devam eden yolculuk varken araç değiştirilemez.'},409,origin);
+        await env.DB.prepare('UPDATE vehicles SET active = 0 WHERE driver_id = ?').bind(driverId).run();
+      }
       if (id) {
         await env.DB.prepare(
           `UPDATE vehicles SET plate = ?, brand = ?, model = ?, color = ?, year = ?, class = ?, active = ?, updated = ?
@@ -5039,6 +5230,7 @@ async function api(request, env, url) {
     if (!fdrv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
     // Sürücünün süren bir yolculuğu varsa (uygulama kapanıp açıldıysa) onu geri ver; yeni çağrı gösterme.
     const act = await driverActiveRide(env, fdrv.id);
+    if (!act) { const sg = await requireActiveShift(env, fdrv.id); if (!sg.ok) return json({ ok:true, rides:[], note:sg.code==='shift_required'?'vardiya-yok':sg.code }); }
     if (act) return json({ ok: true, located: true, rides: [], active: publicRide(act, true, windowMs) });
     const veh = await activeVehicle(env, fdrv.id);
     if (!veh) return json({ ok: true, rides: [], note: 'arac-yok' });
@@ -5141,6 +5333,8 @@ async function api(request, env, url) {
   if (path === '/api/ride/accept' && method === 'POST') {
     const drv = await checkDriver(env, driverTokenOf(request, body));
     if (!drv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const shiftGate = await requireActiveShift(env, drv.id);
+    if (!shiftGate.ok) return json({ ok:false,error:shiftGate.error,code:shiftGate.code },409);
     const veh = await activeVehicle(env, drv.id);
     if (!veh) return json({ ok: false, error: 'Hesabına tanımlı araç yok. Yöneticinden aracını eklemesini iste.' }, 409);
     const id = str(body.id, 60);
