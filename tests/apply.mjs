@@ -94,6 +94,14 @@ const ap2 = await post('/api/apply', { ...base, email: 'yok' + ae, phone: '0534'
 check('aracı olmayan için ruhsat gerekmez', ap2.ok && !ap2.required.includes('ruhsat'), JSON.stringify(ap2));
 for (const k of ['fotograf', 'ehliyet']) await post('/api/apply/doc', { id: ap2.id, key: ap2.key, kind: k, mime: 'image/jpeg', data: JPEG });
 check('aracı olmayan başvuru adli sicil, SRC ve psikoteknik olmadan tamamlanır', (await post('/api/apply/submit', { id: ap2.id, key: ap2.key })).ok);
+
+const ap3 = await post('/api/apply', { ...base, email: 'kartdosya' + ae, phone: '0535' + String(T).slice(-7), vehicle_status: 'yok', plate: '', driver_card: false, driver_card_number: '' });
+await post('/api/apply/doc', { id: ap3.id, key: ap3.key, kind: 'fotograf', mime: 'image/jpeg', data: JPEG });
+await post('/api/apply/doc', { id: ap3.id, key: ap3.key, kind: 'ehliyet', mime: 'image/jpeg', data: JPEG });
+const noCard = await post('/api/apply/submit', { id: ap3.id, key: ap3.key });
+check('şoför kartı ne numara ne belge olarak verilirse başvuru tamamlanmaz', !noCard.ok && noCard.missing.includes('sofor_karti'));
+await post('/api/apply/doc', { id: ap3.id, key: ap3.key, kind: 'sofor_karti', mime: 'image/jpeg', data: JPEG });
+check('şoför kartı yalnız belge yüklenerek de başvuru tamamlanır', (await post('/api/apply/submit', { id: ap3.id, key: ap3.key })).ok);
 check('başvuru reddedilir', (await post('/api/admin/application/update', { id: ap2.id, status: 'reddedildi', note: 'Şoför kartı okunmuyor' }, A)).ok);
 check('reddedilen başvuruda not saklanır', (await get('/api/admin/application?id=' + ap2.id, A)).application.admin_note === 'Şoför kartı okunmuyor');
 
