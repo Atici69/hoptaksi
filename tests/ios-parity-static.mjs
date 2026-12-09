@@ -100,6 +100,7 @@ assert.match(project, /Embed App Extensions/);
 assert.match(native, /setRideStatus/, "Web app must be able to update native ride activity state");
 assert.match(driverWeb, /syncNativeRideActivity/, "Driver ride lifecycle must feed the Live Activity");
 assert.match(liveController, /pushTokenUpdates/, "ActivityKit push token rotation must be observed");
+assert.doesNotMatch(liveController, /guard\s+let\s+tokenData\s*=\s*tokenData/, "ActivityKit pushTokenUpdates yields Data directly, not an optional");
 assert.match(native, /heroLiveActivityTokenDidChange/, "ActivityKit push token must reach the native bridge");
 assert.match(native, /live-activity-token/, "ActivityKit push token must be registered with the authenticated backend");
 assert.match(worker, /CREATE TABLE IF NOT EXISTS live_activity_devices/, "Live Activity token storage must be additive");
