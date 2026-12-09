@@ -51,12 +51,12 @@ enum RideActivityController {
             guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
             let attributes = HeroRideAttributes(rideID: rideID, role: role, brand: "Hero Taksi")
             do {
-                _ = try Activity.request(
+                let activity = try Activity.request(
                     attributes: attributes,
                     contentState: state,
                     pushType: .token
                 )
-                observePushTokenUpdates(for: Activity<HeroRideAttributes>.activities.first { $0.attributes.rideID == rideID }!)
+                observePushTokenUpdates(for: activity)
             } catch {
                 NSLog("HeroTaksi Live Activity could not start: %@", error.localizedDescription)
             }
