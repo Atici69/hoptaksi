@@ -8,6 +8,7 @@ const admin=readFileSync(new URL('../marketing/public/admin.html',import.meta.ur
 const android=readFileSync(new URL('../android-sofor/java/com/herotaksi/surucu/Main.java',import.meta.url),'utf8');
 const manifest=readFileSync(new URL('../android-sofor/AndroidManifest.xml',import.meta.url),'utf8');
 const workflow=readFileSync(new URL('../.github/workflows/cloudflare.yml',import.meta.url),'utf8');
+const appToml=readFileSync(new URL('../cloudflare/app.toml',import.meta.url),'utf8');
 
 console.log('— Sürücü kimlik doğrulama');
 check('Selfie ve vardiya tabloları D1 ensure şemasına eklenir',
@@ -45,6 +46,11 @@ check('Sürücü feed, çağrı kabulü ve rezervasyon alma aktif vardiya gerekt
   /requireActiveShift\(env, fdrv\.id\)/.test(worker) &&
   /requireActiveShift\(env, drv\.id\)/.test(worker) &&
   /path === '\/api\/driver\/reservation\/claim'[\s\S]{0,200}requireActiveShift/.test(worker));
+check('Süresi dolan vardiya 5 dakikalık Cron ile kapanır; açık yolculuk kesilmez',
+  appToml.includes('"*/5 * * * *"') &&
+  worker.includes("event.cron !== '5 0 * * *'") &&
+  worker.includes("end_reason='auto_limit'") &&
+  worker.includes('hasActiveRide(env, sh.driver_id)'));
 check('Açık yolculuk sırasında sürücünün konum göndermesi korunur',
   /const hasRideForLocation = await hasActiveRide/.test(worker) &&
   /if \(!hasRideForLocation\)/.test(worker));
