@@ -30,7 +30,9 @@ GitHub deposunda **Settings → Secrets and variables → Actions → New reposi
 | `APK_KEYSTORE_YOLCU_B64` | Yolcu uygulamasının yeni JKS dosyasının tek satır Base64 içeriği |
 | `APK_KEYSTORE_SURUCU_B64` | Sürücü uygulamasının yeni JKS dosyasının tek satır Base64 içeriği |
 
-Demo hash'leri `pbkdf2$100000$...` biçiminde olmalıdır. Hash'ler kaynak dosyaya, issue'ya, log'a veya sohbete yazılmamalıdır. APK imza anahtarı Secret'ları için ayrıntı: [apk-imza.md](apk-imza.md).
+Demo hash'leri `pbkdf2$100000$...` biçiminde olmalıdır. Hash'ler kaynak dosyaya, issue'ya, log'a veya sohbete yazılmamalıdır.
+
+Hash üretmek için yerel Windows/Node terminalinde depoyu açıp `node tools/hash-password.mjs` komutunu çalıştır. Parolayı ekrana gir; araç yalnızca PBKDF2 hash'ini gösterir. `GATE_HASH`, `DEMO_ADMIN_HASH` ve `DEMO_USER_HASH` için komutu ayrı ayrı üç kez çalıştır; her biri için farklı güçlü parola kullan. Hash çıktısını ilgili GitHub Actions Secret alanına yapıştır. Parolanın kendisini komut satırına, dosyaya veya sohbete yazma. APK imza anahtarı Secret'ları için ayrıntı: [apk-imza.md](apk-imza.md).
 
 ## Çok önemli: Android imza anahtarları
 
