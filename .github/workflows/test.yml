@@ -32,6 +32,8 @@ jobs:
           echo "Dağıtım yalnızca yenilenmiş GitHub Actions Secrets kullanıyor."
       - name: Natro SQLite / D1 batch atomikliği
         run: node tests/natro-d1.mjs
+      - name: PBKDF2 secret üreticisi
+        run: node tests/hash-password.mjs
       - name: Sunucuyu başlat
         run: |
           bash natro/build.sh "$RUNNER_TEMP/ht"
