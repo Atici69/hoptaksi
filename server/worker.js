@@ -2450,7 +2450,7 @@ function publicRide(r, forDriver, windowMs) {
           car: r.driver_car,
           rating: r.driver_rating,
           level: r.driver_level || '',
-          photo: r._photo_at ? '/api/ride/photo?id=' + encodeURIComponent(r.id) + '&v=' + r._photo_at : '',
+          photo: r._photo_url || '',
           lat: r.drv_lat == null ? null : r.drv_lat,
           lon: r.drv_lon == null ? null : r.drv_lon,
           at: r.drv_at || null
@@ -4812,15 +4812,24 @@ async function api(request, env, url) {
 
   // --- yolcu: eşleşen sürücünün fotoğrafı (yalnızca çağrı numarasını bilen görür) ---
   if (path === '/api/ride/photo' && method === 'GET') {
-    const row = await env.DB.prepare('SELECT driver_id, status FROM rides WHERE id = ?').bind(str(url.searchParams.get('id'), 60)).first();
-    if (!row || !row.driver_id || !['accepted', 'arriving', 'arrived', 'riding', 'done'].includes(row.status)) {
-      return new Response('', { status: 404 });
+    const id = str(url.searchParams.get('id'), 60);
+    const exp = Number(url.searchParams.get('exp'));
+    const sig = str(url.searchParams.get('sig'), 100);
+    const row = await env.DB.prepare('SELECT driver_id, passenger_id, status FROM rides WHERE id = ?').bind(id).first();
+    // Fotoğraf bağlantısı yalnızca yetkili yolculuk sorgusundan üretilen, iki dakikalık imzalı URL ile açılır.
+    // Yolculuk ID'sini bilmek tek başına sürücü fotoğrafına erişim sağlamaz.
+    if (!row || !row.driver_id || !row.passenger_id ||
+        !['accepted', 'arriving', 'arrived', 'riding', 'done'].includes(row.status) ||
+        !Number.isSafeInteger(exp) || exp <= Date.now() || exp > Date.now() + 2 * 60 * 1000 + 5000) {
+      return new Response('', { status: 404, headers: { 'cache-control': 'no-store' } });
     }
+    const expected = await signDrv(env, 'ride-photo|' + id + '|' + row.passenger_id + '|' + exp);
+    if (!sig || sig !== expected) return new Response('', { status: 404, headers: { 'cache-control': 'no-store' } });
     const d = await env.DB.prepare('SELECT photo FROM drivers WHERE id = ?').bind(row.driver_id).first();
-    if (!d || !d.photo) return new Response('', { status: 404 });
+    if (!d || !d.photo) return new Response('', { status: 404, headers: { 'cache-control': 'no-store' } });
     const bin = atob(d.photo), arr = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    return new Response(arr, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=86400' } });
+    return new Response(arr, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, no-store' } });
   }
 
   // --- çağrı durumu (yolcu yoklar) ---
@@ -4828,6 +4837,18 @@ async function api(request, env, url) {
     const id = str(url.searchParams.get('id'), 60);
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
+
+    // Yolculuk ayrıntıları yalnızca çağrının sahibi olan yolcuya veya atanmış sürücüye verilir.
+    // ID tek başına yetki değildir; eski/üyeliksiz kayıtlar da oturumsuz okunamaz.
+    const pax = await checkPassenger(env, passengerTokenOf(request, {}));
+    const drv = await checkDriver(env, driverTokenOf(request, {}));
+    const isPassengerOwner = !!(pax && row.passenger_id && pax.id === row.passenger_id);
+    const isDriverOwner = !!(drv && row.driver_id && drv.id === row.driver_id);
+    if (!isPassengerOwner && !isDriverOwner) {
+      const authenticated = !!(pax || drv);
+      try { console.warn('yetkisiz yolculuk görüntüleme:', row.id, request.headers.get('cf-connecting-ip') || '-'); } catch (e) {}
+      return json({ ok: false, error: authenticated ? 'Bu yolculuğu görüntüleme yetkin yok' : 'Yolculuk bilgisi için giriş yapmalısın', login: !authenticated }, authenticated ? 403 : 401);
+    }
 
     let rebroadcast = false;
     if (row.status === 'searching' && !row.sched_at) {
@@ -4853,6 +4874,11 @@ async function api(request, env, url) {
     if (row.driver_id) {
       const ph = await env.DB.prepare("SELECT photo_at FROM drivers WHERE id = ? AND photo IS NOT NULL AND photo != ''").bind(row.driver_id).first();
       row._photo_at = ph ? (ph.photo_at || 1) : 0;
+      if (row._photo_at && row.passenger_id) {
+        const exp = Date.now() + 2 * 60 * 1000;
+        const sig = await signDrv(env, 'ride-photo|' + row.id + '|' + row.passenger_id + '|' + exp);
+        row._photo_url = '/api/ride/photo?id=' + encodeURIComponent(row.id) + '&exp=' + exp + '&sig=' + encodeURIComponent(sig) + '&v=' + row._photo_at;
+      }
     }
     const out = publicRide(row, false, windowMs);
     out.rebroadcast = rebroadcast;
