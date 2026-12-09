@@ -96,7 +96,8 @@ check('Kamera izni kullanıcı onayı olmadan verilmez',
   android.includes('pending.deny()'));
 check('Cloudflare dağıtımı selfie şifreleme secretını yalnız Actions Secret üzerinden aktarır',
   workflow.includes('SELFIE_ENCRYPTION_KEY: ${{ secrets.SELFIE_ENCRYPTION_KEY }}') &&
-  workflow.includes('GATE_HASH SELFIE_ENCRYPTION_KEY'));
+  workflow.includes('GATE_HASH SELFIE_ENCRYPTION_KEY') &&
+  workflow.includes('openssl rand -base64 32'));
 
 
 // Inline browser scripts must parse before a PR can pass.
