@@ -377,6 +377,13 @@ async function ensure(env) {
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_notif_uid ON notifications(uid, created)').run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_notif_ride ON notifications(ride_id)').run();
+  // APNs device registrations are bound to authenticated passenger/driver sessions.
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS push_devices (
+    device_token TEXT NOT NULL, bundle_id TEXT NOT NULL, uid TEXT NOT NULL,
+    role TEXT NOT NULL, platform TEXT DEFAULT 'ios', created INTEGER NOT NULL, updated INTEGER NOT NULL,
+    PRIMARY KEY (device_token, bundle_id)
+  )`).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_push_devices_user ON push_devices(uid, role)').run();
   // ---- kartla ödeme (Sipay) ----
   for (const col of ['discount INTEGER DEFAULT 0', 'charged INTEGER DEFAULT 0', 'pay_id TEXT', 'pay_at INTEGER', "pay_error TEXT DEFAULT ''"]) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
@@ -2854,7 +2861,7 @@ async function reserveTick(env, force) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
 
@@ -2870,7 +2877,7 @@ export default {
         await mailCfg(env);   // mailReady() eşzamanlı; panelden girilen SMTP ayarı önbelleğe alınır
         if (path === '/api/pay/sipay/return') return await sipayReturn(request, env, url);
         if (path === '/api/pay/iyzico/callback') return await iyzicoCallback(request, env, url);
-        return await api(request, env, url);
+        return await api(request, env, url, ctx);
       }
       const apk = path.slice(1);
       if (Object.prototype.hasOwnProperty.call(APK_FILES, apk)) return await apkDownload(request, env, url, apk);
@@ -2929,13 +2936,109 @@ export default {
   }
 };
 
-async function api(request, env, url) {
+
+ // ---- Apple Push Notification service (APNs) ----
+ // Secrets: APNS_KEY_ID, APNS_TEAM_ID, APNS_PRIVATE_KEY (PEM), APNS_ENV=sandbox|production.
+ // APNs credentials stay in Cloudflare Worker Secrets; never in source or GitHub.
+ let apnsJwtCache = { token: '', expires: 0 };
+ function b64urlBytes(bytes) {
+   let s = '';
+   for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+   return btoa(s).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+ }
+ function b64urlText(value) { return b64urlBytes(new TextEncoder().encode(value)); }
+ async function apnsProviderToken(env) {
+   const keyId = str(env.APNS_KEY_ID, 32), teamId = str(env.APNS_TEAM_ID, 32);
+   const pem = String(env.APNS_PRIVATE_KEY || '').replace(/\\n/g, '\n').trim();
+   if (!keyId || !teamId || !pem) return '';
+   if (apnsJwtCache.token && apnsJwtCache.expires > Date.now() + 60000) return apnsJwtCache.token;
+   const derText = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, '');
+   const der = Uint8Array.from(atob(derText), ch => ch.charCodeAt(0));
+   const key = await crypto.subtle.importKey('pkcs8', der, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+   const head = b64urlText(JSON.stringify({ alg: 'ES256', kid: keyId }));
+   const claims = b64urlText(JSON.stringify({ iss: teamId, iat: Math.floor(Date.now() / 1000) }));
+   const unsigned = head + '.' + claims;
+   const signature = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(unsigned)));
+   apnsJwtCache = { token: unsigned + '.' + b64urlBytes(signature), expires: Date.now() + 50 * 60 * 1000 };
+   return apnsJwtCache.token;
+ }
+ async function sendApns(env, device, title, body, data = {}) {
+   const auth = await apnsProviderToken(env);
+   if (!auth) return { skipped: true, reason: 'APNs secrets are not configured' };
+   const host = String(env.APNS_ENV || '').toLowerCase() === 'sandbox'
+     ? 'https://api.sandbox.push.apple.com' : 'https://api.push.apple.com';
+   const payload = { aps: { alert: { title: str(title, 80), body: str(body, 180) }, sound: 'default' }, ...data };
+   const response = await fetch(host + '/3/device/' + encodeURIComponent(device.device_token), {
+     method: 'POST',
+     headers: {
+       authorization: 'bearer ' + auth,
+       'apns-topic': device.bundle_id,
+       'apns-push-type': 'alert',
+       'apns-priority': '10',
+       'content-type': 'application/json'
+     },
+     body: JSON.stringify(payload)
+   });
+   if (response.status === 410 || response.status === 400) {
+     const detail = await response.text().catch(() => '');
+     if (response.status === 410 || /BadDeviceToken|Unregistered/i.test(detail)) {
+       await env.DB.prepare('DELETE FROM push_devices WHERE device_token = ? AND bundle_id = ?')
+         .bind(device.device_token, device.bundle_id).run();
+     }
+   }
+   return { status: response.status };
+ }
+ async function notifyDriversOfNewRide(env, ride) {
+   if (!ride || !ride.id || !ride.vehicle || !env.APNS_KEY_ID || !env.APNS_TEAM_ID || !env.APNS_PRIVATE_KEY) return;
+   const rows = await env.DB.prepare(
+     `SELECT DISTINCT p.device_token, p.bundle_id FROM push_devices p
+      JOIN drivers d ON d.id = p.uid AND d.status = 'active'
+      JOIN driver_shifts s ON s.driver_id = d.id AND s.status = 'active'
+      JOIN vehicles v ON v.id = s.vehicle_id AND v.active = 1
+      WHERE p.role = 'driver' AND p.platform = 'ios' AND v.class = ? LIMIT 100`
+   ).bind(ride.vehicle).all();
+   const devices = rows.results || [];
+   await Promise.all(devices.map(device => sendApns(env, device,
+     'Yeni taksi çağrısı', 'Yakınındaki yeni çağrı için uygulamayı aç.',
+     { kind: 'new_ride', ride_id: ride.id }).catch(error => {
+       console.error('APNs delivery failed', error && error.message ? error.message : 'unknown');
+       return { status: 0 };
+     })));
+ }
+
+async function api(request, env, url, ctx) {
   const method = request.method;
   const path = url.pathname;
   const body = method === 'POST' ? await request.json().catch(() => ({})) : {};
   const origin = request.headers.get('Origin');
   if (path.startsWith('/api/driver/') || path.startsWith('/api/ride') || path.startsWith('/api/p/')) {
     try { await reserveTick(env); } catch (e) { /* bir sonraki istekte yinelenir */ }
+  }
+  // --- iOS device token registration / removal ---
+  if (path === '/api/device/push-token' && method === 'POST') {
+    const rawToken = str(body.token, 200);
+    const bundle = str(body.bundle_id, 100);
+    const driver = await checkDriver(env, driverTokenOf(request, body));
+    const passenger = driver ? null : await checkPassenger(env, passengerTokenOf(request, body));
+    const account = driver || passenger;
+    const role = driver ? 'driver' : passenger ? 'passenger' : '';
+    const expectedBundle = role === 'driver' ? 'com.herotaksi.surucu' : 'com.herotaksi.yolcu';
+    if (!account) return jsonC({ ok: false, error: 'Geçerli oturum gerekli' }, 401, origin);
+    if (bundle !== expectedBundle) return jsonC({ ok: false, error: 'Uygulama kimliği geçersiz' }, 400, origin);
+    if (!rawToken) {
+      await env.DB.prepare('DELETE FROM push_devices WHERE uid = ? AND role = ? AND bundle_id = ?')
+        .bind(account.id, role, bundle).run();
+      return jsonC({ ok: true, removed: true }, 200, origin);
+    }
+    if (!/^[a-f0-9]{64,200}$/i.test(rawToken)) return jsonC({ ok: false, error: 'APNs cihaz anahtarı geçersiz' }, 400, origin);
+    const now = Date.now();
+    await env.DB.prepare(
+      `INSERT INTO push_devices (device_token, bundle_id, uid, role, platform, created, updated)
+       VALUES (?, ?, ?, ?, 'ios', ?, ?)
+       ON CONFLICT(device_token, bundle_id) DO UPDATE SET uid = excluded.uid, role = excluded.role,
+       platform = 'ios', updated = excluded.updated`
+    ).bind(rawToken.toLowerCase(), bundle, account.id, role, now, now).run();
+    return jsonC({ ok: true, registered: true }, 200, origin);
   }
   // --- site sayacı: tanıtım sitesi sayfa görüntülemesi (navigator.sendBeacon) ---
   if (path === '/api/stat' && method === 'POST') {
@@ -5196,6 +5299,9 @@ async function api(request, env, url) {
       schedAt || null,
       resFee
     ).run();
+    if (!schedAt && ctx && typeof ctx.waitUntil === 'function') {
+      ctx.waitUntil(notifyDriversOfNewRide(env, { id, vehicle: body.vehicle }).catch(error => console.error('APNs call push failed', error && error.message ? error.message : 'unknown')));
+    }
     return json({ ok: true, id, code, scheduled: !!schedAt, sched_at: schedAt || null, res_fee: resFee });
   }
 
