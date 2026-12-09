@@ -2900,6 +2900,7 @@ export default {
     await ensure(env);
     try { await reserveTick(env, true); } catch (e) { /* rezervasyon turu sonraki istekte yinelenir */ }
     try { await env.DB.prepare('DELETE FROM site_events WHERE ts < ?').bind(Date.now() - 400 * 86400000).run(); } catch (e) { /* yoksay */ }
+    try { await env.DB.prepare('DELETE FROM driver_identity_checks WHERE created < ?').bind(Date.now() - 7 * 86400000).run(); } catch (e) { /* selfie saklama süresi */ }
     try {   // seviyeler her gün yeniden hesaplanır (90 günlük pencere kaydıkça düşenler de güncellenir)
       const ds = (await env.DB.prepare("SELECT id FROM drivers WHERE status != 'deleted'").all()).results || [];
       for (const d of ds) await driverLevel(env, d.id);
