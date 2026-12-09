@@ -1783,7 +1783,8 @@ async function requireActiveShift(env, driverId) {
   if (!shift) return { ok:false, error:'Vardiyan başlamamış. Önce kimlik kontrolünü tamamlayıp çevrimiçi ol.', code:'shift_required' };
   const cfg = await shiftConfig(env), now = Date.now();
   const used = await driverShiftUsage(env, driverId, now);
-  if (used >= cfg.maxMinutes * 60000) {
+  const continuous = Math.max(0, now - num(shift.started_at));
+  if (used >= cfg.maxMinutes * 60000 || continuous >= cfg.maxMinutes * 60000) {
     if (!(await hasActiveRide(env, driverId))) {
       await env.DB.prepare("UPDATE driver_shifts SET status='ended', ended_at=?, end_reason='limit', updated=? WHERE id=? AND status='active'")
         .bind(now, now, shift.id).run();
