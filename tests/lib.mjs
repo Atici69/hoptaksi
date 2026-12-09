@@ -42,6 +42,7 @@ export async function post(p, b, h) {
   const r = await call('POST', p, payload, h);
   if (p === '/api/ride' && r.id && h && h['x-passenger-token']) rideOwners.set(r.id, h);
   if (p === '/api/ride/accept' && r.ok && b && b.id && h && h['x-driver-token']) rideDrivers.set(b.id, h);
+  if (p === '/api/driver/reservation/claim' && r.ok && b && b.id && h && h['x-driver-token']) rideDrivers.set(b.id, h);
   return r;
 }
 let fails = 0, passes = 0; export const results = [];
