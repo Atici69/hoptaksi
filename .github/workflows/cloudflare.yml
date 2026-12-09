@@ -286,9 +286,9 @@ jobs:
       - name: Özet
         run: |
           echo "Alan adı durumu: ${{ steps.zone.outputs.status }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "Uygulama: https://herotaksi-app.$WORKERS_SUB.workers.dev · Site: https://herotaksi-site.$WORKERS_SUB.workers.dev · Demo sunucu: https://herotaksi-demo-app.$WORKERS_SUB.workers.dev" >> "$GITHUB_STEP_SUMMARY"
+          echo "Uygulama: https://herotaksi-app.$WORKERS_SUB.workers.dev · Site: https://herotaksi-site.$WORKERS_SUB.workers.dev" >> "$GITHUB_STEP_SUMMARY"
           if [ "$DEMO_ENABLED" = "1" ]; then
-            echo "Demo: https://demo.$ZONE (şifreli) · Ana sayfa: https://$ZONE (Yakında)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Demo sunucu: https://herotaksi-demo-app.$WORKERS_SUB.workers.dev · Demo: https://demo.$ZONE (şifreli) · Ana sayfa: https://$ZONE (Yakında)" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "Demo alt alanı demo parolaları güvenli şekilde tanımlanana kadar kapalı bırakıldı." >> "$GITHUB_STEP_SUMMARY"
           fi
