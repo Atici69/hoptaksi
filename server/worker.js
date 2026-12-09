@@ -3556,6 +3556,7 @@ async function api(request, env, url) {
     try { encrypted = await encryptSelfie(env,data); }
     catch (e) { return json({ok:false,error:'Kimlik doğrulama güvenli biçimde yapılandırılmamış. Yöneticiyle görüş.'},503); }
     const now=Date.now(), id=crypto.randomUUID();
+    await env.DB.prepare('DELETE FROM driver_identity_checks WHERE created < ?').bind(now-7*86400000).run();
     await env.DB.prepare("UPDATE driver_identity_checks SET status='superseded' WHERE driver_id=? AND status='pending'").bind(d.id).run();
     await env.DB.prepare(`INSERT INTO driver_identity_checks
       (id,driver_id,status,image_enc,image_iv,created) VALUES(?,?,'pending',?,?,?)`)
@@ -3915,6 +3916,18 @@ async function api(request, env, url) {
     }
 
 
+
+    if (path === '/api/admin/driver-shift-config' && method === 'GET') {
+      return jsonC({ok:true,config:await shiftConfig(env)},200,origin);
+    }
+    if (path === '/api/admin/driver-shift-config' && method === 'POST') {
+      const max=clampInt(body.max_minutes,60,720,600), warn=clampInt(body.warn_minutes,30,max,480), rest=clampInt(body.rest_minutes,0,1440,480), now=Date.now();
+      await env.DB.prepare(`INSERT INTO settings(id,shift_max_minutes,shift_warn_minutes,shift_rest_minutes,updated)
+        VALUES(1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET shift_max_minutes=excluded.shift_max_minutes,
+        shift_warn_minutes=excluded.shift_warn_minutes,shift_rest_minutes=excluded.shift_rest_minutes,updated=excluded.updated`)
+        .bind(max,warn,rest,now).run();
+      return jsonC({ok:true,config:{maxMinutes:max,warnMinutes:warn,restMinutes:rest}},200,origin);
+    }
     if (path === '/api/admin/driver/identity-checks' && method === 'GET') {
       const rows=await env.DB.prepare(`SELECT c.id,c.driver_id,c.status,c.created,d.name,d.email,
         (SELECT plate FROM vehicles v WHERE v.driver_id=d.id AND v.active=1 ORDER BY v.updated DESC LIMIT 1) AS plate
@@ -4611,6 +4624,11 @@ async function api(request, env, url) {
       if (pw && pw.length < 8) return jsonC({ ok: false, error: 'Şifre en az 8 karakter olmalı' }, 400, origin);
       if (await env.DB.prepare('SELECT id FROM drivers WHERE email = ?').bind(a.email).first()) {
         return jsonC({ ok: false, error: 'Bu e-postayla kayıtlı bir sürücü var' }, 409, origin);
+      }
+      if (a.vehicle_status !== 'yok' && a.plate) {
+        const occupied = await env.DB.prepare("SELECT COUNT(DISTINCT driver_id) AS n FROM vehicles WHERE REPLACE(upper(plate),' ','')=? AND active=1")
+          .bind(plateKey(a.plate)).first();
+        if (num(occupied && occupied.n) >= 2) return jsonC({ok:false,error:'Bu plakada zaten iki sürücü kayıtlı. Başvuruyu onaylamadan önce araç kaydını kontrol et.'},409,origin);
       }
       const docs = (await env.DB.prepare('SELECT * FROM app_docs WHERE app_id = ?').bind(a.id).all()).results || [];
       const photo = docs.filter(x => x.kind === 'fotograf')[0];
