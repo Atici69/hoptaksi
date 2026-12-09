@@ -188,6 +188,9 @@ try {
   await P.send('Page.bringToFront'); await sleep(500);
   await P.shot('/tmp/e2e-5-yolcu-surucu-yolda.png');
   ok('kabulden sonra tek adım: "Yolculuğu başlat"', (await D.ev(`document.querySelector('[data-act="next"]').textContent`)).includes('Yolculuğu başlat'));
+  const pickupPin = await P.ev('S.driver && S.driver.code');
+  ok('yolcu biniş kodunu görür', /^[0-9]{6}$/.test(String(pickupPin || '')), String(pickupPin));
+  await D.ev(`(function(){var e=document.getElementById('pickupPinInput'); if(!e) return false; e.value=${JSON.stringify(pickupPin)}; e.dispatchEvent(new Event('input',{bubbles:true})); return true;})()`);
   await D.click('[data-act="next"]'); await sleep(1500);
   ok('sürücü yolculuğu başlatır', (await D.ev('S.ride && S.ride.status')) === 'riding');
   ok('yolculukta düğme "Bitir"', (await D.ev(`document.querySelector('[data-act="next"]').textContent`)).includes('Bitir'));
