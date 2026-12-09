@@ -17,6 +17,9 @@ raw.exec('CREATE TABLE ledger (id INTEGER PRIMARY KEY, value TEXT NOT NULL)');
 const db = d1(raw);
 
 console.log('— Natro SQLite / D1 batch atomikliği');
+let promiseCatch = false;
+await db.prepare('SELECT * FROM tablo_yok').first().catch(() => { promiseCatch = true; });
+check('D1 first() Promise/.catch sözleşmesini korur', promiseCatch);
 let rejected = false;
 try {
   await db.batch([
