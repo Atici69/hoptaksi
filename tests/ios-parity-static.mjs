@@ -66,6 +66,12 @@ assert.match(worker, /APNS_KEY_ID/);
 assert.match(worker, /APNS_PRIVATE_KEY/);
 assert.match(worker, /apns-topic/);
 assert.match(worker, /ctx\.waitUntil\(notifyDriversOfNewRide/);
+assert.match(worker, /notifyPassengerRideStatus/, "Passenger ride lifecycle push helper is required");
+for (const status of ["accepted", "arrived", "riding", "done", "cancelled"]) {
+  assert.match(worker, new RegExp("queuePassengerPush\\(ctx, env, [^,]+, '" + status + "'\\)"), `Passenger APNs status ${status} must be wired`);
+}
+assert.match(worker, /messages = \{ tr:.*en:.*ar:/, "Driver call push must support TR/EN/AR");
+assert.match(worker, /lang = excluded\.lang/, "Device locale must be updated on token refresh");
 assert.match(worker, /checkDriver\(env, driverTokenOf\(request, body\)\)/);
 assert.match(worker, /checkPassenger\(env, passengerTokenOf\(request, body\)\)/);
 assert.doesNotMatch(worker, /APNS_PRIVATE_KEY\s*=\s*['"][^'"]+['"]/, "APNs private key must never be hard-coded");
