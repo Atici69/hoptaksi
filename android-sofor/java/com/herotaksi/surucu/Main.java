@@ -27,6 +27,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.PermissionRequest;
 import android.content.Context;
 import android.content.Intent;
+import android.content.DialogInterface;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -74,15 +75,19 @@ public class Main extends Activity {
         new AlertDialog.Builder(this)
             .setTitle("Hero Taksi yüzen logo")
             .setMessage("Sürücü uygulamasına başka uygulamalardayken de tek dokunuşla dönmek için Hero Taksi logosunu ekranın üzerinde gösterebilirsin. İstediğin zaman kapatabilirsin.")
-            .setNegativeButton("Şimdi değil", (d, w) -> { })
-            .setPositiveButton("Etkinleştir", (d, w) -> {
-                prefs.edit().putBoolean("floating_enabled", true).apply();
-                if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(Main.this)) {
-                    Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:" + getPackageName()));
-                    startActivityForResult(i, REQUEST_FLOATING_OVERLAY);
-                } else {
-                    startFloatingLogo();
+            .setNegativeButton("Şimdi değil", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) { }
+            })
+            .setPositiveButton("Etkinleştir", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) {
+                    prefs.edit().putBoolean("floating_enabled", true).apply();
+                    if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(Main.this)) {
+                        Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:" + getPackageName()));
+                        startActivityForResult(i, REQUEST_FLOATING_OVERLAY);
+                    } else {
+                        startFloatingLogo();
+                    }
                 }
             }).show();
     }
