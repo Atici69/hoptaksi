@@ -11,10 +11,10 @@
 
 ## Giriş
 
-- Demo kapısı (yalnızca gerçek panel ve tarayıcıdan app.herotaksi.com.tr için): `https://herotaksi.com.tr/_giris` → şifre. Giriş 30 gün hatırlanır, tüm `*.herotaksi.com.tr` adreslerinde geçerlidir. Çıkış: `/_cikis`.
+- Demo kapısı (yalnızca gerçek panel ve tarayıcıdan app.herotaksi.com.tr için): `https://herotaksi.com.tr/_giris` → yetkili parolayı girin. Giriş 30 gün hatırlanır, tüm `*.herotaksi.com.tr` adreslerinde geçerlidir. Çıkış: `/_cikis`.
 - Demo sunucuda (`DEMO = "1"`) yönetici şifresi, e-posta/SMS/ödeme ayarları ve demo hesaplarının şifre/profil/silme işlemleri kapalıdır; herkese açık demoyu kimse kilitleyemez. Diğer her işlem yalnızca demo veritabanını değiştirir.
 - İlk güvenilir Cloudflare dağıtımında mevcut `GATE_HASH` Git geçmişinden Worker Secret'a otomatik taşınır. Demo kapı şifresi daha sonra değiştirilirse isteğe bağlı GitHub Actions Secret `GATE_HASH` ile yeni özet verilir. Demo yönetici ve hesap şifre özetleri `tools/demo-seed.mjs` içinde güncellenir; yayın akışı bunları demo veritabanına aktarır.
-- Demo yönetim paneli, tanıtım hesapları **`surucu@herotaksi.com.tr`** (sürücü) ve **`yolcu@herotaksi.com.tr`** (yolcu) — diğer örnek hesaplar `surucu2@demo.herotaksi.com.tr` … ve `yolcu2@demo.herotaksi.com.tr` … **aynı demo şifresiyle** girer.
+- Demo yönetim paneli ve tanıtım hesapları yalnızca demo ortamı için ayrılmış e-posta adresleri kullanır. Her hesabın parolası gizli tutulur ve gerektiğinde yenilenir.
 - Demo panel ekranın sol altında "DEMO · örnek veriler" etiketi taşır; gerçek panelde bu etiket yoktur.
 
 ## Demo verileri
@@ -36,7 +36,7 @@ const h=i=>{const s=c.randomBytes(16).toString("hex");return "pbkdf2$"+i+"$"+s+"
 console.log("GATE_HASH (site.toml + app.toml):", h(100000)); console.log("ADMIN_HASH/USER_HASH (tools/demo-seed.mjs):", h(100000))' 'YeniŞifre'
 ```
 
-`GATE_HASH` ilk geçişte güvenilir Git geçmişinden otomatik alınır; sonraki parola değişikliklerinde isteğe bağlı GitHub Actions Secret olarak güncellenebilir (Cloudflare dağıtım iş akışı bunu hem app hem site Worker'ına aktarır). Demo panel ve demo hesapları için `tools/demo-seed.mjs` içindeki özetler değiştirilir; yayın akışı demo veritabanındaki özetleri yeniler. Şifre değişince açık demo oturumları kapanır.
+`GATE_HASH`, `DEMO_ADMIN_HASH` ve `DEMO_USER_HASH` GitHub Actions Secrets olarak tanımlanır. Dağıtım iş akışı bunları doğrular; eksik veya biçimi geçersizse dağıtımı durdurur. Demo parolaları kaynak kodda sabitlenmez. Şifre değişince açık demo oturumları kapanır.
 
 ## Lansmanda
 
