@@ -43,6 +43,9 @@ check('Yönetici ayar uç noktası URL tokenını kabul etmez',
 check('Yönetici şifre uç noktası gövde tokenını kabul etmez',
   /checkToken\(env, request\.headers\.get\('x-admin-token'\), true\)/.test(worker) &&
   !/checkToken\(env, body\.token \|\| request\.headers\.get\('x-admin-token'\), true\)/.test(worker));
+check('Üretimde sabit/fabrika yönetici parolası kabul edilmez',
+  !worker.includes('DEFAULT_ADMIN_HASH') &&
+  /async function factoryHash\(env\)[\s\S]{0,180}return env\.ADMIN_FACTORY_TEST \? sha256hex\([\s\S]{0,100}: ''/.test(worker));
 check('Yönetim paneli kurulum tokenını başlıkta gönderir',
   /headers:\s*\{[^}]*'x-admin-token': SETUP_TOKEN/.test(admin) &&
   !/JSON\.stringify\(\{token:\s*SETUP_TOKEN/.test(admin));
