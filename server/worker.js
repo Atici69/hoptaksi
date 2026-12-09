@@ -1367,10 +1367,6 @@ async function rideDiscount(env, paxId, rideId, fare) {
   if (perk && pd > promo) return { discount: pd, perk_id: perk.id, kind: 'perk', title: perk.title, pct: num(perk.pct) };
   return { discount: promo, perk_id: '', kind: promo ? 'ilk' : '', pct: PROMO_PCT };
 }
-async function usePerk(env, perkId) {
-  if (!perkId) return;
-  await env.DB.prepare('UPDATE pax_perks SET rides_left = rides_left - 1, updated = ? WHERE id = ? AND rides_left > 0').bind(Date.now(), perkId).run();
-}
 async function walletOf(env, paxId) {
   const p = await env.DB.prepare('SELECT COALESCE(wallet_cash, 0) AS cash, COALESCE(wallet_bonus, 0) AS bonus FROM passengers WHERE id = ?').bind(paxId).first() || {};
   const perks = (await activePerks(env, paxId)).map(x => ({ id: x.id, title: x.title, pct: num(x.pct), max: num(x.max_per_ride),
