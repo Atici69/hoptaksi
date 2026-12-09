@@ -2,7 +2,7 @@
 
 > Bu depo herkese açık olabilir. Bu dosyada parola, erişim kodu, API anahtarı veya gerçek kullanıcı bilgisi tutulmaz.
 > Önceki sürümlerde yayımlanmış tüm demo/kapı parolalarını ve Android imzalama anahtarlarını ele geçirilmiş kabul edin.
-> Yayın öncesinde Cloudflare Worker `GATE_HASH` değerini ve demo hesap parolalarını değiştirin; Android imzalama anahtarlarını yenileyin.
+ > Yayın öncesinde Cloudflare Worker `GATE_HASH` değerini ve demo hesap parolalarını değiştirin; Android imzalama anahtarlarının Git geçmişinde ifşa edildiğini dikkate alıp mevcut uygulama/Play imza uyumluluğunu doğrulamadan yeni anahtara geçmeyin.
 
 ## Adresler
 

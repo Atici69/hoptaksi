@@ -10,6 +10,10 @@ Türkçe taksi uygulaması: yolcu tarafı, sürücü tarafı ve ikisini birbirin
 **Yakında dönemi ve şifreli demo:** `herotaksi.com.tr` herkese "Yakında" sayfasını gösterir; tam site ve örnek verili demo
 yönetim paneli şifreyle `demo.herotaksi.com.tr` adresinde. Ayrıntı: `docs/demo.md` · Giriş bilgileri ve adresler: `docs/giris-bilgileri.md`.
 
+## Satış ve devir hazırlığı
+
+Teknik durum tespiti, açık riskler ve hesap/veri devri kontrol listesi: [docs/satis-ve-devir.md](docs/satis-ve-devir.md). Bu liste, gerçek cihaz ve canlı sağlayıcı testleri yapılmadan sistemin üretime hazır olduğunu iddia etmez.
+
 ## Depo yapısı
 
 | Yol | İçerik |
