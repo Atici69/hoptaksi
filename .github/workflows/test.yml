@@ -82,6 +82,9 @@ jobs:
       - name: Güvenilir kişiye özel canlı yolculuk paylaşımı
         if: ${{ !cancelled() }}
         run: node --check tests/trusted-sharing.mjs && node tests/trusted-sharing.mjs
+      - name: Acil durum bildirimi ve yönetici güvenlik kuyruğu
+        if: ${{ !cancelled() }}
+        run: node --check tests/safety-events.mjs && node tests/safety-events.mjs
       - name: Yönetici silme testleri
         if: ${{ !cancelled() }}
         run: node tests/admindelete.mjs
