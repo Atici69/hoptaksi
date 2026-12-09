@@ -47,16 +47,10 @@ jobs:
           # Anahtarı doğrula
           V=$(curl -sS https://api.cloudflare.com/client/v4/user/tokens/verify -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
           echo "$V" | grep -q '"status":"active"' || { echo "::error::Cloudflare anahtarı geçersiz ya da etkin değil: $(echo "$V" | head -c 300)"; exit 1; }
-          # İlk geçişte mevcut hash'i yalnızca güvenilir git geçmişinden bir kez taşı.
-          # Sonraki yayınlarda Worker Secret korunur; istenirse GitHub Secret GATE_HASH ile üzerine yazılabilir.
+          # Güvenlik: yayımlanmış git geçmişinden eski kapı hash'ini geri yükleme.
+          # Yalnızca kullanıcı tarafından yenilenmiş GitHub Actions Secret kabul edilir.
           if [ -z "$GATE_HASH" ]; then
-            for HASH_COMMIT in $(git log --format=%H -- cloudflare/app.toml); do
-              GATE_HASH=$(git show "$HASH_COMMIT:cloudflare/app.toml" | sed -n 's/^[[:space:]]*GATE_HASH[[:space:]]*=[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' | head -n 1)
-              if [ -n "$GATE_HASH" ]; then break; fi
-            done
-          fi
-          if [ -z "$GATE_HASH" ]; then
-            echo "::error::GATE_HASH bulunamadı; mevcut Worker Secret korunmalı veya GitHub Actions Secret GATE_HASH eklenmeli."
+            echo "::error::GATE_HASH eksik. Önce yeni kapı parolasının hash'ini GitHub Actions Secret olarak tanımlayın."
             exit 1
           fi
           printf 'GATE_HASH=%s\n' "$GATE_HASH" >> "$GITHUB_ENV"
