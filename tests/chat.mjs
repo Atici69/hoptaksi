@@ -10,7 +10,7 @@ async function driver(n) {
 }
 const memberIds = new Map();
 async function member(tag) {
-  const r = await post('/api/p/register', { email: 'mesaj' + tag + T + '@test.com', password: 'yolcu1234', kvkk: true });
+  const r = await post('/api/p/register', { email: 'mesaj' + tag + T + '@test.com', password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1' });
   const h = { 'x-passenger-token': r.token };
   memberIds.set(r.token, r.passenger.id);
   return h;
