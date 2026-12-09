@@ -10,7 +10,7 @@ export async function call(method, path, body, headers = {}) {
 // yolculukların sahibi tokenı ID ile eşleştirerek çağrıyı gerçek istemci gibi yap.
 const rideOwners = new Map();
 export async function get(p, h) {
-  if (!h && String(p).startsWith('/api/ride')) {
+  if (!h && String(p).startsWith('/api/ride?')) {
     const m = String(p).match(/[?&]id=([^&]+)/);
     if (m) {
       let id = m[1];
