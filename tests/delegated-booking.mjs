@@ -48,7 +48,9 @@ check('kabulden sonra sürücü misafir yolcunun telefonunu görür',
 check('sürücü rezervasyonu yapanın telefonunu alamaz',
   driverView.ride && !Object.prototype.hasOwnProperty.call(driverView.ride, 'booker_phone'));
 
-const pin = ownerView.ride && ownerView.ride.verify;
+const passengerAcceptedView = await get('/api/ride?id=' + encodeURIComponent(created.id), P);
+const pin = passengerAcceptedView.ride && passengerAcceptedView.ride.verify;
+check('kabulden sonra biniş PIN’i yolcu hesabına gösterilir', /^[0-9]{6}$/.test(String(pin || '')), JSON.stringify(passengerAcceptedView.ride));
 const start = await call('POST', '/api/ride/status', { id:created.id, status:'riding', pin }, d.H);
 check('misafir adına yolculuk normal biniş PIN kontrolüyle başlar',
   start.ok && start.status === 'riding', JSON.stringify(start));
