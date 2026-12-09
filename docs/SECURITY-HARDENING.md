@@ -8,6 +8,7 @@ Bu belge `fix/full-audit-2026-12-09` dalındaki güvenlik düzeltmelerini ve can
 - PR doğrulamalarında APK'lar imzasız üretilir; üretim imza anahtarları PR işlerine aktarılmaz.
 - Android imzalama anahtarları kaynak ağacından çıkarılmıştır. Git geçmişindeki eski kopyalar otomatik silinmiş sayılmaz.
 - Demo/kapı parolalarının sabit değerleri kaynak dosyalardan kaldırılmış, Worker ve Actions Secret'larına taşınmıştır.
+- Üretimde sabit/fabrika yönetici parolası tamamen kaldırılmıştır; ilk yönetici girişi için zorunlu `ADMIN_PASSWORD` Secret'ı gerekir.
 - Android sürücü oturum anahtarı Android Keystore ile; iOS oturum anahtarı Keychain ile saklanır.
 - Yolcu ve sürücü oturum belirteçleriyle yolculuk sorgulama yetkilendirilir.
 - `GET /api/ride?id=...` yalnızca yolculuğun sahibi yolcuya veya atanmış sürücüye yanıt verir.
