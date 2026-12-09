@@ -1409,9 +1409,9 @@ function viewArrived(){
   return '<div class="grab"></div>'
     + '<div class="center" style="margin-bottom:10px"><span class="tagline">Kahramanın geldi!</span></div>'
     + driverCard(d)
+    + '<div class="card center" style="margin-top:12px;padding:14px"><small class="muted">Biniş kodun</small><div style="font-size:30px;font-weight:900;letter-spacing:7px;margin:5px 0">'+esc(d.code || '------')+'</div><small class="muted">Kodu sürücüne söyle. Sürücü doğrulayınca yolculuk başlayacak.</small></div>'
     + '<button class="btn ghost" data-act="msg" style="margin-bottom:9px">Kahramanına mesaj yaz'+chatBadge()+'</button>'
     + noshowNote()
-    + '<button class="btn" data-act="start">Yolculuğa başla</button>'
     + '<button class="btn ghost" style="margin-top:9px" data-act="cancel">'+cancelLabel('İptal et')+'</button>';
 }
 /* yolcu iptali: sürücü geldiyse ya da yolun büyük kısmını gittiyse iptal ücreti yansır */
