@@ -45,6 +45,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
     private var rideStatus = ""
     private var bgTask: UIBackgroundTaskIdentifier = .invalid
     private var inBackground = false
+    private var didRequestDriverAlwaysLocation = false
 
     init(role: AppRole) {
         self.role = role
@@ -250,7 +251,10 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         case "setLang": if ["tr", "en", "ar"].contains(s) { lang = s }
         case "setOnline":
             online = b
-            if b { askNotifications() }
+            if b {
+                askNotifications()
+                ensureDriverBackgroundAuthorization()
+            }
         case "setMuted": muted = b
         case "setBgListen": bgListen = b
         case "ring": ring()
@@ -287,6 +291,22 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         }
     }
 
+    /// Sürücü çevrimiçi olmayı açıkça seçtiğinde, arka plan konumu için iOS'un Always iznini ister.
+    /// Önce When-In-Use alınır; ardından iOS'un ikinci izin akışı başlatılır.
+    private func ensureDriverBackgroundAuthorization() {
+        guard role == .driver, online else { return }
+        switch authStatus {
+        case .notDetermined:
+            loc.requestWhenInUseAuthorization()
+        case .authorizedWhenInUse:
+            guard !didRequestDriverAlwaysLocation else { return }
+            didRequestDriverAlwaysLocation = true
+            loc.requestAlwaysAuthorization()
+        default:
+            break
+        }
+    }
+
     private func requestLocation() {
         if authStatus == .notDetermined { loc.requestWhenInUseAuthorization() }
         else if !authorized, let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
@@ -319,6 +339,9 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         js("if(window.__heroNative){window.__heroNative.loc='\(locStatus())';} window.dispatchEvent(new Event('herolocperm'));")
         if authorized {
+            if role == .driver && online && authStatus == .authorizedWhenInUse {
+                ensureDriverBackgroundAuthorization()
+            }
             if webWatching { loc.startUpdatingLocation() }
             if pendingOnce { loc.requestLocation() }
         } else if authStatus != .notDetermined, pendingOnce || webWatching {
@@ -411,7 +434,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
     // MARK: - Arka plan
 
     private var driverBackgroundActive: Bool {
-        role == .driver && inBackground && online && bgListen && !token.isEmpty && authorized
+        role == .driver && inBackground && online && bgListen && !token.isEmpty && authStatus == .authorizedAlways
     }
 
     @objc private func didEnterBackground() {
