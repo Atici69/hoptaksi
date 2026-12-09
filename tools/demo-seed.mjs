@@ -2,12 +2,12 @@
 /* HeroTaksi · demo veritabanı için örnek veriler (demo-app.herotaksi.com.tr, D1: herotaksi-demo-db)
    Kullanım:  node tools/demo-seed.mjs > seed.sql && wrangler d1 execute herotaksi-demo-db --remote --file seed.sql
    Tüm kişiler, plakalar, IBAN'lar ve telefonlar UYDURMADIR. Tarihler çalıştırıldığı ana göre üretilir.
-   Şifre özetleri (düz şifre depoda yok): demo yöneticisi, demo sürücüleri ve demo yolcuları aynı demo şifresiyle girer. */
+   Demo hesap parolaları yalnızca GitHub Actions Secrets üzerinden sağlanır. */
 
 // Demo kimlik bilgileri depoda sabitlenmez; güvenilir dağıtım Secret'larından alınır.
 const ADMIN_HASH = process.env.DEMO_ADMIN_HASH || '';
 const USER_HASH = process.env.DEMO_USER_HASH || '';
-const HASH_FORMAT = /^pbkdf2\\$100000\\$[0-9a-f]{32}\\$[0-9a-f]{64}$/;
+const HASH_FORMAT = /^pbkdf2\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$/;
 if (!HASH_FORMAT.test(ADMIN_HASH) || !HASH_FORMAT.test(USER_HASH)) {
   console.error('DEMO_ADMIN_HASH ve DEMO_USER_HASH geçerli PBKDF2 özetleri olarak tanımlanmalıdır.');
   process.exit(1);
