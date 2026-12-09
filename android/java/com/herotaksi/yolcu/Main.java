@@ -52,6 +52,15 @@ public class Main extends Activity {
         }
         @JavascriptInterface
         public void stopRide() { RideWatcherService.stop(Main.this); }
+        /* Arka plan yolculuk izleyicisi /api/ride'a bu anahtarla bağlanır (yoksa sunucu 401 döner) */
+        @JavascriptInterface
+        public void setToken(String v) {
+            SecurePrefs.putString(Main.this, RideWatcherService.PREFS, RideWatcherService.TOKEN_KEY, v == null ? "" : v);
+        }
+        @JavascriptInterface
+        public void clearToken() {
+            SecurePrefs.removeString(Main.this, RideWatcherService.PREFS, RideWatcherService.TOKEN_KEY);
+        }
         @JavascriptInterface
         public void setLang(String l) { Lang.set(Main.this, l); }
     }
@@ -360,7 +369,7 @@ public class Main extends Activity {
         fitSystemBars(root, BG, BG);
     }
 
-    /** Ekranın ortasında HeroTaksi logosu + "harita yükleniyor" notu. */
+    /** Ekranın ortasında HeroTaksi logosu + “harita yükleniyor” notu. */
     private View buildSplash() {
         FrameLayout holder = new FrameLayout(this);
         holder.setBackgroundColor(BG);
