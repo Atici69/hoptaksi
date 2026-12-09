@@ -119,4 +119,8 @@ const walletPayBlock = worker.slice(walletPayStart, walletPayEnd);
 check('Cüzdan ödeme yanıtı gerçek düşülen cashW/bonusW tutarlarını döndürür',
   walletPayBlock.includes('used: { cash: cashW, bonus: bonusW }') && !walletPayBlock.includes('deb.cash'));
 
+check('Android/iOS yolcu arka plan izleyicisi 401/403/404 durumunda durur',
+  passengerWatcher.includes('code == 403 || code == 404') &&
+  iosBridge.includes('code == 401 || code == 403 || code == 404'));
+
 process.exit(summary() ? 1 : 0);
