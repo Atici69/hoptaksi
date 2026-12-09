@@ -380,10 +380,11 @@ async function ensure(env) {
   // APNs device registrations are bound to authenticated passenger/driver sessions.
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS push_devices (
     device_token TEXT NOT NULL, bundle_id TEXT NOT NULL, uid TEXT NOT NULL,
-    role TEXT NOT NULL, platform TEXT DEFAULT 'ios', created INTEGER NOT NULL, updated INTEGER NOT NULL,
+    role TEXT NOT NULL, platform TEXT DEFAULT 'ios', lang TEXT DEFAULT 'tr', created INTEGER NOT NULL, updated INTEGER NOT NULL,
     PRIMARY KEY (device_token, bundle_id)
   )`).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_push_devices_user ON push_devices(uid, role)').run();
+  try { await env.DB.prepare("ALTER TABLE push_devices ADD COLUMN lang TEXT DEFAULT 'tr'").run(); } catch (e) { /* column exists */ }
   // ---- kartla ödeme (Sipay) ----
   for (const col of ['discount INTEGER DEFAULT 0', 'charged INTEGER DEFAULT 0', 'pay_id TEXT', 'pay_at INTEGER', "pay_error TEXT DEFAULT ''"]) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
@@ -3022,19 +3023,22 @@ export default {
  async function notifyDriversOfNewRide(env, ride) {
    if (!ride || !ride.id || !ride.vehicle || !env.APNS_KEY_ID || !env.APNS_TEAM_ID || !env.APNS_PRIVATE_KEY) return;
    const rows = await env.DB.prepare(
-     `SELECT DISTINCT p.device_token, p.bundle_id FROM push_devices p
+     `SELECT DISTINCT p.device_token, p.bundle_id, p.lang FROM push_devices p
       JOIN drivers d ON d.id = p.uid AND d.status = 'active'
       JOIN driver_shifts s ON s.driver_id = d.id AND s.status = 'active'
       JOIN vehicles v ON v.id = s.vehicle_id AND v.active = 1
       WHERE p.role = 'driver' AND p.platform = 'ios' AND v.class = ? LIMIT 100`
    ).bind(ride.vehicle).all();
    const devices = rows.results || [];
-   await Promise.all(devices.map(device => sendApns(env, device,
-     'Yeni taksi çağrısı', 'Yakınındaki yeni çağrı için uygulamayı aç.',
-     { kind: 'new_ride', ride_id: ride.id }).catch(error => {
-       console.error('APNs delivery failed', error && error.message ? error.message : 'unknown');
-       return { status: 0 };
-     })));
+   const messages = { tr: ['Yeni taksi çağrısı', 'Yakınındaki yeni çağrı için uygulamayı aç.'], en: ['New taxi request', 'Open the app to view a nearby request.'], ar: ['طلب سيارة أجرة جديد', 'افتح التطبيق لعرض طلب قريب.'] };
+   await Promise.all(devices.map(device => {
+     const lang = String(device.lang || 'tr').toLowerCase().startsWith('ar') ? 'ar' : String(device.lang || 'tr').toLowerCase().startsWith('en') ? 'en' : 'tr';
+     return sendApns(env, device, messages[lang][0], messages[lang][1],
+       { kind: 'new_ride', ride_id: ride.id }).catch(error => {
+         console.error('APNs delivery failed', error && error.message ? error.message : 'unknown');
+         return { status: 0 };
+       });
+   }));
  }
 
 async function api(request, env, url, ctx) {
@@ -3054,6 +3058,7 @@ async function api(request, env, url, ctx) {
     const account = driver || passenger;
     const role = driver ? 'driver' : passenger ? 'passenger' : '';
     const expectedBundle = role === 'driver' ? 'com.herotaksi.surucu' : 'com.herotaksi.yolcu';
+    const lang = ['tr', 'en', 'ar'].includes(String(body.lang || '').toLowerCase()) ? String(body.lang).toLowerCase() : 'tr';
     if (!account) return jsonC({ ok: false, error: 'Geçerli oturum gerekli' }, 401, origin);
     if (bundle !== expectedBundle) return jsonC({ ok: false, error: 'Uygulama kimliği geçersiz' }, 400, origin);
     if (!rawToken) {
@@ -3064,11 +3069,11 @@ async function api(request, env, url, ctx) {
     if (!/^[a-f0-9]{64,200}$/i.test(rawToken)) return jsonC({ ok: false, error: 'APNs cihaz anahtarı geçersiz' }, 400, origin);
     const now = Date.now();
     await env.DB.prepare(
-      `INSERT INTO push_devices (device_token, bundle_id, uid, role, platform, created, updated)
-       VALUES (?, ?, ?, ?, 'ios', ?, ?)
+      `INSERT INTO push_devices (device_token, bundle_id, uid, role, platform, lang, created, updated)
+       VALUES (?, ?, ?, ?, 'ios', ?, ?, ?)
        ON CONFLICT(device_token, bundle_id) DO UPDATE SET uid = excluded.uid, role = excluded.role,
-       platform = 'ios', updated = excluded.updated`
-    ).bind(rawToken.toLowerCase(), bundle, account.id, role, now, now).run();
+       platform = 'ios', lang = excluded.lang, updated = excluded.updated`
+    ).bind(rawToken.toLowerCase(), bundle, account.id, role, lang, now, now).run();
     return jsonC({ ok: true, registered: true }, 200, origin);
   }
   // --- site sayacı: tanıtım sitesi sayfa görüntülemesi (navigator.sendBeacon) ---
