@@ -5531,12 +5531,10 @@ async function api(request, env, url) {
     const rdK = await rideDiscount(env, pax.id, row.id, row.fare);
     const discount = rdK.discount;
     const fare = num(row.fare);
-    const nameParts = String(pax.name || '').trim().split(/\s+/).filter(Boolean);
-    const first = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : (nameParts[0] || 'HeroTaksi');
-    const last = nameParts.length > 1 ? nameParts[nameParts.length - 1] : 'Yolcu';
     if (pcfg.provider === 'iyzico') {
-      const city = 'Istanbul', addr = str(row.pickup, 100) || 'İstanbul';
-      const fmt = ms => new Date(ms || Date.now()).toISOString().slice(0, 19).replace('T', ' ');
+      if (!iyzPhone(pax)) return json({ ok: false, error: 'iyzico ile kart ödemesi için hesap ayarlarından geçerli cep telefonu ekle.' }, 400);
+      const addr = str(row.pickup, 100) || 'İstanbul';
+      const b = iyzBuyer(pax, ipAddr, addr);
       // sepet: taksimetre (indirim düşülmüş) + bahşiş; iyzico sepet toplamının price'a eşit olmasını ister
       const bItems = [{ id: 'taksi', name: 'Taksi yolculuğu #' + row.code, category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(Math.max(1, fare - discount)) }];
       if (tip > 0) bItems.push({ id: 'bahsis', name: 'Sürücü bahşişi', category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(tip) });
@@ -5545,12 +5543,8 @@ async function api(request, env, url) {
       const reqI = {
         locale: 'tr', conversationId: row.id, price: money2(iTotal), paidPrice: money2(iTotal), currency: 'TRY',
         basketId: row.id, paymentGroup: 'PRODUCT', callbackUrl: appUrl(env) + '/api/pay/iyzico/callback', enabledInstallments: [1],
-        buyer: {
-          id: pax.id, name: first, surname: last, gsmNumber: pax.phone ? '+90' + String(pax.phone).replace(/^0/, '') : '+905000000000',
-          email: pax.email, identityNumber: '11111111111', lastLoginDate: fmt(Date.now()), registrationDate: fmt(pax.created),
-          registrationAddress: addr, ip: ipAddr === 'x' ? '85.34.78.112' : ipAddr, city, country: 'Turkey'
-        },
-        billingAddress: { contactName: (first + ' ' + last).trim(), city, country: 'Turkey', address: addr },
+        buyer: b.buyer,
+        billingAddress: b.billingAddress,
         basketItems: bItems
       };
       let ri;
