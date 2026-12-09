@@ -113,4 +113,10 @@ check('iOS yerel köprüsü yalnız HTTPS ana çerçeveden çağrılabilir',
   iosBridge.includes('let callerScheme = message.frameInfo.request.url?.scheme?.lowercased() ?? ""') &&
   iosBridge.includes('guard callerScheme == "https", NativeBridge.isTrustedHost(callerHost) else { return }'));
 
+const walletPayStart = worker.indexOf("if (payment === 'bakiye')");
+const walletPayEnd = worker.indexOf("// ---- kart ----", walletPayStart);
+const walletPayBlock = worker.slice(walletPayStart, walletPayEnd);
+check('Cüzdan ödeme yanıtı gerçek düşülen cashW/bonusW tutarlarını döndürür',
+  walletPayBlock.includes('used: { cash: cashW, bonus: bonusW }') && !walletPayBlock.includes('deb.cash'));
+
 process.exit(summary() ? 1 : 0);
