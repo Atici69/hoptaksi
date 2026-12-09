@@ -650,7 +650,7 @@ function loadMe(){
     api('/driver/identity/status').then(function(st){
       if(st && st.ok){
         S.online=!!st.shift; store.set('online',S.online);
-        if(S.online){startPoll();startGeo();}else{stopPoll();stopGeo();}
+        if(S.online){lastShiftStatusAt=0;refreshShiftClock(true);startPoll();startGeo();}else{S.shiftRemainingMs=null;stopPoll();stopGeo();}
         render();
       }
     }).catch(function(){});
@@ -675,7 +675,9 @@ var S = {
   cdRide: null,
   lastTrip: null,
   meter: '',
-  profileOpen: false
+  profileOpen: false,
+  shiftRemainingMs: null,
+  shiftWarned: false
 };
 /* Sürücü akışı 3 adım: Kabul et → Yolculuğu başlat → Bitir (taksimetre tutarı).
    "Yolcuya geldim" adımı yok: sürücü binme noktasına ~100 m yaklaşınca sunucu kendiliğinden "geldi" işaretler
@@ -717,9 +719,32 @@ var pollTimer = null;
 function startPoll(){ if(!pollTimer){ pollTimer = setInterval(tick, 2500); tick(); } }
 function stopPoll(){ if(pollTimer){ clearInterval(pollTimer); pollTimer = null; } }
 
+
+var lastShiftStatusAt=0;
+function refreshShiftClock(force){
+  if(!S.online||!DTOKEN||(!force&&Date.now()-lastShiftStatusAt<60000))return;
+  lastShiftStatusAt=Date.now();
+  api('/driver/identity/status').then(function(st){
+    if(!st||!st.ok)return;
+    S.shiftRemainingMs=st.remaining_ms;
+    var elapsed=Math.max(Number(st.used_ms||0),Number(st.continuous_ms||0));
+    if(elapsed>=Number(st.warn_minutes||480)*60000&&!S.shiftWarned){
+      S.shiftWarned=true;
+      toast('Vardiyan bitmek üzere. Güvenli bir noktada işini tamamlayıp dinlenmeye geç.');
+    }
+    if(!st.shift){
+      S.online=false;store.set('online',false);stopPoll();stopGeo();
+      if(window.HopNative){try{HopNative.setOnline(false);}catch(e){}}
+      render();toast('Vardiya sona erdi. Yeniden çevrimiçi olmak için kimlik kontrolünü tamamla.');return;
+    }
+    headerBlock();
+  }).catch(function(){});
+}
+
 function tick(){
   if(!S.online) return;
   if(!DTOKEN) return;
+  refreshShiftClock();
   if(S.summary){ refreshSummary(); return; }
   if(S.ride && S.ride.id) return syncRide();
   api('/driver/feed').then(function(r){
@@ -1084,7 +1109,7 @@ async function startDriverShift(){
     if(!st||!st.identity||st.identity.status!=='approved'){await beginSelfieCapture();return;}
     var r=await api('/driver/shift/start',{method:'POST',body:{}});
     if(!r||!r.ok)throw new Error((r&&r.error)||'Vardiya başlatılamadı');
-    S.online=true;store.set('online',true);
+    S.online=true;S.shiftWarned=false;S.shiftRemainingMs=null;lastShiftStatusAt=0;store.set('online',true);
     if(window.HopNative){try{HopNative.setOnline(true);}catch(e){}}
     startPoll();startGeo();render();toast('Vardiyan başladı · güvenli sürüşler');
   }catch(e){alert(e.message);}
@@ -1446,7 +1471,7 @@ function sendLoc(force){
 function headerBlock(){
   var on = S.online;
   el('onlineBox').classList.toggle('on', on);
-  el('onlineLab').textContent = on ? 'ÇEVRİMİÇİ' : 'MOLA';
+  el('onlineLab').textContent = on ? (S.shiftRemainingMs == null ? 'ÇEVRİMİÇİ' : 'ÇEVRİMİÇİ · ' + Math.ceil(S.shiftRemainingMs/60000) + ' dk') : 'MOLA';
 }
 
 function viewReq(){
