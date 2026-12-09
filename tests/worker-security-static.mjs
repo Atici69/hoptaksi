@@ -50,4 +50,14 @@ check('Sürücü fotoğrafı bağlantısı en fazla iki dakika geçerlidir',
 check('Sürücü fotoğrafı yanıtı önbelleğe alınmaz',
   /'cache-control': 'private, no-store'/.test(worker));
 
+check('iyzico ödemesi yalnızca fraudStatus=1 ve SUCCESS ile onaylanır',
+  (worker.match(/String\((?:dd|d)\.fraudStatus\) === '1'/g) || []).length >= 3 &&
+  !/String\((?:dd|d)\.fraudStatus\) !== '-1'/.test(worker));
+check('Kayıtlı kart tahsilatında eksik paymentStatus kabul edilmez',
+  !/!d\.paymentStatus \|\| d\.paymentStatus === 'SUCCESS'/.test(worker));
+check('Cüzdan düşümü ve yolculuk ödemesi aynı D1 batch işlemindedir',
+  /env\.DB\.batch\(\[\s*env\.DB\.prepare\([\s\S]{0,1000}UPDATE passengers[\s\S]{0,1500}UPDATE rides[\s\S]{0,300}changes\(\) > 0/.test(worker));
+check('İptal borçlarının toplu tahsil kaydı transaction kullanır',
+  /const results = await env\.DB\.batch\(stmts\)/.test(worker));
+
 process.exit(summary() ? 1 : 0);
