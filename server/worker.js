@@ -3480,7 +3480,7 @@ async function api(request, env, url) {
       }
       return json({ ok:true, contact:{ id, name, phone, created:now } });
     }
-    if (path === '/api/p/trusted-contacts' && method === 'DELETE') {
+    if (path === '/api/p/trusted-contacts/delete' && method === 'POST') {
       const id = str(body.id, 60);
       if (!id) return json({ ok:false, error:'Kişi seçilmedi' }, 400);
       await env.DB.prepare('DELETE FROM trusted_contacts WHERE id = ? AND passenger_id = ?').bind(id, u.id).run();
