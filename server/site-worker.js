@@ -126,9 +126,9 @@ export default {
         let form;
         try { form = await request.formData(); } catch (e) { form = new FormData(); }
         const next = safeNext(form.get('next'));
-        const pw = String(form.get('password') || '').trim();
-        // büyük/küçük harf ve baştaki/sondaki boşluk fark etmez (telefon klavyesi ilk harfi büyütebilir)
-        if (!(await verifyGatePassword(pw, env.GATE_HASH)) && !(await verifyGatePassword(pw.toLowerCase(), env.GATE_HASH))) {
+        const pw = String(form.get('password') || '');
+        // Parolalar büyük/küçük harfe duyarlıdır; sessiz normalizasyon parola güvenliğini zayıflatır.
+        if (!(await verifyGatePassword(pw, env.GATE_HASH))) {
           await new Promise((r) => setTimeout(r, 700));
           return loginPage(next, 'Şifre hatalı.');
         }
@@ -144,7 +144,7 @@ export default {
     if (path.startsWith('/brand/')) return asset(request, env, path);
 
     // --- demo.herotaksi.com.tr: herkese açık tanıtım sayfası + örnek verili demo paneli (indirme yok) ---
-    // Demo panelinin kendi girişi var (demo-app sunucusu, şifre demo-hero); gerçek veriye dokunmaz.
+    // Demo panelinin kendi girişi vardır ve ayrı demo veritabanını kullanır; gerçek veriye dokunmaz.
     if (demo) {
       if (path === '/' || path === '/index.html') return asset(request, env, '/_demo/index.html', { noindex: true });
       if (path === '/admin' || path === '/admin.html') return asset(request, env, '/_demo/admin.html', { noindex: true });
