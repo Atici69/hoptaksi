@@ -4,6 +4,11 @@ import { check, summary } from './lib.mjs';
 
 const worker = readFileSync(new URL('../server/worker.js', import.meta.url), 'utf8');
 const admin = readFileSync(new URL('../marketing/public/admin.html', import.meta.url), 'utf8');
+const passengerApp = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const passengerMain = readFileSync(new URL('../android/java/com/herotaksi/yolcu/Main.java', import.meta.url), 'utf8');
+const passengerWatcher = readFileSync(new URL('../android/java/com/herotaksi/yolcu/RideWatcherService.java', import.meta.url), 'utf8');
+const passengerPrefs = readFileSync(new URL('../android/java/com/herotaksi/yolcu/SecurePrefs.java', import.meta.url), 'utf8');
+const iosBridge = readFileSync(new URL('../ios/Shared/NativeBridge.swift', import.meta.url), 'utf8');
 
 console.log('— Cloudflare Worker yönetici token aktarımı');
 check('Yönetici API genel geçidi tokenı yalnızca x-admin-token başlığından alır',
@@ -74,5 +79,21 @@ check('Kartla borç ödemesi ve borç kalemleri tek transaction içinde kapanır
 check('Yolcu hesabına bağlı olmayan eski çağrılarda başlatma/ödeme/iptal yetkisizdir',
   /async function rideOwnerGate[\s\S]{0,900}Bu eski yolculuk bir yolcu hesabına bağlı değil; işlem yapılamaz/.test(worker) &&
   !/if \(!row \|\| !row\.passenger_id\) return null/.test(worker));
+
+console.log('\n— Mobil yolcu oturumu ve arka plan erişimi');
+check('Android yolcu oturum anahtarı Android Keystore AES-GCM ile korunur',
+  passengerPrefs.includes('AndroidKeyStore') && passengerPrefs.includes('AES/GCM/NoPadding'));
+check('Android yolcu köprüsü tokenı güvenli depoya yazar ve temizler',
+  /public void setToken\(String value\)[\s\S]{0,220}SecurePrefs\.putString/.test(passengerMain) &&
+  /public void clearToken\(\)[\s\S]{0,180}SecurePrefs\.removeString/.test(passengerMain));
+check('Android arka plan yolculuk sorgusu x-passenger-token gönderir',
+  passengerWatcher.includes('SecurePrefs.getString(this, PREFS, "ptoken")') &&
+  passengerWatcher.includes('setRequestProperty("x-passenger-token", token)'));
+check('Yolcu web oturumu native arka plan servisine aktarılır',
+  passengerApp.includes('function syncNativePassengerToken') &&
+  passengerApp.includes('HopNative.setToken(token)') &&
+  passengerApp.includes('syncNativePassengerToken();'));
+check('iOS arka plan sorgusu yolcu ve sürücü tokenlarını ayrı başlıkta gönderir',
+  iosBridge.includes('role == .driver ? "x-driver-token" : "x-passenger-token"'));
 
 process.exit(summary() ? 1 : 0);
