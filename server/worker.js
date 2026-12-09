@@ -239,9 +239,15 @@ async function ensure(env) {
       pw TEXT NOT NULL,
       status TEXT DEFAULT 'active',
       tok_ver INTEGER DEFAULT 0,
+      kvkk_notice_version TEXT DEFAULT '',
+      kvkk_notice_at INTEGER,
+      terms_accepted_at INTEGER,
       created INTEGER, updated INTEGER
     )`
   ).run();
+  for (const col of ["kvkk_notice_version TEXT DEFAULT ''", 'kvkk_notice_at INTEGER', 'terms_accepted_at INTEGER']) {
+    try { await env.DB.prepare('ALTER TABLE passengers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_passengers_phone ON passengers(phone)').run();
   await env.DB.prepare(
     `CREATE TABLE IF NOT EXISTS resets (
@@ -3060,7 +3066,8 @@ async function api(request, env, url) {
     if (!validEmail(email)) return json({ ok: false, error: 'Geçerli bir e-posta yaz' }, 400);
     if (str(body.phone, 30) && !phone) return json({ ok: false, error: 'Geçerli bir cep telefonu yaz (05xx xxx xx xx)' }, 400);
     if (pw.length < 8 || pw.length > 200) return json({ ok: false, error: 'Şifre en az 8 karakter olmalı' }, 400);
-    if (!body.kvkk) return json({ ok: false, error: 'Gizlilik politikasını onaylaman gerekiyor' }, 400);
+    if (!body.kvkk || body.noticeVersion !== '2026-12-09-v1') return json({ ok: false, error: 'KVKK Aydınlatma Metni okundu bilgisi gerekli' }, 400);
+    if (!body.terms) return json({ ok: false, error: 'Kullanım Koşullarını kabul etmen gerekiyor' }, 400);
     if (await env.DB.prepare('SELECT id FROM passengers WHERE email = ?').bind(email).first()) {
       return json({ ok: false, error: 'Bu e-postayla zaten üyelik var. Giriş yap ya da şifreni yenile.' }, 409);
     }
@@ -3069,8 +3076,8 @@ async function api(request, env, url) {
     }
     const id = crypto.randomUUID(), now = Date.now();
     await env.DB.prepare(
-      `INSERT INTO passengers (id, name, email, phone, pw, status, tok_ver, created, updated) VALUES (?, ?, ?, ?, ?, 'active', 0, ?, ?)`
-    ).bind(id, name, email, phone, await hashPassword(pw), now, now).run();
+      `INSERT INTO passengers (id, name, email, phone, pw, status, tok_ver, kvkk_notice_version, kvkk_notice_at, terms_accepted_at, created, updated) VALUES (?, ?, ?, ?, ?, 'active', 0, ?, ?, ?, ?, ?)`
+    ).bind(id, name, email, phone, await hashPassword(pw), '2026-12-09-v1', now, now, now, now).run();
     const u = await env.DB.prepare('SELECT * FROM passengers WHERE id = ?').bind(id).first();
     return json({ ok: true, token: await makePassengerToken(env, id, 0), passenger: publicPassenger(u) });
   }
