@@ -46,7 +46,7 @@ jobs:
           fi
           for NAME in GATE_HASH DEMO_ADMIN_HASH DEMO_USER_HASH; do
             VALUE="${!NAME}"
-            if ! printf '%s' "$VALUE" | grep -Eq '^pbkdf2\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}
+            if ! printf '%s' "$VALUE" | grep -Eq '^pbkdf2\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$'; then
               echo "::error::$NAME eksik veya geçersiz PBKDF2 hash biçiminde."
               exit 1
             fi
