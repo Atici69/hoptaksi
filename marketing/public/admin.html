@@ -440,7 +440,7 @@
             <div id="docList"></div>
             <form class="fgrid" id="fDoc" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
               <label>Belge türü<select name="kind">
-                <option value="ehliyet">Ehliyet</option><option value="sofor_karti">Taksi şoför kartı</option><option value="ruhsat">Araç ruhsatı</option><option value="sigorta">Trafik sigortası</option>
+                <option value="ehliyet">Ehliyet</option><option value="sofor_karti">Taksi şoför kartı</option><option value="ruhsat">Araç ruhsatı</option><option value="ibb_taksi_ruhsati">İBB Taksi Çalışma Ruhsatı</option><option value="sigorta">Trafik sigortası</option>
                 <option value="muayene">Muayene</option><option value="src">SRC belgesi</option><option value="psikoteknik">Psikoteknik raporu</option><option value="adli_sicil">Adli sicil kaydı</option>
                 <option value="fotograf">Sürücü fotoğrafı</option><option value="diger">Diğer</option></select></label>
               <label>Araç<select name="vehicle_id"><option value="">Sürücüye ait (araçtan bağımsız)</option></select></label>
@@ -1297,7 +1297,7 @@ $('payBack').addEventListener('click', function(){ $('payDetail').classList.add(
 /* ===================== Sürücüler ===================== */
 var DRV = { list: [], cur: null, data: null };
 var CLS = { standart:'Sarı taksi', konfor:'Turkuaz taksi', xl:'8+1 taksi', luks:'Lüks (siyah) taksi' };
-var DOCK = { ehliyet:'Ehliyet', sofor_karti:'Taksi şoför kartı', ruhsat:'Araç ruhsatı', sigorta:'Trafik sigortası', muayene:'Muayene', src:'SRC belgesi', psikoteknik:'Psikoteknik raporu', adli_sicil:'Adli sicil kaydı', fotograf:'Sürücü fotoğrafı', diger:'Diğer' };
+var DOCK = { ehliyet:'Ehliyet', sofor_karti:'Taksi şoför kartı', ruhsat:'Araç ruhsatı', ibb_taksi_ruhsati:'İBB Taksi Çalışma Ruhsatı', sigorta:'Trafik sigortası', muayene:'Muayene', src:'SRC belgesi', psikoteknik:'Psikoteknik raporu', adli_sicil:'Adli sicil kaydı', fotograf:'Sürücü fotoğrafı', diger:'Diğer' };
 var LOSTS = { yeni:'Yeni', iletildi:'Sürücüye iletildi', bulundu:'Bulundu', kapandi:'Kapandı' };
 var PAYL = { nakit:'Nakit', kart:'Kredi kartı', bakiye:'Hero Cüzdan', cuzdan:'Cüzdan', online:'Online' };
 var PAYST = { pending:'kart ödemesi bekleniyor', failed:'kart reddedildi', success:'ödendi' };
@@ -2130,7 +2130,7 @@ async function openApp(id){
     + row('Şehir', esc(a.city || '—'))
     + row('Ehliyet', a.license_year ? a.license_year + ' (' + (yr - a.license_year) + ' yıllık)' : '—')
     + row('Taksi deneyimi', esc(a.experience || '—'))
-    + row('Taksi şoför kartı', yn(a.driver_card)) + row('SRC belgesi', yn(a.src)) + row('Psikoteknik', yn(a.psycho))
+    + row('Taksi şoför kartı', a.driver_card_number ? 'Numara: ' + esc(a.driver_card_number) : yn(a.driver_card)) + row('Adli sicil (isteğe bağlı)', yn((APPS.data.documents || []).some(function(x){ return x.kind === 'adli_sicil'; }))) + row('SRC (isteğe bağlı)', yn((APPS.data.documents || []).some(function(x){ return x.kind === 'src'; }))) + row('Psikoteknik (isteğe bağlı)', yn((APPS.data.documents || []).some(function(x){ return x.kind === 'psikoteknik'; })))
     + row('Araç', esc(VEHS[a.vehicle_status] || '—'))
     + (a.plate ? row('Plaka', esc(a.plate)) + row('Taksi türü', esc(CLS[a.class] || a.class)) + row('Marka / model / yıl', esc([a.brand, a.model, a.year || ''].filter(Boolean).join(' · ') || '—')) : '')
     + (a.message ? '<div style="margin-top:10px;font-size:14px"><span style="color:var(--muted)">Not:</span> ' + esc(a.message) + '</div>' : '');
