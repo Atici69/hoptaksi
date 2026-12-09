@@ -43,14 +43,14 @@ check('tekrar silinemez', (await post('/api/admin/passenger/delete', { id: reg.p
 
 console.log('— Sürücü silme');
 const Q = { 'x-passenger-token': again.token };
-const res2 = await post('/api/ride', Object.assign(ride(3), { sched_at: Date.now() + 4 * 3600000 }), Q);
-await post('/api/driver/reservation/claim', { id: res2.id }, D);
 const r3 = await post('/api/ride', ride(4), Q);
 await post('/api/ride/accept', { id: r3.id }, D);
 const driverMsg = await post('/api/ride/msg', { id: r3.id, as: 'd', text: 'Yolculuk için hazırım' }, D);
 check('sürücü yolculuk mesajı gönderir', driverMsg.ok, JSON.stringify(driverMsg));
 await post('/api/ride/status', { id: r3.id, status: 'riding' }, D);
 await post('/api/ride/status', { id: r3.id, status: 'done', fare: 180 }, D);
+const res2 = await post('/api/ride', Object.assign(ride(3), { sched_at: Date.now() + 4 * 3600000 }), Q);
+await post('/api/driver/reservation/claim', { id: res2.id }, D);
 const dd = await post('/api/admin/driver/delete', { id: d.id, confirm: true }, A);
 check('sürücü silinir, rezervasyonu havuza döner', dd.ok && dd.released === 1, JSON.stringify(dd));
 check('rezervasyonda sürücü kalmaz', !(await get('/api/ride?id=' + res2.id)).ride.driver);
