@@ -123,4 +123,12 @@ check('Android/iOS yolcu arka plan izleyicisi 401/403/404 durumunda durur',
   passengerWatcher.includes('code == 403 || code == 404') &&
   iosBridge.includes('code == 401 || code == 403 || code == 404'));
 
+check('Android yolcu ve sürücü WebView yerel dosya erişimini kapatır',
+  passengerMain.includes('s.setAllowFileAccess(false)') &&
+  passengerMain.includes('s.setAllowFileAccessFromFileURLs(false)') &&
+  passengerMain.includes('s.setAllowUniversalAccessFromFileURLs(false)') &&
+  driverMain.includes('s.setAllowFileAccess(false)') &&
+  driverMain.includes('s.setAllowFileAccessFromFileURLs(false)') &&
+  driverMain.includes('s.setAllowUniversalAccessFromFileURLs(false)'));
+
 process.exit(summary() ? 1 : 0);
