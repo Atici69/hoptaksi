@@ -1580,6 +1580,7 @@ function viewRide(){
         : '<div class="krow"><span>Yolculuk tutarı</span><span class="v">' + tl(fare) + '</span></div>'
           + '<div class="krow"><span>Elinde kalacak · ' + netNote() + '</span><span class="v" style="color:var(--lime-ink)">' + tl(net) + '</span></div>')
     + '<div class="krow"><span>Yolcu</span><span class="v">' + esc(r.client || 'Yolcu') + '</span></div>'
+    + (r.booking_for ? '<div class="krow"><span>Rezervasyonu yapan</span><span class="v">' + esc(r.booker_name || '—') + '</span></div><div class="muted sm" style="margin:4px 0 8px">Yolcu misafir; telefonla gerçek yolcuyu ara. Uygulama mesajları rezervasyonu yapan hesaba gider.</div>' : '')
     + '</div>'
 
     + '<button class="btn lime" data-act="navgo" style="margin-bottom:8px">🧭 ' + (pendingStop ? pendingStop + '. durağa' : ridingNow ? 'Varışa' : 'Yolcuya') + ' yol tarifi · ' + esc(NAVN[ME.nav] || 'Harita') + '</button>'
