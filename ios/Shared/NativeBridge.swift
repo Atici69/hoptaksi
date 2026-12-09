@@ -22,11 +22,11 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
 
     /// Yerel köprüyü yalnızca bu alan adları (ve nokta sınırlı alt alan adları) kullanabilir.
     /// "evilherotaksi.com.tr" gibi benzer adlar eşleşmez.
-    static let trustedHosts = ["herotaksi.com.tr"]
+    static let trustedHosts = ["app.herotaksi.com.tr"]
     static func isTrustedHost(_ raw: String) -> Bool {
         let h = raw.lowercased()
         if h.isEmpty { return false }
-        return trustedHosts.contains { h == $0 || h.hasSuffix("." + $0) }
+        return trustedHosts.contains { h == $0 }
     }
 
     let role: AppRole
