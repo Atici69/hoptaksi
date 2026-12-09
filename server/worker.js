@@ -3689,6 +3689,7 @@ async function api(request, env, url) {
     if (age < 22 || age > 66) return jsonC({ ok: false, error: 'Taksi şoför kartı için 22–66 yaş arasında olmak gerekiyor' }, 400, origin);
     if (!a.city) return jsonC({ ok: false, error: 'Çalışacağın şehri seç' }, 400, origin);
     if (!a.license_year || a.license_year > nowYear || a.license_year < a.birth_year + 17) return jsonC({ ok: false, error: 'Ehliyet alış yılını yaz' }, 400, origin);
+    if (a.driver_card_number && a.driver_card_number.length < 3) return jsonC({ ok: false, error: 'Şoför kartı numarası en az 3 karakter olmalı' }, 400, origin);
     if (nowYear - a.license_year < 2) return jsonC({ ok: false, error: 'En az 2 yıllık ehliyet gerekiyor' }, 400, origin);
     if (!a.vehicle_status) return jsonC({ ok: false, error: 'Araç durumunu seç' }, 400, origin);
     if (a.vehicle_status !== 'yok' && !/^\d{2} ?[A-Z]{1,3} ?\d{2,4}$/.test(a.plate)) return jsonC({ ok: false, error: 'Plaka 34 T 1234 biçiminde olmalı' }, 400, origin);
