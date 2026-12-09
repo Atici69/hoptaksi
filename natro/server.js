@@ -28,17 +28,17 @@ const clean = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 :
 class Statement {
   constructor(db, sql, args = []) { this.db = db; this.sql = sql; this.args = args; }
   bind(...args) { return new Statement(this.db, this.sql, args.map(clean)); }
-  async first(col) {
+  first(col) {
     const row = this.db.prepare(this.sql).get(...this.args);
     if (!row) return null;
     const obj = { ...row };
     return col ? (obj[col] ?? null) : obj;
   }
-  async all() {
+  all() {
     const rows = this.db.prepare(this.sql).all(...this.args).map((r) => ({ ...r }));
     return { results: rows, success: true, meta: {} };
   }
-  async run() {
+  run() {
     const r = this.db.prepare(this.sql).run(...this.args);
     return { success: true, meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } };
   }
@@ -49,16 +49,18 @@ export function d1(db) {
     // Cloudflare D1 batch() işlemleri tek transaction içinde yürütür.
     // Natro/SQLite adaptörü de aynı atomiklik garantisini vermelidir; aksi halde
     // bakiye + yolculuk/ödeme kayıtları çok adımlı bir işlemde yarım kalabilir.
-    batch: async (list) => {
+    batch: (list) => {
       db.exec('BEGIN IMMEDIATE');
       try {
+        // SQLite işlemleri senkrondur. Await kullanma: aynı bağlantıda ikinci istek
+        // transaction açıkken araya girip iç içe BEGIN çalıştırmamalıdır.
         const out = [];
-        for (const s of list) out.push(await s.run());
+        for (const s of list) out.push(s.run());
         db.exec('COMMIT');
-        return out;
+        return Promise.resolve(out);
       } catch (e) {
         try { db.exec('ROLLBACK'); } catch (_) { /* transaction zaten kapanmış olabilir */ }
-        throw e;
+        return Promise.reject(e);
       }
     },
     exec: async (sql) => { db.exec(sql); return { count: 1 }; }
