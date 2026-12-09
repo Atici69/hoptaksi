@@ -5323,6 +5323,7 @@ async function api(request, env, url) {
   if ((path === '/api/driver/reservation/claim' || path === '/api/driver/reservation/release') && method === 'POST') {
     const rdrv = await checkDriver(env, driverTokenOf(request, body));
     if (!rdrv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    if (path === '/api/driver/reservation/claim') { const sg = await requireActiveShift(env,rdrv.id); if(!sg.ok) return json({ok:false,error:sg.error,code:sg.code},409); }
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(str(body.id, 60)).first();
     if (!row || !row.sched_at) return json({ ok: false, error: 'Rezervasyon bulunamadı' }, 404);
     const now = Date.now();
