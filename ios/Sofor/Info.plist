@@ -44,7 +44,9 @@
 	<dict>
 		<key>UIColorName</key>
 		<string>LaunchBackground</string>
-	</dict>
+		<key>NSCameraUsageDescription</key>
+	<string>Sürücü kimliğini doğrulamak ve vardiya başlatmak için canlı selfie çekmen gerekir.</string>
+</dict>
 	<key>UIStatusBarStyle</key>
 	<string>UIStatusBarStyleDarkContent</string>
 	<key>UISupportedInterfaceOrientations</key>
