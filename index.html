@@ -2693,11 +2693,11 @@ function bookingPayload(){
   if(!S.bookingForOther) return {booking_for:0, guest_name:'', guest_phone:''};
   var name = (document.getElementById('guestName') ? document.getElementById('guestName').value : S.guestName).trim();
   var rawPhone = (document.getElementById('guestPhone') ? document.getElementById('guestPhone').value : S.guestPhone).trim();
-  var digits = rawPhone.replace(/\\D/g, '');
+  var digits = rawPhone.replace(/\D/g, '');
   if(digits.indexOf('90')===0 && digits.length===12) digits='0'+digits.slice(2);
   if(digits.length===10 && digits.charAt(0)==='5') digits='0'+digits;
   if(name.length<2){ toast('Yolcunun adını ve soyadını yaz'); return null; }
-  if(!/^05\\d{9}$/.test(digits)){ toast('Yolcunun geçerli cep telefonu gerekli'); return null; }
+  if(!/^05\d{9}$/.test(digits)){ toast('Yolcunun geçerli cep telefonu gerekli'); return null; }
   S.guestName = name; S.guestPhone = digits;
   return {booking_for:1, guest_name:name, guest_phone:digits};
 }
