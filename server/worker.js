@@ -5291,7 +5291,7 @@ async function api(request, env, url) {
         row._photo_url = '/api/ride/photo?id=' + encodeURIComponent(row.id) + '&exp=' + exp + '&sig=' + encodeURIComponent(sig) + '&v=' + row._photo_at;
       }
     }
-    const out = publicRide(row, false, windowMs);
+    const out = publicRide(row, isDriverOwner, windowMs);
     out.rebroadcast = rebroadcast;
     if (row.no_show || row.cancel_reason === 'yolcu_iptal_ucretli') {
       const fch = await env.DB.prepare('SELECT amount, status, method FROM pax_charges WHERE ride_id = ? ORDER BY created DESC LIMIT 1').bind(row.id).first();
