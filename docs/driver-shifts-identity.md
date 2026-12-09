@@ -12,12 +12,12 @@
 ## Kimlik selfie saklama
 - Selfie, Worker içinde AES-256-GCM ile şifrelenir.
 - Şifreleme anahtarı `SELFIE_ENCRYPTION_KEY` adıyla Cloudflare Worker secret olarak tutulur; kaynak koda veya D1'e yazılmaz.
-- GitHub Actions dağıtımında aynı adlı Actions Secret varsa app Worker'a aktarılır.
+- GitHub Actions dağıtımında aynı adlı Actions Secret varsa app Worker'a aktarılır. Actions Secret yoksa dağıtım iş akışı mevcut Worker secretını korur; ilk kurulumda bir kez rastgele anahtar üretip Worker secret olarak kaydeder.
 - Anahtar 32 rastgele baytın Base64 kodudur. Üretmek için güvenilir bir bilgisayarda:
   ```bash
   openssl rand -base64 32
   ```
-- Bu değeri GitHub → Settings → Secrets and variables → Actions → New repository secret yolundan `SELFIE_ENCRYPTION_KEY` adıyla ekle. Değeri sohbete veya depoya koyma.
+- İstersen bu değeri GitHub → Settings → Secrets and variables → Actions → New repository secret yolundan `SELFIE_ENCRYPTION_KEY` adıyla ekleyebilirsin. Aksi hâlde dağıtım iş akışı anahtarı ilk kez otomatik üretir. Değeri sohbete veya depoya koyma.
 - Anahtar yoksa selfie yükleme `503` ile güvenli biçimde kapalı kalır; sistem düz metin selfie saklamaz.
 - Selfie kayıtları günlük Cloudflare zamanlayıcısında 7 günü doldurduğunda silinir; ayrıca kimlik kontrolü/inceleme isteklerinde süresi dolan kayıtlar da temizlenir.
 - Admin API selfie'yi yalnız yönetici tokenı ile açar. İnceleme tamamlandığında admin panelinden onay veya ret verilir.
