@@ -26,6 +26,8 @@ jobs:
       - name: Info.plist ve dil dosyaları geçerli mi
         run: |
           plutil -lint ios/Yolcu/Info.plist ios/Sofor/Info.plist ios/*/*.lproj/InfoPlist.strings
+      - name: Kamera izin güvenlik testleri
+        run: node tests/ios-media-permissions.mjs
       - name: Derle (${{ matrix.scheme }})
         run: |
           xcodebuild -version
