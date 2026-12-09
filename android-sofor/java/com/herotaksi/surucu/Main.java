@@ -23,6 +23,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.GeolocationPermissions;
 import android.webkit.WebChromeClient;
+import android.webkit.PermissionRequest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -267,6 +268,8 @@ public class Main extends Activity {
 
     private String geoOrigin;
     private GeolocationPermissions.Callback geoCallback;
+    private PermissionRequest cameraPermissionRequest;
+    boolean hasCamera() { return Build.VERSION.SDK_INT < 23 || checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED; }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
@@ -278,6 +281,12 @@ public class Main extends Activity {
         if (requestCode == 2001 && geoCallback != null) {
             geoCallback.invoke(geoOrigin, hasLocation(), false);
             geoCallback = null;
+        }
+        if (requestCode == 2002 && cameraPermissionRequest != null) {
+            PermissionRequest pending = cameraPermissionRequest;
+            cameraPermissionRequest = null;
+            if (hasCamera()) pending.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            else pending.deny();
         }
     }
 
@@ -362,6 +371,27 @@ public class Main extends Activity {
         syncBridges(HOME);   // köprüler yalnız Hero Taksi adresinde açık
 
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(new Runnable() { public void run() {
+                    if (!trustedOrigin(request.getOrigin().toString())) { request.deny(); return; }
+                    boolean video = false;
+                    for (String resource : request.getResources()) {
+                        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) video = true;
+                        else { request.deny(); return; }
+                    }
+                    if (!video) { request.deny(); return; }
+                    if (hasCamera()) request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                    else {
+                        cameraPermissionRequest = request;
+                        requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 2002);
+                    }
+                }});
+            }
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (cameraPermissionRequest == request) cameraPermissionRequest = null;
+            }
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
                 // konum izni yalnız güvenilir sayfaya verilir
