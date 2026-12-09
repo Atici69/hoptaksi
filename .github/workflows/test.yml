@@ -76,6 +76,9 @@ jobs:
       - name: Rezervasyon testleri
         if: ${{ !cancelled() }}
         run: node tests/reserve.mjs
+      - name: Başkası adına çağrı ve rezervasyon
+        if: ${{ !cancelled() }}
+        run: node --check tests/delegated-booking.mjs && node tests/delegated-booking.mjs
       - name: Yönetici silme testleri
         if: ${{ !cancelled() }}
         run: node tests/admindelete.mjs
