@@ -2757,9 +2757,7 @@ function startTripAnim(){
 }
 
 function startTrip(){
-  if(S.rideId){
-    api('/ride/start',{method:'POST', body:{id:S.rideId}}).catch(function(){});
-  }
+  // Yolcu yalnızca sürücünün sunucuda doğrulanmış "riding" durumunu izler.
   S.phase = 'trip';
   render();
   startTripAnim();
