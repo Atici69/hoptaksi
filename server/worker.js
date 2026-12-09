@@ -783,11 +783,15 @@ async function paxGate(env, request, body, msg401) {
 // passenger_id boş olan eski/üyeliksiz kayıtlarda davranış değişmez (çalışan akış bozulmasın).
 // Yetkisiz denemeler sunucu kaydına (console) yazılır.
 async function rideOwnerGate(env, request, body, row, what) {
-  if (!row || !row.passenger_id) return null;
+  if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
   const u = await checkPassenger(env, passengerTokenOf(request, body));
-  if (u && u.id === row.passenger_id) return null;
+  // Sahibi doğrulanamayan eski/üyeliksiz yolculuklara ID tahminiyle işlem yapılamaz.
+  if (u && row.passenger_id && u.id === row.passenger_id) return null;
+  const msg = !row.passenger_id
+    ? 'Bu eski yolculuk bir yolcu hesabına bağlı değil; işlem yapılamaz'
+    : u ? 'Bu çağrı senin hesabına ait değil' : 'Bu çağrı için giriş yapmalısın';
   try { console.warn('yetkisiz yolculuk işlemi:', what, row.id, request.headers.get('cf-connecting-ip') || '-'); } catch (e) {}
-  return json({ ok: false, error: u ? 'Bu çağrı senin hesabına ait değil' : 'Bu çağrı için giriş yapmalısın', login: !u }, u ? 403 : 401);
+  return json({ ok: false, error: msg, login: !u }, u ? 403 : 401);
 }
 function passengerTokenOf(request, body) {
   return request.headers.get('x-passenger-token') || (body && body.passenger_token) || '';
