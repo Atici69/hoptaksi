@@ -4,7 +4,7 @@ name: Cloudflare'e yayınla
 # herotaksi.com.tr           → "Yakında" sayfası + yasal sayfalar; /admin.html demo şifresiyle
 # demo.herotaksi.com.tr      → şifreli tam tanıtım sitesi + DEMO yönetim paneli
 # demo-app.herotaksi.com.tr  → DEMO sunucu (ayrı, örnek verili D1: herotaksi-demo-db) · ayrıntı: docs/demo.md
-# Gerekli: CLOUDFLARE_API_TOKEN ve ADMIN_PASSWORD. GATE_HASH mevcut Worker Secret'ından korunabilir; demo hash'leri yoksa demo alt alanı yayınlanmaz.
+# Gerekli: CLOUDFLARE_API_TOKEN. ADMIN_PASSWORD yalnızca D1'de yönetici parolası yoksa ilk kurulum için zorunludur.
 on:
   workflow_run:
     workflows: ['Testler']
@@ -44,10 +44,6 @@ jobs:
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::CLOUDFLARE_API_TOKEN gizli değişkeni tanımlanmamış (Settings › Secrets and variables › Actions)."
-            exit 1
-          fi
-          if [ -z "$ADMIN_PASSWORD" ] || [ "${#ADMIN_PASSWORD}" -lt 16 ]; then
-            echo "::error::En az 16 karakterlik ADMIN_PASSWORD GitHub Actions Secret olarak tanımlanmalı."
             exit 1
           fi
           npm i -g wrangler@4 >/dev/null 2>&1
@@ -183,6 +179,22 @@ jobs:
             echo "Demo D1 atlandı; demo kimlik bilgileri tanımlı değil."
           fi
 
+      - name: Yönetici ilk kurulum parolasını doğrula
+        env:
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          set -e
+          # Mevcut D1 yönetici özeti varsa canlı parola veritabanında yönetilir;
+          # yalnızca yeni/boş kurulumda bootstrap sırrı zorunludur.
+          ADMIN_ROW=$(wrangler d1 execute herotaksi-db --remote --command "SELECT hash FROM admin WHERE id = 1;" --json 2>/dev/null || true)
+          if printf '%s' "$ADMIN_ROW" | grep -Eq '"hash"[[:space:]]*:[[:space:]]*"[^"]+"'; then
+            echo "D1 yönetici parolası mevcut; ilk kurulum sırrı gerekmiyor."
+          elif [ -z "$ADMIN_PASSWORD" ] || [ "${#ADMIN_PASSWORD}" -lt 16 ]; then
+            echo "::error::D1 içinde yönetici parolası yok. İlk kurulum için en az 16 karakterlik ADMIN_PASSWORD GitHub Secret eklenmeli."
+            exit 1
+          else
+            echo "Yeni yönetici kurulumu için güçlü ilk kurulum sırrı doğrulandı."
+          fi
 
       - name: workers.dev alt alanı
         run: |
@@ -245,6 +257,10 @@ jobs:
           # Kartla ödeme (Sipay): SIPAY_APP_ID, SIPAY_APP_SECRET, SIPAY_MERCHANT_KEY (+ canlı için SIPAY_BASE_URL=https://app.sipay.com.tr; yoksa test ortamı)
           for NAME in ADMIN_PASSWORD ADMIN_EMAIL RESEND_API_KEY MAIL_FROM NETGSM_USER NETGSM_PASS NETGSM_HEADER SIPAY_APP_ID SIPAY_APP_SECRET SIPAY_MERCHANT_KEY SIPAY_BASE_URL GATE_HASH; do
             VAL="${!NAME}"
+            if [ "$NAME" = "ADMIN_PASSWORD" ] && [ -n "$VAL" ] && [ "${#VAL}" -lt 16 ]; then
+              echo "D1 yönetici özeti mevcut; zayıf/eskimiş bootstrap parolası Worker'a aktarılmadı."
+              continue
+            fi
             if [ -n "$VAL" ]; then
               printf '%s' "$VAL" | wrangler secret put "$NAME" -c app.toml
             fi
