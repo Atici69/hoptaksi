@@ -725,6 +725,13 @@ function tick(){
   api('/driver/feed').then(function(r){
     if(r && r.__status === 401){ needLogin(); return; }
     if(!r || !r.ok) return;
+    if(r.note === 'vardiya-yok' || r.note === 'shift_limit'){
+      S.online=false;store.set('online',false);stopPoll();stopGeo();
+      if(window.HopNative){try{HopNative.setOnline(false);}catch(e){}}
+      render();
+      toast(r.note==='shift_limit'?'Günlük vardiya süren doldu. Dinlenmelisin.':'Vardiya kaydı bulunamadı. Yeniden çevrimiçi ol.');
+      return;
+    }
     if(r.active){ adoptActive(r.active); return; }
     if(S.located !== r.located || S.noVehicle !== (r.note === 'arac-yok')){ S.located = r.located; S.noVehicle = r.note === 'arac-yok'; if(!S.ride) render(); }
     var rides = (r.rides || []).filter(function(x){ return SKIP[x.id] !== (x.rounds||0); });
