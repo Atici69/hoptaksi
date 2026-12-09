@@ -41,10 +41,16 @@ jobs:
           DEMO_USER_HASH: ${{ secrets.DEMO_USER_HASH }}
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          SELFIE_ENCRYPTION_KEY: ${{ secrets.SELFIE_ENCRYPTION_KEY }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::CLOUDFLARE_API_TOKEN gizli değişkeni tanımlanmamış (Settings › Secrets and variables › Actions)."
             exit 1
+          fi
+          if [ -n "$SELFIE_ENCRYPTION_KEY" ]; then
+            printf '%s' "$SELFIE_ENCRYPTION_KEY" | base64 -d >/dev/null 2>&1 || { echo "::error::SELFIE_ENCRYPTION_KEY geçerli Base64 değil."; exit 1; }
+            SELFIE_KEY_BYTES=$(printf '%s' "$SELFIE_ENCRYPTION_KEY" | base64 -d | wc -c | tr -d ' ')
+            [ "$SELFIE_KEY_BYTES" = "32" ] || { echo "::error::SELFIE_ENCRYPTION_KEY çözülünce tam 32 bayt olmalı."; exit 1; }
           fi
           npm i -g wrangler@4 >/dev/null 2>&1
           wrangler --version
