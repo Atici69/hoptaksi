@@ -458,7 +458,9 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         r.httpMethod = method
         r.setValue("application/json", forHTTPHeaderField: "content-type")
         r.setValue(role == .driver ? "HeroTaksiSurucu-iOS/1.1 (bg)" : "HeroTaksi-iOS/1.1 (bg)", forHTTPHeaderField: "User-Agent")
-        if role == .driver, !token.isEmpty { r.setValue(token, forHTTPHeaderField: "x-driver-token") }
+        if !token.isEmpty {
+            r.setValue(token, forHTTPHeaderField: role == .driver ? "x-driver-token" : "x-passenger-token")
+        }
         if let body = body { r.httpBody = try? JSONSerialization.data(withJSONObject: body) }
         URLSession.shared.dataTask(with: r) { data, resp, _ in
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
