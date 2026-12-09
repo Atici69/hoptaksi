@@ -20,6 +20,12 @@ console.log('— Natro SQLite / D1 batch atomikliği');
 let promiseCatch = false;
 await db.prepare('SELECT * FROM tablo_yok').first().catch(() => { promiseCatch = true; });
 check('D1 first() Promise/.catch sözleşmesini korur', promiseCatch);
+raw.exec('BEGIN');
+let beginRejected = false;
+await db.batch([db.prepare('INSERT INTO ledger (value) VALUES (?)').bind('nested')]).catch(() => { beginRejected = true; });
+raw.exec('ROLLBACK');
+check('İç içe BEGIN hatası Promise rejection olur ve dış transaction korunur',
+  beginRejected && raw.prepare('SELECT COUNT(*) AS n FROM ledger').get().n === 0);
 let rejected = false;
 try {
   await db.batch([
