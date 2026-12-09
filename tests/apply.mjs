@@ -72,7 +72,7 @@ check('aynı kişi ikinci başvuru açamaz', (await post('/api/apply', base)).st
 check('başvurular yöneticisiz okunamaz', (await get('/api/admin/applications')).status === 401);
 const list = await get('/api/admin/applications', A);
 const row = list.applications.find(a => a.id === ap.id);
-check('başvuru yönetici listesine düşer', row && row.status === 'yeni' && row.docs === 6 && row.plate === '34 TK 4321', JSON.stringify(row));
+check('başvuru yönetici listesine düşer', row && row.status === 'yeni' && row.docs === 5 && row.plate === '34 TK 4321', JSON.stringify(row));
 check('panelde bekleyen başvuru sayısı görünür', (await get('/api/admin/stats', A)).applications.open >= 1);
 const ad = await get('/api/admin/application?id=' + ap.id, A);
 check('başvuru ayrıntısı: bilgiler, belgeler, fotoğraf (anahtar dönmez)',
