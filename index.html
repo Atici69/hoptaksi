@@ -618,7 +618,7 @@ var S = {
   trips: store.get('trips', []),
   driverMode: store.get('driverMode', false),
   earnings: store.get('earnings', 0),
-  rideId:null, rideCode:null, rideStatus:null, rideExpiresIn:null, shareId:null,
+  rideId:null, rideCode:null, rideStatus:null, rideExpiresIn:null, shareId:null, shareUrl:'',
   me: store.get('me2', {name:'', phone:''}),
   bookingForOther:false, guestName:'', guestPhone:'',
   searchFor:'dest', routePts:null, drvPos:null, lostFor:null, stops:[], stopIdx:0, rideStops:null,
@@ -1499,6 +1499,7 @@ function viewTrip(){
     + '<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="midstop">+ Durak ekle</button>'
     + (S.endReq ? '<button class="btn ghost" disabled>İnme isteğin iletildi</button>' : '<button class="btn ghost" data-act="endreq">Burada ineceğim</button>') + '</div>'
     + '<div class="btnrow" style="margin-top:8px"><button class="btn ghost" data-act="share">Yolculuğu paylaş</button>'
+    + (S.shareUrl ? '<button class="btn ghost" data-act="sharelink">Bağlantıyı paylaş</button>' : '')
     + (S.shareId ? '<button class="btn ghost" data-act="sharestop">Paylaşımı durdur</button>' : '')
     + '<button class="btn red" data-act="sos">Acil durum</button></div>'
     + '<div class="sheetnote">Yolculuk bilgilerini yakınlarınla paylaşabilir, acil durumda 112\'yi tek dokunuşla arayabilirsin.</div>';
@@ -1686,18 +1687,23 @@ async function shareTrip(){
     var share=await api('/p/ride/share',{method:'POST',body:{ride_id:S.rideId,contact_id:contact.id}});
     if(!share.ok || !share.url){ toast(share.error || 'Yolculuk paylaşımı oluşturulamadı'); return; }
     S.shareId=share.share_id || null;
+    S.shareUrl=share.url;
     render();
-    var text='HeroTaksi canlı yolculuk paylaşımı · '+(share.contact.name || contact.name)+' için. Bağlantı 12 saat geçerlidir.';
-    if(navigator.share) await navigator.share({title:'HeroTaksi yolculuğu',text:text,url:share.url});
-    else if(navigator.clipboard){ await navigator.clipboard.writeText(share.url); toast('Özel paylaşım bağlantısı kopyalandı'); }
-    else { prompt('Bu bağlantıyı yalnızca güvendiğin kişiyle paylaş',share.url); }
+    toast('Özel paylaşım bağlantısı hazır. Güvendiğin kişiye gönderebilirsin.');
   } catch(e){ toast('Paylaşım şu anda tamamlanamadı'); }
+}
+function shareLinkNow(){
+  if(!S.shareUrl) return;
+  var text='HeroTaksi canlı yolculuk paylaşımı. Bağlantı 12 saat geçerlidir.';
+  if(navigator.share){ navigator.share({title:'HeroTaksi yolculuğu',text:text,url:S.shareUrl}).catch(function(){}); }
+  else if(navigator.clipboard){ navigator.clipboard.writeText(S.shareUrl).then(function(){toast('Özel paylaşım bağlantısı kopyalandı');},function(){prompt('Bağlantıyı kopyala',S.shareUrl);}); }
+  else { prompt('Bağlantıyı kopyala',S.shareUrl); }
 }
 async function stopTripShare(){
   if(!S.ptok || !S.shareId) return;
   try {
     var r = await api('/p/ride/share/revoke',{method:'POST',body:{share_id:S.shareId}});
-    if(r.ok){ S.shareId=null; render(); toast('Yolculuk paylaşımı durduruldu'); }
+    if(r.ok){ S.shareId=null; S.shareUrl=''; render(); toast('Yolculuk paylaşımı durduruldu'); }
     else toast(r.error || 'Paylaşım durdurulamadı');
   } catch(e){ toast('Paylaşım durdurulamadı'); }
 }
@@ -3021,6 +3027,7 @@ document.addEventListener('click', function(e){
   else if(act==='msg'){ chatOpen(); }
   else if(act==='call'){ toast('Sürücüyle uygulama içi arama yakında'); }
   else if(act==='share'){ shareTrip(); }
+  else if(act==='sharelink'){ shareLinkNow(); }
   else if(act==='sharestop'){ stopTripShare(); }
   else if(act==='sos'){ if(confirm('112 Acil Çağrı Merkezi aransın mı?')) location.href='tel:112'; }
   else if(act==='dmode'){
