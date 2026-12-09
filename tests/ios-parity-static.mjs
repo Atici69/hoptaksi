@@ -89,6 +89,11 @@ assert.match(liveController, /Activity\.request/, "Native apps must be able to s
 assert.match(liveController, /\.update\(using:/, "Ride status must update an active Live Activity");
 assert.match(liveController, /\.end\(using:/, "Completed rides must end the Live Activity");
 assert.match(liveWidget, /ActivityConfiguration/, "Widget extension must render the Live Activity");
+assert.match(liveWidget, /localizedRole/, "Live Activity role label must be localized");
+assert.match(liveWidget, /localizedStatus/, "Dynamic Island status label must be localized");
+assert.match(liveWidget, /سائق/);
+assert.match(liveWidget, /DRIVER/);
+assert.doesNotMatch(liveWidget, /role == "driver" \? "SÜRÜCÜ" : "YOLCU"/, "Role labels must not be hard-coded to Turkish");
 assert.match(liveWidget, /DynamicIslandExpandedRegion/, "Dynamic Island expanded presentation is required");
 assert.match(liveWidget, /compactLeading|compactTrailing|minimal/, "Dynamic Island compact presentations are required");
 assert.match(liveInfo, /com\.apple\.widgetkit-extension/, "Live Activity widget extension point is required");
