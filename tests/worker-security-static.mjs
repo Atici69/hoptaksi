@@ -60,8 +60,8 @@ check('Yönetim paneli şifre değiştirme tokenını başlıkta gönderir',
 
 check('Geçersiz GPS doğruluğu reddedilir',
   /if \(!Number\.isFinite\(acc\) \|\| acc < 0\) return json\(\{ ok: false, error: 'konum doğruluğu geçersiz' \}, 400\)/.test(worker));
-check('GPS doğruluğu 150 metreyi aşarsa koordinat yazılmaz',
-  /if \(acc > 150\) return json\(\{ ok: true, ignored: true, reason: 'accuracy' \}\)/.test(worker));
+check('GPS doğruluğu 80 metreyi aşarsa koordinat yazılmaz',
+  /if \(acc > 80\) return json\(\{ ok: true, ignored: true, reason: 'accuracy' \}\)/.test(worker));
 check('Sürücü uygulaması konum izni ve GPS hatalarını sessizce yutmaz',
   /watchPosition\(onFix, geoError, opt\)/.test(driverApp) &&
   /getCurrentPosition\(onFix, geoError, opt\)/.test(driverApp) &&
