@@ -17,7 +17,7 @@ async function driver() {
   return { id: d.id, H: { 'x-driver-token': (await post('/api/driver/login', { email, password: 'sifre1234' })).token } };
 }
 async function member(tag) {
-  const r = await post('/api/p/register', { email: tag + T + '@test.com', password: 'yolcu1234', kvkk: true });
+  const r = await post('/api/p/register', { phone: '0555' + String(T + (typeof tag === 'number' ? tag : String(tag).length)).slice(-7), email: tag + T + '@test.com', password: 'yolcu1234', kvkk: true });
   return { 'x-passenger-token': r.token };
 }
 // sürücü çağrıyı kabul eder ve "geldim" der (arrivedAgo dakika önce)
