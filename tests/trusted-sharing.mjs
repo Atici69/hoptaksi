@@ -47,7 +47,7 @@ const revoked = await post('/api/p/ride/share/revoke', { share_id:shared.share_i
 check('yolcu paylaşım bağlantısını anında iptal edebilir', revoked.ok && revoked.revoked);
 const closed = await call('GET', '/api/ride/shared?token=' + encodeURIComponent(token));
 check('iptal edilen bağlantı artık bilgi vermez', closed.status === 404);
-await call('DELETE', '/api/p/trusted-contacts', { id:contact.contact.id }, P);
+await post('/api/p/trusted-contacts/delete', { id:contact.contact.id }, P);
 const empty = await get('/api/p/trusted-contacts', P);
 check('güvenilir kişi silinebilir', !(empty.contacts || []).some(x => x.id === contact.contact.id));
 await post('/api/ride/cancel', { id:created.id }, P);
