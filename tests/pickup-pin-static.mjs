@@ -4,6 +4,8 @@ import { check, summary } from './lib.mjs';
 const worker = fs.readFileSync('server/worker.js', 'utf8');
 const driver = fs.readFileSync('sofor.html', 'utf8');
 const passenger = fs.readFileSync('index.html', 'utf8');
+const english = fs.readFileSync('brand/i18n-en.js', 'utf8');
+const arabic = fs.readFileSync('brand/i18n-ar.js', 'utf8');
 const p0 = worker.indexOf('function publicRide(');
 const publicRide = worker.slice(p0, worker.indexOf('async function freshCode', p0));
 const s0 = worker.indexOf("if (path === '/api/ride/status'");
@@ -21,5 +23,6 @@ check('kabul yanıtı PIN döndürmez', !worker.includes('json({ ok: true, verif
 check('sürücü PIN kontrolü startTrip öncesinde yapılır', statusRoute.includes('pickupPinGate(env, id, sdrv.id, suppliedPin, row.verify)') && statusRoute.indexOf('pickupPinGate(') < statusRoute.indexOf('startTrip('));
 check('yanlış PIN denemeleri D1 üzerinde ortak sayaçla sınırlandırılır', worker.includes('await tooManyFails(env, key, 5)') && worker.includes('await noteFail(env, key)') && worker.includes('await clearFails(env, key)'));
 check('yolcu başlangıç endpointi yolculuğu başlatmaz', passengerStart.includes('Yolculuğu yalnızca sürücü') && !passengerStart.includes('await startTrip('));
+check('biniş kodu İngilizce ve Arapça sözlüklerde çevrilir', english.includes('Biniş kodun') && arabic.includes('Biniş kodun') && english.includes('Passenger pickup code') && arabic.includes('رمز صعود الراكب'));
 check('sürücü arayüzü PIN ister ve sunucuya gönderir', driver.includes('id="pickupPinInput"') && driver.includes("var pinField = el('pickupPinInput')") && driver.includes('statusBody.pin = startPin'));
 if (summary()) process.exitCode = 1;
