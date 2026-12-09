@@ -37,6 +37,8 @@ jobs:
       - name: Anahtar var mı
         env:
           GATE_HASH: ${{ secrets.GATE_HASH }}
+          DEMO_ADMIN_HASH: ${{ secrets.DEMO_ADMIN_HASH }}
+          DEMO_USER_HASH: ${{ secrets.DEMO_USER_HASH }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::CLOUDFLARE_API_TOKEN gizli değişknenmemiş (Settings › Secrets and variables › Actions)."
@@ -49,10 +51,16 @@ jobs:
           echo "$V" | grep -q '"status":"active"' || { echo "::error::Cloudflare anahtarı geçersiz ya da etkin değil: $(echo "$V" | head -c 300)"; exit 1; }
           # Güvenlik: yayımlanmış git geçmişinden eski kapı hash'ini geri yükleme.
           # Yalnızca kullanıcı tarafından yenilenmiş GitHub Actions Secret kabul edilir.
-          if [ -z "$GATE_HASH" ]; then
-            echo "::error::GATE_HASH eksik. Önce yeni kapı parolasının hash'ini GitHub Actions Secret olarak tanımlayın."
+          if ! [[ "$GATE_HASH" =~ ^pbkdf2\$[0-9]+\$[0-9a-f]{32}\$[0-9a-f]{64}$ ]]; then
+            echo "::error::GATE_HASH eksik veya biçimi geçersiz. Yeni kapı parolası özeti GitHub Actions Secret olarak tanımlanmalı."
             exit 1
           fi
+          for name in DEMO_ADMIN_HASH DEMO_USER_HASH; do
+            if ! [[ "${!name}" =~ ^pbkdf2\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$ ]]; then
+              echo "::error::$name eksik veya biçimi geçersiz. Yeni demo parola özeti GitHub Actions Secret olarak tanımlanmalı."
+              exit 1
+            fi
+          done
           printf 'GATE_HASH=%s\n' "$GATE_HASH" >> "$GITHUB_ENV"
           echo "Cloudflare anahtarı ve kapı hash kaynağı doğrulandı."
 
@@ -180,6 +188,9 @@ jobs:
           done
 
       - name: Demo sunucu (örnek verili)
+        env:
+          DEMO_ADMIN_HASH: ${{ secrets.DEMO_ADMIN_HASH }}
+          DEMO_USER_HASH: ${{ secrets.DEMO_USER_HASH }}
         run: |
           set -e
           cd cloudflare
