@@ -202,7 +202,8 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
             setPlate: function(v){ post('setPlate', [String(v || '')]); },
             openBatterySettings: function(){ post('openAppSettings'); },
             watchRide: function(id){ post('watchRide', [String(id || '')]); },
-            stopRide: function(){ post('stopRide'); }
+            stopRide: function(){ post('stopRide'); },
+            setRideStatus: function(status, title, detail){ post('setRideStatus', [String(status || ''), String(title || ''), String(detail || '')]); }
           };
           window.HopTaksi = { mapReady: function(){ post('pageReady'); } };
           window.HeroLoc = {
@@ -297,9 +298,16 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         case "stopRide":
             if !rideId.isEmpty {
                 updateRideActivity(title: t("Yolculuk kapatıldı", "Ride closed", "تم إغلاق الرحلة"),
-                                   detail: "", status: "cancelled", end: true)
+                                   detail: "", status: "done", end: true)
             }
             rideId = ""; rideStatus = ""; bgTimer?.invalidate(); bgTimer = nil
+        case "setRideStatus":
+            let status = s
+            let title = args.count > 1 ? (args[1] as? String ?? "") : ""
+            let detail = args.count > 2 ? (args[2] as? String ?? "") : ""
+            updateRideActivity(title: title.isEmpty ? activityTitle(for: status) : title,
+                               detail: detail, status: status,
+                               end: ["done", "cancelled", "expired"].contains(status))
         case "pageReady": onPageReady?()
         case "locRequest": requestLocation()
         case "geoOnce": geoOnce()
