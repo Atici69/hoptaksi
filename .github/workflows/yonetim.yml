@@ -58,8 +58,10 @@ jobs:
         run: |
           echo "$EMAIL" | grep -Eq '^[^@ ]+@[^@ ]+\.[^@ ]+$' || { echo "::error::E-posta geçersiz"; exit 1; }
           echo "$HASH" | grep -Eq '^pbkdf2\$[0-9]+\$[0-9a-f]{32}\$[0-9a-f]{64}$' || { echo "::error::Özet biçimi geçersiz"; exit 1; }
-          E=$(echo "$EMAIL" | tr 'A-Z' 'a-z')
-          wrangler d1 execute herotaksi-db --remote --json --command "UPDATE drivers SET pw = '$HASH', status = 'active', updated = $(date +%s000) WHERE email = '$E'" > out.json
+          E=$(printf '%s' "$EMAIL" | tr 'A-Z' 'a-z')
+          # SQL string literal escaping: apostrophes are doubled before interpolation.
+          E_SQL=$(printf '%s' "$E" | sed "s/'/''/g")
+          wrangler d1 execute herotaksi-db --remote --json --command "UPDATE drivers SET pw = '$HASH', status = 'active', updated = $(date +%s000) WHERE email = '$E_SQL'" > out.json
           grep -q '"changes": *1' out.json && echo "Şifre güncellendi: $E" >> "$GITHUB_STEP_SUMMARY" || { cat out.json; echo "::error::Bu e-postayla sürücü bulunamadı"; exit 1; }
       - name: Sürücü ekle
         if: inputs.islem == 'surucu-ekle'
@@ -71,8 +73,10 @@ jobs:
           echo "$EMAIL" | grep -Eq '^[^@ ]+@[^@ ]+\.[^@ ]+$' || { echo "::error::E-posta geçersiz"; exit 1; }
           echo "$HASH" | grep -Eq '^pbkdf2\$[0-9]+\$[0-9a-f]{32}\$[0-9a-f]{64}$' || { echo "::error::Özet biçimi geçersiz"; exit 1; }
           echo "$AD" | grep -Eq "^[[:alpha:]çğıöşüÇĞİÖŞÜ .-]{2,60}$" || { echo "::error::Ad geçersiz"; exit 1; }
-          E=$(echo "$EMAIL" | tr 'A-Z' 'a-z'); NOW=$(date +%s000); ID=$(cat /proc/sys/kernel/random/uuid)
-          wrangler d1 execute herotaksi-db --remote --json --command "INSERT INTO drivers (id, name, email, phone, pw, status, created, updated) VALUES ('$ID', '$AD', '$E', '', '$HASH', 'active', $NOW, $NOW)" > out.json || { cat out.json; echo "::error::Eklenemedi (e-posta zaten kayıtlı olabilir)"; exit 1; }
+          E=$(printf '%s' "$EMAIL" | tr 'A-Z' 'a-z'); NOW=$(date +%s000); ID=$(cat /proc/sys/kernel/random/uuid)
+          # Email is escaped as a SQL string literal; AD and HASH have strict allow-list validation above.
+          E_SQL=$(printf '%s' "$E" | sed "s/'/''/g")
+          wrangler d1 execute herotaksi-db --remote --json --command "INSERT INTO drivers (id, name, email, phone, pw, status, created, updated) VALUES ('$ID', '$AD', '$E_SQL', '', '$HASH', 'active', $NOW, $NOW)" > out.json || { cat out.json; echo "::error::Eklenemedi (e-posta zaten kayıtlı olabilir)"; exit 1; }
           echo "Sürücü eklendi: $AD <$E>" >> "$GITHUB_STEP_SUMMARY"
       - name: Sistem durumu
         if: inputs.islem == 'durum'
