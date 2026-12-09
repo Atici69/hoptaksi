@@ -8,9 +8,12 @@ async function driver(n) {
   await post('/api/admin/vehicle', { driver_id: d.id, plate: '34 MS ' + (100 + n), class: 'standart' }, A);
   return { id: d.id, H: { 'x-driver-token': (await post('/api/driver/login', { email, password: 'sifre1234' })).token } };
 }
+const memberIds = new Map();
 async function member(tag) {
   const r = await post('/api/p/register', { email: 'mesaj' + tag + T + '@test.com', password: 'yolcu1234', kvkk: true });
-  return { 'x-passenger-token': r.token };
+  const h = { 'x-passenger-token': r.token };
+  memberIds.set(r.token, r.passenger.id);
+  return h;
 }
 const P = await member('p'), X = await member('x'), D = await driver(1), D2 = await driver(2);
 const r = await post('/api/ride', ride(700), P);
@@ -74,5 +77,16 @@ console.log('— Aynı telefonda iki rol');
   const b = await post('/api/ride/msg', { id: r2.id, text: 'sürücü olarak', as: 'd' }, both);
   check('iki anahtar birlikteyken rol "as" ile seçilir', a.ok && a.msg.sender === 'p' && b.ok && b.msg.sender === 'd', JSON.stringify([a.msg, b.msg]));
   check('yanlış rol iddiası reddedilir', (await post('/api/ride/msg', { id: r2.id, text: 'x', as: 'd' }, P2)).status === 403);
+  await post('/api/ride/status', { id: r2.id, status: 'riding' }, D3.H);
+  const cur2 = (await get('/api/ride?id=' + r2.id)).ride;
+  await post('/api/ride/status', { id: r2.id, status: 'done', fare: cur2.est || cur2.fare }, D3.H);
+  const deletedDriver = await post('/api/admin/driver/delete', { id: D3.id, confirm: true }, A);
+  check('sürücü silme işlemi tamamlanır', deletedDriver.ok, JSON.stringify(deletedDriver));
+  const afterDriverDelete = await get('/api/ride/msgs?id=' + r2.id + '&as=p', P2);
+  check('sürücü silinince mesaj geçmişi de silinir', afterDriverDelete.ok && afterDriverDelete.msgs.length === 0, JSON.stringify(afterDriverDelete));
 }
+const deletedPassenger = await post('/api/admin/passenger/delete', { id: memberIds.get(P['x-passenger-token']), confirm: true }, A);
+check('yolcu silme işlemi tamamlanır', deletedPassenger.ok, JSON.stringify(deletedPassenger));
+const afterPassengerDelete = await get('/api/ride/msgs?id=' + r.id + '&as=d', D.H);
+check('yolcu silinince mesaj geçmişi de silinir', afterPassengerDelete.ok && afterPassengerDelete.msgs.length === 0, JSON.stringify(afterPassengerDelete));
 process.exit(summary() ? 1 : 0);
