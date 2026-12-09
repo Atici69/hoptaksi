@@ -39,6 +39,8 @@ check('Günlük ve kesintisiz vardiya üst sınırı, 10 saat varsayılanı ve 8
 check('Sürücü ekranında kalan vardiya süresi ve yaklaşan limit uyarısı görünür',
   driverApp.includes('S.shiftRemainingMs') &&
   driverApp.includes('Vardiyan bitmek üzere'));
+check('Vardiya test bypass yalnız TRIP_TEST=1 yerel test ortamında çalışır',
+  /if \(env\.TRIP_TEST === '1'\) return \{ ok:true, testBypass:true \}/.test(worker));
 check('Sürücü feed, çağrı kabulü ve rezervasyon alma aktif vardiya gerektirir',
   /requireActiveShift\(env, fdrv\.id\)/.test(worker) &&
   /requireActiveShift\(env, drv\.id\)/.test(worker) &&
