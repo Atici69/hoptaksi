@@ -3,8 +3,10 @@ import { get, post, check, summary, admin, ride, JPEG, B } from './lib.mjs';
 import { readFileSync } from 'node:fs';
 const driverGateHtml = readFileSync(new URL('../sofor.html', import.meta.url), 'utf8');
 const driverApplyHtml = readFileSync(new URL('../surucu-basvuru.html', import.meta.url), 'utf8');
+const cloudflareWorkflow = readFileSync(new URL('../.github/workflows/cloudflare.yml', import.meta.url), 'utf8');
 check('sürücü giriş ekranında başvuru bağlantısı var', driverGateHtml.includes('/surucu-basvuru.html') && driverGateHtml.includes('Sürücü Ol'));
 check('başvuru ekranı mevcut başvuru API akışını kullanır', driverApplyHtml.includes('/apply') && driverApplyHtml.includes('/apply/doc') && driverApplyHtml.includes('/apply/submit'));
+check('başvuru ekranı Cloudflare uygulama varlıklarına dağıtılır', /cp index\.html[^\n]*surucu-basvuru\.html[^\n]*_cf\/app\//.test(cloudflareWorkflow));
 check('başvuru ekranı fotoğraf, ehliyet, şoför kartı ve araç belgelerini destekler', ['fotograf','ehliyet','sofor_karti','ruhsat','ibb_taksi_ruhsati'].every(k => driverApplyHtml.includes("'" + k + "'")));
 
 
