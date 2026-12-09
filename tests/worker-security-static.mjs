@@ -217,4 +217,23 @@ check('Android yolcu ve sürücü WebView yerel dosya erişimini kapatır',
   driverMain.includes('s.setAllowFileAccessFromFileURLs(false)') &&
   driverMain.includes('s.setAllowUniversalAccessFromFileURLs(false)'));
 
+console.log('— Yolcu KVKK bilgilendirmesi');
+check('Yolcu kaydında aydınlatma bilgisi ve kullanım koşulları ayrı alınır',
+  passengerApp.includes('KVKK Aydınlatma Metnini okudum ve bilgi edindim') &&
+  passengerApp.includes('Kullanım Koşullarını') &&
+  passengerApp.includes('data-act="kvkk-open"') &&
+  passengerApp.includes('heroLoadKvkkNotice') &&
+  passengerApp.includes('kvkkAtEnd'));
+check('KVKK metni sona kadar kaydırılmadan okundu bildirimi verilemez',
+  passengerApp.includes('box.scrollTop + box.clientHeight >= box.scrollHeight - 24') &&
+  passengerApp.includes('if(!S.kvkkAtEnd)'));
+check('Yolcu aydınlatma sürümü ve tarihleri hesap kaydına yazılır',
+  worker.includes('kvkk_notice_version TEXT DEFAULT') &&
+  worker.includes('kvkk_notice_at INTEGER') &&
+  worker.includes('terms_accepted_at INTEGER') &&
+  worker.includes("'2026-12-09-v1', now, now, now, now"));
+check('Aydınlatma metni okundu bilgisi açık rıza veya pazarlama izni yerine kullanılmaz',
+  passengerApp.includes('bilgi edindim') &&
+  !passengerApp.includes('Kampanya ve tanıtım mesajlarını kabul ediyorum'));
+
 process.exit(summary() ? 1 : 0);
