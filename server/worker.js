@@ -3029,7 +3029,7 @@ export default {
       WHERE p.role = 'driver' AND p.platform = 'ios' AND v.class = ? LIMIT 100`
    ).bind(ride.vehicle).all();
    const devices = rows.results || [];
-   const messages = { tr: ['Yeni taksi çağrısı', 'Yakınındaki yeni çağrı için uygulamayı aç.'], en: ['New taxi request', 'Open the app to view a nearby request.'], ar: ['طلب سيارة أجرة جديد', 'افتح التطبيق لعرض طلب قريب.'] };
+   const messages = { tr: ['Yeni taksi çağrısı', 'Uygulamayı açıp uygun çağrıları kontrol et.'], en: ['New taxi request', 'Open the app to check available requests.'], ar: ['طلب سيارة أجرة جديد', 'افتح التطبيق للتحقق من الطلبات المتاحة.'] };
    await Promise.all(devices.map(device => {
      const lang = String(device.lang || 'tr').toLowerCase().startsWith('ar') ? 'ar' : String(device.lang || 'tr').toLowerCase().startsWith('en') ? 'en' : 'tr';
      return sendApns(env, device, messages[lang][0], messages[lang][1],
@@ -3073,6 +3073,11 @@ async function api(request, env, url, ctx) {
        ON CONFLICT(device_token, bundle_id) DO UPDATE SET uid = excluded.uid, role = excluded.role,
        platform = 'ios', lang = excluded.lang, updated = excluded.updated`
     ).bind(rawToken.toLowerCase(), bundle, account.id, role, lang, now, now).run();
+    // Keep at most ten recent devices per account and app bundle.
+    await env.DB.prepare(
+      `DELETE FROM push_devices WHERE uid = ? AND role = ? AND bundle_id = ?
+       AND device_token NOT IN (SELECT device_token FROM push_devices WHERE uid = ? AND role = ? AND bundle_id = ? ORDER BY updated DESC LIMIT 10)`
+    ).bind(account.id, role, bundle, account.id, role, bundle).run();
     return jsonC({ ok: true, registered: true }, 200, origin);
   }
   // --- site sayacı: tanıtım sitesi sayfa görüntülemesi (navigator.sendBeacon) ---
