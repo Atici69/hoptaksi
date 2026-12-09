@@ -2,7 +2,8 @@ import { call, get, post, check, summary, admin, mkDriver, passenger, ride, JPEG
 
 const A = await admin();
 const stamp = Date.now();
-const d = await mkDriver(A, stamp % 100000);
+const d = await mkDriver(A, stamp % 1000);
+await post('/api/admin/driver/photo', { id:d.id, data:'data:image/jpeg;base64,' + JPEG }, A);
 const sent = await post('/api/driver/identity/selfie', { data:JPEG, mime:'image/jpeg' }, d.H);
 const queue = await get('/api/admin/driver/identity-checks', A);
 const item = (queue.checks || []).find(x => x.id === sent.check_id);
