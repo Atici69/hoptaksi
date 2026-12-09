@@ -32,6 +32,8 @@ jobs:
         run: node tests/natro-d1.mjs
       - name: APNs cihaz kaydı migration (yalıtılmış SQLite)
         run: node tests/apns-migration.mjs
+      - name: ActivityKit token migration (yalıtılmış SQLite)
+        run: node tests/live-activity-migration.mjs
       - name: PBKDF2 secret üreticisi
         run: node tests/hash-password.mjs
       - name: Yönetim workflow SQL ve demo yayın güvenliği
