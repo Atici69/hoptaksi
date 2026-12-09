@@ -4466,6 +4466,8 @@ async function api(request, env, url) {
       // Sürücüye ait yolculuk mesajları ve çevirileri silinir; yolculuk/hakediş kayıtları korunur.
       await env.DB.prepare("DELETE FROM ride_msg_tr WHERE msg_id IN (SELECT id FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE driver_id = ?))").bind(id).run();
       await env.DB.prepare("DELETE FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE driver_id = ?)").bind(id).run();
+      await env.DB.prepare('DELETE FROM notifications WHERE uid = ?').bind(id).run();
+      await env.DB.prepare("DELETE FROM resets WHERE uid = ? AND kind = 'driver'").bind(id).run();
       await env.DB.prepare('DELETE FROM documents WHERE driver_id = ?').bind(id).run();
       await env.DB.prepare('UPDATE vehicles SET active = 0 WHERE driver_id = ?').bind(id).run();
       return jsonC({ ok: true, released: (rel.meta && rel.meta.changes) || 0, open_payouts: (open && open.n) || 0 }, 200, origin);
