@@ -61,7 +61,7 @@ check('İptal borçlarının toplu tahsil kaydı transaction kullanır',
   /const results = await env\.DB\.batch\(stmts\)/.test(worker));
 
 check('Bakiye yüklemesi, bakiye hareketi ve kampanya hakkı tek transaction içinde yazılır',
-  /async function finishTopup[\s\S]{0,2600}env\.DB\.batch\(statements\)/.test(worker) &&
+  /async function finishTopup[\s\S]{0,3200}env\.DB\.batch\(statements\)/.test(worker) &&
   /INSERT INTO wallet_tx/.test(worker) && /INSERT INTO pax_perks/.test(worker));
 check('Kartla borç ödemesi ve borç kalemleri tek transaction içinde kapanır',
   /async function finishDebtPayment[\s\S]{0,2200}env\.DB\.batch\(statements\)/.test(worker) &&
