@@ -22,13 +22,22 @@ GitHub deposunda **Settings → Secrets and variables → Actions → New reposi
 
 | Secret | Amaç |
 |---|---|
-| `CLOUDFLARE_API_TOKEN` | Cloudflare Worker ve Pages/Assets dağıtımı |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare Worker ve D1 dağıtımı |
+| `ADMIN_EMAIL` | Yönetici kurtarma e-posta adresi |
+| `ADMIN_PASSWORD` | İlk yönetici parolası; en az 16 karakter |
 | `GATE_HASH` | Ana site/demo giriş kapısının PBKDF2 özeti |
 | `DEMO_ADMIN_HASH` | Demo yönetici parolasının PBKDF2 özeti |
 | `DEMO_USER_HASH` | Demo yolcu/sürücü parolasının PBKDF2 özeti |
+| `MAIL_FROM` | E-posta gönderici adı/adresi (isteğe bağlı) |
+| `RESEND_API_KEY` | Resend e-posta sağlayıcısı (SMTP yerine kullanılacaksa) |
+| `NETGSM_USER`, `NETGSM_PASS`, `NETGSM_HEADER` | Netgsm SMS gönderimi (SMS kullanılacaksa) |
+| `SIPAY_APP_ID`, `SIPAY_APP_SECRET`, `SIPAY_MERCHANT_KEY` | Sipay kart ödemeleri |
+| `SIPAY_BASE_URL` | Sipay ortam adresi (isteğe bağlı; varsayılan canlı/sağlayıcı adresi) |
 | `APK_KEYSTORE_PASSWORD` | Yeni Android imzalama anahtarlarının parolası |
 | `APK_KEYSTORE_YOLCU_B64` | Yolcu uygulamasının yeni JKS dosyasının tek satır Base64 içeriği |
 | `APK_KEYSTORE_SURUCU_B64` | Sürücü uygulamasının yeni JKS dosyasının tek satır Base64 içeriği |
+
+Iyzico anahtarları `pay_config` tablosuna yönetim panelinden girilebilir. Worker ortam değişkeni olarak kullanılacaksa `IYZICO_API_KEY`, `IYZICO_SECRET_KEY` ve isteğe bağlı `IYZICO_BASE_URL` ayrıca Worker Secret olarak tanımlanmalıdır; mevcut dağıtım iş akışı bu üç değişkeni otomatik aktarmıyor.
 
 Demo hash'leri `pbkdf2$100000$...` biçiminde olmalıdır. Hash'ler kaynak dosyaya, issue'ya, log'a veya sohbete yazılmamalıdır.
 
