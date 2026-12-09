@@ -1076,7 +1076,7 @@ async function iyzicoCallback(request, env, url) {
     let dd;
     try { dd = await iyzicoCall(env, (await payCfg(env)).iyzico, '/payment/iyzipos/checkoutform/auth/ecom/detail', { locale: 'tr', conversationId: pp.id, token }); }
     catch (e) { dd = { status: 'failure', errorMessage: 'Ödeme sağlayıcısına ulaşılamadı' }; }
-    const okD = dd && dd.status === 'success' && dd.paymentStatus === 'SUCCESS' && String(dd.fraudStatus) !== '-1' &&
+    const okD = dd && dd.status === 'success' && dd.paymentStatus === 'SUCCESS' && String(dd.fraudStatus) === '1' &&
       (!dd.basketId || dd.basketId === pp.id) && Math.abs(Number(dd.paidPrice) - num(pp.amount)) < 0.01;
     const whyD = okD ? '' : ((dd && (dd.errorMessage || (dd.paymentStatus && dd.paymentStatus !== 'SUCCESS' ? 'Ödeme onaylanmadı' : ''))) || 'Ödeme doğrulanamadı');
     if (pp.kind === 'bakiye') {
@@ -1092,7 +1092,7 @@ async function iyzicoCallback(request, env, url) {
   let d;
   try { d = await iyzicoCall(env, cfg.iyzico, '/payment/iyzipos/checkoutform/auth/ecom/detail', { locale: 'tr', conversationId: row.id, token }); }
   catch (e) { d = { status: 'failure', errorMessage: 'Ödeme sağlayıcısına ulaşılamadı' }; }
-  const paidOk = d && d.status === 'success' && d.paymentStatus === 'SUCCESS' && String(d.fraudStatus) !== '-1' &&
+  const paidOk = d && d.status === 'success' && d.paymentStatus === 'SUCCESS' && String(d.fraudStatus) === '1' &&
     (!d.basketId || d.basketId === row.id) && Math.abs(Number(d.paidPrice) - num(row.charged)) < 0.01;
   const now = Date.now();
   if (!paidOk) {
@@ -1499,24 +1499,29 @@ async function chargeSavedCard(env, pax, ch, addr, ipAddr) {
   };
   let d;
   try { d = await iyzicoCall(env, cfg.iyzico, '/payment/auth', req); } catch (e) { d = { status: 'failure', errorMessage: 'Ödeme sağlayıcısına ulaşılamadı' }; }
-  const ok = d && d.status === 'success' && (!d.paymentStatus || d.paymentStatus === 'SUCCESS') && String(d.fraudStatus) !== '-1' &&
+  const ok = d && d.status === 'success' && d.paymentStatus === 'SUCCESS' && String(d.fraudStatus) === '1' &&
     Math.abs(Number(d.paidPrice) - num(ch.amount)) < 0.01;
   return ok ? { ok: true, pay_id: String(d.paymentId || '') } : { ok: false, error: String((d && (d.errorMessage || d.errorCode)) || 'Kart çekimi onaylanmadı').slice(0, 300) };
 }
 // Borç kalemlerini ödendi say. method: kart_oto · kart · sonraki_kart · sonraki_nakit · yonetici_nakit
 async function settleCharges(env, ids, method, o = {}) {
   const now = Date.now();
+  if (!Array.isArray(ids) || !ids.length) return 0;
+  // Tüm açık borç kalemlerini aynı transaction'da kapat; ödeme başarılıyken yarım
+  // bir borç listesi bırakma. D1 ve Natro/SQLite aynı atomiklik garantisini sağlar.
+  const stmts = ids.map(id => env.DB.prepare(
+    `UPDATE pax_charges SET status = 'odendi', method = ?, provider = ?, pay_id = ?, collector_driver_id = ?, collect_ride_id = ?,
+       note = CASE WHEN ? != '' THEN ? ELSE note END, error = '', paid_at = ?, updated = ? WHERE id = ? AND status = 'acik'`
+  ).bind(method, o.provider || '', o.pay_id || '', o.collector || '', o.ride || '', o.note || '', o.note || '', now, now, id));
+  const results = await env.DB.batch(stmts);
   let n = 0;
-  for (const id of ids) {
-    const r = await env.DB.prepare(
-      `UPDATE pax_charges SET status = 'odendi', method = ?, provider = ?, pay_id = ?, collector_driver_id = ?, collect_ride_id = ?,
-         note = CASE WHEN ? != '' THEN ? ELSE note END, error = '', paid_at = ?, updated = ? WHERE id = ? AND status = 'acik'`
-    ).bind(method, o.provider || '', o.pay_id || '', o.collector || '', o.ride || '', o.note || '', o.note || '', now, now, id).run();
+  for (let i = 0; i < ids.length; i++) {
+    const r = results[i] || {};
     if (r.meta && r.meta.changes) n++;
     else {
-      // aynı borç iki yoldan ödendiyse yöneticinin iade edebilmesi için not düşülür
+      // Aynı borç daha önce başka bir yoldan ödendiyse olası mükerrer tahsilatı işaretle.
       await env.DB.prepare("UPDATE pax_charges SET note = 'Mükerrer ödeme olabilir (' || ? || ') · iade gerekebilir', updated = ? WHERE id = ? AND status = 'odendi' AND method != ?")
-        .bind(method, now, id, method).run();
+        .bind(method, now, ids[i], method).run();
     }
   }
   return n;
@@ -5329,23 +5334,42 @@ async function api(request, env, url) {
       const fareW = num(row.fare);
       const ride = r2(Math.max(1, fareW - rd.discount));
       const totalW = r2(ride + tip + debt.total);
-      const deb = await walletDebit(env, paxW.id, totalW);
-      if (!deb.ok) {
-        return json({ ok: false, wallet: true, error: 'Hero Cüzdan bakiyen yetmiyor: ' + trMoney(totalW) + ' gerekli, bakiyen ' + trMoney(deb.balance) + '. Bakiye yükleyebilir ya da başka yöntem seçebilirsin.',
-          need: totalW, balance: deb.balance, short: r2(totalW - deb.balance) }, 402);
+      // Bakiye düşümü ve yolculuğun ödendi işaretlenmesi tek transaction'da yapılır.
+      // İkinci eşzamanlı istek aynı yolculuğu ödenmiş görür ve cüzdandan tekrar çekemez.
+      const pW = await env.DB.prepare('SELECT COALESCE(wallet_cash, 0) AS cash, COALESCE(wallet_bonus, 0) AS bonus FROM passengers WHERE id = ?').bind(paxW.id).first();
+      const originalBalance = r2(num(pW && pW.cash) + num(pW && pW.bonus));
+      if (originalBalance < totalW - 0.001) {
+        return json({ ok: false, wallet: true, error: 'Hero Cüzdan bakiyen yetmiyor: ' + trMoney(totalW) + ' gerekli, bakiyen ' + trMoney(originalBalance) + '. Bakiye yükleyebilir ya da başka yöntem seçebilirsin.',
+          need: totalW, balance: originalBalance, short: r2(totalW - originalBalance) }, 402);
       }
+      const bonusW = r2(Math.min(num(pW.bonus), totalW));
+      const cashW = r2(totalW - bonusW);
       const nowW = Date.now();
-      const upW = await env.DB.prepare(
-        `UPDATE rides SET tip = ?, stars = ?, payment = 'bakiye', paid = 1, pay_provider = '', pay_ref = NULL, pay_id = '', pay_status = 'success', pay_error = '', pay_at = ?,
-           discount = ?, perk_id = ?, perk_disc = ?, charged = ?, extra_due = ?, debt_ids = ?, wallet_cash = ?, wallet_bonus = ?, updated = ? WHERE id = ? AND paid = 0`
-      ).bind(tip, stars, nowW, rd.discount, rd.perk_id, rd.kind === 'perk' ? rd.discount : 0, totalW, debt.total, debt.total ? debtIds : '',
-        deb.cash, deb.bonus, nowW, id).run();
-      if (!upW.meta || !upW.meta.changes) {
-        // bu arada başka yoldan ödendi: düşülen bakiye geri yazılır
-        await walletCredit(env, paxW.id, deb.cash, deb.bonus);
-        return json({ ok: true, already: true });
+      const batchRes = await env.DB.batch([
+        env.DB.prepare(`UPDATE passengers SET wallet_bonus = ROUND(COALESCE(wallet_bonus, 0) - ?, 2), wallet_cash = ROUND(COALESCE(wallet_cash, 0) - ?, 2)
+          WHERE id = ? AND COALESCE(wallet_bonus, 0) >= ? - 0.001 AND COALESCE(wallet_cash, 0) >= ? - 0.001
+            AND EXISTS (SELECT 1 FROM rides WHERE id = ? AND paid = 0)`)
+          .bind(bonusW, cashW, paxW.id, bonusW, cashW, id),
+        env.DB.prepare(`UPDATE rides SET tip = ?, stars = ?, payment = 'bakiye', paid = 1, pay_provider = '', pay_ref = NULL, pay_id = '', pay_status = 'success', pay_error = '', pay_at = ?,
+          discount = ?, perk_id = ?, perk_disc = ?, charged = ?, extra_due = ?, debt_ids = ?, wallet_cash = ?, wallet_bonus = ?, updated = ?
+          WHERE id = ? AND paid = 0 AND changes() > 0`)
+          .bind(tip, stars, nowW, rd.discount, rd.perk_id, rd.kind === 'perk' ? rd.discount : 0, totalW, debt.total, debt.total ? debtIds : '',
+            cashW, bonusW, nowW, id)
+      ]);
+      const debitRes = batchRes[0] || {}, upW = batchRes[1] || {};
+      if (!debitRes.meta || !debitRes.meta.changes) {
+        const latest = await env.DB.prepare('SELECT paid FROM rides WHERE id = ?').bind(id).first();
+        if (latest && latest.paid) return json({ ok: true, already: true });
+        const latestWallet = await walletOf(env, paxW.id);
+        return json({ ok: false, wallet: true, error: 'Hero Cüzdan bakiyen yetmiyor: ' + trMoney(totalW) + ' gerekli, bakiyen ' + trMoney(latestWallet.total) + '. Bakiye yükleyebilir ya da başka yöntem seçebilirsin.',
+          need: totalW, balance: latestWallet.total, short: r2(totalW - latestWallet.total) }, 402);
       }
-      await walletTx(env, { pax: paxW.id, kind: 'yolculuk', cash: -deb.cash, bonus: -deb.bonus, ride: row.id, code: row.code,
+      if (!upW.meta || !upW.meta.changes) {
+        // Bu durum normal koşullarda oluşamaz; beklenmedik bir uyumsuzlukta bakiyeyi telafi et.
+        await walletCredit(env, paxW.id, cashW, bonusW);
+        return json({ ok: false, error: 'Ödeme kaydı tamamlanamadı; cüzdan bakiyesi iade edildi.' }, 500);
+      }
+      await walletTx(env, { pax: paxW.id, kind: 'yolculuk', cash: -cashW, bonus: -bonusW, ride: row.id, code: row.code,
         title: 'Yolculuk #' + row.code + (debt.total ? ' + önceki iptal ücreti' : ''), note: rd.discount ? (rd.kind === 'perk' ? 'Kampanya indirimi ' : 'İlk yolculuk indirimi ') + rd.discount + ' ₺' : '' });
       if (rd.perk_id) await usePerk(env, rd.perk_id);
       if (debt.total) await settleCharges(env, debt.items.map(x => x.id), 'sonraki_bakiye', { ride: row.id });
