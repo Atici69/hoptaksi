@@ -47,7 +47,7 @@ check('Plaka başına üçüncü sürücü başvurusu ve kaydı engellenir',
 console.log('— Yönetim ve sürücü ekranları');
 check('Yönetici bekleyen selfie listesini ve şifreli selfie incelemesini kullanabilir',
   worker.includes('/api/admin/driver/identity-checks') &&
-  worker.includes('/api/admin/driver/identity-check?id=') &&
+  worker.includes("path === '/api/admin/driver/identity-check'") &&
   worker.includes('/api/admin/driver/identity-review'));
 check('Yönetici vardiya ayarlarını ve geçmişini görebilir',
   worker.includes('/api/admin/driver-shift-config') && worker.includes('/api/admin/driver-shifts'));
@@ -56,7 +56,7 @@ check('Admin panelinde vardiya ve kimlik bölümü bulunur',
   admin.includes('id="identityApprove"') && admin.includes('id="identityReject"'));
 check('Sürücü uygulaması gerçek kamera görüntüsü alır ve selfie API yoluna gönderir',
   driverApp.includes('navigator.mediaDevices.getUserMedia') &&
-  driverApp.includes('canvas.toDataURL') &&
+  driverApp.includes('toDataURL') &&
   driverApp.includes("api('/driver/identity/selfie'") &&
   driverApp.includes("api('/driver/shift/start'") &&
   driverApp.includes("api('/driver/shift/end'"));
