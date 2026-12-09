@@ -23,7 +23,7 @@ input[type=file]{font-size:12px;padding:9px}textarea{min-height:76px;resize:vert
 .doc strong{display:block;font-size:13px}.doc small{display:block;color:var(--muted);font-size:11px;margin:2px 0 5px}
 .check{display:flex;gap:9px;align-items:flex-start;font-size:12px;color:var(--muted);margin:12px 0}
 .check input{width:18px;min-height:18px;height:18px;margin:1px 0;flex:none}
-button,.back{display:block;width:100%;border:0;border-radius:99px;padding:14px 18px;background:var(--yellow);color:var(--ink);font:800 16px inherit;text-align:center;text-decoration:none;cursor:pointer}
+button,.back{display:block;width:100%;border:0;border-radius:99px;padding:14px 18px;background:var(--yellow);color:var(--ink);font:800 16px Nunito,system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
 button:disabled{opacity:.55;cursor:wait}.back{background:#fff;border:1.5px solid var(--line);margin-top:10px;font-size:14px}
 #status{display:none;padding:12px;border-radius:14px;background:#fff5d9;border:1px solid #f0d78b;margin:0 0 12px;font-size:13px}
 #error{color:#b42e21;font-size:13px;margin:8px 0}
@@ -95,10 +95,14 @@ button:disabled{opacity:.55;cursor:wait}.back{background:#fff;border:1.5px solid
 const $=id=>document.getElementById(id);
 let draft=null, busy=false;
 const vehicle=$('vehicle'), vf=$('vehicleFields'), vd=$('vehicleDocs'), plate=$('plate');
-vehicle.addEventListener('change',()=>{
+function syncVehicle(){
  const has=vehicle.value && vehicle.value!=='yok';
  vf.hidden=!has; vd.hidden=!has; plate.required=!!has;
-});
+ $('registrationDoc').required=!!has; $('taxiPermitDoc').required=!!has;
+}
+vehicle.addEventListener('change',syncVehicle);syncVehicle();
+function syncCard(){ $('cardDoc').required=!$('cardNo').value.trim(); }
+$('cardNo').addEventListener('input',syncCard);syncCard();
 function sayError(s){$('error').textContent=s||'';}
 function sayStatus(s){$('status').style.display='block';$('status').textContent=s;}
 async function api(path,body){
