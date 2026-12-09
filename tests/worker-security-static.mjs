@@ -118,7 +118,9 @@ check('Hesap silmede yolcu ve sürücü mesajları/çevirileri temizlenir',
   worker.includes("DELETE FROM ride_msg_tr WHERE msg_id IN (SELECT id FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE passenger_id = ?))") &&
   worker.includes("DELETE FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE passenger_id = ?)") &&
   worker.includes("DELETE FROM ride_msg_tr WHERE msg_id IN (SELECT id FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE driver_id = ?))") &&
-  worker.includes("DELETE FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE driver_id = ?)"));
+  worker.includes("DELETE FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE driver_id = ?)") &&
+  worker.includes("DELETE FROM notifications WHERE uid = ?") &&
+  worker.includes("DELETE FROM resets WHERE uid = ? AND kind = 'driver'"));
 
 console.log('\n— Mobil yolcu oturumu ve arka plan erişimi');
 check('Android yolcu oturum anahtarı Android Keystore AES-GCM ile korunur',
