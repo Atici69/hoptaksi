@@ -109,4 +109,8 @@ check('iOS native bridge yalnızca tam app.herotaksi.com.tr originini kabul eder
   iosBridge.includes('trustedHosts = ["app.herotaksi.com.tr"]') &&
   iosBridge.includes('return trustedHosts.contains { h == $0 }'));
 
+check('iOS yerel köprüsü yalnız HTTPS ana çerçeveden çağrılabilir',
+  iosBridge.includes('let callerScheme = message.frameInfo.request.url?.scheme?.lowercased() ?? ""') &&
+  iosBridge.includes('guard callerScheme == "https", NativeBridge.isTrustedHost(callerHost) else { return }'));
+
 process.exit(summary() ? 1 : 0);
