@@ -1046,7 +1046,7 @@ function advance(){
   }
   var startPin = '';
   if(step.next === 'riding'){
-    startPin = (window.prompt('Yolcunun ekranında görünen 6 haneli biniş kodunu gir:') || '').trim();
+    startPin = (window.prompt('Yolcunun ekranında görünen biniş kodunu gir (4–6 hane):') || '').trim();
     if(!/^\d{4,6}$/.test(startPin)){ toast('Geçerli biniş kodunu girmeden yolculuk başlayamaz'); return; }
   }
   S.busy = true;
