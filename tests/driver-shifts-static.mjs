@@ -22,6 +22,8 @@ check('Şifreleme anahtarı yoksa selfie yükleme güvenli biçimde reddedilir',
 check('Selfie uç noktası sürücü oturumu ve profil fotoğrafı ister',
   /path === '\/api\/driver\/identity\/selfie'[\s\S]{0,500}checkDriver/.test(worker) &&
   /if \(!d\.photo\)/.test(worker));
+check('Selfie yüklemesinde JPEG imzası da doğrulanır',
+  worker.includes('selfieBytes[0]!==0xff') && worker.includes('selfieBytes[selfieBytes.length-1]!==0xd9'));
 check('Selfie yüklemesinde boyut ve MIME doğrulanır',
   /data\.length > 300000/.test(worker) && /body\.mime !== 'image\/jpeg'/.test(worker));
 check('Selfie verisi en fazla 7 gün tutulur ve eski kayıtlar temizlenir',
