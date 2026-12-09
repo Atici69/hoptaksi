@@ -17,7 +17,7 @@ check('PIN yalnızca yolcu publicRide yanıtına eklenir', publicRide.includes('
 check('yolcu ekranında biniş kodu açıkça gösterilir', passenger.includes('Biniş kodun') && passenger.includes('esc(d.code ||'));
 check('yolcu arayüzü artık başlangıç endpointini çağırmaz', !passenger.includes("api('/ride/start'"));
 check('kabul yanıtı PIN döndürmez', !worker.includes('json({ ok: true, verify'));
-check('sürücü PIN kontrolü startTrip öncesinde yapılır', statusRoute.includes('pickupPinGate(env, id, sdrv.id, str(body.pin, 6), row.verify)') && statusRoute.indexOf('pickupPinGate(') < statusRoute.indexOf('startTrip('));
+check('sürücü PIN kontrolü startTrip öncesinde yapılır', statusRoute.includes('pickupPinGate(env, id, sdrv.id, suppliedPin, row.verify)') && statusRoute.indexOf('pickupPinGate(') < statusRoute.indexOf('startTrip('));
 check('yanlış PIN denemeleri D1 üzerinde ortak sayaçla sınırlandırılır', worker.includes('await tooManyFails(env, key, 5)') && worker.includes('await noteFail(env, key)') && worker.includes('await clearFails(env, key)'));
 check('yolcu başlangıç endpointi yolculuğu başlatmaz', passengerStart.includes('Yolculuğu yalnızca sürücü') && !passengerStart.includes('await startTrip('));
 check('sürücü arayüzü PIN ister ve sunucuya gönderir', driver.includes('id="pickupPinInput"') && driver.includes("var pinField = el('pickupPinInput')") && driver.includes('statusBody.pin = startPin'));
