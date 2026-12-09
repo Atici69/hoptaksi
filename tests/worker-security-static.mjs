@@ -71,4 +71,8 @@ check('Kartla borç ödemesi ve borç kalemleri tek transaction içinde kapanır
   /async function finishDebtPayment[\s\S]{0,2200}env\.DB\.batch\(statements\)/.test(worker) &&
   /UPDATE pax_charges SET status = 'odendi'/.test(worker));
 
+check('Yolcu hesabına bağlı olmayan eski çağrılarda başlatma/ödeme/iptal yetkisizdir',
+  /async function rideOwnerGate[\s\S]{0,900}Bu eski yolculuk bir yolcu hesabına bağlı değil; işlem yapılamaz/.test(worker) &&
+  !/if \(!row \|\| !row\.passenger_id\) return null/.test(worker));
+
 process.exit(summary() ? 1 : 0);
