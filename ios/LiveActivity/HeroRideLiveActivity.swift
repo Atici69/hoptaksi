@@ -1,0 +1,55 @@
+import ActivityKit
+import SwiftUI
+import WidgetKit
+
+@available(iOSApplicationExtension 16.1, *)
+struct HeroRideLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: HeroRideAttributes.self) { context in
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("HERO TAKSİ").font(.caption.weight(.bold))
+                    Spacer()
+                    Text(context.attributes.role == "driver" ? "SÜRÜCÜ" : "YOLCU")
+                        .font(.caption2.weight(.semibold))
+                }
+                Text(context.state.title).font(.headline)
+                Text(context.state.detail).font(.subheadline).lineLimit(2)
+            }
+            .padding()
+            .activityBackgroundTint(Color(red: 0.05, green: 0.12, blue: 0.25))
+            .activitySystemActionForegroundColor(.white)
+            .foregroundStyle(.white)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Image(systemName: "car.fill").font(.title2)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(context.state.status.uppercased()).font(.caption2).lineLimit(1)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    Text(context.state.title).font(.headline).lineLimit(1)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    Text(context.state.detail).font(.caption).lineLimit(2)
+                }
+            } compactLeading: {
+                Image(systemName: "car.fill")
+            } compactTrailing: {
+                Text(context.state.status == "done" ? "✓" : "•")
+            } minimal: {
+                Image(systemName: "car.fill")
+            }
+            .keylineTint(.orange)
+        }
+    }
+}
+
+@available(iOSApplicationExtension 16.1, *)
+@main
+struct HeroRideWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        HeroRideLiveActivity()
+    }
+}
