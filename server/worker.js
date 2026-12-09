@@ -292,6 +292,12 @@ async function ensure(env) {
     token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, revoked INTEGER DEFAULT 0, created INTEGER NOT NULL
   )`).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_ride_shares_owner ON ride_shares(passenger_id, ride_id, revoked)').run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS safety_events (
+    id TEXT PRIMARY KEY, passenger_id TEXT NOT NULL, ride_id TEXT NOT NULL, event_type TEXT DEFAULT 'sos',
+    lat REAL, lon REAL, status TEXT DEFAULT 'open', admin_note TEXT DEFAULT '', created INTEGER NOT NULL, updated INTEGER NOT NULL
+  )`).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_safety_events_status ON safety_events(status, created)').run();
+
 
   for (const col of ['msg_n INTEGER DEFAULT 0', 'msg_at INTEGER DEFAULT 0', "pax_lang TEXT DEFAULT ''", "drv_lang TEXT DEFAULT ''"]) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
@@ -3460,6 +3466,33 @@ async function api(request, env, url) {
       return json({ ok: true, token: await makePassengerToken(env, u.id, ver) });
     }
 
+    if (path === '/api/p/safety/alert' && method === 'POST') {
+      const rideId = str(body.ride_id, 60);
+      const ride = await env.DB.prepare('SELECT id, passenger_id, status FROM rides WHERE id = ?').bind(rideId).first();
+      if (!ride || ride.passenger_id !== u.id) return json({ ok:false, error:'Bu yolculuk için acil durum bildirimi oluşturma yetkin yok' }, 404);
+      if (!['accepted','arriving','arrived','riding'].includes(ride.status)) return json({ ok:false, error:'Yalnızca aktif yolculukta acil durum bildirilebilir' }, 409);
+      if (await limited(env, 'sos:' + u.id, 3, 10 * 60 * 1000)) return json({ ok:false, error:'Çok sık acil durum bildirimi gönderildi' }, 429);
+      const id = crypto.randomUUID(), now = Date.now(), lat = coord(body.lat, 90), lon = coord(body.lon, 180);
+      await env.DB.prepare('INSERT INTO safety_events (id, passenger_id, ride_id, event_type, lat, lon, status, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, u.id, rideId, 'sos', lat, lon, 'open', now, now).run();
+      let notified = 0;
+      const contacts = (await env.DB.prepare('SELECT id, name, phone FROM trusted_contacts WHERE passenger_id = ? ORDER BY created DESC LIMIT 20').bind(u.id).all()).results || [];
+      const smsOn = await smsEnabled(env);
+      if (smsOn) {
+        for (const contact of contacts) {
+          try {
+            const tokenBytes = crypto.getRandomValues(new Uint8Array(32)), token = b64url(tokenBytes);
+            const tokenHash = await sha256hex('ride-share:' + token), shareId = crypto.randomUUID(), expires = now + 12 * 60 * 60 * 1000;
+            await env.DB.prepare('INSERT INTO ride_shares (id, ride_id, passenger_id, contact_id, token_hash, expires_at, revoked, created) VALUES (?, ?, ?, ?, ?, ?, 0, ?)')
+              .bind(shareId, rideId, u.id, contact.id, tokenHash, expires, now).run();
+            const link = 'https://app.herotaksi.com.tr/share.html?t=' + encodeURIComponent(token);
+            const sent = await sendSms(env, contact.phone, 'HeroTaksi acil durum bildirimi: Yakinin aktif yolculukta yardim istiyor. Yolculuk bilgisi: ' + link + ' · Gerekirse 112’yi ara.');
+            if (sent) notified++;
+          } catch (e) { /* bir kişiye SMS gitmemesi diğer kişileri engellemez */ }
+        }
+      }
+      return json({ ok:true, event_id:id, contacts:contacts.length, notified, sms_enabled:smsOn });
+    }
     if (path === '/api/p/trusted-contacts' && method === 'GET') {
       const rows = await env.DB.prepare('SELECT id, name, phone, created FROM trusted_contacts WHERE passenger_id = ? ORDER BY created DESC LIMIT 20').bind(u.id).all();
       return json({ ok:true, contacts:rows.results || [] });
@@ -4045,6 +4078,22 @@ async function api(request, env, url) {
 
 
 
+    if (path === '/api/admin/safety-events' && method === 'GET') {
+      const rows = await env.DB.prepare(`SELECT e.id,e.ride_id,e.event_type,e.lat,e.lon,e.status,e.admin_note,e.created,e.updated,
+        p.name AS passenger_name,p.phone AS passenger_phone,r.pickup,r.dest_label,r.status AS ride_status,
+        r.driver_name,r.driver_plate
+        FROM safety_events e JOIN passengers p ON p.id=e.passenger_id
+        LEFT JOIN rides r ON r.id=e.ride_id
+        ORDER BY CASE e.status WHEN 'open' THEN 0 WHEN 'acknowledged' THEN 1 ELSE 2 END, e.created DESC LIMIT 100`).all();
+      return jsonC({ ok:true, events:rows.results || [] }, 200, origin);
+    }
+    if (path === '/api/admin/safety-event/resolve' && method === 'POST') {
+      const id = str(body.id, 60), note = str(body.note, 500);
+      if (!id) return jsonC({ ok:false, error:'Bildirim seçilmedi' }, 400, origin);
+      const res = await env.DB.prepare("UPDATE safety_events SET status='closed', admin_note=?, updated=? WHERE id=? AND status!='closed'")
+        .bind(note, Date.now(), id).run();
+      return jsonC({ ok:true, resolved:!!(res.meta && res.meta.changes) }, 200, origin);
+    }
     if (path === '/api/admin/driver-shift-config' && method === 'GET') {
       return jsonC({ok:true,config:await shiftConfig(env)},200,origin);
     }
