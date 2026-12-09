@@ -84,12 +84,26 @@ ${error ? '<div class="err">' + esc(error) + '</div>' : ''}
 <button type="submit">Giriş yap</button>
 </form></body></html>`, {
     status: error ? 401 : 200,
-    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' }
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-robots-tag': 'noindex, nofollow',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+      'x-frame-options': 'DENY',
+      'strict-transport-security': 'max-age=31536000'
+    }
   });
 }
 
 function redirect(to, extra) {
-  const h = new Headers({ location: to, 'cache-control': 'no-store' });
+  const h = new Headers({
+    location: to, 'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+    'x-frame-options': 'DENY',
+    'strict-transport-security': 'max-age=31536000'
+  });
   if (extra) for (const [k, v] of extra) h.append(k, v);
   return new Response(null, { status: 302, headers: h });
 }
@@ -105,11 +119,13 @@ async function asset(request, env, pathname, opts) {
     res = await env.ASSETS.fetch(new Request(u.toString(), { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers: request.headers }));
     if (res.status !== 404) break;
   }
-  if (opts && (opts.noindex || opts.status)) {
-    const h = new Headers(res.headers);
-    if (opts.noindex) { h.set('x-robots-tag', 'noindex, nofollow'); h.set('cache-control', 'no-store'); }
-    res = new Response(res.body, { status: opts.status || res.status, headers: h });
-  }
+  const h = new Headers(res.headers);
+  h.set('x-content-type-options', 'nosniff');
+  h.set('referrer-policy', 'no-referrer');
+  h.set('x-frame-options', 'DENY');
+  h.set('strict-transport-security', 'max-age=31536000');
+  if (opts && opts.noindex) { h.set('x-robots-tag', 'noindex, nofollow'); h.set('cache-control', 'no-store'); }
+  res = new Response(res.body, { status: (opts && opts.status) || res.status, headers: h });
   return res;
 }
 
