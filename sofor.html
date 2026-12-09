@@ -1285,7 +1285,23 @@ function initMap(){
 }
 
 /* ---------- canlı konum ---------- */
-var GEO = null, lastSent = 0, lastFix = 0;
+var GEO = null, lastSent = 0, lastFix = 0, lastGeoError = 0, lastLocNotice = 0;
+function geoError(err){
+  var now = Date.now();
+  if(now - lastGeoError < 30000) return;
+  lastGeoError = now;
+  var msg = 'Konum alınamadı. ';
+  if(err && err.code === 1) msg += 'Telefon ayarlarından HeroTaksi için konum iznini aç.';
+  else if(err && err.code === 3) msg += 'GPS yanıtı zaman aşımına uğradı; açık alanda tekrar dene.';
+  else msg += 'GPS sinyali bulunamadı; telefonun konumunu ve internet bağlantısını kontrol et.';
+  toast(msg);
+}
+function locNotice(msg){
+  var now = Date.now();
+  if(now - lastLocNotice < 30000) return;
+  lastLocNotice = now;
+  toast(msg);
+}
 function onFix(p){
   LAST = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy || 0 };
   lastFix = Date.now();
@@ -1304,10 +1320,11 @@ function followMe(){
   }catch(e){}
 }
 function startGeo(){
-  if(GEO != null || !navigator.geolocation) return;
+  if(GEO != null) return;
+  if(!navigator.geolocation){ locNotice('Bu cihaz konum servisini desteklemiyor.'); return; }
   var opt = { enableHighAccuracy:true, maximumAge:5000, timeout:20000 };
-  GEO = navigator.geolocation.watchPosition(onFix, function(){}, opt);
-  try{ navigator.geolocation.getCurrentPosition(onFix, function(){}, opt); }catch(e){}
+  GEO = navigator.geolocation.watchPosition(onFix, geoError, opt);
+  try{ navigator.geolocation.getCurrentPosition(onFix, geoError, opt); }catch(e){ geoError(null); }
 }
 function restartGeo(){ stopGeo(); if(S.online && DTOKEN) startGeo(); }
 /* Telefon başka uygulamaya (Google Haritalar vb.) geçip dönünce konum takibi
@@ -1333,7 +1350,18 @@ function sendLoc(force){
   var gap = (S.ride && S.ride.status && S.ride.status !== 'searching') ? 4000 : 15000;
   if(!force && Date.now() - lastSent < gap) return;
   lastSent = Date.now();
-  api('/driver/location', { method:'POST', body:{ lat: LAST.lat, lon: LAST.lon, acc: Math.round(LAST.acc || 0) } }).catch(function(){});
+  api('/driver/location', { method:'POST', body:{ lat: LAST.lat, lon: LAST.lon, acc: Math.round(LAST.acc || 0) } })
+    .then(function(r){
+      if(r && r.__status === 401){ needLogin(); return; }
+      if(r && r.ignored && r.reason === 'accuracy'){
+        locNotice('GPS doğruluğu düşük. Daha açık bir alanda konumun netleşmesini bekle.');
+        return;
+      }
+      if(!r || !r.ok){
+        locNotice((r && r.error) || 'Konum sunucuya gönderilemedi. İnternet bağlantısını kontrol et.');
+      }
+    })
+    .catch(function(){ locNotice('Konum sunucuya gönderilemedi. İnternet bağlantısını kontrol et.'); });
 }
 
 function headerBlock(){
