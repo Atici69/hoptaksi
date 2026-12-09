@@ -239,7 +239,8 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         guard message.frameInfo.isMainFrame else { return }
         let originHost = message.frameInfo.securityOrigin.host
         let callerHost = originHost.isEmpty ? (webView?.url?.host ?? "") : originHost
-        guard NativeBridge.isTrustedHost(callerHost) else { return }
+        let callerScheme = message.frameInfo.request.url?.scheme?.lowercased() ?? ""
+        guard callerScheme == "https", NativeBridge.isTrustedHost(callerHost) else { return }
 
         guard let body = message.body as? [String: Any], let fn = body["fn"] as? String else { return }
         let args = body["args"] as? [Any] ?? []
