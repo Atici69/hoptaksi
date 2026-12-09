@@ -286,7 +286,12 @@ async function ensure(env) {
     id TEXT PRIMARY KEY, passenger_id TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL,
     created INTEGER NOT NULL, UNIQUE(passenger_id, phone)
   )`).run();
+  try { await env.DB.prepare('ALTER TABLE trusted_contacts ADD COLUMN verified_at INTEGER').run(); } catch (e) { /* already exists */ }
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_trusted_contacts_owner ON trusted_contacts(passenger_id, created)').run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS trusted_contact_codes (
+    contact_id TEXT PRIMARY KEY, passenger_id TEXT NOT NULL, code_hash TEXT NOT NULL,
+    expires_at INTEGER NOT NULL, tries INTEGER DEFAULT 0, created INTEGER NOT NULL
+  )`).run();
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS ride_shares (
     id TEXT PRIMARY KEY, ride_id TEXT NOT NULL, passenger_id TEXT NOT NULL, contact_id TEXT NOT NULL,
     token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, revoked INTEGER DEFAULT 0, created INTEGER NOT NULL
@@ -3461,24 +3466,51 @@ async function api(request, env, url) {
     }
 
     if (path === '/api/p/trusted-contacts' && method === 'GET') {
-      const rows = await env.DB.prepare('SELECT id, name, phone, created FROM trusted_contacts WHERE passenger_id = ? ORDER BY created DESC LIMIT 20').bind(u.id).all();
-      return json({ ok:true, contacts:rows.results || [] });
+      const rows = await env.DB.prepare('SELECT id, name, phone, verified_at, created FROM trusted_contacts WHERE passenger_id = ? ORDER BY created DESC LIMIT 20').bind(u.id).all();
+      return json({ ok:true, contacts:rows.results || [], sms_enabled:await smsEnabled(env) });
     }
     if (path === '/api/p/trusted-contacts' && method === 'POST') {
       const name = str(body.name, 60), phone = normPhone(body.phone);
       if (name.length < 2 || !phone) return json({ ok:false, error:'Güvenilir kişinin adı ve geçerli cep telefonu gerekli' }, 400);
       const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM trusted_contacts WHERE passenger_id = ?').bind(u.id).first();
       if (num(count && count.n) >= 20) return json({ ok:false, error:'En fazla 20 güvenilir kişi ekleyebilirsin' }, 429);
+      if (await limited(env, 'trusted-contact:' + u.id, 20, 60 * 60 * 1000)) return json({ ok:false, error:'Güvenilir kişi ekleme sınırına ulaştın' }, 429);
       const id = crypto.randomUUID(), now = Date.now();
       try {
         await env.DB.prepare('INSERT INTO trusted_contacts (id, passenger_id, name, phone, created) VALUES (?, ?, ?, ?, ?)')
           .bind(id, u.id, name, phone, now).run();
       } catch (e) {
-        const old = await env.DB.prepare('SELECT id, name, phone, created FROM trusted_contacts WHERE passenger_id = ? AND phone = ?').bind(u.id, phone).first();
-        if (old) return json({ ok:true, contact:old, existing:true });
+        const old = await env.DB.prepare('SELECT id, name, phone, verified_at, created FROM trusted_contacts WHERE passenger_id = ? AND phone = ?').bind(u.id, phone).first();
+        if (old) return json({ ok:true, contact:old, existing:true, sms_enabled:await smsEnabled(env) });
         throw e;
       }
-      return json({ ok:true, contact:{ id, name, phone, created:now } });
+      return json({ ok:true, contact:{ id, name, phone, verified_at:null, created:now }, sms_enabled:await smsEnabled(env) });
+    }
+    if (path === '/api/p/trusted-contacts/verify/send' && method === 'POST') {
+      if (!(await smsEnabled(env))) return json({ ok:false, sms_enabled:false, error:'SMS doğrulaması şu an kapalı' }, 503);
+      const contactId = str(body.contact_id, 60);
+      const contact = await env.DB.prepare('SELECT id, phone FROM trusted_contacts WHERE id = ? AND passenger_id = ?').bind(contactId, u.id).first();
+      if (!contact) return json({ ok:false, error:'Güvenilir kişi bulunamadı' }, 404);
+      if (await limited(env, 'trusted-verify:' + contact.id, 3, 60 * 60 * 1000)) return json({ ok:false, error:'Bu kişiye çok fazla doğrulama kodu gönderildi' }, 429);
+      const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)), now = Date.now();
+      await env.DB.prepare('INSERT INTO trusted_contact_codes (contact_id, passenger_id, code_hash, expires_at, tries, created) VALUES (?, ?, ?, ?, 0, ?) ON CONFLICT(contact_id) DO UPDATE SET code_hash=excluded.code_hash, expires_at=excluded.expires_at, tries=0, created=excluded.created')
+        .bind(contact.id, u.id, await sha256hex('trusted:' + contact.id + ':' + code), now + 5 * 60000, now).run();
+      const sent = await sendSms(env, contact.phone, 'HeroTaksi güvenilir kişi doğrulama kodu: ' + code + ' (5 dakika geçerli).');
+      return sent ? json({ ok:true }) : json({ ok:false, error:'Doğrulama SMS’i gönderilemedi' }, 502);
+    }
+    if (path === '/api/p/trusted-contacts/verify' && method === 'POST') {
+      const contactId = str(body.contact_id, 60), code = String(body.code || '').replace(/\D/g, '').slice(0, 6);
+      const contact = await env.DB.prepare('SELECT id FROM trusted_contacts WHERE id = ? AND passenger_id = ?').bind(contactId, u.id).first();
+      if (!contact) return json({ ok:false, error:'Güvenilir kişi bulunamadı' }, 404);
+      const row = await env.DB.prepare('SELECT * FROM trusted_contact_codes WHERE contact_id = ? AND passenger_id = ?').bind(contactId, u.id).first();
+      if (!row || row.expires_at <= Date.now() || row.tries >= 5) return json({ ok:false, error:'Kodun süresi doldu; yeni kod iste' }, 400);
+      if (await sha256hex('trusted:' + contactId + ':' + code) !== row.code_hash) {
+        await env.DB.prepare('UPDATE trusted_contact_codes SET tries = tries + 1 WHERE contact_id = ?').bind(contactId).run();
+        return json({ ok:false, error:'Doğrulama kodu hatalı' }, 400);
+      }
+      await env.DB.prepare('UPDATE trusted_contacts SET verified_at = ? WHERE id = ? AND passenger_id = ?').bind(Date.now(), contactId, u.id).run();
+      await env.DB.prepare('DELETE FROM trusted_contact_codes WHERE contact_id = ?').bind(contactId).run();
+      return json({ ok:true, verified:true });
     }
     if (path === '/api/p/trusted-contacts/delete' && method === 'POST') {
       const id = str(body.id, 60);
