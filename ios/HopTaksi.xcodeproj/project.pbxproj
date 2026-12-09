@@ -7,6 +7,11 @@
 	objects = {
 
 
+/* Begin PBXCopyFilesBuildPhase section */
+		D10D00000000000000000000 /* Embed Passenger Widget */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (C11500000000000000000000 /* HeroRidePassenger.appex in Embed App Extensions */, ); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+		D10E00000000000000000000 /* Embed Driver Widget */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (C11600000000000000000000 /* HeroRideDriver.appex in Embed App Extensions */, ); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXContainerItemProxy section */
 		C20100000000000000000000 = {isa = PBXContainerItemProxy; containerPortal = A10100000000000000000000; proxyType = 1; remoteGlobalIDString = E10300000000000000000000; remoteInfo = HeroRidePassenger; };
 		C20200000000000000000000 = {isa = PBXContainerItemProxy; containerPortal = A10100000000000000000000; proxyType = 1; remoteGlobalIDString = E10400000000000000000000; remoteInfo = HeroRideDriver; };
@@ -288,8 +293,6 @@
 		D10900000000000000000000 /* Passenger Widget Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		D10C00000000000000000000 /* Driver Widget Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 
-		D10D00000000000000000000 /* Embed Passenger Widget */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (C11500000000000000000000 /* HeroRidePassenger.appex in Embed App Extensions */, ); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
-		D10E00000000000000000000 /* Embed Driver Widget */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (C11600000000000000000000 /* HeroRideDriver.appex in Embed App Extensions */, ); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
