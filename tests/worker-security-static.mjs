@@ -68,10 +68,10 @@ check('Sürücü fotoğrafı yanıtı önbelleğe alınmaz',
   /'cache-control': 'private, no-store'/.test(worker));
 
 check('iyzico ve Sipay yolculuk tahsilatı kampanya/borç kapanışıyla tek transaction içindedir',
-  /async function finalizeRideCardPayment[\\s\\S]{0,2600}env\\.DB\\.batch\\(statements\\)/.test(worker) &&
-  /finalizeRideCardPayment\\(env, row, 'iyzico'/.test(worker) &&
-  /finalizeRideCardPayment\\(env, row, 'sipay'/.test(worker) &&
-  /changes\\(\\) > 0/.test(worker));
+  /async function finalizeRideCardPayment[\s\S]{0,2600}env\.DB\.batch\(statements\)/.test(worker) &&
+  /finalizeRideCardPayment\(env, row, 'iyzico'/.test(worker) &&
+  /finalizeRideCardPayment\(env, row, 'sipay'/.test(worker) &&
+  /changes\(\) > 0/.test(worker));
 check('iyzico ödemesi yalnızca fraudStatus=1 ve SUCCESS ile onaylanır',
   (worker.match(/String\((?:dd|d)\.fraudStatus\) === '1'/g) || []).length >= 3 &&
   !/String\((?:dd|d)\.fraudStatus\) !== '-1'/.test(worker));
