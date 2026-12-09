@@ -73,3 +73,12 @@ Deliver one shared ride-safety and delegated-booking model to the passenger and 
 
 ## Release gate
 A feature is not complete until server tests, Android tests/build, iOS passenger/driver builds, web regression tests, migration tests, and a documented manual device checklist pass. Production deploy remains a separate approved action.
+
+
+## Verified baseline findings (2026-12-09)
+- The driver status endpoint `POST /api/ride/status` accepts `riding` and calls `startTrip` after driver ownership/state checks, but the inspected block does not verify a pickup PIN.
+- The passenger endpoint `POST /api/ride/start` passes `rideOwnerGate` and state checks, then calls `startTrip` without a PIN check in the inspected block.
+- This means the PIN feature must be enforced centrally at the server state transition, not only in the UI. Both start routes must converge on one authorization/verification rule so neither client can bypass it.
+- The general test workflow run `48389535951` completed successfully.
+- iOS workflow run `48389535914`: static parity passed; passenger simulator build passed; driver simulator build was still queued at the last poll.
+- No production database migration or deployment has been run as part of this workstream.
