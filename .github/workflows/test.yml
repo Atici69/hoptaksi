@@ -46,6 +46,9 @@ jobs:
       - name: Cloudflare Worker yönetici kimlik doğrulama regresyonu
         if: ${{ !cancelled() }}
         run: node tests/worker-security-static.mjs
+      - name: Cloudflare Worker biniş PIN güvenliği
+        if: ${{ !cancelled() }}
+        run: node --check tests/pickup-pin-static.mjs && node tests/pickup-pin-static.mjs
       - name: Sürücü vardiyası ve kimlik güvenliği
         if: ${{ !cancelled() }}
         run: node --check server/worker.js && node --check tests/driver-shifts-static.mjs && node tests/driver-shifts-static.mjs
