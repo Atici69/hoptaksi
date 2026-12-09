@@ -31,6 +31,23 @@
 
   var lang = detect();
   try { if (window.HopNative && window.HopNative.setLang) window.HopNative.setLang(lang); } catch (e) {}
+
+  /* ---- yolcu oturum anahtarı: arka plan yolculuk izleyicisi /api/ride'a bu anahtarla bağlanır ----
+   * Yalnız yolcu sayfasında çalışır; sürücü sayfası kendi anahtarını ayrıca iletir. */
+  function syncAppToken() {
+    try {
+      if (!window.HopNative || !window.HopNative.setToken) return;
+      if (location.pathname !== '/' && !/(^|\/)index\.html$/.test(location.pathname)) return;
+      var v = '';
+      try { v = JSON.parse(localStorage.getItem('hop_ptok') || '""') || ''; } catch (e) {}
+      if (v === syncAppToken.last) return;
+      syncAppToken.last = v;
+      window.HopNative.setToken(String(v));
+    } catch (e) {}
+  }
+  syncAppToken();
+  setInterval(syncAppToken, 2000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) syncAppToken(); });
   var api = window.HeroI18n = {
     lang: lang,
     langs: LANGS,
