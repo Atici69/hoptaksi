@@ -41,6 +41,14 @@ public class Main extends Activity {
     /** Web sayfasının yolculuk izleyicisini başlatıp durdurduğu köprü (window.HopNative) */
     private class NativeBridge {
         @JavascriptInterface
+        public void setToken(String value) {
+            SecurePrefs.putString(Main.this, RideWatcherService.PREFS, "ptoken", value == null ? "" : value);
+        }
+        @JavascriptInterface
+        public void clearToken() {
+            SecurePrefs.removeString(Main.this, RideWatcherService.PREFS, "ptoken");
+        }
+        @JavascriptInterface
         public void watchRide(final String id) {
             runOnUiThread(new Runnable() { public void run() {
                 if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
