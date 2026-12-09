@@ -1,0 +1,21 @@
+import fs from 'node:fs';
+import { check, summary } from './lib.mjs';
+
+const worker = fs.readFileSync('server/worker.js', 'utf8');
+const driver = fs.readFileSync('sofor.html', 'utf8');
+const p0 = worker.indexOf('function publicRide(');
+const publicRide = worker.slice(p0, worker.indexOf('\nfunction ', p0 + 10));
+const s0 = worker.indexOf("if (path === '/api/ride/status'");
+const statusRoute = worker.slice(s0, worker.indexOf('// --- yolcu: yolculuk sırasında durak ekle', s0));
+const p1 = worker.indexOf("if (path === '/api/ride/start'");
+const passengerStart = worker.slice(p1, worker.indexOf('// --- yolcu: ödeme + puan', p1));
+
+check('biniş kodu Web Crypto ile üretilir', worker.includes('crypto.getRandomValues(bytes)') && worker.includes("padStart(6, '0')"));
+check('sürücü publicRide ortak alanında PIN yok', !publicRide.includes('verify: r.verify'));
+check('PIN yalnızca yolcu publicRide yanıtına eklenir', publicRide.includes('base.verify = r.verify'));
+check('kabul yanıtı PIN döndürmez', !worker.includes('json({ ok: true, verify'));
+check('sürücü PIN kontrolü startTrip öncesinde yapılır', statusRoute.includes('pickupPinGate(id, sdrv.id, str(body.pin, 6), row.verify)') && statusRoute.indexOf('pickupPinGate(') < statusRoute.indexOf('startTrip('));
+check('yanlış PIN denemeleri için geçici kilit bulunur', worker.includes('rec.count >= 5') && worker.includes('10 * 60 * 1000'));
+check('yolcu başlangıç endpointi yolculuğu başlatmaz', passengerStart.includes('Yolculuğu yalnızca sürücü') && !passengerStart.includes('await startTrip('));
+check('sürücü arayüzü PIN ister ve sunucuya gönderir', driver.includes("window.prompt('Yolcunun ekranında görünen 6 haneli biniş kodunu gir:") && driver.includes('statusBody.pin = startPin'));
+summary();
