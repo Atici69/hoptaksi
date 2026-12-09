@@ -501,7 +501,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         guard !id.isEmpty, let q = id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { endPassengerWatch(); return }
         request("/api/ride?id=" + q) { [weak self] code, json in
             guard let self = self else { return }
-            if code == 404 { self.rideId = ""; self.endPassengerWatch(); return }
+            if code == 401 || code == 403 || code == 404 { self.rideId = ""; self.endPassengerWatch(); return }
             guard code == 200, let ride = json?["ride"] as? [String: Any], let st = ride["status"] as? String else { return }
             let prev = self.rideStatus
             if st == prev { return }
