@@ -141,6 +141,7 @@
       <a class="active" href="#genel" data-sec="genel">📊 Genel bakış</a>
       <a href="#yolcular" data-sec="yolcular">👥 Yolcular <span id="cmpBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px" title="Bekleyen şikâyet"></span></a>
       <a href="#soforler" data-sec="soforler">🚗 Sürücüler</a>
+      <a href="#vardiya" data-sec="vardiya">⏱ Vardiya ve kimlik</a>
       <a href="#odemeler" data-sec="odemeler">💸 Sürücü ödemeleri <span id="payBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px" title="Onay bekleyen taslak"></span></a>
       <a href="#basvurular" data-sec="basvurular">📝 Başvurular <span id="appBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px"></span></a>
       <a href="#bakiye" data-sec="bakiye">👛 Hero Cüzdan</a>
@@ -492,6 +493,39 @@
       </div>
     </section>
 
+
+    <section id="sec-vardiya" class="hidden">
+      <div class="panel">
+        <h3>Vardiya ve kimlik doğrulama</h3>
+        <p class="hint">Sürücülerin canlı selfie kontrollerini incele, vardiya durumlarını ve günlük sürelerini takip et. Selfie kayıtları şifreli saklanır ve 7 gün sonra temizlenir.</p>
+        <form id="shiftConfigForm" class="fgrid" style="max-width:760px;margin:14px 0">
+          <label>Günlük vardiya üst sınırı (dakika)<input name="max_minutes" type="number" min="60" max="720" required></label>
+          <label>Uyarı eşiği (dakika)<input name="warn_minutes" type="number" min="30" max="720" required></label>
+          <label>Vardiyalar arası dinlenme (dakika)<input name="rest_minutes" type="number" min="0" max="1440" required></label>
+          <div class="factions"><button class="btn primary" type="submit">Süre ayarlarını kaydet</button><span class="fmsg"></span></div>
+        </form>
+      </div>
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <h3>Onay bekleyen selfie kontrolleri</h3><button class="btn ghost" id="shiftRefresh" type="button">Yenile</button>
+        </div>
+        <div class="hscroll"><table class="table" id="tblIdentity"><thead><tr><th>Sürücü</th><th>Plaka</th><th>Gönderim</th><th>Durum</th><th></th></tr></thead><tbody><tr><td colspan="5">Yükleniyor…</td></tr></tbody></table></div>
+      </div>
+      <div class="panel">
+        <h3>Son 14 günün vardiyaları</h3>
+        <div class="hscroll"><table class="table" id="tblShifts"><thead><tr><th>Sürücü</th><th>Plaka</th><th>Başlangıç</th><th>Bitiş</th><th>Süre</th><th>Durum</th></tr></thead><tbody><tr><td colspan="6">Yükleniyor…</td></tr></tbody></table></div>
+      </div>
+      <div class="panel hidden" id="identityReview">
+        <h3>Canlı selfie incelemesi</h3>
+        <div id="identityReviewMeta" class="hint"></div>
+        <div class="grid2" style="margin-top:12px">
+          <div><b>Hesap profil fotoğrafı</b><img id="identityProfile" alt="Sürücü profil fotoğrafı" style="width:100%;max-width:320px;display:block;border-radius:14px;margin-top:8px"></div>
+          <div><b>Vardiya başlangıcı selfie</b><img id="identitySelfie" alt="Canlı selfie" style="width:100%;max-width:320px;display:block;border-radius:14px;margin-top:8px"></div>
+        </div>
+        <label style="display:block;margin-top:14px">İnceleme notu<textarea id="identityNote" rows="2" maxlength="500"></textarea></label>
+        <div class="factions"><button class="btn primary" id="identityApprove" type="button">Kimliği onayla</button><button class="btn danger" id="identityReject" type="button">Reddet</button><span id="identityMsg" class="hint"></span></div>
+      </div>
+    </section>
 
     <section id="sec-odemeler" class="hidden">
       <div id="payList">
@@ -1319,6 +1353,61 @@ async function apost(path, body){
 function fmsg(form, text, ok){ var m = form.querySelector('.fmsg'); if(m){ m.textContent = text; m.style.color = ok ? 'var(--ok)' : 'var(--danger)'; } }
 function fdate(ms){ return ms ? new Date(ms).toLocaleString('tr-TR', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '—'; }
 function fmtIban(v){ return String(v || '').replace(/(.{4})/g, '$1 ').trim(); }
+
+
+var SHIFT_ADMIN = { checkId:null, checks:[], shifts:[] };
+function durationText(ms){
+  var m=Math.max(0,Math.floor(Number(ms||0)/60000));
+  return Math.floor(m/60)+' sa '+(m%60)+' dk';
+}
+async function loadShiftAdmin(){
+  try{
+    var cfg=await aget('/api/admin/driver-shift-config');
+    var form=$('shiftConfigForm');
+    form.max_minutes.value=cfg.config.maxMinutes;
+    form.warn_minutes.value=cfg.config.warnMinutes;
+    form.rest_minutes.value=cfg.config.restMinutes;
+    var [checks,shifts]=await Promise.all([aget('/api/admin/driver/identity-checks'),aget('/api/admin/driver-shifts')]);
+    SHIFT_ADMIN.checks=checks.checks||[]; SHIFT_ADMIN.shifts=shifts.shifts||[];
+    $('tblIdentity').querySelector('tbody').innerHTML=SHIFT_ADMIN.checks.length?SHIFT_ADMIN.checks.map(function(c){
+      return '<tr><td><b>'+esc(c.name)+'</b><br><small>'+esc(c.email)+'</small></td><td>'+esc(c.plate||'—')+'</td><td>'+fdate(c.created)+'</td><td><span class="pill warn">İnceleme bekliyor</span></td><td><button class="btn ghost" data-identity="'+esc(c.id)+'" type="button">İncele</button></td></tr>';
+    }).join(''):'<tr><td colspan="5" style="color:var(--muted)">Bekleyen selfie kontrolü yok.</td></tr>';
+    $('tblShifts').querySelector('tbody').innerHTML=SHIFT_ADMIN.shifts.length?SHIFT_ADMIN.shifts.map(function(x){
+      var ms=(x.ended_at||Date.now())-x.started_at;
+      return '<tr><td>'+esc(x.name)+'<br><small>'+esc(x.email)+'</small></td><td>'+esc(x.plate)+'</td><td>'+fdate(x.started_at)+'</td><td>'+fdate(x.ended_at)+'</td><td>'+durationText(ms)+'</td><td><span class="pill '+(x.status==='active'?'ok':'off')+'">'+(x.status==='active'?'Açık':'Kapalı')+'</span></td></tr>';
+    }).join(''):'<tr><td colspan="6" style="color:var(--muted)">Henüz vardiya kaydı yok.</td></tr>';
+  }catch(e){ $('tblIdentity').querySelector('tbody').innerHTML='<tr><td colspan="5">'+esc(e.message)+'</td></tr>'; }
+}
+async function openIdentityReview(id){
+  try{
+    var d=await aget('/api/admin/driver/identity-check?id='+encodeURIComponent(id));
+    SHIFT_ADMIN.checkId=id;
+    $('identityReviewMeta').textContent=d.driver.name+' · '+d.driver.email+' · '+fdate(d.check.created);
+    $('identityProfile').src=d.driver.photo||'';
+    $('identitySelfie').src=d.selfie||'';
+    $('identityNote').value=d.check.review_note||'';
+    $('identityReview').classList.remove('hidden');
+    $('identityMsg').textContent='';
+    $('identityReview').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){alert(e.message);}
+}
+async function reviewIdentity(status){
+  if(!SHIFT_ADMIN.checkId)return;
+  if(status==='rejected'&&!confirm('Bu selfie kontrolü reddedilsin mi?'))return;
+  try{
+    await apost('/api/admin/driver/identity-review',{id:SHIFT_ADMIN.checkId,status:status,note:$('identityNote').value});
+    $('identityReview').classList.add('hidden'); SHIFT_ADMIN.checkId=null; await loadShiftAdmin();
+  }catch(e){$('identityMsg').textContent=e.message;}
+}
+$('shiftConfigForm').addEventListener('submit',async function(e){
+  e.preventDefault();var f=e.target;
+  try{await apost('/api/admin/driver-shift-config',{max_minutes:+f.max_minutes.value,warn_minutes:+f.warn_minutes.value,rest_minutes:+f.rest_minutes.value});fmsg(f,'Kaydedildi',true);await loadShiftAdmin();}
+  catch(err){fmsg(f,err.message);}
+});
+$('shiftRefresh').addEventListener('click',loadShiftAdmin);
+$('tblIdentity').addEventListener('click',function(e){var b=e.target.closest('[data-identity]');if(b)openIdentityReview(b.dataset.identity);});
+$('identityApprove').addEventListener('click',function(){reviewIdentity('approved');});
+$('identityReject').addEventListener('click',function(){reviewIdentity('rejected');});
 
 async function loadDrivers(){
   try{ var d = await aget('/api/admin/drivers'); DRV.list = d.drivers || []; renderDrvList(); }catch(e){}
@@ -2259,12 +2348,13 @@ document.querySelectorAll('.sidebar nav a').forEach(function(a){
     e.preventDefault();
     document.querySelectorAll('.sidebar nav a').forEach(function(x){ x.classList.remove('active'); });
     a.classList.add('active');
-    ['genel','yolcular','soforler','odemeler','basvurular','bakiye','yolculuklar','ziyaret','ayarlar'].forEach(function(s){
+    ['genel','yolcular','soforler','vardiya','odemeler','basvurular','bakiye','yolculuklar','ziyaret','ayarlar'].forEach(function(s){
       $('sec-' + s).classList.toggle('hidden', s !== a.dataset.sec);
     });
     if(a.dataset.sec === 'ayarlar') loadCfg();
     if(a.dataset.sec === 'ziyaret') loadSite();
     if(a.dataset.sec === 'soforler') loadDrivers();
+    if(a.dataset.sec === 'vardiya') loadShiftAdmin();
     if(a.dataset.sec === 'odemeler'){ $('payDetail').classList.add('hidden'); $('payList').classList.remove('hidden'); loadPayouts(); }
     if(a.dataset.sec === 'yolcular'){ $('paxDetail').classList.add('hidden'); paxTab(PAX.tab); }
     if(a.dataset.sec === 'basvurular'){ $('appDetail').classList.add('hidden'); $('appList').classList.remove('hidden'); loadApps(); }
