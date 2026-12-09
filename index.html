@@ -1666,7 +1666,7 @@ async function shareTrip(){
     {pick:'Güvenilir kişi numarasını seç veya yeni kişi eklemek için 0 yaz:',name:'Güvendiğin kişinin adı',phone:'Güvendiğin kişinin cep telefonu'};
   try {
     var list=await api('/p/trusted-contacts');
-    var contacts=(list && list.contacts)||[], contact=null;
+    var contacts=(list && list.contacts)||[], contact=null, smsEnabled=!!(list && list.sms_enabled);
     if(contacts.length){
       var menu=contacts.map(function(x,i){return (i+1)+'. '+x.name+' · '+x.phone;}).join('\n');
       var selected=prompt(labels.pick+'\n'+menu+'\n0. Yeni kişi ekle');
@@ -1683,6 +1683,16 @@ async function shareTrip(){
       var added=await api('/p/trusted-contacts',{method:'POST',body:{name:name.trim(),phone:phone}});
       if(!added.ok || !added.contact || !added.contact.id){ toast(added.error || 'Güvenilir kişi kaydedilemedi'); return; }
       contact=added.contact;
+      smsEnabled=!!added.sms_enabled;
+    }
+    if(smsEnabled && !contact.verified_at){
+      var sent=await api('/p/trusted-contacts/verify/send',{method:'POST',body:{contact_id:contact.id}});
+      if(!sent.ok){toast(sent.error || 'Telefon doğrulama kodu gönderilemedi');return;}
+      var code=prompt(lang==='en'?'Enter the verification code sent to this contact':lang==='ar'?'أدخل رمز التحقق المرسل إلى جهة الاتصال':'Bu kişiye SMS ile gönderilen doğrulama kodunu yaz');
+      if(!code) return;
+      var verified=await api('/p/trusted-contacts/verify',{method:'POST',body:{contact_id:contact.id,code:code}});
+      if(!verified.ok){toast(verified.error || 'Telefon doğrulanamadı');return;}
+      contact.verified_at=Date.now();
     }
     var share=await api('/p/ride/share',{method:'POST',body:{ride_id:S.rideId,contact_id:contact.id}});
     if(!share.ok || !share.url){ toast(share.error || 'Yolculuk paylaşımı oluşturulamadı'); return; }
