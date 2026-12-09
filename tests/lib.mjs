@@ -50,7 +50,7 @@ const paxCache = new Map();
 export async function passenger(phone = '05551112233') {
   if (paxCache.has(phone)) return paxCache.get(phone);
   const email = 'yolcu' + phone.replace(/\D/g, '') + '@test.com';
-  let r = await post('/api/p/register', { name: 'Test Yolcu', email, phone, password: 'yolcu1234', kvkk: true });
+  let r = await post('/api/p/register', { name: 'Test Yolcu', email, phone, password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1' });
   if (!r.ok) r = await post('/api/p/login', { email, password: 'yolcu1234' });
   const H = { 'x-passenger-token': r.token };
   paxCache.set(phone, H);
