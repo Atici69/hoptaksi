@@ -4,8 +4,14 @@
    Tüm kişiler, plakalar, IBAN'lar ve telefonlar UYDURMADIR. Tarihler çalıştırıldığı ana göre üretilir.
    Şifre özetleri (düz şifre depoda yok): demo yöneticisi, demo sürücüleri ve demo yolcuları aynı demo şifresiyle girer. */
 
-const ADMIN_HASH = 'pbkdf2$100000$0c9bd9b7fdbdd4b95fd309d5094cf336$f0c803461f385efc3129a4e99e525a6c025d970e6c95d30d721be3f473e7ebd0';
-const USER_HASH = 'pbkdf2$100000$201a0ae18ca7f211c07e5999755ff8cf$72348080c3bb8680319cc751aa0dc1f62ead7fa37a13b47fddffa0becfef70a9';
+// Demo kimlik bilgileri depoda sabitlenmez; güvenilir dağıtım Secret'larından alınır.
+const ADMIN_HASH = process.env.DEMO_ADMIN_HASH || '';
+const USER_HASH = process.env.DEMO_USER_HASH || '';
+const HASH_FORMAT = /^pbkdf2\\$100000\\$[0-9a-f]{32}\\$[0-9a-f]{64}$/;
+if (!HASH_FORMAT.test(ADMIN_HASH) || !HASH_FORMAT.test(USER_HASH)) {
+  console.error('DEMO_ADMIN_HASH ve DEMO_USER_HASH geçerli PBKDF2 özetleri olarak tanımlanmalıdır.');
+  process.exit(1);
+}
 
 // --sifre: yalnızca demo yöneticisi ve demo hesaplarının şifre özetlerini günceller (her yayında çalışır)
 if (process.argv.includes('--sifre')) {
