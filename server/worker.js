@@ -2525,7 +2525,7 @@ function newPickupPin() {
 async function pickupPinGate(env, rideId, driverId, supplied, expected) {
   const key = 'ridepin:' + rideId + ':' + driverId;
   if (await tooManyFails(env, key, 5)) return { ok:false, locked:true };
-  if (typeof supplied === 'string' && /^\d{4,6}$/.test(supplied) && supplied === String(expected || '')) {
+  if (typeof supplied === 'string' && /^\d{4,6}$/.test(supplied) && sameStr(supplied, String(expected || ''))) {
     await clearFails(env, key);
     return { ok:true };
   }
@@ -5679,7 +5679,8 @@ async function api(request, env, url) {
     }
 
     if (next === 'riding') {
-      const pinCheck = await pickupPinGate(env, id, sdrv.id, str(body.pin, 6), row.verify);
+      const suppliedPin = typeof body.pin === 'string' ? body.pin.trim() : '';
+      const pinCheck = await pickupPinGate(env, id, sdrv.id, suppliedPin, row.verify);
       if (!pinCheck.ok) return json({ ok:false, error:pinCheck.locked ? 'Biniş kodu deneme sınırı aşıldı. 10 dakika sonra tekrar dene.' : 'Biniş kodu hatalı. Yolcunun ekranındaki 6 haneli kodu gir.' }, 403);
       await startTrip(env, row, Date.now());
       return json({ ok: true, status: next });
