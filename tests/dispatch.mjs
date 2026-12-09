@@ -1,11 +1,11 @@
 import { get, post, check, summary, admin, ride, postRide } from './lib.mjs';
 const A = await admin();
-async function drv(n, cls, lat, lon) {
+async function drv(n, cls, lat, lon, acc = 10) {
   const email = `dag${n}@test.com`;
   const d = await post('/api/admin/drivers', { name: 'Dağıtım ' + n, email, phone: '05340000' + n, password: 'sifre1234' }, A);
   await post('/api/admin/vehicle', { driver_id: d.id, plate: `34 D ${200 + n}`, class: cls }, A);
   const H = { 'x-driver-token': (await post('/api/driver/login', { email, password: 'sifre1234' })).token };
-  if (lat != null) await post('/api/driver/location', { lat, lon }, H);
+  if (lat != null) await post('/api/driver/location', { lat, lon, acc }, H);
   return H;
 }
 console.log('— Çağrı dağıtımı');
@@ -13,6 +13,9 @@ const near = await drv(1, 'standart', 41.040, 28.986);   // Taksim'e ~0,4 km
 const far = await drv(2, 'standart', 40.877, 29.233);    // Pendik ~25 km
 const lux = await drv(3, 'luks', 41.038, 28.985);
 const nogps = await drv(4, 'standart', null, null);
+const weakgps = await drv(5, 'standart', null, null);
+const weakFix = await post('/api/driver/location', { lat: 41.040, lon: 28.986, acc: 120 }, weakgps);
+check('80 m üzeri GPS doğruluğu konum olarak kaydedilmez', weakFix.ignored === true && weakFix.reason === 'accuracy');
 const r = await postRide({ ...ride(1), client_phone: '05557770001' });
 const f1 = await get('/api/driver/feed', near), f2 = await get('/api/driver/feed', far), f3 = await get('/api/driver/feed', lux), f4 = await get('/api/driver/feed', nogps);
 check('yakındaki sürücü çağrıyı görür', f1.rides.some(x => x.id === r.id));
