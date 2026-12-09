@@ -12,6 +12,11 @@ const driverPlist = read("ios/Sofor/Info.plist");
 const passengerManifest = read("android/AndroidManifest.xml");
 const driverManifest = read("android-sofor/AndroidManifest.xml");
 const workflow = read(".github/workflows/ios.yml");
+const driverSelfie = read("sofor.html");
+const driverApplication = read("surucu-basvuru.html");
+const driverTr = read("ios/Sofor/tr.lproj/InfoPlist.strings");
+const driverEn = read("ios/Sofor/en.lproj/InfoPlist.strings");
+const driverAr = read("ios/Sofor/ar.lproj/InfoPlist.strings");
 
 assert.match(passenger, /https:\/\/app\.herotaksi\.com\.tr\//, "Passenger app must open passenger route");
 assert.match(driver, /https:\/\/app\.herotaksi\.com\.tr\/sofor/, "Driver app must open driver route");
@@ -29,6 +34,13 @@ assert.match(webView, /requestMediaCapturePermissionFor/, "Driver camera permiss
 assert.match(webView, /state\.bridge\.role == \.driver/, "Camera access must be restricted to driver app");
 assert.match(webView, /WebView\.isOwnHost\(origin\.host\)/, "Camera access must be restricted to trusted host");
 assert.match(driverPlist, /NSCameraUsageDescription/, "Driver camera usage description is required");
+for (const [locale, strings] of [["tr", driverTr], ["en", driverEn], ["ar", driverAr]]) {
+  assert.match(strings, /NSCameraUsageDescription/, `Driver camera permission must be localized for ${locale}`);
+}
+assert.match(driverSelfie, /navigator\.mediaDevices\.getUserMedia/, "Driver selfie flow must use browser camera API");
+assert.match(driverApplication, /id="photo" type="file" accept="image\/\*" capture="user"/, "Driver application must support camera/photo picker");
+assert.match(driverApplication, /id="licenseDoc" type="file"/, "Driver application must support license document upload");
+assert.match(driverApplication, /id="registrationDoc" type="file"/, "Driver application must support vehicle document upload");
 assert.match(driverPlist, /NSLocationAlwaysAndWhenInUseUsageDescription/);
 assert.match(driverPlist, /<string>location<\/string>/);
 assert.match(passengerPlist, /NSLocationWhenInUseUsageDescription/);
