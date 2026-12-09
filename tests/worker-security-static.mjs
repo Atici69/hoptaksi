@@ -11,6 +11,8 @@ const passengerWatcher = readFileSync(new URL('../android/java/com/herotaksi/yol
 const passengerPrefs = readFileSync(new URL('../android/java/com/herotaksi/yolcu/SecurePrefs.java', import.meta.url), 'utf8');
 const iosBridge = readFileSync(new URL('../ios/Shared/NativeBridge.swift', import.meta.url), 'utf8');
 const siteWorker = readFileSync(new URL('../server/site-worker.js', import.meta.url), 'utf8');
+const driverApp = readFileSync(new URL('../sofor.html', import.meta.url), 'utf8');
+const deployWorkflow = readFileSync(new URL('../.github/workflows/cloudflare.yml', import.meta.url), 'utf8');
 
 console.log('— Site giriş kapısı');
 check('Kapı parolası büyük/küçük harfe duyarlıdır ve otomatik normalize edilmez',
@@ -60,6 +62,20 @@ check('Geçersiz GPS doğruluğu reddedilir',
   /if \(!Number\.isFinite\(acc\) \|\| acc < 0\) return json\(\{ ok: false, error: 'konum doğruluğu geçersiz' \}, 400\)/.test(worker));
 check('GPS doğruluğu 150 metreyi aşarsa koordinat yazılmaz',
   /if \(acc > 150\) return json\(\{ ok: true, ignored: true, reason: 'accuracy' \}\)/.test(worker));
+check('Sürücü uygulaması konum izni ve GPS hatalarını sessizce yutmaz',
+  /watchPosition\(onFix, geoError, opt\)/.test(driverApp) &&
+  /getCurrentPosition\(onFix, geoError, opt\)/.test(driverApp) &&
+  /function geoError\(err\)/.test(driverApp));
+check('Sürücü uygulaması sunucunun GPS reddini ve konum gönderim hatasını kullanıcıya bildirir',
+  /r\.ignored && r\.reason === 'accuracy'/.test(driverApp) &&
+  /if\(!r \|\| !r\.ok\)/.test(driverApp) &&
+  /\.catch\(function\(\)\{ locNotice\(/.test(driverApp));
+check('Cloudflare dağıtımı mevcut D1 yönetici parolası varsa bootstrap sırrını zorunlu tutmaz',
+  /SELECT hash FROM admin WHERE id = 1/.test(deployWorkflow) &&
+  /D1 içinde yönetici parolası yok/.test(deployWorkflow) &&
+  !/if \(\[ -z "\$ADMIN_PASSWORD" \] \|\| \[ "\$\{#ADMIN_PASSWORD\}" -lt 16 \]\)/.test(deployWorkflow));
+check('Mevcut D1 yönetici kaydı varken zayıf eski bootstrap sırrı Worker üzerine yazılmaz',
+  /D1 yönetici özeti mevcut; zayıf\/eskimiş bootstrap parolası Worker'a aktarılmadı/.test(deployWorkflow));
 
 
 check('Yolculuk durum ucu oturumsuz veri döndürmez',
