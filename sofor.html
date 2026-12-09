@@ -1108,6 +1108,7 @@ async function startDriverShift(){
     if(st&&st.shift){S.online=true;store.set('online',true);startPoll();startGeo();render();return;}
     if(!st||!st.identity||st.identity.status!=='approved'){await beginSelfieCapture();return;}
     var r=await api('/driver/shift/start',{method:'POST',body:{}});
+    if(r && !r.ok && r.code==='identity_required'){await beginSelfieCapture();return;}
     if(!r||!r.ok)throw new Error((r&&r.error)||'Vardiya başlatılamadı');
     S.online=true;S.shiftWarned=false;S.shiftRemainingMs=null;lastShiftStatusAt=0;store.set('online',true);
     if(window.HopNative){try{HopNative.setOnline(true);}catch(e){}}
