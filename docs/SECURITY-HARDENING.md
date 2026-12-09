@@ -15,6 +15,8 @@ Bu belge `fix/full-audit-2026-12-09` dalındaki güvenlik düzeltmelerini ve can
 - Android yolcu arka plan izleyicisi oturum tokenını Android Keystore/AES-GCM ile saklar ve `x-passenger-token` başlığıyla gönderir; iOS arka plan isteği yolcu/sürücü rolüne göre doğru token başlığını kullanır.
 - Android/iOS yerel JavaScript köprüleri yalnızca tam `https://app.herotaksi.com.tr` origininde açılır; ödeme sağlayıcısı sayfalarında yerel köprüler kapalıdır.
 - Yolculuk ve fotoğraf güvenlik kontrolleri statik regresyon testlerine eklendi.
+- Site giriş kapısı parolası büyük/küçük harfe duyarlıdır; eski demo parolası kaynak kod yorumlarından da kaldırılmıştır.
+- iyzico ve Sipay yolculuk ödeme callback'lerinde ödeme, kampanya hakkı ve önceki iptal borçları tek D1 transaction içinde kesinleştirilir; tekrar callback kampanya hakkını ikinci kez düşürmez.
 
 ## GitHub Actions Secrets — canlı dağıtım için zorunlu
 
