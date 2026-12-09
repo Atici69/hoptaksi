@@ -6,6 +6,7 @@ const worker = readFileSync(new URL('../server/worker.js', import.meta.url), 'ut
 const admin = readFileSync(new URL('../marketing/public/admin.html', import.meta.url), 'utf8');
 const passengerApp = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const passengerMain = readFileSync(new URL('../android/java/com/herotaksi/yolcu/Main.java', import.meta.url), 'utf8');
+const driverMain = readFileSync(new URL('../android-sofor/java/com/herotaksi/surucu/Main.java', import.meta.url), 'utf8');
 const passengerWatcher = readFileSync(new URL('../android/java/com/herotaksi/yolcu/RideWatcherService.java', import.meta.url), 'utf8');
 const passengerPrefs = readFileSync(new URL('../android/java/com/herotaksi/yolcu/SecurePrefs.java', import.meta.url), 'utf8');
 const iosBridge = readFileSync(new URL('../ios/Shared/NativeBridge.swift', import.meta.url), 'utf8');
@@ -95,5 +96,17 @@ check('Yolcu web oturumu native arka plan servisine aktarılır',
   passengerApp.includes('syncNativePassengerToken();'));
 check('iOS arka plan sorgusu yolcu ve sürücü tokenlarını ayrı başlıkta gönderir',
   iosBridge.includes('role == .driver ? "x-driver-token" : "x-passenger-token"'));
+
+check('Android yerel köprüleri ödeme sağlayıcılarında kapalıdır',
+  /private void syncBridges\(String url\)[\s\S]{0,220}trustedOrigin\(url\)/.test(passengerMain) &&
+  /private void syncBridges\(String url\)[\s\S]{0,220}trustedOrigin\(url\)/.test(driverMain) &&
+  !/private void syncBridges\(String url\)[\s\S]{0,220}inAppUrl\(Uri\.parse\(url\)\)/.test(passengerMain) &&
+  !/private void syncBridges\(String url\)[\s\S]{0,220}inAppUrl\(Uri\.parse\(url\)\)/.test(driverMain));
+check('Android native bridge yalnızca tam app.herotaksi.com.tr origininde açılır',
+  passengerMain.includes('"app.herotaksi.com.tr".equalsIgnoreCase(u.getHost())') &&
+  driverMain.includes('"app.herotaksi.com.tr".equalsIgnoreCase(u.getHost())'));
+check('iOS native bridge yalnızca tam app.herotaksi.com.tr originini kabul eder',
+  iosBridge.includes('trustedHosts = ["app.herotaksi.com.tr"]') &&
+  iosBridge.includes('return trustedHosts.contains { h == $0 }'));
 
 process.exit(summary() ? 1 : 0);
