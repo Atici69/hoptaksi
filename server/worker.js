@@ -5528,6 +5528,10 @@ async function api(request, env, url) {
     if (row.passenger_id !== pax.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
     const pcfg = await payCfg(env);
     if (!pcfg.provider) return json({ ok: false, card: false, error: 'Kartla ödeme şu an kapalı. Nakit seçebilirsin.' }, 503);
+    // Sipay fatura adı/soyadı alanları için yolcu adını ayır.
+    const nameParts = String(pax.name || '').trim().split(/\s+/).filter(Boolean);
+    const first = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : (nameParts[0] || 'HeroTaksi');
+    const last = nameParts.length > 1 ? nameParts[nameParts.length - 1] : 'Yolcu';
     const rdK = await rideDiscount(env, pax.id, row.id, row.fare);
     const discount = rdK.discount;
     const fare = num(row.fare);
