@@ -16,9 +16,9 @@ const nowYear = new Date().getFullYear();
 
 console.log('— Yolcu üyeliği: yalnızca e-posta + şifre');
 const pe = 'sade' + T + '@test.com';
-const reg = await post('/api/p/register', { email: pe, password: 'sade12345', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1' });
+const reg = await post('/api/p/register', { email: pe, password: 'sade12345', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1', terms: true, noticeVersion: '2026-12-09-v1' });
 check('ad ve telefon olmadan üye olunur', reg.ok && reg.token && reg.passenger.name === '' && reg.passenger.phone === '', JSON.stringify(reg));
-check('yanlış telefon yazılırsa uyarır', (await post('/api/p/register', { email: 'x' + pe, phone: '123', password: 'sade12345', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1' })).status === 400);
+check('yanlış telefon yazılırsa uyarır', (await post('/api/p/register', { email: 'x' + pe, phone: '123', password: 'sade12345', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1', terms: true, noticeVersion: '2026-12-09-v1' })).status === 400);
 const P = { 'x-passenger-token': reg.token };
 const rd = await post('/api/ride', { ...ride(950) }, P);
 check('ad ve telefonu olmayan üye taksi çağırır', rd.ok, JSON.stringify(rd));
