@@ -30,6 +30,8 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Sürücü kimlik doğrulama ve profil işlemlerinde fotoğraf çekebilmen için kameraya ihtiyaç duyulur.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Çevrimiçiyken uygulama arka plandayken de yeni çağrıları alabilmen ve yolculuğun ölçülebilmesi için konumuna ihtiyacımız var.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
