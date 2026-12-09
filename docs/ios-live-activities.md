@@ -16,8 +16,13 @@ Bu özellik yolcu ve sürücü iOS uygulamalarında ActivityKit kullanır.
 - Yolculuk kapandığında etkinlik sona erdirilir.
 - TR/EN/AR başlıkları native uygulama diline göre üretilir; rota detayı web uygulamasından gelir.
 
-## Önemli yayın öncesi sınır
-Bu ilk sürüm ActivityKit yerel güncellemelerini kullanır. Uygulama çalışırken ve iOS arka plan çalışma süresi tanıdığı sırada durum güncellenir. iOS uygulamayı askıya aldığında arka plan zamanlayıcısı sürekli çalışmayı garanti etmez. Uygulama askıdayken Uber seviyesinde güvenilir anlık güncelleme için ActivityKit push token kaydı ve Worker üzerinden `liveactivity` push güncellemeleri ayrıca tamamlanmalıdır. Standart APNs bildirimleri tek başına Live Activity ekranını güncellemez.
+## Uzak güncelleme (ActivityKit push)
+- ActivityKit push tokenı `pushTokenUpdates` üzerinden alınır ve oturumla doğrulanmış `/api/device/live-activity-token` uç noktasına gönderilir.
+- Worker, tokenı yolculuk + kullanıcı + rol + bundle kimliğiyle eşler; yalnızca yolculuğun gerçek yolcusu veya atanmış sürücüsü kayıt yapabilir.
+- Yolculuk kabul/varış/başlangıç/bitiş/iptal durumlarında Worker, Apple'ın `liveactivity` push türüyle kilit ekranı ve Dynamic Island içeriğini uzaktan günceller.
+- Bitmiş veya geçersiz token kayıtları temizlenir.
+- Uzak güncellemeler için mevcut APNs yapılandırması gerekir: `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY` ve uygulamanın imza ortamıyla eşleşen `APNS_ENV`.
+- Worker şeması `live_activity_devices` adlı yalnızca eklemeli bir tablo oluşturur. Bu migration henüz canlı veritabanında çalıştırılmadı.
 
 ## CI / cihaz kabulü
 - `HopTaksi` ve `HopTaksiSofor` şemaları kendi widget uzantılarıyla birlikte macOS/Xcode üzerinde derlenmelidir.
