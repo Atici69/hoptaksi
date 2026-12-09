@@ -3,7 +3,7 @@ import { get, post, check, summary, ride, admin } from './lib.mjs';
 const T = Date.now();
 const A = await admin();
 const email = 'sil' + T + '@test.com';
-const reg = await post('/api/p/register', { name: 'Silinecek Yolcu', email, password: 'yolcu1234', kvkk: true, phone: '0532' + String(T).slice(-7) });
+const reg = await post('/api/p/register', { name: 'Silinecek Yolcu', email, password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1', phone: '0532' + String(T).slice(-7) });
 const P = { 'x-passenger-token': reg.token };
 const dmail = 'silsur' + T + '@test.com';
 const d = await post('/api/admin/drivers', { name: 'Silinecek Sürücü', email: dmail, password: 'sifre1234', phone: '05551112233' }, A);
@@ -29,7 +29,7 @@ check('rezervasyon iptal', (ap.rides || []).some(x => x.id === res.id && x.statu
 check('oturumu düşer', (await get('/api/p/account', P)).status === 401);
 check('eski şifreyle giriş yapamaz', !(await post('/api/p/login', { email, password: 'yolcu1234' })).ok);
 check('listede görünmez', !(await get('/api/admin/passengers', A)).passengers.some(x => x.id === reg.passenger.id));
-const again = await post('/api/p/register', { name: 'Yeniden Üye', email, password: 'yolcu1234', kvkk: true });
+const again = await post('/api/p/register', { name: 'Yeniden Üye', email, password: 'yolcu1234', kvkk: true, terms: true, noticeVersion: '2026-12-09-v1' });
 check('aynı e-postayla yeniden üye olunabilir', again.ok && again.passenger.id !== reg.passenger.id, JSON.stringify(again).slice(0, 150));
 const kept = (ap.rides || []).find(x => x.id === r1.id);
 check('yolculuk kaydı kalır', !!kept && kept.status === 'done' && kept.fare === 420);
