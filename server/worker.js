@@ -1057,6 +1057,26 @@ async function iyzicoCall(env, iyz, uri, body, httpMethod) {
   return r.json().catch(() => ({ status: 'failure', errorMessage: 'Ödeme sağlayıcısının yanıtı okunamadı (' + r.status + ')' }));
 }
 // iyzico'nun dönüşü: sonucu iyzico'dan sorgula, tutar ve sepet eşleşirse yolculuğu ödendi say, uygulamaya yönlendir
+// Kartla tamamlanan yolculukta ödeme, kampanya hakkı ve önceki iptal borçlarını
+// tek transaction içinde kesinleştir. Böylece callback tekrarlandığında hak/borç iki kez işlenmez.
+async function finalizeRideCardPayment(env, row, provider, payId, now) {
+  const statements = [
+    env.DB.prepare("UPDATE rides SET paid = 1, pay_status = 'success', pay_id = ?, pay_at = ?, pay_error = '', updated = ? WHERE id = ? AND paid = 0")
+      .bind(payId || '', now, now, row.id)
+  ];
+  if (row.perk_id) {
+    // changes() yalnızca hemen önceki yolculuk ödeme UPDATE'i yeni satır değiştirdiyse 1 olur.
+    statements.push(env.DB.prepare("UPDATE pax_perks SET rides_left = rides_left - 1, updated = ? WHERE id = ? AND rides_left > 0 AND changes() > 0")
+      .bind(now, row.perk_id));
+  }
+  for (const chargeId of parseIds(row.debt_ids)) {
+    statements.push(env.DB.prepare("UPDATE pax_charges SET status = 'odendi', method = 'sonraki_kart', provider = ?, pay_id = ?, collector_driver_id = '', collect_ride_id = ?, error = '', paid_at = ?, updated = ? WHERE id = ? AND status = 'acik' AND EXISTS (SELECT 1 FROM rides WHERE id = ? AND paid = 1 AND pay_id = ?)")
+      .bind(provider, payId || '', row.id, now, now, chargeId, row.id, payId || ''));
+  }
+  const results = await env.DB.batch(statements);
+  return !!(results[0] && results[0].meta && results[0].meta.changes);
+}
+
 async function iyzicoCallback(request, env, url) {
   let token = url.searchParams.get('token') || '';
   if (request.method === 'POST') {
@@ -1104,12 +1124,14 @@ async function iyzicoCallback(request, env, url) {
     await env.DB.prepare("UPDATE rides SET pay_status = 'failed', pay_error = ?, updated = ? WHERE id = ? AND paid = 0").bind(String(why).slice(0, 300), now, row.id).run();
     return back(false, row.id, why);
   }
-  const upI = await env.DB.prepare("UPDATE rides SET paid = 1, pay_status = 'success', pay_id = ?, pay_at = ?, pay_error = '', updated = ? WHERE id = ? AND paid = 0")
-    .bind(String(d.paymentId || ''), now, now, row.id).run();
-  if (upI.meta && upI.meta.changes && row.perk_id) await usePerk(env, row.perk_id);
-  // yolculuğa eklenen önceki iptal ücretleri kapanır; kart saklandıysa kaydedilir
-  if (row.debt_ids) await settleCharges(env, parseIds(row.debt_ids), 'sonraki_kart', { provider: 'iyzico', pay_id: String(d.paymentId || ''), ride: row.id });
-  await rememberCard(env, row.passenger_id, d);
+  const paymentId = String(d.paymentId || '');
+  const finalized = await finalizeRideCardPayment(env, row, 'iyzico', paymentId, now);
+  if (!finalized) {
+    const latest = await env.DB.prepare('SELECT paid FROM rides WHERE id = ?').bind(row.id).first();
+    if (!latest || !latest.paid) return back(false, row.id, 'Ödeme kaydı tamamlanamadı; lütfen destekle iletişime geç');
+  }
+  // Kartı saklamak isteğe bağlıdır; kayıt hatası başarılı tahsilatı geri çevirmemeli.
+  try { await rememberCard(env, row.passenger_id, d); } catch (e) { /* tahsilat tamamlandı; kart saklama başarısız olabilir */ }
   return back(true, row.id);
 }
 // Anahtarları dener: iyzico'nun taksit sorgusu imzalı istek ister; yanlış anahtarda hata döner, ücret çıkmaz
@@ -1627,10 +1649,12 @@ async function sipayReturn(request, env, url) {
       .bind(pending ? 'pending' : 'failed', String(why).slice(0, 300), now, row.id).run();
     return back(false, row.id, why);
   }
-  const upS = await env.DB.prepare("UPDATE rides SET paid = 1, pay_status = 'success', pay_id = ?, pay_at = ?, pay_error = '', updated = ? WHERE id = ? AND paid = 0")
-    .bind(String(d.order_id || d.transaction_id || ''), now, now, row.id).run();
-  if (upS.meta && upS.meta.changes && row.perk_id) await usePerk(env, row.perk_id);
-  if (row.debt_ids) await settleCharges(env, parseIds(row.debt_ids), 'sonraki_kart', { provider: 'sipay', pay_id: String(d.order_id || d.transaction_id || ''), ride: row.id });
+  const paymentId = String(d.order_id || d.transaction_id || '');
+  const finalized = await finalizeRideCardPayment(env, row, 'sipay', paymentId, now);
+  if (!finalized) {
+    const latest = await env.DB.prepare('SELECT paid FROM rides WHERE id = ?').bind(row.id).first();
+    if (!latest || !latest.paid) return back(false, row.id, 'Ödeme kaydı tamamlanamadı; lütfen destekle iletişime geç');
+  }
   return back(true, row.id);
 }
 
