@@ -248,6 +248,7 @@ jobs:
           SIPAY_APP_SECRET: ${{ secrets.SIPAY_APP_SECRET }}
           SIPAY_MERCHANT_KEY: ${{ secrets.SIPAY_MERCHANT_KEY }}
           SIPAY_BASE_URL: ${{ secrets.SIPAY_BASE_URL }}
+          SELFIE_ENCRYPTION_KEY: ${{ secrets.SELFIE_ENCRYPTION_KEY }}
         run: |
           cd cloudflare
           wrangler deploy -c app.toml
@@ -255,7 +256,7 @@ jobs:
           # E-posta: RESEND_API_KEY (+ isteğe bağlı MAIL_FROM, ADMIN_EMAIL)
           # SMS (şimdilik kapalı): NETGSM_USER, NETGSM_PASS, NETGSM_HEADER — eklense bile panelden açılana kadar SMS gitmez
           # Kartla ödeme (Sipay): SIPAY_APP_ID, SIPAY_APP_SECRET, SIPAY_MERCHANT_KEY (+ canlı için SIPAY_BASE_URL=https://app.sipay.com.tr; yoksa test ortamı)
-          for NAME in ADMIN_PASSWORD ADMIN_EMAIL RESEND_API_KEY MAIL_FROM NETGSM_USER NETGSM_PASS NETGSM_HEADER SIPAY_APP_ID SIPAY_APP_SECRET SIPAY_MERCHANT_KEY SIPAY_BASE_URL GATE_HASH; do
+          for NAME in ADMIN_PASSWORD ADMIN_EMAIL RESEND_API_KEY MAIL_FROM NETGSM_USER NETGSM_PASS NETGSM_HEADER SIPAY_APP_ID SIPAY_APP_SECRET SIPAY_MERCHANT_KEY SIPAY_BASE_URL GATE_HASH SELFIE_ENCRYPTION_KEY; do
             VAL="${!NAME}"
             if [ "$NAME" = "ADMIN_PASSWORD" ] && [ -n "$VAL" ] && [ "${#VAL}" -lt 16 ]; then
               echo "D1 yönetici özeti mevcut; zayıf/eskimiş bootstrap parolası Worker'a aktarılmadı."
