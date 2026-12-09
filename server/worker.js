@@ -2780,7 +2780,9 @@ export default {
       assetHeaders.set('strict-transport-security', 'max-age=31536000');
       return new Response(assetRes.body, { status: assetRes.status, headers: assetHeaders });
     } catch (err) {
-      return json({ ok: false, error: String(err && err.message ? err.message : err) }, 500);
+      // Ayrıntılar yalnızca Worker sunucu loglarında kalır; istemciye iç hata/SQL ayrıntısı sızdırılmaz.
+      console.error('HeroTaksi worker request failed', err);
+      return json({ ok: false, error: 'Sunucu hatası. Lütfen daha sonra tekrar deneyin.', code: 'INTERNAL_ERROR' }, 500);
     }
   },
   // Zamanlayıcı (Cloudflare cron, Natro'da sunucu içi saat): günlük dilim 03:00'te kapanınca taslak hakedişleri keser
