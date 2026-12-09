@@ -67,7 +67,7 @@ assert.match(worker, /APNS_PRIVATE_KEY/);
 assert.match(worker, /apns-topic/);
 assert.match(worker, /ctx\.waitUntil\(notifyDriversOfNewRide/);
 assert.match(worker, /notifyPassengerRideStatus/, "Passenger ride lifecycle push helper is required");
-for (const status of ["accepted", "arrived", "riding", "done", "cancelled"]) {
+for (const status of ["accepted", "arrived", "riding", "done", "cancelled", "expired"]) {
   assert.match(worker, new RegExp("queuePassengerPush\\(ctx, env, [^,]+, '" + status + "'\\)"), `Passenger APNs status ${status} must be wired`);
 }
 assert.match(worker, /messages = \{ tr:.*en:.*ar:/, "Driver call push must support TR/EN/AR");
