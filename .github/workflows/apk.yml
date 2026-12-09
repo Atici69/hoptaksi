@@ -2,12 +2,11 @@ name: APK derle (yolcu + sürücü)
 
 # PR doğrulaması imzasız yapılır; üretim anahtarları yalnız GitHub Actions Secrets'tan alınır.
 on:
-  push:
-    branches: [main]
-    paths: ['android/**', 'android-sofor/**', 'tools/android-build.sh', '.github/workflows/apk.yml']
   pull_request:
     paths: ['android/**', 'android-sofor/**', 'tools/android-build.sh', '.github/workflows/apk.yml']
-  workflow_dispatch:
+  workflow_run:
+    workflows: ['Testler']
+    types: [completed]
 
 jobs:
   validate-pr:
@@ -17,6 +16,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -44,7 +45,7 @@ jobs:
           if-no-files-found: error
 
   build-release:
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name == 'Testler' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read

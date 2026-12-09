@@ -3556,7 +3556,7 @@ async function api(request, env, url) {
     const acc = num(body.acc, 0);
     if (!Number.isFinite(acc) || acc < 0) return json({ ok: false, error: 'konum doğruluğu geçersiz' }, 400);
     // Çok düşük doğruluklu GPS ölçümleri sürücü veya yolculuk konumunu güncellemez.
-    if (acc > 150) return json({ ok: true, ignored: true, reason: 'accuracy' });
+    if (acc > 80) return json({ ok: true, ignored: true, reason: 'accuracy' });
     const now = Date.now();
     await env.DB.prepare('UPDATE drivers SET last_lat = ?, last_lon = ?, last_at = ? WHERE id = ?').bind(lat, lon, now, d.id).run();
     await env.DB.prepare(
