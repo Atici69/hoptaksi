@@ -51,7 +51,7 @@ jobs:
         run: node --check server/worker.js && node --check tests/driver-shifts-static.mjs && node tests/driver-shifts-static.mjs
       - name: Sürücü vardiyası ve selfie entegrasyonu
         if: ${{ !cancelled() }}
-        run: node tests/driver-shifts.mjs
+        run: node --check tests/driver-shifts.mjs && node tests/driver-shifts.mjs
       - name: Yönetici şifresi ve hız sınırı
         if: ${{ !cancelled() }}
         run: APP_DIR="$RUNNER_TEMP/ht/app" TMPDIR="$RUNNER_TEMP" node tests/security.mjs
