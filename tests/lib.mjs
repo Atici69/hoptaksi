@@ -6,8 +6,31 @@ export async function call(method, path, body, headers = {}) {
   let j = {}; try { j = await r.json(); } catch (e) {}
   return { status: r.status, ms, ...j };
 }
-export const get = (p, h) => call('GET', p, null, h);
-export const post = (p, b, h) => call('POST', p, b, h);
+// PR #74: GET /api/ride artık yalnızca çağrının sahibine yanıt verir (oturumsuz 401).
+// Testler çağrıyı açarken kullandığı oturum anahtarını burada saklar; durum okumaları
+// aynı anahtarı kendiliğinden gönderir. Böylece testler gerçek istemci gibi davranır.
+const rideOwner = new Map();
+const tokenOf = h => (h && (h['x-passenger-token'] || h['x-driver-token'])) || '';
+
+export async function get(p, h) {
+  if (!h) {
+    const m = /^\/api\/ride\?id=([^&]+)/.exec(p);
+    const tok = m && rideOwner.get(decodeURIComponent(m[1]));
+    if (tok) h = { 'x-passenger-token': tok };
+  }
+  return call('GET', p, null, h);
+}
+export async function post(p, b, h) {
+  const r = await call('POST', p, b, h);
+  // Çağrıyı açan oturum sahibi olur: sonraki /api/ride okumaları bu anahtarı kullanır.
+  if (p === '/api/ride' && r && r.id) {
+    const tok = tokenOf(h);
+    if (tok) rideOwner.set(String(r.id), tok);
+  }
+  return r;
+}
+// Açıkça anahtar vererek çağrı okuma (başka yolcu/sürücü denetimleri için)
+export const getRide = (id, h) => get('/api/ride?id=' + encodeURIComponent(id), h);
 let fails = 0, passes = 0; export const results = [];
 export function check(name, cond, info = '') {
   if (cond) passes++; else fails++;
