@@ -22,7 +22,7 @@ const feed = await get('/api/driver/feed', d.H);
 check('sürücü aktif yolculuk yanıtı PIN içermez', !!feed.active && !Object.prototype.hasOwnProperty.call(feed.active, 'verify'));
 const passengerRide = await get('/api/ride?id=' + encodeURIComponent(created.id), PX);
 const pin = passengerRide.ride && passengerRide.ride.verify;
-check('yolcu altı haneli biniş kodunu görür', /^\\d{6}$/.test(String(pin || '')), String(pin));
+check('yolcu altı haneli biniş kodunu görür', String(pin || '').length === 6 && /^[0-9]{6}$/.test(String(pin)), String(pin));
 
 const passengerStart = await call('POST', '/api/ride/start', { id:created.id }, PX);
 check('yolcu endpointi yolculuğu başlatamaz', passengerStart.status === 403, JSON.stringify(passengerStart));
