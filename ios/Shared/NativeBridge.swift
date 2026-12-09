@@ -2,6 +2,7 @@ import AudioToolbox
 import AVFoundation
 import CoreLocation
 import Foundation
+import Security
 import UIKit
 import UserNotifications
 import WebKit
@@ -72,9 +73,46 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         get { store.object(forKey: "bgListen") == nil ? true : store.bool(forKey: "bgListen") }
         set { store.set(newValue, forKey: "bgListen") }
     }
+    // Kimlik doğrulama belirteci UserDefaults yerine cihaz Keychain'inde tutulur.
     private var token: String {
-        get { store.string(forKey: "token") ?? "" }
-        set { store.set(newValue, forKey: "token") }
+        get { Self.readKeychainToken() }
+        set {
+            if newValue.isEmpty { Self.deleteKeychainToken() }
+            else { Self.writeKeychainToken(newValue) }
+        }
+    }
+
+    private static var tokenKeychainQuery: [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Bundle.main.bundleIdentifier ?? "com.herotaksi",
+            kSecAttrAccount as String: "driver-session-token"
+        ]
+    }
+
+    private static func readKeychainToken() -> String {
+        var query = tokenKeychainQuery
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data,
+              let value = String(data: data, encoding: .utf8) else { return "" }
+        return value
+    }
+
+    private static func writeKeychainToken(_ value: String) {
+        guard let data = value.data(using: .utf8) else { return }
+        let query = tokenKeychainQuery
+        SecItemDelete(query as CFDictionary)
+        var item = query
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(item as CFDictionary, nil)
+    }
+
+    private static func deleteKeychainToken() {
+        SecItemDelete(tokenKeychainQuery as CFDictionary)
     }
     private var rideId: String {
         get { store.string(forKey: "rideId") ?? "" }
@@ -165,6 +203,17 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
 
     private func js(_ code: String) {
         DispatchQueue.main.async { [weak self] in self?.webView?.evaluateJavaScript(code, completionHandler: nil) }
+    }
+
+    private func isTrustedAppHost(_ host: String) -> Bool {
+        let value = host.lowercased()
+        return value == "herotaksi.com.tr" || value.hasSuffix(".herotaksi.com.tr")
+    }
+
+    private func isTrustedPaymentHost(_ host: String) -> Bool {
+        let value = host.lowercased()
+        let domains = ["iyzipay.com", "iyzico.com", "sipay.com.tr"]
+        return domains.contains { value == $0 || value.hasSuffix("." + $0) }
     }
 
     // MARK: - Sayfadan gelen çağrılar
