@@ -5408,7 +5408,7 @@ async function api(request, env, url) {
       if (debt.total) await settleCharges(env, debt.items.map(x => x.id), 'sonraki_bakiye', { ride: row.id });
       const wl = await walletOf(env, paxW.id);
       return json({ ok: true, payment: 'bakiye', paid: true, discount: rd.discount, discount_kind: rd.kind, charged: totalW, extra_due: debt.total,
-        used: { cash: deb.cash, bonus: deb.bonus }, wallet: wl });
+        used: { cash: cashW, bonus: bonusW }, wallet: wl });
     }
     // ---- kart ----
     const pg = await paxGate(env, request, body, 'Kartla ödemek için üye girişi yap');
