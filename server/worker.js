@@ -329,6 +329,8 @@ async function ensure(env) {
   )`).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_driver_shifts_driver ON driver_shifts(driver_id, started_at)').run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_driver_shifts_plate ON driver_shifts(plate, status)').run();
+  await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_driver_shifts_one_active_driver ON driver_shifts(driver_id) WHERE status='active'").run();
+  await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_driver_shifts_one_active_plate ON driver_shifts(REPLACE(REPLACE(upper(plate),' ',''),'-','')) WHERE status='active'").run();
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS driver_identity_checks (
     id TEXT PRIMARY KEY, driver_id TEXT NOT NULL, status TEXT DEFAULT 'pending',
     image_enc TEXT NOT NULL, image_iv TEXT NOT NULL, created INTEGER NOT NULL,
@@ -3597,8 +3599,9 @@ async function api(request, env, url) {
     if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
     const existing=await activeShift(env,d.id);
     if(existing) return json({ok:true,shift_id:existing.id,already:true});
-    const ident=await env.DB.prepare("SELECT id,status FROM driver_identity_checks WHERE driver_id=? ORDER BY created DESC LIMIT 1").bind(d.id).first();
-    if(!ident || ident.status!=='approved') return json({ok:false,error:'Canlı selfie doğrulaması yönetici tarafından onaylanmalı.',code:'identity_required'},409);
+    const ident=await env.DB.prepare("SELECT id,status,reviewed_at FROM driver_identity_checks WHERE driver_id=? ORDER BY created DESC LIMIT 1").bind(d.id).first();
+    if(!ident || ident.status!=='approved' || !ident.reviewed_at || Date.now()-num(ident.reviewed_at)>30*60000)
+      return json({ok:false,error:'Yeni canlı selfie doğrulaması gerekli. Önce selfie gönderip yönetici onayı bekle.',code:'identity_required'},409);
     const veh=await activeVehicle(env,d.id);
     if(!veh) return json({ok:false,error:'Hesabına kayıtlı aktif araç yok.'},409);
     const plate=plateKey(veh.plate), now=Date.now(), cfg=await shiftConfig(env);
@@ -3610,8 +3613,17 @@ async function api(request, env, url) {
     if(prior && cfg.restMinutes>0 && now-num(prior.ended_at)<cfg.restMinutes*60000)
       return json({ok:false,error:'Zorunlu dinlenme süresi henüz tamamlanmadı.',rest_remaining_ms:cfg.restMinutes*60000-(now-num(prior.ended_at))},409);
     const id=crypto.randomUUID();
-    await env.DB.prepare(`INSERT INTO driver_shifts(id,driver_id,vehicle_id,plate,started_at,status,identity_check_id,created,updated)
-      VALUES(?,?,?,?,?,'active',?,?,?)`).bind(id,d.id,veh.id,veh.plate,now,ident.id,now,now).run();
+    const consumed=await env.DB.prepare("UPDATE driver_identity_checks SET status='consumed' WHERE id=? AND driver_id=? AND status='approved' AND reviewed_at>=?")
+      .bind(ident.id,d.id,now-30*60000).run();
+    if(!consumed.meta||!consumed.meta.changes) return json({ok:false,error:'Selfie onayı süresi doldu veya daha önce kullanıldı. Yeni selfie gönder.',code:'identity_required'},409);
+    try {
+      await env.DB.prepare(`INSERT INTO driver_shifts(id,driver_id,vehicle_id,plate,started_at,status,identity_check_id,created,updated)
+        VALUES(?,?,?,?,?,'active',?,?,?)`).bind(id,d.id,veh.id,veh.plate,now,ident.id,now,now).run();
+    } catch(e) {
+      await env.DB.prepare("UPDATE driver_identity_checks SET status='approved' WHERE id=? AND status='consumed' AND NOT EXISTS(SELECT 1 FROM driver_shifts WHERE identity_check_id=?)")
+        .bind(ident.id,ident.id).run();
+      return json({ok:false,error:'Bu araçta başka bir vardiya başladı. Plaka devrini kontrol et.',code:'vehicle_shift_busy'},409);
+    }
     return json({ok:true,shift_id:id,started_at:now,max_minutes:cfg.maxMinutes,warn_minutes:cfg.warnMinutes});
   }
   if (path === '/api/driver/shift/end' && method === 'POST') {
