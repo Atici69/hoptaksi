@@ -79,7 +79,6 @@ jobs:
           echo "$V" | grep -q '"status":"active"' || { echo "::error::Cloudflare anahtarı geçersiz ya da etkin değil: $(echo "$V" | head -c 300)"; exit 1; }
           if [ -n "$GATE_HASH" ]; then printf 'GATE_HASH=%s\n' "$GATE_HASH" >> "$GITHUB_ENV"; fi
           echo "Cloudflare anahtarı doğrulandı; mevcut Worker kapı sırları korunacak."
-          echo "Cloudflare anahtarı ve kapı hash kaynağı doğrulandı."
 
       # İmzalı APK'ları aynı güvenilir dağıtım çalışmasında üret; Git'e commit etme.
       - uses: actions/setup-java@v4
@@ -293,7 +292,6 @@ jobs:
           else
             echo "Demo alt alanı demo parolaları güvenli şekilde tanımlanana kadar kapalı bırakıldı." >> "$GITHUB_STEP_SUMMARY"
           fi
-          echo "Demo: https://demo.$ZONE (şifreli) · Ana sayfa: https://$ZONE (Yakında)" >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ steps.zone.outputs.status }}" != "active" ]; then
             echo "Alan adı henüz Cloudflare'de etkin değil; şimdilik *.workers.dev adreslerinde yayında. Etkin olunca bu iş yeniden çalıştırılmalı." >> "$GITHUB_STEP_SUMMARY"
           fi
