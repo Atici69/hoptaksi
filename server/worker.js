@@ -381,6 +381,14 @@ async function ensure(env) {
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_notif_uid ON notifications(uid, created)').run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_notif_ride ON notifications(ride_id)').run();
+  // APNs device registrations are bound to authenticated passenger/driver sessions.
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS push_devices (
+    device_token TEXT NOT NULL, bundle_id TEXT NOT NULL, uid TEXT NOT NULL,
+    role TEXT NOT NULL, platform TEXT DEFAULT 'ios', lang TEXT DEFAULT 'tr', created INTEGER NOT NULL, updated INTEGER NOT NULL,
+    PRIMARY KEY (device_token, bundle_id)
+  )`).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_push_devices_user ON push_devices(uid, role)').run();
+  try { await env.DB.prepare("ALTER TABLE push_devices ADD COLUMN lang TEXT DEFAULT 'tr'").run(); } catch (e) { /* column exists */ }
   // ---- kartla ödeme (Sipay) ----
   for (const col of ['discount INTEGER DEFAULT 0', 'charged INTEGER DEFAULT 0', 'pay_id TEXT', 'pay_at INTEGER', "pay_error TEXT DEFAULT ''"]) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
@@ -2896,7 +2904,7 @@ async function reserveTick(env, force) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
 
@@ -2912,7 +2920,7 @@ export default {
         await mailCfg(env);   // mailReady() eşzamanlı; panelden girilen SMTP ayarı önbelleğe alınır
         if (path === '/api/pay/sipay/return') return await sipayReturn(request, env, url);
         if (path === '/api/pay/iyzico/callback') return await iyzicoCallback(request, env, url);
-        return await api(request, env, url);
+        return await api(request, env, url, ctx);
       }
       const apk = path.slice(1);
       if (Object.prototype.hasOwnProperty.call(APK_FILES, apk)) return await apkDownload(request, env, url, apk);
@@ -2971,13 +2979,148 @@ export default {
   }
 };
 
-async function api(request, env, url) {
+
+ // ---- Apple Push Notification service (APNs) ----
+ // Secrets: APNS_KEY_ID, APNS_TEAM_ID, APNS_PRIVATE_KEY (PEM), APNS_ENV=sandbox|production.
+ // APNs credentials stay in Cloudflare Worker Secrets; never in source or GitHub.
+ let apnsJwtCache = { token: '', expires: 0 };
+ function b64urlBytes(bytes) {
+   let s = '';
+   for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+   return btoa(s).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+ }
+ function b64urlText(value) { return b64urlBytes(new TextEncoder().encode(value)); }
+ async function apnsProviderToken(env) {
+   const keyId = str(env.APNS_KEY_ID, 32), teamId = str(env.APNS_TEAM_ID, 32);
+   const pem = String(env.APNS_PRIVATE_KEY || '').replace(/\\n/g, '\n').trim();
+   if (!keyId || !teamId || !pem) return '';
+   if (apnsJwtCache.token && apnsJwtCache.expires > Date.now() + 60000) return apnsJwtCache.token;
+   const derText = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, '');
+   const der = Uint8Array.from(atob(derText), ch => ch.charCodeAt(0));
+   const key = await crypto.subtle.importKey('pkcs8', der, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+   const head = b64urlText(JSON.stringify({ alg: 'ES256', kid: keyId }));
+   const claims = b64urlText(JSON.stringify({ iss: teamId, iat: Math.floor(Date.now() / 1000) }));
+   const unsigned = head + '.' + claims;
+   const signature = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(unsigned)));
+   apnsJwtCache = { token: unsigned + '.' + b64urlBytes(signature), expires: Date.now() + 50 * 60 * 1000 };
+   return apnsJwtCache.token;
+ }
+ async function sendApns(env, device, title, body, data = {}) {
+   const auth = await apnsProviderToken(env);
+   if (!auth) return { skipped: true, reason: 'APNs secrets are not configured' };
+   const host = String(env.APNS_ENV || '').toLowerCase() === 'sandbox'
+     ? 'https://api.sandbox.push.apple.com' : 'https://api.push.apple.com';
+   const payload = { aps: { alert: { title: str(title, 80), body: str(body, 180) }, sound: 'default' }, ...data };
+   const response = await fetch(host + '/3/device/' + encodeURIComponent(device.device_token), {
+     method: 'POST',
+     headers: {
+       authorization: 'bearer ' + auth,
+       'apns-topic': device.bundle_id,
+       'apns-push-type': 'alert',
+       'apns-priority': '10',
+       'apns-expiration': String(Math.floor(Date.now() / 1000) + 120),
+       'content-type': 'application/json'
+     },
+     body: JSON.stringify(payload)
+   });
+   if (response.status === 410) {
+     // APNs 410 means the token is no longer registered for this topic.
+     await env.DB.prepare('DELETE FROM push_devices WHERE device_token = ? AND bundle_id = ?')
+       .bind(device.device_token, device.bundle_id).run();
+   }
+   return { status: response.status };
+ }
+
+ async function notifyPassengerRideStatus(env, rideId, status) {
+   if (!env.APNS_KEY_ID || !env.APNS_TEAM_ID || !env.APNS_PRIVATE_KEY) return;
+   const ride = await env.DB.prepare('SELECT passenger_id, pax_lang FROM rides WHERE id = ?').bind(rideId).first();
+   if (!ride || !ride.passenger_id) return;
+   const copy = {
+     accepted: { tr: ['Sürücün çağrını kabul etti', 'Sürücün yola çıkıyor.'], en: ['Your driver accepted', 'Your driver is on the way.'], ar: ['قبل السائق طلبك', 'السائق في الطريق إليك.'] },
+     arrived: { tr: ['Taksin geldi', 'Sürücün alım noktasında.'], en: ['Your taxi has arrived', 'Your driver is at the pickup point.'], ar: ['وصلت سيارة الأجرة', 'السائق في نقطة الالتقاء.'] },
+     riding: { tr: ['Yolculuk başladı', 'İyi yolculuklar.'], en: ['Your ride has started', 'Have a safe trip.'], ar: ['بدأت الرحلة', 'نتمنى لك رحلة آمنة.'] },
+     done: { tr: ['Yolculuk tamamlandı', 'Ödeme ve puanlama için uygulamayı aç.'], en: ['Ride completed', 'Open the app to pay and rate your driver.'], ar: ['اكتملت الرحلة', 'افتح التطبيق للدفع وتقييم السائق.'] },
+     cancelled: { tr: ['Yolculuk iptal edildi', 'Yeni bir taksi çağırabilirsin.'], en: ['Ride cancelled', 'You can request another taxi.'], ar: ['تم إلغاء الرحلة', 'يمكنك طلب سيارة أجرة أخرى.'] },
+     expired: { tr: ['Sürücü bulunamadı', 'Tekrar taksi çağırmayı deneyebilirsin.'], en: ['No driver found', 'You can try requesting another taxi.'], ar: ['لم يتم العثور على سائق', 'يمكنك محاولة طلب سيارة أجرة أخرى.'] }
+   }[status];
+   if (!copy) return;
+   const lang = String(ride.pax_lang || 'tr').toLowerCase().startsWith('ar') ? 'ar'
+     : String(ride.pax_lang || 'tr').toLowerCase().startsWith('en') ? 'en' : 'tr';
+   const devices = await env.DB.prepare(
+     "SELECT device_token, bundle_id FROM push_devices WHERE uid = ? AND role = 'passenger' AND platform = 'ios' AND bundle_id = 'com.herotaksi.yolcu'"
+   ).bind(ride.passenger_id).all();
+   await Promise.all((devices.results || []).map(device => sendApns(env, device, copy[lang][0], copy[lang][1],
+     { kind: 'ride_status', ride_id: rideId, status }).catch(error => {
+       console.error('APNs passenger push failed', error && error.message ? error.message : 'unknown');
+       return { status: 0 };
+     })));
+ }
+ function queuePassengerPush(ctx, env, rideId, status) {
+   if (ctx && typeof ctx.waitUntil === 'function') {
+     ctx.waitUntil(notifyPassengerRideStatus(env, rideId, status).catch(error =>
+       console.error('APNs passenger notification failed', error && error.message ? error.message : 'unknown')));
+   }
+ }
+ async function notifyDriversOfNewRide(env, ride) {
+   if (!ride || !ride.id || !ride.vehicle || !env.APNS_KEY_ID || !env.APNS_TEAM_ID || !env.APNS_PRIVATE_KEY) return;
+   const rows = await env.DB.prepare(
+     `SELECT DISTINCT p.device_token, p.bundle_id, p.lang FROM push_devices p
+      JOIN drivers d ON d.id = p.uid AND d.status = 'active'
+      JOIN driver_shifts s ON s.driver_id = d.id AND s.status = 'active'
+      JOIN vehicles v ON v.id = s.vehicle_id AND v.active = 1
+      WHERE p.role = 'driver' AND p.platform = 'ios' AND v.class = ? LIMIT 100`
+   ).bind(ride.vehicle).all();
+   const devices = rows.results || [];
+   const messages = { tr: ['Yeni taksi çağrısı', 'Uygulamayı açıp uygun çağrıları kontrol et.'], en: ['New taxi request', 'Open the app to check available requests.'], ar: ['طلب سيارة أجرة جديد', 'افتح التطبيق للتحقق من الطلبات المتاحة.'] };
+   await Promise.all(devices.map(device => {
+     const lang = String(device.lang || 'tr').toLowerCase().startsWith('ar') ? 'ar' : String(device.lang || 'tr').toLowerCase().startsWith('en') ? 'en' : 'tr';
+     return sendApns(env, device, messages[lang][0], messages[lang][1],
+       { kind: 'new_ride', ride_id: ride.id }).catch(error => {
+         console.error('APNs delivery failed', error && error.message ? error.message : 'unknown');
+         return { status: 0 };
+       });
+   }));
+ }
+
+async function api(request, env, url, ctx) {
   const method = request.method;
   const path = url.pathname;
   const body = method === 'POST' ? await request.json().catch(() => ({})) : {};
   const origin = request.headers.get('Origin');
   if (path.startsWith('/api/driver/') || path.startsWith('/api/ride') || path.startsWith('/api/p/')) {
     try { await reserveTick(env); } catch (e) { /* bir sonraki istekte yinelenir */ }
+  }
+  // --- iOS device token registration / removal ---
+  if (path === '/api/device/push-token' && method === 'POST') {
+    const rawToken = str(body.token, 200);
+    const bundle = str(body.bundle_id, 100);
+    const driver = await checkDriver(env, driverTokenOf(request, body));
+    const passenger = driver ? null : await checkPassenger(env, passengerTokenOf(request, body));
+    const account = driver || passenger;
+    const role = driver ? 'driver' : passenger ? 'passenger' : '';
+    const expectedBundle = role === 'driver' ? 'com.herotaksi.surucu' : 'com.herotaksi.yolcu';
+    const lang = ['tr', 'en', 'ar'].includes(String(body.lang || '').toLowerCase()) ? String(body.lang).toLowerCase() : 'tr';
+    if (!account) return jsonC({ ok: false, error: 'Geçerli oturum gerekli' }, 401, origin);
+    if (bundle !== expectedBundle) return jsonC({ ok: false, error: 'Uygulama kimliği geçersiz' }, 400, origin);
+    if (!rawToken) {
+      await env.DB.prepare('DELETE FROM push_devices WHERE uid = ? AND role = ? AND bundle_id = ?')
+        .bind(account.id, role, bundle).run();
+      return jsonC({ ok: true, removed: true }, 200, origin);
+    }
+    if (!/^[a-f0-9]{64,200}$/i.test(rawToken)) return jsonC({ ok: false, error: 'APNs cihaz anahtarı geçersiz' }, 400, origin);
+    const now = Date.now();
+    await env.DB.prepare(
+      `INSERT INTO push_devices (device_token, bundle_id, uid, role, platform, lang, created, updated)
+       VALUES (?, ?, ?, ?, 'ios', ?, ?, ?)
+       ON CONFLICT(device_token, bundle_id) DO UPDATE SET uid = excluded.uid, role = excluded.role,
+       platform = 'ios', lang = excluded.lang, updated = excluded.updated`
+    ).bind(rawToken.toLowerCase(), bundle, account.id, role, lang, now, now).run();
+    // Keep at most ten recent devices per account and app bundle.
+    await env.DB.prepare(
+      `DELETE FROM push_devices WHERE uid = ? AND role = ? AND bundle_id = ?
+       AND device_token NOT IN (SELECT device_token FROM push_devices WHERE uid = ? AND role = ? AND bundle_id = ? ORDER BY updated DESC LIMIT 10)`
+    ).bind(account.id, role, bundle, account.id, role, bundle).run();
+    return jsonC({ ok: true, registered: true }, 200, origin);
   }
   // --- site sayacı: tanıtım sitesi sayfa görüntülemesi (navigator.sendBeacon) ---
   if (path === '/api/stat' && method === 'POST') {
@@ -3824,8 +3967,9 @@ async function api(request, env, url) {
     // yolcu "Kahramanın geldi" görür, "yolcu gelmedi" iptali ve yolcu iptal ücreti bu andan sayılır.
     const near = await env.DB.prepare("SELECT id, pickup_lat, pickup_lon FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving') LIMIT 1").bind(d.id).first();
     if (near && near.pickup_lat != null && haversineKm(lat, lon, near.pickup_lat, near.pickup_lon) * 1000 <= ARRIVE_M) {
-      await env.DB.prepare("UPDATE rides SET status = 'arrived', arrived_at = ?, updated = ? WHERE id = ? AND status IN ('accepted', 'arriving')")
+      const arrived = await env.DB.prepare("UPDATE rides SET status = 'arrived', arrived_at = ?, updated = ? WHERE id = ? AND status IN ('accepted', 'arriving')")
         .bind(now, now, near.id).run();
+      if (arrived.meta && arrived.meta.changes) queuePassengerPush(ctx, env, near.id, 'arrived');
     }
     // kabulde konum yoksa ilk konum başlangıç sayılır (yolcu iptal ücreti yüzdesi için)
     const ar = await env.DB.prepare("SELECT id, pickup_lat, pickup_lon FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving') AND accept_dist IS NULL LIMIT 1").bind(d.id).first();
@@ -5258,6 +5402,9 @@ async function api(request, env, url) {
       schedAt || null,
       resFee
     ).run();
+    if (!schedAt && ctx && typeof ctx.waitUntil === 'function') {
+      ctx.waitUntil(notifyDriversOfNewRide(env, { id, vehicle: body.vehicle }).catch(error => console.error('APNs call push failed', error && error.message ? error.message : 'unknown')));
+    }
     return json({ ok: true, id, code, scheduled: !!schedAt, sched_at: schedAt || null, res_fee: resFee });
   }
 
@@ -5322,6 +5469,7 @@ async function api(request, env, url) {
           await env.DB.prepare(`UPDATE rides SET status = 'expired', updated = ? WHERE id = ?`)
             .bind(now, row.id).run();
           row.status = 'expired';
+          queuePassengerPush(ctx, env, row.id, 'expired');
         }
       }
     }
@@ -5487,6 +5635,7 @@ async function api(request, env, url) {
       Date.now(), id
     ).run();
     if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu çağrı artık müsait değil' }, 409);
+    queuePassengerPush(ctx, env, id, 'accepted');
     try { const lv = await driverLevel(env, drv.id); await env.DB.prepare('UPDATE rides SET driver_level = ? WHERE id = ?').bind(lv.name, id).run(); } catch (e) { /* seviye isteğe bağlı */ }
     // yolcu iptal ücreti için: kabul anında sürücünün binme noktasına uzaklığı (konum tazeyse)
     if (drv.last_lat != null && row.pickup_lat != null && Date.now() - num(drv.last_at) <= DRV_POS_FRESH) {
@@ -5555,6 +5704,7 @@ async function api(request, env, url) {
       `UPDATE rides SET status = 'cancelled', updated = ? WHERE id = ? AND driver_id = ? AND status IN ('accepted', 'arriving', 'arrived')`
     ).bind(Date.now(), str(body.id, 60), cdrv.id).run();
     if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu yolculuk iptal edilemez' }, 409);
+    queuePassengerPush(ctx, env, str(body.id, 60), 'cancelled');
     return json({ ok: true });
   }
 
@@ -5590,6 +5740,7 @@ async function api(request, env, url) {
       "UPDATE rides SET status = 'cancelled', cancel_by = 'driver', cancel_reason = 'yolcu_gelmedi', no_show = 1, updated = ? WHERE id = ? AND status = 'arrived'"
     ).bind(Date.now(), row.id).run();
     if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu yolculuk iptal edilemez' }, 409);
+    queuePassengerPush(ctx, env, row.id, 'cancelled');
     const pax = row.passenger_id ? await env.DB.prepare('SELECT * FROM passengers WHERE id = ?').bind(row.passenger_id).first() : null;
     if (!fc.enabled || !(fc.cancel_fee > 0) || !pax) return json({ ok: true, fee: 0 });
     const ch = { id: crypto.randomUUID(), amount: r2(fc.cancel_fee), title: 'İptal ücreti · yolcu gelmedi #' + row.code };
@@ -5718,17 +5869,20 @@ async function api(request, env, url) {
         `UPDATE rides SET status = 'done', fare = ?, tip = 0, paid = 0, payment = '', early = ?, meter_max = ?,
            drop_lat = ?, drop_lon = ?, drop_at = ?, updated = ? WHERE id = ?`
       ).bind(meter + r2(row.res_fee), early ? 1 : 0, fb.max, dropLat, dropLon, now, now, id).run();
+      queuePassengerPush(ctx, env, id, 'done');
       // rezervasyon ücreti taksimetreye eklenir (sürücünün erken gelip beklemesinin karşılığı)
       return json({ ok: true, status: 'done', fare: meter + r2(row.res_fee), meter, res_fee: r2(row.res_fee) });
     }
 
     if (next === 'riding') {
       await startTrip(env, row, Date.now());
+      queuePassengerPush(ctx, env, id, 'riding');
       return json({ ok: true, status: next });
     }
     const tNow = clockOf(env, body);
     await env.DB.prepare('UPDATE rides SET status = ?, arrived_at = CASE WHEN ? = \'arrived\' THEN ? ELSE arrived_at END, updated = ? WHERE id = ? AND driver_id = ?')
       .bind(next, next, tNow, Date.now(), id, sdrv.id).run();
+    if (next === 'arrived') queuePassengerPush(ctx, env, id, 'arrived');
     return json({ ok: true, status: next });
   }
 
@@ -5974,6 +6128,7 @@ async function api(request, env, url) {
       `UPDATE rides SET status = 'cancelled', cancel_by = 'passenger', cancel_reason = ?, updated = ? WHERE id = ? AND status = ?`
     ).bind(cf.fee ? 'yolcu_iptal_ucretli' : 'yolcu_iptal', Date.now(), id, row.status).run();
     if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu yolculuk artık iptal edilemez' }, 409);
+    queuePassengerPush(ctx, env, id, 'cancelled');
     if (!cf.fee) return json({ ok: true, fee: 0 });
     const r = await createFeeCharge(env, row, pax, Object.assign({}, fc, { cancel_fee: cf.fee }),
       (cf.reason === 'reservation' ? 'Rezervasyon iptal ücreti #' : 'İptal ücreti · yolcu iptal etti #') + row.code, ipAddr);

@@ -1,3 +1,4 @@
 "CFBundleDisplayName" = "HeroTaksi Sürücü";
+"NSCameraUsageDescription" = "Sürücü kimlik doğrulama ve profil işlemlerinde fotoğraf çekebilmen için kameraya ihtiyaç duyulur.";
 "NSLocationWhenInUseUsageDescription" = "Yeni çağrıları görmek, yolculuğu ölçmek ve konumunu yolcuyla paylaşmak için konumuna ihtiyacımız var.";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "Çevrimiçiyken uygulama arka plandayken de yeni çağrıları alabilmen ve yolculuğun ölçülebilmesi için konumuna ihtiyacımız var.";

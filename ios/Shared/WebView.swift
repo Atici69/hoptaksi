@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import WebKit
+import AVFoundation
 
 /// Sitedeki sayfayı tam ekran gösteren web görünümü + yerel köprü (NativeBridge).
 struct WebView: UIViewRepresentable {
@@ -127,6 +128,35 @@ struct WebView: UIViewRepresentable {
             }
             UIApplication.shared.open(url)   // tel, mailto, sms, whatsapp, maps, comgooglemaps, yandexnavi, waze …
             decisionHandler(.cancel)
+        }
+
+        // Web sayfasının kamera erişimi: yalnızca sürücü uygulamasında, güvenilir HTTPS origin'inde.
+        // Android sürücü WebView'ındaki VIDEO_CAPTURE izniyle eşdeğer davranış sağlar.
+        @available(iOS 15.0, *)
+        func webView(_ webView: WKWebView,
+                     requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                     initiatedByFrame frame: WKFrameInfo,
+                     type: WKMediaCaptureType,
+                     decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+            let trusted = origin.protocol.lowercased() == "https"
+                && WebView.isOwnHost(origin.host)
+                && frame.isMainFrame
+            guard trusted, state.bridge.role == .driver, type == .camera else {
+                decisionHandler(.deny)
+                return
+            }
+            switch AVCaptureDevice.authorizationStatus(for: .video) {
+            case .authorized:
+                decisionHandler(.grant)
+            case .denied, .restricted:
+                decisionHandler(.deny)
+            case .notDetermined:
+                AVCaptureDevice.requestAccess(for: .video) { granted in
+                    DispatchQueue.main.async { decisionHandler(granted ? .grant : .deny) }
+                }
+            @unknown default:
+                decisionHandler(.deny)
+            }
         }
 
         // window.open / target=_blank: sitenin sayfaları aynı ekranda, diğerleri Safari'de

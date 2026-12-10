@@ -7,6 +7,23 @@ import UserNotifications
 import WebKit
 import Security
 
+extension Notification.Name {
+    static let heroAPNSTokenDidChange = Notification.Name("HeroTaksiAPNSTokenDidChange")
+}
+
+/// Receives APNs device tokens for both independent app targets.
+final class PushAppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        let value = deviceToken.map { String(format: "%02x", $0) }.joined()
+        UserDefaults.standard.set(value, forKey: "apnsDeviceToken")
+        NotificationCenter.default.post(name: .heroAPNSTokenDidChange, object: nil, userInfo: ["token": value])
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        NSLog("HeroTaksi APNs registration failed: %@", error.localizedDescription)
+    }
+}
+
 enum AppRole {
     case passenger
     case driver
@@ -57,6 +74,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
     }
     private var bgTask: UIBackgroundTaskIdentifier = .invalid
     private var inBackground = false
+    private var didRequestDriverAlwaysLocation = false
 
     init(role: AppRole) {
         self.role = role
@@ -68,6 +86,8 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         let nc = NotificationCenter.default
         nc.addObserver(self, selector: #selector(didEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         nc.addObserver(self, selector: #selector(willEnterForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
+        nc.addObserver(self, selector: #selector(apnsTokenUpdated(_:)), name: .heroAPNSTokenDidChange, object: nil)
+        syncPushToken()
     }
 
     // MARK: - Kayıtlı ayarlar
@@ -262,13 +282,18 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         case "setLang": if ["tr", "en", "ar"].contains(s) { lang = s }
         case "setOnline":
             online = b
-            if b { askNotifications() }
+            if b {
+                askNotifications()
+                ensureDriverBackgroundAuthorization()
+            }
         case "setMuted": muted = b
         case "setBgListen": bgListen = b
         case "ring": ring()
         case "stopRing": stopRing()
-        case "setToken": token = s
-        case "clearToken": token = ""; online = false
+        case "setToken": token = s; syncPushToken()
+        case "clearToken":
+            request("/api/device/push-token", method: "POST", body: ["token": "", "bundle_id": pushBundleID]) { _, _ in }
+            token = ""; online = false
         case "setPlate": store.set(s, forKey: "plate")
         case "openAppSettings":
             if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
@@ -296,6 +321,22 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         case .notDetermined: return "denied"
         case .denied, .restricted: return "blocked"
         default: return "granted"
+        }
+    }
+
+    /// Sürücü çevrimiçi olmayı açıkça seçtiğinde, arka plan konumu için iOS'un Always iznini ister.
+    /// Önce When-In-Use alınır; ardından iOS'un ikinci izin akışı başlatılır.
+    private func ensureDriverBackgroundAuthorization() {
+        guard role == .driver, online else { return }
+        switch authStatus {
+        case .notDetermined:
+            loc.requestWhenInUseAuthorization()
+        case .authorizedWhenInUse:
+            guard !didRequestDriverAlwaysLocation else { return }
+            didRequestDriverAlwaysLocation = true
+            loc.requestAlwaysAuthorization()
+        default:
+            break
         }
     }
 
@@ -331,6 +372,9 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         js("if(window.__heroNative){window.__heroNative.loc='\(locStatus())';} window.dispatchEvent(new Event('herolocperm'));")
         if authorized {
+            if role == .driver && online && authStatus == .authorizedWhenInUse {
+                ensureDriverBackgroundAuthorization()
+            }
             if webWatching { loc.startUpdatingLocation() }
             if pendingOnce { loc.requestLocation() }
         } else if authStatus != .notDetermined, pendingOnce || webWatching {
@@ -403,8 +447,28 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
 
     // MARK: - Bildirimler
 
+    private var pushBundleID: String {
+        role == .driver ? "com.herotaksi.surucu" : "com.herotaksi.yolcu"
+    }
+
+    @objc private func apnsTokenUpdated(_ notification: Notification) {
+        if let value = notification.userInfo?["token"] as? String, !value.isEmpty {
+            store.set(value, forKey: "apnsDeviceToken")
+            syncPushToken()
+        }
+    }
+
+    private func syncPushToken() {
+        guard !token.isEmpty, let deviceToken = store.string(forKey: "apnsDeviceToken"),
+              deviceToken.range(of: "^[a-fA-F0-9]{64,200}$", options: .regularExpression) != nil else { return }
+        request("/api/device/push-token", method: "POST",
+                body: ["token": deviceToken, "bundle_id": pushBundleID, "lang": lang]) { _, _ in }
+    }
+
     private func askNotifications() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in
+            DispatchQueue.main.async { UIApplication.shared.registerForRemoteNotifications() }
+        }
     }
 
     private func notify(id: String, title: String, body: String, completion: ((Bool) -> Void)? = nil) {
@@ -436,7 +500,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
     // MARK: - Arka plan
 
     private var driverBackgroundActive: Bool {
-        role == .driver && inBackground && online && bgListen && !token.isEmpty && authorized
+        role == .driver && inBackground && online && bgListen && !token.isEmpty && authStatus == .authorizedAlways
     }
 
     @objc private func didEnterBackground() {

@@ -1,0 +1,78 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+
+const read = (p) => fs.readFileSync(p, "utf8");
+const passenger = read("ios/Yolcu/YolcuApp.swift");
+const driver = read("ios/Sofor/SoforApp.swift");
+const project = read("ios/HopTaksi.xcodeproj/project.pbxproj");
+const native = read("ios/Shared/NativeBridge.swift");
+const webView = read("ios/Shared/WebView.swift");
+const passengerPlist = read("ios/Yolcu/Info.plist");
+const driverPlist = read("ios/Sofor/Info.plist");
+const passengerManifest = read("android/AndroidManifest.xml");
+const driverManifest = read("android-sofor/AndroidManifest.xml");
+const workflow = read(".github/workflows/ios.yml");
+const driverSelfie = read("sofor.html");
+const driverApplication = read("surucu-basvuru.html");
+const driverTr = read("ios/Sofor/tr.lproj/InfoPlist.strings");
+const driverEn = read("ios/Sofor/en.lproj/InfoPlist.strings");
+const driverAr = read("ios/Sofor/ar.lproj/InfoPlist.strings");
+const worker = read("server/worker.js");
+const passengerEntitlements = read("ios/Yolcu/HopTaksi.entitlements");
+const driverEntitlements = read("ios/Sofor/HopTaksiSofor.entitlements");
+
+assert.match(passenger, /https:\/\/app\.herotaksi\.com\.tr\//, "Passenger app must open passenger route");
+assert.match(driver, /https:\/\/app\.herotaksi\.com\.tr\/sofor/, "Driver app must open driver route");
+assert.match(project, /PRODUCT_BUNDLE_IDENTIFIER = com\.herotaksi\.yolcu/);
+assert.match(project, /PRODUCT_BUNDLE_IDENTIFIER = com\.herotaksi\.surucu/);
+assert.match(project, /HopTaksiSofor/);
+assert.match(project, /HopTaksi/);
+assert.match(native, /window\.HopNative/);
+assert.match(native, /window\.HeroLoc|HeroLoc/);
+assert.match(native, /window\.HopTaksi/);
+assert.match(native, /kSecClassGenericPassword/, "Session tokens must use Keychain");
+assert.match(native, /requestAlwaysAuthorization\(\)/, "Driver background location must request Always authorization");
+assert.match(native, /authStatus == \.authorizedAlways/, "Driver background work must require Always authorization");
+assert.match(webView, /requestMediaCapturePermissionFor/, "Driver camera permission bridge is required");
+assert.match(webView, /state\.bridge\.role == \.driver/, "Camera access must be restricted to driver app");
+assert.match(webView, /WebView\.isOwnHost\(origin\.host\)/, "Camera access must be restricted to trusted host");
+assert.match(driverPlist, /NSCameraUsageDescription/, "Driver camera usage description is required");
+for (const [locale, strings] of [["tr", driverTr], ["en", driverEn], ["ar", driverAr]]) {
+  assert.match(strings, /NSCameraUsageDescription/, `Driver camera permission must be localized for ${locale}`);
+}
+assert.match(driverSelfie, /navigator\.mediaDevices\.getUserMedia/, "Driver selfie flow must use browser camera API");
+assert.match(driverApplication, /id="photo" type="file" accept="image\/\*" capture="user"/, "Driver application must support camera/photo picker");
+assert.match(driverApplication, /id="licenseDoc" type="file"/, "Driver application must support license document upload");
+assert.match(driverApplication, /id="registrationDoc" type="file"/, "Driver application must support vehicle document upload");
+assert.match(driverPlist, /NSLocationAlwaysAndWhenInUseUsageDescription/);
+assert.match(driverPlist, /<string>location<\/string>/);
+assert.match(passengerPlist, /NSLocationWhenInUseUsageDescription/);
+assert.match(driverManifest, /android\.permission\.CAMERA/);
+assert.match(driverManifest, /android\.permission\.ACCESS_FINE_LOCATION/);
+assert.match(passengerManifest, /android\.permission\.ACCESS_FINE_LOCATION/);
+assert.match(workflow, /HopTaksiSofor/);
+assert.match(workflow, /upload-artifact@v4/);
+assert.match(native, /didRegisterForRemoteNotificationsWithDeviceToken/, "APNs device token callback is required");
+assert.match(native, /registerForRemoteNotifications\(\)/, "iOS apps must register with APNs");
+assert.match(native, /\/api\/device\/push-token/, "APNs token must be registered with authenticated backend session");
+assert.match(passenger, /UIApplicationDelegateAdaptor\(PushAppDelegate\.self\)/, "Passenger target must install APNs delegate");
+assert.match(driver, /UIApplicationDelegateAdaptor\(PushAppDelegate\.self\)/, "Driver target must install APNs delegate");
+assert.match(project, /CODE_SIGN_ENTITLEMENTS = Yolcu\/HopTaksi\.entitlements/);
+assert.match(project, /CODE_SIGN_ENTITLEMENTS = Sofor\/HopTaksiSofor\.entitlements/);
+assert.match(passengerEntitlements, /aps-environment/);
+assert.match(driverEntitlements, /aps-environment/);
+assert.match(worker, /CREATE TABLE IF NOT EXISTS push_devices/);
+assert.match(worker, /APNS_KEY_ID/);
+assert.match(worker, /APNS_PRIVATE_KEY/);
+assert.match(worker, /apns-topic/);
+assert.match(worker, /ctx\.waitUntil\(notifyDriversOfNewRide/);
+assert.match(worker, /notifyPassengerRideStatus/, "Passenger ride lifecycle push helper is required");
+for (const status of ["accepted", "arrived", "riding", "done", "cancelled", "expired"]) {
+  assert.match(worker, new RegExp("queuePassengerPush\\(ctx, env, [^,]+, '" + status + "'\\)"), `Passenger APNs status ${status} must be wired`);
+}
+assert.match(worker, /messages = \{ tr:.*en:.*ar:/, "Driver call push must support TR/EN/AR");
+assert.match(worker, /lang = excluded\.lang/, "Device locale must be updated on token refresh");
+assert.match(worker, /checkDriver\(env, driverTokenOf\(request, body\)\)/);
+assert.match(worker, /checkPassenger\(env, passengerTokenOf\(request, body\)\)/);
+assert.doesNotMatch(worker, /APNS_PRIVATE_KEY\s*=\s*['"][^'"]+['"]/, "APNs private key must never be hard-coded");
+console.log("iOS parity static checks passed (passenger + driver).");

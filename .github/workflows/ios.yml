@@ -1,35 +1,62 @@
-name: iPhone uygulamaları (derleme denetimi)
+name: iPhone uygulamaları (derleme ve eşitlik denetimi)
 
-# ios/ değişince iki uygulama (yolcu + sürücü) imzasız olarak simülatör için derlenir.
-# Bu, kodun derlendiğini doğrular; App Store'a yükleme Apple geliştirici hesabıyla Mac'te ya da ayrı bir iş akışıyla yapılır.
 permissions:
   contents: read
 
 on:
   push:
     branches: [main]
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'tests/ios-parity-static.mjs', '.github/workflows/ios.yml']
   pull_request:
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'tests/ios-parity-static.mjs', '.github/workflows/ios.yml']
   workflow_dispatch:
 
 jobs:
+  parity-static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: iOS yapılandırma ve Android eşitlik denetimi
+        run: node tests/ios-parity-static.mjs
+
   build:
+    needs: parity-static
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        scheme: [HopTaksi, HopTaksiSofor]
+        include:
+          - scheme: HopTaksi
+            artifact: herotaksi-ios-yolcu-simulator
+          - scheme: HopTaksiSofor
+            artifact: herotaksi-ios-surucu-simulator
     steps:
       - uses: actions/checkout@v4
-      - name: Info.plist ve dil dosyaları geçerli mi
-        run: |
-          plutil -lint ios/Yolcu/Info.plist ios/Sofor/Info.plist ios/*/*.lproj/InfoPlist.strings
-      - name: Derle (${{ matrix.scheme }})
+      - name: Xcode ve plist doğrulaması
         run: |
           xcodebuild -version
+          plutil -lint ios/Yolcu/Info.plist ios/Sofor/Info.plist
+          find ios -name InfoPlist.strings -print0 | xargs -0 -n1 plutil -lint
+      - name: iOS simülatör uygulamasını derle
+        run: |
+          set -o pipefail
           xcodebuild -project ios/HopTaksi.xcodeproj -scheme "${{ matrix.scheme }}" \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -configuration Debug CODE_SIGNING_ALLOWED=NO build | tail -n 60
-          test "${PIPESTATUS[0]}" -eq 0
+            -configuration Debug -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Simülatör paketi oluştur
+        run: |
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/${{ matrix.scheme }}.app"
+          test -d "$APP"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$RUNNER_TEMP/${{ matrix.artifact }}.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ runner.temp }}/${{ matrix.artifact }}.zip
+          if-no-files-found: error
+          retention-days: 14
