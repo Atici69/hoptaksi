@@ -51,6 +51,9 @@ jobs:
       - name: Sürücü vardiyası ve kimlik güvenliği
         if: ${{ !cancelled() }}
         run: node --check server/worker.js && node --check tests/driver-shifts-static.mjs && node tests/driver-shifts-static.mjs
+      - name: Android arka plan çağrı ve bildirim güvenliği
+        if: ${{ !cancelled() }}
+        run: node --check tests/android-background-static.mjs && node tests/android-background-static.mjs
       - name: Sürücü vardiyası ve selfie entegrasyonu
         if: ${{ !cancelled() }}
         run: node --check tests/driver-shifts.mjs && node tests/driver-shifts.mjs
