@@ -41,8 +41,20 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
     private var player: AVAudioPlayer?
     private var bgTimer: Timer?
     private var lastLocationPost = Date.distantPast
-    private var seenRides = Set<String>()
+    private var pendingRides = Set<String>()
     private var rideStatus = ""
+
+    private var seenRides: Set<String> {
+        Set(store.stringArray(forKey: "seen_driver_calls") ?? [])
+    }
+
+    private func rememberRide(_ id: String) {
+        var ids = store.stringArray(forKey: "seen_driver_calls") ?? []
+        ids.removeAll { $0 == id }
+        ids.append(id)
+        if ids.count > 200 { ids = Array(ids.suffix(200)) }
+        store.set(ids, forKey: "seen_driver_calls")
+    }
     private var bgTask: UIBackgroundTaskIdentifier = .invalid
     private var inBackground = false
 
@@ -395,12 +407,25 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
     }
 
-    private func notify(id: String, title: String, body: String) {
+    private func notify(id: String, title: String, body: String, completion: ((Bool) -> Void)? = nil) {
         let c = UNMutableNotificationContent()
         c.title = title
         c.body = body
         c.sound = .default
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c, trigger: nil), withCompletionHandler: nil)
+        let request = UNNotificationRequest(identifier: id, content: c, trigger: nil)
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { settings in
+            let allowed = settings.authorizationStatus == .authorized
+                || settings.authorizationStatus == .provisional
+                || settings.authorizationStatus == .ephemeral
+            guard allowed else {
+                DispatchQueue.main.async { completion?(false) }
+                return
+            }
+            center.add(request) { error in
+                DispatchQueue.main.async { completion?(error == nil) }
+            }
+        }
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
@@ -422,7 +447,6 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
             loc.showsBackgroundLocationIndicator = true
             loc.pausesLocationUpdatesAutomatically = false
             loc.startUpdatingLocation()
-            seenRides.removeAll()
             bgTimer?.invalidate()
             bgTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.pollDriverFeed() }
         } else {
@@ -481,17 +505,32 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         guard driverBackgroundActive else { bgTimer?.invalidate(); bgTimer = nil; return }
         request("/api/driver/feed?x=\(Int(Date().timeIntervalSince1970 * 1000))") { [weak self] code, json in
             guard let self = self else { return }
-            if code == 401 { self.token = ""; return }
+            if code == 401 {
+                self.token = ""
+                self.online = false
+                self.bgTimer?.invalidate()
+                self.bgTimer = nil
+                self.loc.stopUpdatingLocation()
+                self.loc.allowsBackgroundLocationUpdates = false
+                self.loc.showsBackgroundLocationIndicator = false
+                return
+            }
             guard code == 200, let rides = json?["rides"] as? [[String: Any]] else { return }
             for rd in rides {
-                guard let id = rd["id"] as? String, !id.isEmpty, !self.seenRides.contains(id) else { continue }
-                self.seenRides.insert(id)
+                guard let id = rd["id"] as? String, !id.isEmpty,
+                      !self.seenRides.contains(id), !self.pendingRides.contains(id) else { continue }
+                self.pendingRides.insert(id)
                 let pickup = rd["pickup"] as? String ?? "-"
                 let dest = rd["dest_label"] as? String ?? "-"
                 let fare = (rd["fare"] as? NSNumber)?.intValue ?? 0
                 let title = self.t("Yeni çağrı", "New ride request", "طلب جديد") + (fare > 0 ? " · \(fare) ₺" : "")
-                self.notify(id: "call-" + id, title: title, body: pickup + " → " + dest)
-                self.ring()
+                self.notify(id: "call-" + id, title: title, body: pickup + " → " + dest) { success in
+                    self.pendingRides.remove(id)
+                    if success {
+                        self.rememberRide(id)
+                        self.ring()
+                    }
+                }
             }
         }
     }

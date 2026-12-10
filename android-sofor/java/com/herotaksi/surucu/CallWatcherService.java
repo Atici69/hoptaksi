@@ -19,8 +19,6 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -33,7 +31,8 @@ public class CallWatcherService extends Service {
     private static final String FEED_URL = "https://app.herotaksi.com.tr/api/driver/feed";
 
     private ScheduledExecutorService exec;
-    private final Set<String> seen = new HashSet<>();
+    private static final String SEEN_CALLS_KEY = "seen_call_ids";
+    private static final int MAX_SEEN_CALLS = 200;
 
     @Override
     public void onCreate() {
@@ -130,6 +129,40 @@ public class CallWatcherService extends Service {
             .build();
     }
 
+    /** Bildirimi gönderilmiş son çağrı kimliklerini süreç kapanmalarına karşı kalıcı tut. */
+    private boolean hasSeenCall(String id) {
+        try {
+            JSONArray ids = new JSONArray(getSharedPreferences(PREFS, MODE_PRIVATE).getString(SEEN_CALLS_KEY, "[]"));
+            for (int i = 0; i < ids.length(); i++) if (id.equals(ids.optString(i))) return true;
+        } catch (Exception ignored) { }
+        return false;
+    }
+
+    private synchronized void rememberCall(String id) {
+        try {
+            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            JSONArray old = new JSONArray(p.getString(SEEN_CALLS_KEY, "[]"));
+            JSONArray next = new JSONArray();
+            for (int i = Math.max(0, old.length() - MAX_SEEN_CALLS + 1); i < old.length(); i++) {
+                String value = old.optString(i);
+                if (!id.equals(value) && !value.isEmpty()) next.put(value);
+            }
+            next.put(id);
+            p.edit().putString(SEEN_CALLS_KEY, next.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    private boolean canPostNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            NotificationChannel channel = nm == null ? null : nm.getNotificationChannel(CH_CALLS);
+            return channel != null && channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
+        }
+        return true;
+    }
+
     private void poll() {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
         if (!p.getBoolean("online", false) || !p.getBoolean("bgListen", true)) {
@@ -142,13 +175,22 @@ public class CallWatcherService extends Service {
             c = (HttpURLConnection) u.openConnection();
             c.setRequestMethod("GET");
             String tok = SecurePrefs.getString(this, PREFS, "token");
-            if (tok.isEmpty()) return;
+            if (tok.isEmpty()) {
+                p.edit().putBoolean("online", false).apply();
+                stopSelf();
+                return;
+            }
             c.setRequestProperty("x-driver-token", tok);
             c.setRequestProperty("User-Agent", "HeroTaksiSurucu/3.0 (bg)");
             c.setConnectTimeout(8000);
             c.setReadTimeout(8000);
             int code = c.getResponseCode();
-            if (code == 401) { SecurePrefs.removeString(this, PREFS, "token"); return; }
+            if (code == 401) {
+                SecurePrefs.removeString(this, PREFS, "token");
+                p.edit().putBoolean("online", false).apply();
+                stopSelf();
+                return;
+            }
             if (code != 200) return;
             BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()));
             StringBuilder sb = new StringBuilder();
@@ -158,16 +200,20 @@ public class CallWatcherService extends Service {
             JSONObject json = new JSONObject(sb.toString());
             JSONArray rides = json.optJSONArray("rides");
             if (rides == null) return;
+            if (!canPostNotifications()) {
+                p.edit().putBoolean("notificationPermissionMissing", true).apply();
+                return;
+            }
+            p.edit().putBoolean("notificationPermissionMissing", false).apply();
             boolean muted = p.getBoolean("muted", false);
             for (int i = 0; i < rides.length(); i++) {
                 JSONObject rd = rides.getJSONObject(i);
                 String id = rd.optString("id");
-                if (id.isEmpty() || seen.contains(id)) continue;
-                seen.add(id);
+                if (id.isEmpty() || hasSeenCall(id)) continue;
                 String pickup = rd.optString("pickup", "-");
                 String dest = rd.optString("dest_label", "-");
                 int fare = rd.optInt("fare", 0);
-                notifyCall(id, pickup, dest, fare, muted);
+                if (notifyCall(id, pickup, dest, fare, muted)) rememberCall(id);
             }
         } catch (Exception ignored) {
         } finally {
@@ -175,7 +221,9 @@ public class CallWatcherService extends Service {
         }
     }
 
-    private void notifyCall(String id, String pickup, String dest, int fare, boolean muted) {
+    private boolean notifyCall(String id, String pickup, String dest, int fare, boolean muted) {
+        if (!canPostNotifications()) return false;
+        try {
         Intent open = new Intent(this, Main.class);
         open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         open.putExtra("callId", id);
@@ -207,6 +255,11 @@ public class CallWatcherService extends Service {
                 android.os.Vibrator v = (android.os.Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
                 if (v != null) v.vibrate(400);
             } catch (Exception ignored) {}
+        }
+        return true;
+        } catch (Exception e) {
+            Log.w("HeroTaksiCalls", "Çağrı bildirimi gönderilemedi", e);
+            return false;
         }
     }
 }

@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<script src="brand/i18n.js?v=1"></script>
+<script src="brand/i18n.js?v=2"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B0F14">
 <title>Gizlilik Politikası · HeroTaksi</title>
@@ -60,10 +60,10 @@ footer a{color:var(--muted);text-decoration:underline}
 <div data-hero-lang="compact" style="justify-content:flex-end"></div>
 <div data-hero-doc>
   <h1>Gizlilik Politikası</h1>
-  <p class="meta">Yürürlük tarihi: 29 Kasım 2026 · Son güncelleme: 6 Aralık 2026</p>
+  <p class="meta">Yürürlük tarihi: 29 Kasım 2026 · Son güncelleme: 10 Aralık 2026</p>
 
   <div class="card">
-    <p><strong>Kısaca:</strong> HeroTaksi, yolcu ile sürücüyü buluşturan bir taksi çağırma uygulamasıdır. Yolculuğun gerçekleşmesi için gereken bilgileri (ad, telefon, konum, yolculuk kaydı) toplar; bunları reklam için kullanmaz, üçüncü kişilere satmaz. Verilerini silmek istediğinde tek bir e-posta yeterlidir.</p>
+    <p><strong>Kısaca:</strong> HeroTaksi, yolcu ile sürücüyü buluşturan bir taksi çağırma uygulamasıdır. Yolculuğun gerçekleşmesi için gereken bilgileri (ad, telefon, konum, yolculuk kaydı) toplar; bunları reklam için kullanmaz, üçüncü kişilere satmaz. iyzico ile kartla ödeme yaparsan, ödeme kuruluşunun kimlik doğrulama zorunluluğu için T.C. kimlik numaran istenir; nakit ve Hero Cüzdan ödemelerinde bu numara istenmez. Verilerini silmek istediğinde tek bir e-posta yeterlidir.</p>
   </div>
 
   <h2>1. Veri sorumlusu</h2>
@@ -75,6 +75,7 @@ footer a{color:var(--muted);text-decoration:underline}
     <tr><th>Veri</th><th>Neden</th></tr>
     <tr><td>E-posta adresi ve şifre (şifre geri döndürülemez biçimde, özetlenerek saklanır)</td><td>Üyelik, giriş ve şifre yenileme için</td></tr>
     <tr><td>Ad, telefon numarası</td><td>Hesabını oluşturmak, yolculuğu başlatmak ve sürücünün seni arayabilmesi için</td></tr>
+    <tr><td>T.C. kimlik numarası (yalnızca iyzico ile kart ödemesinde)</td><td>Ödeme kuruluşunun alıcı kimliğini doğrulama zorunluluğu ve ödeme kaydı için (sözleşmenin ifası ve hukuki yükümlülük)</td></tr>
     <tr><td>Konum (kalkış, varış, yolculuk sırasındaki konum)</td><td>Taksi çağırma, yakındaki sürücüyü eşleştirme, canlı takip ve ücret hesabı için</td></tr>
     <tr><td>Yolculuk kaydı (kalkış–varış, mesafe, süre, ücret, durum, 4 haneli kod)</td><td>Yolculuğun yürütülmesi, makbuz, itiraz ve güvenlik incelemesi için</td></tr>
     <tr><td>Sürücü bilgileri (ad, plaka, araç, puan)</td><td>Yolcuya sürücünü tanıtmak ve hizmet kalitesini izlemek için</td></tr>
@@ -90,7 +91,8 @@ footer a{color:var(--muted);text-decoration:underline}
     <tr><td>Ödeme yöntemi (IBAN, Papara vb.)</td><td>Kartla ödenen yolculukların sürücüye aktarılması için</td></tr>
   </table>
   <p>Kabul edilmeyen başvurulara ait belgeler, başvurunun sonuçlanmasından itibaren en geç <strong>6 ay</strong> içinde silinir.</p>
-  <p>Yolcu uygulaması; kimlik belgesi görüntüsü, sağlık verisi, biyometrik veri, ödeme kartı numarası veya rehber bilgisi <strong>toplamaz</strong>. Ödeme nakit (sürücüye elden), uygulamadan kredi kartıyla ya da Hero Cüzdan bakiyesinden yapılır. Kart ödemesi, TCMB lisanslı ödeme kuruluşunun (iyzico ya da Sipay) 3D Secure ödeme sayfasında alınır; kart numarası HeroTaksi'ye gelmez ve HeroTaksi tarafından saklanmaz. Kartla ödemede ödeme kuruluşuna yalnızca ödemenin yapılması için gereken bilgiler (ad soyad, e-posta, telefon, IP adresi, tutar ve yolculuk numarası) iletilir. Yolcu ödeme sayfasında kartını kaydetmeyi seçerse kart ödeme kuruluşunda saklanır; HeroTaksi yalnız ödeme kuruluşunun verdiği kart anahtarını (token), kartın türünü ve son 4 hanesini tutar ve bunu yalnız yolcunun kendi ücretleri (yolcu gelmedi iptal ücreti dahil) için kullanır. Yolcu kayıtlı kartını uygulamanın Ödeme ekranından silebilir; silinince anahtar HeroTaksi'den ve ödeme kuruluşundan kaldırılır.</p>
+  <p>Yolcu uygulaması; kimlik belgesi görüntüsü, sağlık verisi, biyometrik veri, ödeme kartı numarası veya rehber bilgisi <strong>toplamaz</strong>. Ödeme nakit (sürücüye elden), uygulamadan kredi kartıyla ya da Hero Cüzdan bakiyesinden yapılır. Kart ödemesi, TCMB lisanslı ödeme kuruluşunun (iyzico ya da Sipay) 3D Secure ödeme sayfasında alınır; kart numarası HeroTaksi'ye gelmez ve HeroTaksi tarafından saklanmaz. iyzico ile kart ödemesinde iyzico'ya yalnızca ödemenin yapılması için gereken bilgiler (ad soyad, T.C. kimlik numarası, e-posta, telefon, IP adresi, tutar ve yolculuk numarası) iletilir. Yolcu ödeme sayfasında kartını kaydetmeyi seçerse kart ödeme kuruluşunda saklanır; HeroTaksi yalnız ödeme kuruluşunun verdiği kart anahtarını (token), kartın türünü ve son 4 hanesini tutar ve bunu yalnız yolcunun kendi ücretleri (yolcu gelmedi iptal ücreti dahil) için kullanır. Yolcu kayıtlı kartını uygulamanın Ödeme ekranından silebilir; silinince anahtar HeroTaksi'den ve ödeme kuruluşundan kaldırılır.</p>
+  <p><strong>T.C. kimlik numarası.</strong> iyzico ile kartla ödeme yapmak istediğinde, ödeme kuruluşunun alıcı kimliğini doğrulaması için T.C. kimlik numaran istenir. Numara yalnızca kart ödemesi sırasında alınır; nakit ve Hero Cüzdan ödemelerinde istenmez. Sonraki ödemelerde tekrar yazmaman için saklamayı seçersen numara şifrelenerek saklanır; bu seçimi yapmazsan ödeme tamamlandıktan sonra tutulmaz. Numara sürücüyle veya başka bir üçüncü tarafla paylaşılmaz, uygulamada yalnızca maskeli biçimde gösterilir ve günlüklere yazılmaz. Hesabını sildiğinde numara da silinir; yasal olarak saklanması gereken ödeme kayıtları numara olmadan tutulur.</p>
 
   <h2>3. Konum verisi</h2>
   <ul>
@@ -102,13 +104,14 @@ footer a{color:var(--muted);text-decoration:underline}
 
   <h2>4. Verileri hangi amaçla ve hangi hukuki sebeple işliyoruz</h2>
   <p>Veriler; hizmetin sunulması, sözleşmenin ifası (KVKK m.5/2-c), hukuki yükümlülüklerin yerine getirilmesi (m.5/2-ç) ve güvenliğin sağlanmasına yönelik meşru menfaat (m.5/2-f) kapsamında işlenir. Konum ve telefon numarası gibi veriler bakımından, uygulamayı kullanarak verdiğin açık rıza da (m.5/1) dayanaklarımızdandır.</p>
+  <p>T.C. kimlik numarası, ödeme kuruluşunun kimlik doğrulama zorunluluğu için sözleşmenin ifası (m.5/2-c) ve hukuki yükümlülük (m.5/2-ç) kapsamında işlenir. Bu veri için açık rıza aranmaz; numara vermek istemeyen yolcu nakit ya da Hero Cüzdan ile ödeme yapabilir.</p>
   <p>Veriler <strong>reklam, profilleme veya otomatik karar verme</strong> amacıyla kullanılmaz; üçüncü kişilere satılmaz, kiralanmaz.</p>
 
   <h2>5. Kimlerle paylaşıyoruz</h2>
   <ul>
     <li><strong>Sürücü:</strong> Yolculuk sırasında adın, telefon numaran ve kalkış noktan, yolculuğun gerçekleşmesi için sürücüyle paylaşılır. Yolculuk bittikten sonra bu bilgiler sürücü uygulamasında yeni çağrı gelene kadar görünür kalabilir.</li>
     <li><strong>Yolcu:</strong> Sürücünün adı, plakası, aracı ve puanı sana gösterilir.</li>
-    <li><strong>Ödeme kuruluşu (iyzico ya da Sipay):</strong> Yalnızca kartla ödemede, ödemenin yapılması için gereken bilgiler.</li>
+    <li><strong>Ödeme kuruluşu (iyzico ya da Sipay):</strong> Yalnızca kartla ödemede, ödemenin yapılması için gereken bilgiler. iyzico ile ödemede bu bilgilere T.C. kimlik numarası da dahildir.</li>
     <li><strong>E-posta gönderim hizmeti:</strong> Şifre yenileme ve bildirim e-postalarının iletilmesi için e-posta adresin ve adın.</li>
     <li><strong>Barındırma ve altyapı sağlayıcıları:</strong> Uygulama ve veritabanı, hizmetin çalışması için bulut altyapı sağlayıcılarında barındırılır. Bu sağlayıcılar verileri yalnızca barındırma amacıyla işler.</li>
     <li><strong>Yetkili kurumlar:</strong> Yalnızca hukuken zorunlu olduğunda (mahkeme kararı, savcılık talebi vb.) ilgili kurumla paylaşılır.</li>
@@ -119,6 +122,7 @@ footer a{color:var(--muted);text-decoration:underline}
   <ul>
     <li>Hesap bilgileri: hesabın açık olduğu sürece.</li>
     <li>Yolculuk kayıtları: vergi ve tüketici mevzuatı gereği en fazla <strong>10 yıl</strong> (kayıt niteliğinde olduğu için).</li>
+    <li>T.C. kimlik numarası: yalnızca saklamayı seçtiysen ve sonraki kart ödemeleri için; hesabını silince <strong>30 gün</strong> içinde silinir.</li>
     <li>Uygulama açılış/kullanım sayaçları: en fazla <strong>24 ay</strong>, kimliğine bağlanmadan.</li>
     <li>Silme talebin üzerine, hukuken saklanması zorunlu olanlar dışındaki tüm veriler <strong>30 gün</strong> içinde silinir veya anonim hâle getirilir.</li>
     <li><strong>Hesabını silmek için:</strong> yolcu uygulamasında Hesap › Hesabımı sil; sürücü uygulamasında Profil › Hesabımı sil; uygulamaya giremiyorsan <a href="hesap-sil.html">hesap silme talebi sayfası</a>.</li>
@@ -143,7 +147,7 @@ footer a{color:var(--muted);text-decoration:underline}
   <p>haklarına sahipsin. Başvurunu <a href="mailto:info@herotaksi.com.tr">info@herotaksi.com.tr</a> adresine e-posta ile iletebilirsin; talepler en geç <strong>30 gün</strong> içinde yanıtlanır.</p>
 
   <h2>9. Güvenlik</h2>
-  <p>Veriler şifreli bağlantı (HTTPS) üzerinden iletilir. Yönetim paneli şifre ile korunur ve erişim yalnızca yetkili kişidedir. Buna rağmen internet üzerinden hiçbir iletimin %100 güvenli olduğu garanti edilemez.</p>
+  <p>Veriler şifreli bağlantı (HTTPS) üzerinden iletilir. Yönetim paneli şifre ile korunur ve erişim yalnızca yetkili kişidedir. T.C. kimlik numarası ayrı bir anahtarla şifrelenerek saklanır, günlüklere yazılmaz ve yalnızca ödeme işlemi sırasında sunucuda çözülür. Buna rağmen internet üzerinden hiçbir iletimin %100 güvenli olduğu garanti edilemez.</p>
 
   <h2>10. Çocuklar</h2>
   <p>HeroTaksi 18 yaşından küçüklerin tek başına kullanımına yönelik değildir; 13 yaşından küçüklerden bilerek veri toplanmaz.</p>
@@ -153,11 +157,11 @@ footer a{color:var(--muted);text-decoration:underline}
 </div>
 <template data-hero-doc-lang="en">
   <h1>Privacy Policy</h1>
-  <p class="meta">Effective date: 29 November 2026 · Last updated: 6 December 2026</p>
+  <p class="meta">Effective date: 29 November 2026 · Last updated: 10 December 2026</p>
   <p class="meta">This English version is provided for convenience; if there is any difference, the Turkish version prevails.</p>
 
   <div class="card">
-    <p><strong>In short:</strong> HeroTaksi is a taxi-hailing app that connects riders with drivers. It collects the information needed for the ride to happen (name, phone, location, ride record); it does not use this for advertising and does not sell it to third parties. A single e-mail is enough when you want your data deleted.</p>
+    <p><strong>In short:</strong> HeroTaksi is a taxi-hailing app that connects riders with drivers. It collects the information needed for the ride to happen (name, phone, location, ride record); it does not use this for advertising and does not sell it to third parties. If you pay by card with iyzico, your Turkish ID number is requested because the payment institution must verify the buyer's identity; it is not requested for cash or Hero Wallet payments. A single e-mail is enough when you want your data deleted.</p>
   </div>
 
   <h2>1. Data controller</h2>
@@ -169,6 +173,7 @@ footer a{color:var(--muted);text-decoration:underline}
     <tr><th>Data</th><th>Why</th></tr>
     <tr><td>E-mail address and password (the password is stored hashed, in a form that cannot be reversed)</td><td>For membership, login and password reset</td></tr>
     <tr><td>Name, phone number</td><td>To create your account, start the ride and let the driver call you</td></tr>
+    <tr><td>Turkish ID number (only for card payments with iyzico)</td><td>For the payment institution's obligation to verify the buyer's identity and for the payment record (performance of the contract and legal obligation)</td></tr>
     <tr><td>Location (pickup, destination, location during the ride)</td><td>To call a taxi, match a nearby driver, live tracking and fare calculation</td></tr>
     <tr><td>Ride record (pickup–destination, distance, duration, fare, status, 4-digit code)</td><td>To carry out the ride, for receipts, objections and safety reviews</td></tr>
     <tr><td>Driver details (name, plate, car, rating)</td><td>To introduce your driver to you and monitor service quality</td></tr>
@@ -184,7 +189,8 @@ footer a{color:var(--muted);text-decoration:underline}
     <tr><td>Payout method (IBAN, Papara etc.)</td><td>To pass the payments for card-paid rides to the driver</td></tr>
   </table>
   <p>Documents of applications that are not accepted are deleted within <strong>6 months</strong> at the latest after the application is concluded.</p>
-  <p>The rider app <strong>does not collect</strong> identity document images, health data, biometric data, payment card numbers or contacts. Payment is made in cash (handed to the driver), by credit card in the app, or from the Hero Wallet balance. Card payments are taken on the 3D Secure payment page of a payment institution licensed by the Central Bank of the Republic of Türkiye (iyzico or Sipay); the card number never reaches HeroTaksi and is not stored by HeroTaksi. For card payments, only the information needed to make the payment (full name, e-mail, phone, IP address, amount and ride number) is sent to the payment institution. If the rider chooses to save their card on the payment page, the card is stored by the payment institution; HeroTaksi keeps only the card key (token) given by the payment institution, the card type and its last 4 digits, and uses it only for the rider's own charges (including the no-show cancellation fee). The rider can delete the saved card from the app's Payment screen; once deleted, the key is removed from HeroTaksi and from the payment institution.</p>
+  <p>The rider app <strong>does not collect</strong> identity document images, health data, biometric data, payment card numbers or contacts. Payment is made in cash (handed to the driver), by credit card in the app, or from the Hero Wallet balance. Card payments are taken on the 3D Secure payment page of a payment institution licensed by the Central Bank of the Republic of Türkiye (iyzico or Sipay); the card number never reaches HeroTaksi and is not stored by HeroTaksi. For payments made with iyzico, only the information needed to make the payment (full name, Turkish ID number, e-mail, phone, IP address, amount and ride number) is sent to the payment institution. If the rider chooses to save their card on the payment page, the card is stored by the payment institution; HeroTaksi keeps only the card key (token) given by the payment institution, the card type and its last 4 digits, and uses it only for the rider's own charges (including the no-show cancellation fee). The rider can delete the saved card from the app's Payment screen; once deleted, the key is removed from HeroTaksi and from the payment institution.</p>
+  <p><strong>Turkish ID number.</strong> If you want to pay by card with iyzico, your Turkish ID number is requested so that the payment institution can verify the buyer's identity. The number is requested only during a card payment; it is not requested for cash or Hero Wallet payments. If you choose to save it so you do not have to type it again, the number is stored encrypted; if you do not choose this, it is not kept after the payment is completed. The number is not shared with the driver or any other third party, is shown in the app only in masked form and is not written to logs. When you delete your account the number is deleted too; payment records that must be kept by law are kept without the number.</p>
 
   <h2>3. Location data</h2>
   <ul>
@@ -196,13 +202,14 @@ footer a{color:var(--muted);text-decoration:underline}
 
   <h2>4. Why and on what legal basis we process data</h2>
   <p>Data is processed to provide the service, perform the contract (KVKK Art. 5/2-c), fulfil legal obligations (Art. 5/2-ç) and for the legitimate interest of ensuring safety (Art. 5/2-f). For data such as location and phone number, the explicit consent you give by using the app (Art. 5/1) is also one of our grounds.</p>
+  <p>The Turkish ID number is processed for the payment institution's identity verification obligation under the performance of the contract (Art. 5/2-c) and legal obligation (Art. 5/2-ç). Explicit consent is not required for this data; a rider who does not want to give the number can pay in cash or with Hero Wallet.</p>
   <p>Data is <strong>not used for advertising, profiling or automated decision-making</strong>; it is not sold or rented to third parties.</p>
 
   <h2>5. Who we share it with</h2>
   <ul>
     <li><strong>Driver:</strong> During the ride, your name, phone number and pickup point are shared with the driver so the ride can take place. After the ride ends, this information may remain visible in the driver app until a new request arrives.</li>
     <li><strong>Rider:</strong> The driver's name, plate, car and rating are shown to you.</li>
-    <li><strong>Payment institution (iyzico or Sipay):</strong> Only for card payments, the information needed to make the payment.</li>
+    <li><strong>Payment institution (iyzico or Sipay):</strong> Only for card payments, the information needed to make the payment. For payments with iyzico this includes the Turkish ID number.</li>
     <li><strong>E-mail delivery service:</strong> Your e-mail address and name, to deliver password reset and notification e-mails.</li>
     <li><strong>Hosting and infrastructure providers:</strong> The app and database are hosted with cloud infrastructure providers for the service to work. These providers process data only for hosting.</li>
     <li><strong>Authorities:</strong> Shared with the relevant authority only when legally required (court order, prosecutor's request etc.).</li>
@@ -213,6 +220,7 @@ footer a{color:var(--muted);text-decoration:underline}
   <ul>
     <li>Account details: as long as the account is open.</li>
     <li>Ride records: up to <strong>10 years</strong> as required by tax and consumer legislation (as they are records).</li>
+    <li>Turkish ID number: only if you chose to save it, for later card payments; it is deleted within <strong>30 days</strong> after you delete your account.</li>
     <li>App launch/usage counters: up to <strong>24 months</strong>, without being linked to your identity.</li>
     <li>On your deletion request, all data except what must legally be kept is deleted or anonymised within <strong>30 days</strong>.</li>
     <li><strong>To delete your account:</strong> in the rider app, Account › Delete my account; in the driver app, Profile › Delete my account; if you cannot sign in to the app, use the <a href="hesap-sil.html">account deletion request page</a>.</li>
@@ -237,7 +245,7 @@ footer a{color:var(--muted);text-decoration:underline}
   <p>You can send your application by e-mail to <a href="mailto:info@herotaksi.com.tr">info@herotaksi.com.tr</a>; requests are answered within <strong>30 days</strong> at the latest.</p>
 
   <h2>9. Security</h2>
-  <p>Data is transmitted over an encrypted connection (HTTPS). The admin panel is password-protected and only authorised people have access. Even so, no transmission over the internet can be guaranteed to be 100% secure.</p>
+  <p>Data is transmitted over an encrypted connection (HTTPS). The admin panel is password-protected and only authorised people have access. The Turkish ID number is stored encrypted with a separate key, is not written to logs and is decrypted on the server only during a payment. Even so, no transmission over the internet can be guaranteed to be 100% secure.</p>
 
   <h2>10. Children</h2>
   <p>HeroTaksi is not intended for use by people under 18 on their own; we do not knowingly collect data from children under 13.</p>
@@ -247,11 +255,11 @@ footer a{color:var(--muted);text-decoration:underline}
 </template>
 <template data-hero-doc-lang="ar">
   <h1>سياسة الخصوصية</h1>
-  <p class="meta">تاريخ السريان: 29 نوفمبر 2026 · آخر تحديث: 6 ديسمبر 2026</p>
+  <p class="meta">تاريخ السريان: 29 نوفمبر 2026 · آخر تحديث: 10 ديسمبر 2026</p>
   <p class="meta">هذه النسخة العربية مقدّمة للتيسير؛ وفي حال وجود أي اختلاف تكون النسخة التركية هي المرجع.</p>
 
   <div class="card">
-    <p><strong>باختصار:</strong> HeroTaksi تطبيق لطلب سيارات الأجرة يربط الراكب بالسائق. يجمع المعلومات اللازمة لإتمام الرحلة (الاسم، الهاتف، الموقع، سجل الرحلة)؛ ولا يستخدمها للإعلانات ولا يبيعها لأطراف ثالثة. ويكفي بريد إلكتروني واحد عندما تريد حذف بياناتك.</p>
+    <p><strong>باختصار:</strong> HeroTaksi تطبيق لطلب سيارات الأجرة يربط الراكب بالسائق. يجمع المعلومات اللازمة لإتمام الرحلة (الاسم، الهاتف، الموقع، سجل الرحلة)؛ ولا يستخدمها للإعلانات ولا يبيعها لأطراف ثالثة. وإذا دفعت بالبطاقة عبر iyzico، يُطلب رقم هويتك التركي لأن مؤسسة الدفع ملزمة بالتحقق من هوية المشتري؛ ولا يُطلب هذا الرقم عند الدفع نقدًا أو من محفظة Hero. ويكفي بريد إلكتروني واحد عندما تريد حذف بياناتك.</p>
   </div>
 
   <h2>1. المسؤول عن البيانات</h2>
@@ -263,6 +271,7 @@ footer a{color:var(--muted);text-decoration:underline}
     <tr><th>البيانات</th><th>السبب</th></tr>
     <tr><td>البريد الإلكتروني وكلمة المرور (تُحفظ كلمة المرور مشفّرة بطريقة لا يمكن عكسها)</td><td>للعضوية وتسجيل الدخول وإعادة تعيين كلمة المرور</td></tr>
     <tr><td>الاسم، رقم الهاتف</td><td>لإنشاء حسابك وبدء الرحلة وتمكين السائق من الاتصال بك</td></tr>
+    <tr><td>رقم الهوية التركي (في الدفع بالبطاقة عبر iyzico فقط)</td><td>لالتزام مؤسسة الدفع بالتحقق من هوية المشتري ولتسجيل الدفع (تنفيذ العقد والالتزام القانوني)</td></tr>
     <tr><td>الموقع (نقطة الانطلاق، الوجهة، الموقع أثناء الرحلة)</td><td>لطلب التاكسي ومطابقة أقرب سائق والتتبع المباشر وحساب الأجرة</td></tr>
     <tr><td>سجل الرحلة (الانطلاق–الوصول، المسافة، المدة، الأجرة، الحالة، الرمز المكوّن من 4 أرقام)</td><td>لتنفيذ الرحلة والإيصال والاعتراضات ومراجعة السلامة</td></tr>
     <tr><td>بيانات السائق (الاسم، رقم اللوحة، السيارة، التقييم)</td><td>لتعريفك بسائقك ومتابعة جودة الخدمة</td></tr>
@@ -278,7 +287,8 @@ footer a{color:var(--muted);text-decoration:underline}
     <tr><td>طريقة استلام المستحقات (رقم الآيبان، بابارا وغيرها)</td><td>لتحويل أجور الرحلات المدفوعة بالبطاقة إلى السائق</td></tr>
   </table>
   <p>تُحذف وثائق الطلبات غير المقبولة خلال <strong>6 أشهر</strong> كحد أقصى من تاريخ البتّ في الطلب.</p>
-  <p>تطبيق الراكب <strong>لا يجمع</strong> صور وثائق الهوية أو البيانات الصحية أو البيانات الحيوية أو أرقام بطاقات الدفع أو جهات الاتصال. ويتم الدفع نقدًا (يدًا بيد للسائق)، أو ببطاقة الائتمان عبر التطبيق، أو من رصيد Hero Wallet. ويُستوفى الدفع بالبطاقة عبر صفحة الدفع الآمن ثلاثي الأبعاد لمؤسسة دفع مرخّصة من البنك المركزي التركي (iyzico أو Sipay)؛ ولا يصل رقم البطاقة إلى HeroTaksi ولا تحتفظ به. وعند الدفع بالبطاقة لا تُرسل إلى مؤسسة الدفع إلا المعلومات اللازمة لإتمام الدفع (الاسم الكامل، البريد الإلكتروني، الهاتف، عنوان بروتوكول الإنترنت، المبلغ ورقم الرحلة). وإذا اختار الراكب حفظ بطاقته في صفحة الدفع، تحفظها مؤسسة الدفع؛ ولا تحتفظ HeroTaksi إلا بمفتاح البطاقة (الرمز) الذي تمنحه مؤسسة الدفع ونوع البطاقة وآخر 4 أرقام منها، ولا تستخدمه إلا لرسوم الراكب نفسه (بما فيها رسوم عدم الحضور). ويمكن للراكب حذف بطاقته المحفوظة من شاشة الدفع في التطبيق؛ وعند الحذف يُزال المفتاح من HeroTaksi ومن مؤسسة الدفع.</p>
+  <p>تطبيق الراكب <strong>لا يجمع</strong> صور وثائق الهوية أو البيانات الصحية أو البيانات الحيوية أو أرقام بطاقات الدفع أو جهات الاتصال. ويتم الدفع نقدًا (يدًا بيد للسائق)، أو ببطاقة الائتمان عبر التطبيق، أو من رصيد Hero Wallet. ويُستوفى الدفع بالبطاقة عبر صفحة الدفع الآمن ثلاثي الأبعاد لمؤسسة دفع مرخّصة من البنك المركزي التركي (iyzico أو Sipay)؛ ولا يصل رقم البطاقة إلى HeroTaksi ولا تحتفظ به. وعند الدفع عبر iyzico بالبطاقة لا تُرسل إلى iyzico إلا المعلومات اللازمة لإتمام الدفع (الاسم الكامل، رقم الهوية التركي، البريد الإلكتروني، الهاتف، عنوان بروتوكول الإنترنت، المبلغ ورقم الرحلة). وإذا اختار الراكب حفظ بطاقته في صفحة الدفع، تحفظها مؤسسة الدفع؛ ولا تحتفظ HeroTaksi إلا بمفتاح البطاقة (الرمز) الذي تمنحه مؤسسة الدفع ونوع البطاقة وآخر 4 أرقام منها، ولا تستخدمه إلا لرسوم الراكب نفسه (بما فيها رسوم عدم الحضور). ويمكن للراكب حذف بطاقته المحفوظة من شاشة الدفع في التطبيق؛ وعند الحذف يُزال المفتاح من HeroTaksi ومن مؤسسة الدفع.</p>
+  <p><strong>رقم الهوية التركي.</strong> إذا أردت الدفع بالبطاقة عبر iyzico، يُطلب رقم هويتك التركي لتتمكن مؤسسة الدفع من التحقق من هوية المشتري. ويُطلب الرقم أثناء الدفع بالبطاقة فقط، ولا يُطلب عند الدفع نقدًا أو من محفظة Hero. وإذا اخترت حفظه حتى لا تكتبه في كل مرة، يُحفظ الرقم مشفّرًا؛ وإذا لم تختر ذلك فلا يُحتفظ به بعد إتمام الدفع. ولا يُشارك الرقم مع السائق أو أي طرف ثالث آخر، ولا يُعرض في التطبيق إلا مقنّعًا، ولا يُكتب في السجلات. وعند حذف حسابك يُحذف الرقم أيضًا؛ أما سجلات الدفع التي يجب الاحتفاظ بها قانونًا فتُحفظ دون الرقم.</p>
 
   <h2>3. بيانات الموقع</h2>
   <ul>
@@ -290,13 +300,14 @@ footer a{color:var(--muted);text-decoration:underline}
 
   <h2>4. لأي غرض وعلى أي أساس قانوني نعالج البيانات</h2>
   <p>تُعالج البيانات في إطار تقديم الخدمة، وتنفيذ العقد (المادة 5/2 من القانون)، والوفاء بالالتزامات القانونية (المادة 5/2)، والمصلحة المشروعة المتمثلة في ضمان السلامة (المادة 5/2). وبالنسبة لبيانات مثل الموقع ورقم الهاتف، تُعد موافقتك الصريحة التي تمنحها باستخدام التطبيق (المادة 5/1) من أسسنا كذلك.</p>
+  <p>يُعالج رقم الهوية التركي من أجل التزام مؤسسة الدفع بالتحقق من الهوية، في إطار تنفيذ العقد والالتزام القانوني (المادة 5/2). ولا تُشترط الموافقة الصريحة لهذه البيانات؛ ويمكن للراكب الذي لا يرغب في تقديم الرقم أن يدفع نقدًا أو من محفظة Hero.</p>
   <p><strong>لا تُستخدم البيانات للإعلانات أو التنميط أو اتخاذ القرارات الآلية</strong>؛ ولا تُباع لأطراف ثالثة ولا تؤجَّر.</p>
 
   <h2>5. مع من نشاركها</h2>
   <ul>
     <li><strong>السائق:</strong> خلال الرحلة يُشارك اسمك ورقم هاتفك ونقطة انطلاقك مع السائق لإتمام الرحلة. وبعد انتهاء الرحلة قد تبقى هذه المعلومات ظاهرة في تطبيق السائق حتى وصول طلب جديد.</li>
     <li><strong>الراكب:</strong> يُعرض لك اسم السائق ورقم لوحته وسيارته وتقييمه.</li>
-    <li><strong>مؤسسة الدفع (iyzico أو Sipay):</strong> في الدفع بالبطاقة فقط، المعلومات اللازمة لإتمام الدفع.</li>
+    <li><strong>مؤسسة الدفع (iyzico أو Sipay):</strong> في الدفع بالبطاقة فقط، المعلومات اللازمة لإتمام الدفع. وفي الدفع عبر iyzico تشمل هذه المعلومات رقم الهوية التركي.</li>
     <li><strong>خدمة إرسال البريد الإلكتروني:</strong> بريدك الإلكتروني واسمك، لإيصال رسائل إعادة تعيين كلمة المرور والإشعارات.</li>
     <li><strong>مزوّدو الاستضافة والبنية التحتية:</strong> يُستضاف التطبيق وقاعدة البيانات لدى مزوّدي بنية تحتية سحابية لكي تعمل الخدمة. ولا يعالج هؤلاء المزوّدون البيانات إلا لغرض الاستضافة.</li>
     <li><strong>الجهات المختصة:</strong> لا تُشارك إلا عند وجود إلزام قانوني (قرار محكمة، طلب من النيابة العامة ونحو ذلك) مع الجهة المعنية.</li>
@@ -307,6 +318,7 @@ footer a{color:var(--muted);text-decoration:underline}
   <ul>
     <li>بيانات الحساب: طالما بقي الحساب مفتوحًا.</li>
     <li>سجلات الرحلات: حتى <strong>10 سنوات</strong> كحد أقصى وفق تشريعات الضرائب وحماية المستهلك (لكونها سجلات).</li>
+    <li>رقم الهوية التركي: فقط إذا اخترت حفظه، لدفعات البطاقة اللاحقة؛ ويُحذف خلال <strong>30 يومًا</strong> بعد حذف حسابك.</li>
     <li>عدّادات فتح التطبيق واستخدامه: حتى <strong>24 شهرًا</strong> كحد أقصى، دون ربطها بهويتك.</li>
     <li>عند طلبك الحذف، تُحذف جميع البيانات أو تُجعل مجهولة الهوية خلال <strong>30 يومًا</strong>، باستثناء ما يلزم الاحتفاظ به قانونًا.</li>
     <li><strong>لحذف حسابك:</strong> في تطبيق الراكب: الحساب › احذف حسابي؛ وفي تطبيق السائق: الملف الشخصي › احذف حسابي؛ وإذا لم تتمكن من الدخول إلى التطبيق فاستخدم <a href="hesap-sil.html">صفحة طلب حذف الحساب</a>.</li>
@@ -331,7 +343,7 @@ footer a{color:var(--muted);text-decoration:underline}
   <p>يمكنك إرسال طلبك بالبريد الإلكتروني إلى <a href="mailto:info@herotaksi.com.tr">info@herotaksi.com.tr</a>؛ ويُرد على الطلبات خلال <strong>30 يومًا</strong> كحد أقصى.</p>
 
   <h2>9. الأمان</h2>
-  <p>تُنقل البيانات عبر اتصال مشفّر. ولوحة الإدارة محمية بكلمة مرور ولا يصل إليها إلا الأشخاص المخوّلون. ومع ذلك لا يمكن ضمان أمان أي نقل عبر الإنترنت بنسبة 100%.</p>
+  <p>تُنقل البيانات عبر اتصال مشفّر. ولوحة الإدارة محمية بكلمة مرور ولا يصل إليها إلا الأشخاص المخوّلون. ويُحفظ رقم الهوية التركي مشفّرًا بمفتاح منفصل، ولا يُكتب في السجلات، ولا يُفكّ تشفيره على الخادم إلا أثناء عملية الدفع. ومع ذلك لا يمكن ضمان أمان أي نقل عبر الإنترنت بنسبة 100%.</p>
 
   <h2>10. الأطفال</h2>
   <p>HeroTaksi غير مخصّص لاستخدام من هم دون 18 عامًا بمفردهم؛ ولا نجمع عن علم بيانات من الأطفال دون 13 عامًا.</p>

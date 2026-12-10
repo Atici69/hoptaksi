@@ -15,6 +15,9 @@ check('Sürücü eklemede e-posta SQL literal olarak kaçırılır', add.include
 const publish = demo.split('      - name: Dala işle')[1] || '';
 check('Demo görüntü yakalama başarısızsa main dalına commit/push yapılmaz', /^\n        if: success\(\)/.test(publish));
 check('Demo görüntü yakalama job adımı always() koşuluyla yayın yapmaz', !/^\n        if: always\(\)/.test(publish));
+check('Canlı dağıtım otomatik tetiklenmez; manuel onay gerektirir', deploy.includes('workflow_dispatch:') && deploy.includes('confirm_live_deploy') && deploy.includes("inputs.confirm_live_deploy == true") && !deploy.includes('workflow_run:'));
+check('TCKN anahtarı canlı dağıtım öncesi sabit Actions Secret olarak zorunludur; otomatik üretilmez', deploy.includes('IDENTITY_ENCRYPTION_KEY GitHub Actions Secret zorunlu') && !deploy.includes('IDENTITY_ENCRYPTION_KEY=$(openssl rand -base64 32)'));
 check('Demo tanıtım alan adı demo parolalarından bağımsız olarak her dağıtımda bağlanır', deploy.includes('demo.$ZONE') && deploy.includes('Tanitim alt alani demo sunucusundan bagimsizdir'));
 check('Demo API özel alan adı yalnızca demo kimlik bilgileri geçerliyken bağlanır', deploy.includes('demo-app.$ZONE') && deploy.includes('if [ "$DEMO_ENABLED" = "1" ]; then'));
+check('Demo sunucusu canlı dağıtımdan ayrı ikinci açık onay olmadan yayınlanmaz', deploy.includes('confirm_demo_deploy') && deploy.includes("inputs.confirm_demo_deploy == true") && deploy.includes("env.DEMO_ENABLED == '1' && inputs.confirm_demo_deploy == true"));
 check('Demo API kapalıyken tanıtım sayfası açık, yönetim paneli kapalı kalır', site.includes('DEMO_BACKEND_ENABLED = "0"') && siteWorker.includes("env.DEMO_BACKEND_ENABLED !== '1'"));

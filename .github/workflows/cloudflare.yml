@@ -6,9 +6,20 @@ name: Cloudflare'e yayınla
 # demo-app.herotaksi.com.tr  → DEMO sunucu (ayrı, örnek verili D1: herotaksi-demo-db) · ayrıntı: docs/demo.md
 # Gerekli: CLOUDFLARE_API_TOKEN. ADMIN_PASSWORD yalnızca D1'de yönetici parolası yoksa ilk kurulum için zorunludur.
 on:
-  workflow_run:
-    workflows: ['Testler']
-    types: [completed]
+  # Lansman hazırlıkları sürerken main testleri otomatik canlı dağıtım başlatmaz.
+  # Yalnızca açık onayla elle çalıştırılır.
+  workflow_dispatch:
+    inputs:
+      confirm_live_deploy:
+        description: 'Canlı uygulama/site dağıtımını başlatmayı açıkça onaylıyorum'
+        required: true
+        type: boolean
+        default: false
+      confirm_demo_deploy:
+        description: 'Demo sunucusunu ayrıca dağıtmayı açıkça onaylıyorum (demo en son)'
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,8 +30,8 @@ concurrency:
 
 jobs:
   deploy:
-    # Testler başarısızsa (ya da tetikleyen iş akışı başarısızsa) canlıya alınmaz
-    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name == 'Testler' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository }}
+    # Otomatik yayın yoktur; yalnızca kullanıcı workflow_dispatch ekranında onay verirse çalışır.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_live_deploy == true }}
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -29,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -42,16 +53,24 @@ jobs:
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           SELFIE_ENCRYPTION_KEY: ${{ secrets.SELFIE_ENCRYPTION_KEY }}
+          IDENTITY_ENCRYPTION_KEY: ${{ secrets.IDENTITY_ENCRYPTION_KEY }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::CLOUDFLARE_API_TOKEN gizli değişkeni tanımlanmamış (Settings › Secrets and variables › Actions)."
             exit 1
           fi
-          if [ -n "$SELFIE_ENCRYPTION_KEY" ]; then
-            printf '%s' "$SELFIE_ENCRYPTION_KEY" | base64 -d >/dev/null 2>&1 || { echo "::error::SELFIE_ENCRYPTION_KEY geçerli Base64 değil."; exit 1; }
-            SELFIE_KEY_BYTES=$(printf '%s' "$SELFIE_ENCRYPTION_KEY" | base64 -d | wc -c | tr -d ' ')
-            [ "$SELFIE_KEY_BYTES" = "32" ] || { echo "::error::SELFIE_ENCRYPTION_KEY çözülünce tam 32 bayt olmalı."; exit 1; }
+          if [ -z "$IDENTITY_ENCRYPTION_KEY" ]; then
+            echo "::error::IDENTITY_ENCRYPTION_KEY GitHub Actions Secret zorunlu. 32 baytlık Base64 anahtarı güvenli kasadan tanımlayın; otomatik anahtar üretimi yapılmaz."
+            exit 1
           fi
+          for KEY_NAME in SELFIE_ENCRYPTION_KEY IDENTITY_ENCRYPTION_KEY; do
+            KEY_VALUE="${!KEY_NAME}"
+            if [ -n "$KEY_VALUE" ]; then
+              printf '%s' "$KEY_VALUE" | base64 -d >/dev/null 2>&1 || { echo "::error::$KEY_NAME geçerli Base64 değil."; exit 1; }
+              KEY_BYTES=$(printf '%s' "$KEY_VALUE" | base64 -d | wc -c | tr -d ' ')
+              [ "$KEY_BYTES" = "32" ] || { echo "::error::$KEY_NAME çözülünce tam 32 bayt olmalı."; exit 1; }
+            fi
+          done
           npm i -g wrangler@4 >/dev/null 2>&1
           wrangler --version
           # GATE_HASH Actions Secret yoksa mevcut Cloudflare Worker sırlarını koru.
@@ -261,6 +280,7 @@ jobs:
           SIPAY_MERCHANT_KEY: ${{ secrets.SIPAY_MERCHANT_KEY }}
           SIPAY_BASE_URL: ${{ secrets.SIPAY_BASE_URL }}
           SELFIE_ENCRYPTION_KEY: ${{ secrets.SELFIE_ENCRYPTION_KEY }}
+          IDENTITY_ENCRYPTION_KEY: ${{ secrets.IDENTITY_ENCRYPTION_KEY }}
         run: |
           cd cloudflare
           wrangler deploy -c app.toml
@@ -268,7 +288,7 @@ jobs:
           # E-posta: RESEND_API_KEY (+ isteğe bağlı MAIL_FROM, ADMIN_EMAIL)
           # SMS (şimdilik kapalı): NETGSM_USER, NETGSM_PASS, NETGSM_HEADER — eklense bile panelden açılana kadar SMS gitmez
           # Kartla ödeme (Sipay): SIPAY_APP_ID, SIPAY_APP_SECRET, SIPAY_MERCHANT_KEY (+ canlı için SIPAY_BASE_URL=https://app.sipay.com.tr; yoksa test ortamı)
-          for NAME in ADMIN_PASSWORD ADMIN_EMAIL RESEND_API_KEY MAIL_FROM NETGSM_USER NETGSM_PASS NETGSM_HEADER SIPAY_APP_ID SIPAY_APP_SECRET SIPAY_MERCHANT_KEY SIPAY_BASE_URL GATE_HASH SELFIE_ENCRYPTION_KEY; do
+          for NAME in ADMIN_PASSWORD ADMIN_EMAIL RESEND_API_KEY MAIL_FROM NETGSM_USER NETGSM_PASS NETGSM_HEADER SIPAY_APP_ID SIPAY_APP_SECRET SIPAY_MERCHANT_KEY SIPAY_BASE_URL GATE_HASH SELFIE_ENCRYPTION_KEY IDENTITY_ENCRYPTION_KEY; do
             VAL="${!NAME}"
             if [ "$NAME" = "ADMIN_PASSWORD" ] && [ -n "$VAL" ] && [ "${#VAL}" -lt 16 ]; then
               echo "D1 yönetici özeti mevcut; zayıf/eskimiş bootstrap parolası Worker'a aktarılmadı."
@@ -278,9 +298,9 @@ jobs:
               printf '%s' "$VAL" | wrangler secret put "$NAME" -c app.toml
             fi
           done
-          # Şifreleme anahtarı Actions Secret'ta yoksa mevcut Worker anahtarını koru; ilk kurulumda bir kez üret.
+          # Şifreleme anahtarları Actions Secret'ta yoksa mevcut Worker anahtarını koru; ilk kurulumda bir kez üret.
+          APP_SECRETS=$(wrangler secret list -c app.toml)
           if [ -z "$SELFIE_ENCRYPTION_KEY" ]; then
-            APP_SECRETS=$(wrangler secret list -c app.toml)
             if ! echo "$APP_SECRETS" | grep -q 'SELFIE_ENCRYPTION_KEY'; then
               SELFIE_ENCRYPTION_KEY=$(openssl rand -base64 32)
               printf '%s' "$SELFIE_ENCRYPTION_KEY" | wrangler secret put SELFIE_ENCRYPTION_KEY -c app.toml
@@ -289,7 +309,8 @@ jobs:
           fi
 
       - name: Demo sunucu (örnek verili)
-        if: ${{ env.DEMO_ENABLED == '1' }}
+        # Demo, canlı uygulama dağıtımından ayrı ve ikinci açık onay olmadan asla yayınlanmaz.
+        if: ${{ env.DEMO_ENABLED == '1' && inputs.confirm_demo_deploy == true }}
         env:
           DEMO_ADMIN_HASH: ${{ secrets.DEMO_ADMIN_HASH }}
           DEMO_USER_HASH: ${{ secrets.DEMO_USER_HASH }}

@@ -120,9 +120,8 @@ check('Canlı iyzico gerçek ve kontrol basamakları geçerli TCKN olmadan başl
   /function validTckn\(value\)/.test(worker) &&
   /function iyzBuyer\(env, pax, ipAddr, addr\)/.test(worker) &&
   /if \(!validTckn\(suppliedIdentity\) && !testHook\)/.test(worker) &&
-  /const b = iyzBuyer\(env, u, ipAddr, ''\);\s*if \(b\.error\) return \{ error: b\.error \}/.test(worker) &&
-  /const b = iyzBuyer\(env, pax, ipAddr, addr\);\s*if \(b\.error\) return \{ ok: false, error: b\.error \}/.test(worker) &&
-  /if \(b\.error\) return json\(\{ ok: false, error: b\.error \}, 409\)/.test(worker));
+  (worker.match(/iyzBuyer\(env, await withIdentity\(env, (?:u|pax)\), ipAddr, (?:''|addr)\)/g) || []).length >= 4 &&
+  /code: 'need_identity'/.test(worker));
 check('Sahte TCKN yalnızca test kancasında kullanılabilir; üretim isteğine yazılmaz',
   /testHook \? '11111111111' : undefined/.test(worker));
 check('E-posta hata günlükleri sağlayıcı yanıt gövdesi veya kişisel konu bilgisini yazmaz',
@@ -235,5 +234,30 @@ check('Yolcu aydınlatma sürümü ve tarihleri hesap kaydına yazılır',
 check('Aydınlatma metni okundu bilgisi açık rıza veya pazarlama izni yerine kullanılmaz',
   passengerApp.includes('bilgi edindim') &&
   !passengerApp.includes('Kampanya ve tanıtım mesajlarını kabul ediyorum'));
+
+console.log('— T.C. kimlik numarası (TCKN)');
+check('TCKN şifreli ve maskeli saklanır; düz metin kolonu yok',
+  worker.includes("identity_enc TEXT DEFAULT ''") &&
+  worker.includes("identity_iv TEXT DEFAULT ''") &&
+  worker.includes("identity_mask TEXT DEFAULT ''") &&
+  !/identity_number\s+TEXT/.test(worker));
+check('TCKN ayrı anahtarla şifrelenir; selfie anahtarı kullanılmaz',
+  /async function identityKeyOrNull\(env\)[\s\S]{0,300}IDENTITY_ENCRYPTION_KEY/.test(worker) &&
+  /async function encryptIdentity\(env, value\)[\s\S]{0,300}identityKeyOrNull/.test(worker) &&
+  !/async function decryptIdentity\(env, enc, iv\)[\s\S]{0,300}selfieKey/.test(worker));
+check('İstemciye tam TCKN veya şifreli kayıt dönmez',
+  /identity: u\.identity_mask \|\| ''/.test(worker) &&
+  /identity_enc, identity_iv, \.\.\.pub/.test(worker) &&
+  !/return \{[^}]*identity_enc/.test(worker));
+check('Profil uç noktası TCKN biçimini doğrular; boş gönderim kaydı siler',
+  worker.includes('if (digits.length !== 11 || !validTckn(digits))') &&
+  worker.includes("identity_enc = '', identity_iv = '', identity_mask = ''") &&
+  worker.includes('identity_saved_at = NULL'));
+check('Hesap silme TCKN kaydını temizler',
+  /async function erasePassenger[\s\S]{0,1400}identity_enc = ''/.test(worker));
+check('Kart ödemesinde TCKN yoksa istemci Hesap ekranına yönlendirilir',
+  passengerApp.includes('id="meTckn"') &&
+  passengerApp.includes('data-act="delid"') &&
+  passengerApp.includes("r.code==='need_identity'"));
 
 process.exit(summary() ? 1 : 0);

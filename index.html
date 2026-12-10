@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8"/>
-<script src="brand/i18n.js?v=1"></script>
+<script src="brand/i18n.js?v=2"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"/>
 <meta name="theme-color" content="#F7F5F0"/>
 <title>HeroTaksi</title>
@@ -2050,7 +2050,10 @@ function viewAcc(){
     + '<div class="card" style="text-align:left">'
     + '<div class="muted sm" style="margin-bottom:6px">İsteğe bağlı. Yazarsan sürücü seni bu adla tanır ve gerekirse bu numaradan arar.</div>'
     + '<input id="meName" maxlength="40" placeholder="Ad soyad (isteğe bağlı)" value="'+esc(u.name)+'" style="'+INP+'">'
-    + '<input id="mePhone" maxlength="20" type="tel" placeholder="Cep telefonu (iyzico kart ödemesi için gerekli)" value="'+esc(u.phone)+'" style="'+INP+';margin-bottom:10px">'
+    + '<input id="mePhone" maxlength="20" type="tel" placeholder="Cep telefonu (iyzico kart ödemesi için gerekli)" value="'+esc(u.phone)+'" style="'+INP+'">'
+    + '<input id="meTckn" maxlength="11" inputmode="numeric" autocomplete="off" placeholder="T.C. kimlik numarası'+(u.identity_saved ? ' · kayıtlı '+esc(u.identity || '') : '')+'" value="" style="'+INP+'">'
+    + '<div class="muted sm" style="margin:-2px 0 10px">Kimlik numarası yalnızca iyzico ile kart ödemesinde gerekir. Nakit ve Hero Cüzdan ödemesinde istenmez.</div>'
+    + (u.identity_saved ? '<button class="btn ghost" data-act="delid" style="margin-bottom:8px">Kimlik numarasını kaldır</button>' : '')
     + '<button class="btn" data-act="saveme">Kaydet</button></div>'
     + '<div class="section-title">Şifre değiştir</div>'
     + '<div class="card" style="text-align:left">'
@@ -2139,10 +2142,20 @@ function authAct(act, v){
     }).catch(function(){ authFail({error:'Sunucuya ulaşılamadı'}); });
   }
   else if(act==='saveme'){
-    api('/p/profile',{method:'POST', body:{name:val('meName'), phone:val('mePhone')}}).then(function(r){
+    var meBody = {name:val('meName'), phone:val('mePhone')};
+    var meTckn = (val('meTckn') || '').replace(/\D/g, '');
+    if(meTckn) meBody.identity_number = meTckn;
+    api('/p/profile',{method:'POST', body:meBody}).then(function(r){
       if(r && r.__status===401) return sessionEnded();
       if(r && r.ok){ setUser(S.ptok, r.passenger); toast('Bilgilerin kaydedildi'); render(); }
       else toast((r && r.error) || 'Kaydedilemedi');
+    }).catch(function(){ toast('Sunucuya ulaşılamadı'); });
+  }
+  else if(act==='delid'){
+    api('/p/profile',{method:'POST', body:{identity_number:''}}).then(function(r){
+      if(r && r.__status===401) return sessionEnded();
+      if(r && r.ok){ setUser(S.ptok, r.passenger); toast('Kimlik numarası kaldırıldı'); render(); }
+      else toast((r && r.error) || 'Kaldırılamadı');
     }).catch(function(){ toast('Sunucuya ulaşılamadı'); });
   }
   else if(act==='chpw'){
@@ -2810,7 +2823,8 @@ function finishTrip(){
       }
       S.paying = false;
       if(r && r.card===false){ S.cardOn = false; S.pay = 'nakit'; }
-      S.payErr = (r && r.error) || 'Ödeme başlatılamadı';
+      if(r && r.code==='need_identity') S.payErr = r.error + ' Hesap sekmesinden ekleyebilirsin.';
+      else S.payErr = (r && r.error) || 'Ödeme başlatılamadı';
       render();
     }).catch(function(){ S.paying = false; S.payErr = 'Sunucuya ulaşılamadı'; render(); });
     return;
@@ -2916,7 +2930,7 @@ document.addEventListener('click', function(e){
   else if(act==='pickok'){ confirmMapPick(); }
   else if(act==='pickgps'){ S.mapFor='pickup'; locate(false); }
   else if(act==='pickcancel'){ endMapPick(); if(S.midStop){ endMidStop(); return; } S.searchFor='dest'; S.phase = S.dest ? 'confirm' : 'idle'; render(); }
-  else if(['authmode','login','register','forgot','smssend','smsverify','saveme','chpw','logout'].indexOf(act)>-1){ authAct(act, v); }
+  else if(['authmode','login','register','forgot','smssend','smsverify','saveme','delid','chpw','logout'].indexOf(act)>-1){ authAct(act, v); }
   else if(act==='noteok'){ document.getElementById('noteOvBox').innerHTML=''; readNote(id); }
   else if(act==='noteall'){ document.getElementById('noteOvBox').innerHTML=''; S.tab='acc'; if(!S.rideId) S.phase='idle'; render(); }
   else if(act==='noteread'){ readNote(''); render(); }
