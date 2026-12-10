@@ -345,6 +345,10 @@ async function ensure(env) {
   for (const col of ["note TEXT DEFAULT ''", "status_reason TEXT DEFAULT ''", 'status_at INTEGER']) {
     try { await env.DB.prepare('ALTER TABLE passengers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
+  // T.C. kimlik numarası: yalnızca iyzico kart ödemesinde gerekir; şifreli ve maskeli saklanır (düz metin yok)
+  for (const col of ["identity_enc TEXT DEFAULT ''", "identity_iv TEXT DEFAULT ''", "identity_mask TEXT DEFAULT ''", 'identity_saved_at INTEGER']) {
+    try { await env.DB.prepare('ALTER TABLE passengers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
   await env.DB.prepare(
     `CREATE TABLE IF NOT EXISTS complaints (
       id TEXT PRIMARY KEY,
@@ -826,7 +830,9 @@ function passengerTokenOf(request, body) {
   return request.headers.get('x-passenger-token') || (body && body.passenger_token) || '';
 }
 function publicPassenger(u) {
-  return { id: u.id, name: u.name, email: u.email, phone: u.phone, phone_verified: !!u.phone_verified, created: u.created };
+  // identity_enc / identity_iv asla istemciye dönmez; yalnızca maskeli değer ve kayıt durumu döner.
+  return { id: u.id, name: u.name, email: u.email, phone: u.phone, phone_verified: !!u.phone_verified, created: u.created,
+    identity: u.identity_mask || '', identity_saved: !!u.identity_saved_at };
 }
 // Türkiye cep numarası → 05XXXXXXXXX; geçersizse ''
 function normPhone(v) {
@@ -1202,6 +1208,7 @@ async function erasePassenger(env, id, reason) {
   await env.DB.prepare(
     `UPDATE passengers SET status = 'deleted', status_reason = ?, name = 'Silinmiş üye', email = ?, phone = '', phone_verified = 0,
        pw = '', tok_ver = COALESCE(tok_ver, 0) + 1, note = '', card_user_key = '', card_token = '', card_last4 = '', card_brand = '',
+       identity_enc = '', identity_iv = '', identity_mask = '', identity_saved_at = NULL,
        wallet_bonus = 0, updated = ?
      WHERE id = ?`
   ).bind(reason, 'silindi-' + id + '@silindi.invalid', now, id).run();
@@ -1439,8 +1446,8 @@ function topupBack(env, ok, msg) {
 async function startCardPage(env, pc, u, ipAddr, o) {
   if (pc.provider === 'iyzico') {
     if (!iyzPhone(u)) return { error: 'iyzico ile kart ödemesi için hesap ayarlarından geçerli cep telefonu ekle.' };
-    const b = iyzBuyer(env, u, ipAddr, '');
-    if (b.error) return { error: b.error };
+    const b = iyzBuyer(env, await withIdentity(env, u), ipAddr, '');
+    if (b.error) return { error: b.error, code: b.code };
     const reqI = { locale: 'tr', conversationId: o.pid, price: money2(o.amount), paidPrice: money2(o.amount), currency: 'TRY', basketId: o.pid,
       paymentGroup: 'PRODUCT', callbackUrl: appUrl(env) + '/api/pay/iyzico/callback', enabledInstallments: [1], buyer: b.buyer, billingAddress: b.billingAddress,
       basketItems: [{ id: o.item, name: o.label, category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(o.amount) }] };
@@ -1567,7 +1574,7 @@ function iyzBuyer(env, pax, ipAddr, addr) {
   const suppliedIdentity = String(pax && (pax.identity_number || pax.identityNumber) || '').replace(/\D/g, '');
   const testHook = typeof env.IYZICO_HOOK === 'function';
   if (!validTckn(suppliedIdentity) && !testHook) {
-    return { error: 'Canlı iyzico ödemesi için doğrulanmış T.C. kimlik numarası gerekir. Bu bilgi güvenli ve KVKK uyumlu biçimde eklenene kadar nakit veya Sipay kullan.' };
+    return { code: 'need_identity', error: 'Kartla ödeme için T.C. kimlik numarası gerekir. Hesap ekranından ekleyip tekrar dene; nakit veya Hero Cüzdan ile de ödeyebilirsin.' };
   }
   const fmt = ms => new Date(ms || Date.now()).toISOString().slice(0, 19).replace('T', ' ');
   const parts = String(pax.name || '').trim().split(/\s+/).filter(Boolean);
@@ -1595,8 +1602,8 @@ async function chargeSavedCard(env, pax, ch, addr, ipAddr) {
   if (!savedCard(pax)) return { ok: false, error: 'Kayıtlı kart yok' };
   if (!iyzPhone(pax)) return { ok: false, error: 'Karttan çekim için hesabına geçerli cep telefonu ekle.' };
   const price = money2(ch.amount);
-  const b = iyzBuyer(env, pax, ipAddr, addr);
-  if (b.error) return { ok: false, error: b.error };
+  const b = iyzBuyer(env, await withIdentity(env, pax), ipAddr, addr);
+  if (b.error) return { ok: false, error: b.error, code: b.code };
   const req = {
     locale: 'tr', conversationId: ch.id, price, paidPrice: price, currency: 'TRY', installment: 1, basketId: ch.id,
     paymentChannel: 'WEB', paymentGroup: 'PRODUCT', paymentCard: { cardUserKey: pax.card_user_key, cardToken: pax.card_token },
@@ -1776,6 +1783,41 @@ async function decryptSelfie(env, enc, iv) {
   const key = await selfieKey(env);
   const raw = await crypto.subtle.decrypt({name:'AES-GCM',iv:b64Bytes(iv)}, key, b64Bytes(enc));
   return bytesB64(raw);
+}
+// T.C. kimlik numarası ayrı anahtarla şifrelenir; selfie anahtarı kullanılmaz.
+async function identityKeyOrNull(env) {
+  const raw = String(env.IDENTITY_ENCRYPTION_KEY || '');
+  if (!raw) return null;
+  const key = b64Bytes(raw);
+  if (key.length !== 32) return null;
+  return crypto.subtle.importKey('raw', key, {name:'AES-GCM'}, false, ['encrypt','decrypt']);
+}
+async function encryptIdentity(env, value) {
+  const key = await identityKeyOrNull(env);
+  if (!key) return null;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const enc = await crypto.subtle.encrypt({name:'AES-GCM',iv}, key, new TextEncoder().encode(String(value)));
+  return { enc: bytesB64(enc), iv: bytesB64(iv) };
+}
+async function decryptIdentity(env, enc, iv) {
+  if (!enc || !iv) return '';
+  const key = await identityKeyOrNull(env);
+  if (!key) return '';
+  try {
+    const raw = await crypto.subtle.decrypt({name:'AES-GCM',iv:b64Bytes(iv)}, key, b64Bytes(enc));
+    return new TextDecoder().decode(raw);
+  } catch (e) { return ''; }
+}
+// Yalnızca son iki hane görünür; tam numara istemciye hiç dönmez.
+function maskTckn(value) {
+  const d = String(value == null ? '' : value).replace(/\D/g, '');
+  return d.length === 11 ? '*********' + d.slice(-2) : '';
+}
+// iyzBuyer düz TCKN bekler; şifreli kaydı yalnızca bu yardımcı çözer.
+async function withIdentity(env, pax) {
+  if (!pax) return pax;
+  const identity = await decryptIdentity(env, pax.identity_enc, pax.identity_iv);
+  return identity ? Object.assign({}, pax, { identity_number: identity }) : pax;
 }
 async function hasActiveRide(env, driverId) {
   return !!(await env.DB.prepare("SELECT id FROM rides WHERE driver_id = ? AND status IN ('accepted','arriving','arrived','riding') LIMIT 1").bind(driverId).first());
@@ -3303,8 +3345,8 @@ async function api(request, env, url) {
       const label = debt.items.length === 1 ? 'İptal ücreti #' + (debt.items[0].ride_code || '') : debt.items.length + ' iptal ücreti';
       let url2 = '', ref = '';
       if (pc.provider === 'iyzico') {
-        const b = iyzBuyer(env, u, ipAddr, '');
-        if (b.error) return json({ ok: false, error: b.error }, 409);
+        const b = iyzBuyer(env, await withIdentity(env, u), ipAddr, '');
+        if (b.error) return json({ ok: false, error: b.error, code: b.code }, 409);
         const reqI = { locale: 'tr', conversationId: pid, price: money2(debt.total), paidPrice: money2(debt.total), currency: 'TRY', basketId: pid,
           paymentGroup: 'PRODUCT', callbackUrl: appUrl(env) + '/api/pay/iyzico/callback', enabledInstallments: [1], buyer: b.buyer, billingAddress: b.billingAddress,
           basketItems: [{ id: 'iptal', name: label, category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(debt.total) }] };
@@ -3388,8 +3430,26 @@ async function api(request, env, url) {
         return json({ ok: false, error: 'Bu telefon numarası başka bir hesapta kayıtlı' }, 409);
       }
       const verified = phone === u.phone ? u.phone_verified : 0;
+      const now = Date.now();
+      if (body.identity_number != null) {
+        const raw = String(body.identity_number).trim();
+        if (raw === '') {
+          await env.DB.prepare("UPDATE passengers SET name = ?, phone = ?, phone_verified = ?, identity_enc = '', identity_iv = '', identity_mask = '', identity_saved_at = NULL, updated = ? WHERE id = ?")
+            .bind(name, phone, verified, now, u.id).run();
+          return json({ ok: true, passenger: publicPassenger(Object.assign({}, u, { name, phone, phone_verified: verified, identity_mask: '', identity_saved_at: null })) });
+        }
+        const digits = raw.replace(/\D/g, '');
+        if (digits.length !== 11 || !validTckn(digits)) return json({ ok: false, error: 'Geçerli bir T.C. kimlik numarası yaz' }, 400);
+        let enc = null;
+        try { enc = await encryptIdentity(env, digits); } catch (e) { enc = null; }
+        if (!enc) return json({ ok: false, error: 'Kimlik numarası şu an kaydedilemiyor; sonra tekrar dene.' }, 503);
+        const mask = maskTckn(digits);
+        await env.DB.prepare('UPDATE passengers SET name = ?, phone = ?, phone_verified = ?, identity_enc = ?, identity_iv = ?, identity_mask = ?, identity_saved_at = ?, updated = ? WHERE id = ?')
+          .bind(name, phone, verified, enc.enc, enc.iv, mask, now, now, u.id).run();
+        return json({ ok: true, passenger: publicPassenger(Object.assign({}, u, { name, phone, phone_verified: verified, identity_mask: mask, identity_saved_at: now })) });
+      }
       await env.DB.prepare('UPDATE passengers SET name = ?, phone = ?, phone_verified = ?, updated = ? WHERE id = ?')
-        .bind(name, phone, verified, Date.now(), u.id).run();
+        .bind(name, phone, verified, now, u.id).run();
       return json({ ok: true, passenger: publicPassenger(Object.assign({}, u, { name, phone, phone_verified: verified })) });
     }
 
@@ -4922,7 +4982,7 @@ async function api(request, env, url) {
       const id = str(url.searchParams.get('id'), 60);
       const p = await env.DB.prepare('SELECT * FROM passengers WHERE id = ?').bind(id).first();
       if (!p) return jsonC({ ok: false, error: 'Yolcu bulunamadı' }, 404, origin);
-      const { pw, tok_ver, card_user_key, card_token, ...pub } = p;
+      const { pw, tok_ver, card_user_key, card_token, identity_enc, identity_iv, ...pub } = p;
       pub.card = savedCard(p);
       const charges = await env.DB.prepare(
         `SELECT c.*, d.name AS driver_name, cd.name AS collector_name FROM pax_charges c LEFT JOIN drivers d ON d.id = c.driver_id
@@ -5827,8 +5887,8 @@ async function api(request, env, url) {
     if (pcfg.provider === 'iyzico') {
       if (!iyzPhone(pax)) return json({ ok: false, error: 'iyzico ile kart ödemesi için hesap ayarlarından geçerli cep telefonu ekle.' }, 400);
       const addr = str(row.pickup, 100) || 'İstanbul';
-      const b = iyzBuyer(env, pax, ipAddr, addr);
-      if (b.error) return json({ ok: false, error: b.error }, 409);
+      const b = iyzBuyer(env, await withIdentity(env, pax), ipAddr, addr);
+      if (b.error) return json({ ok: false, error: b.error, code: b.code }, 409);
       // sepet: taksimetre (indirim düşülmüş) + bahşiş; iyzico sepet toplamının price'a eşit olmasını ister
       const bItems = [{ id: 'taksi', name: 'Taksi yolculuğu #' + row.code, category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(Math.max(1, fare - discount)) }];
       if (tip > 0) bItems.push({ id: 'bahsis', name: 'Sürücü bahşişi', category1: 'Ulaşım', itemType: 'VIRTUAL', price: money2(tip) });
