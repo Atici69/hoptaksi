@@ -54,6 +54,9 @@ jobs:
       - name: Android arka plan çağrı ve bildirim güvenliği
         if: ${{ !cancelled() }}
         run: node --check tests/android-background-static.mjs && node tests/android-background-static.mjs
+      - name: iOS arka plan çağrı ve konum güvenliği
+        if: ${{ !cancelled() }}
+        run: node --check tests/ios-background-static.mjs && node tests/ios-background-static.mjs
       - name: Sürücü vardiyası ve selfie entegrasyonu
         if: ${{ !cancelled() }}
         run: node --check tests/driver-shifts.mjs && node tests/driver-shifts.mjs
