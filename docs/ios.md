@@ -18,9 +18,11 @@ Sürücü uygulaması siteyi `?sofor=1` bağlantısıyla açar; web tarafı bu b
 
 ## iPhone (iOS)
 
-Ayrı bir `.ipa` yok: Apple, iPhone uygulamalarının macOS + Xcode ile derlenip Apple Developer hesabıyla imzalanmasını şart koşuyor; bu proje o ortam olmadan üretildi.
+Depoda yolcu (`HopTaksi`) ve sürücü (`HopTaksiSofor`) için ayrı SwiftUI + WKWebView Xcode hedefleri bulunur. `.github/workflows/ios.yml` iki hedefi macOS/Xcode üzerinde imzasız simülatör derlemesiyle doğrular. Bu CI çıktısı **IPA değildir** ve App Store/TestFlight dağıtımına hazır imzalı paket anlamına gelmez.
 
-Kurulum (30 saniye):
+Gerçek cihaz ve TestFlight dağıtımı için Apple Developer üyeliği, her iki Bundle ID için Push Notifications capability, provisioning/signing ayarları, APNs anahtarları ve App Store Connect kurulumu gerekir. İmzalı IPA ancak bu dış ayarlar tamamlanıp ayrı bir imzalı dağıtım iş akışı çalıştırıldığında üretilebilir. Simülatör derlemesinin başarılı olması bu gerekliliklerin tamamlandığını kanıtlamaz.
+
+Web uygulamasını iPhone'da hemen kullanmak için geçici PWA kurulumu (30 saniye):
 
 1. iPhone'da **Safari**'de https://app.herotaksi.com.tr aç.
 2. Alttaki **Paylaş** düğmesine bas.
@@ -31,4 +33,4 @@ Simgeye dokununca adres çubuğu olmadan, tam ekran açılır; açılışta Hero
 ## Notlar
 
 - iPhone'da ses ve titreşim uyarıları Safari kuralları yüzünden ilk dokunuştan sonra devreye girer.
-- Gerçek bir App Store uygulaması gerekirse Apple Developer hesabı (yıllık ücretli) ve bir Mac şart.
+- Native iOS uygulamasının gerçek cihaz/TestFlight kabulü henüz ayrıca yapılmalıdır; simülatör derlemesi tek başına yayın onayı değildir.
