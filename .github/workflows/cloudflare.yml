@@ -6,9 +6,15 @@ name: Cloudflare'e yayınla
 # demo-app.herotaksi.com.tr  → DEMO sunucu (ayrı, örnek verili D1: herotaksi-demo-db) · ayrıntı: docs/demo.md
 # Gerekli: CLOUDFLARE_API_TOKEN. ADMIN_PASSWORD yalnızca D1'de yönetici parolası yoksa ilk kurulum için zorunludur.
 on:
-  workflow_run:
-    workflows: ['Testler']
-    types: [completed]
+  # Lansman hazırlıkları sürerken main testleri otomatik canlı dağıtım başlatmaz.
+  # Yalnızca açık onayla elle çalıştırılır.
+  workflow_dispatch:
+    inputs:
+      confirm_live_deploy:
+        description: 'Canlı dağıtımı başlatmayı açıkça onaylıyorum'
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,8 +25,8 @@ concurrency:
 
 jobs:
   deploy:
-    # Testler başarısızsa (ya da tetikleyen iş akışı başarısızsa) canlıya alınmaz
-    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name == 'Testler' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository }}
+    # Otomatik yayın yoktur; yalnızca kullanıcı workflow_dispatch ekranında onay verirse çalışır.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_live_deploy == true }}
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -29,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
