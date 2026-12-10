@@ -11,7 +11,7 @@ let h = fs.readFileSync(src, 'utf8');
 const rep = (a, b) => { if (!h.includes(a)) throw new Error('Bulunamadı: ' + a.slice(0, 60)); h = h.replace(a, b); };
 rep("var API = 'https://app.herotaksi.com.tr';", "var API = 'https://demo-app.herotaksi.com.tr';");
 rep('<p>Devam etmek için yönetici şifreni gir.</p>\n    <label for="pw">Şifre</label>',
-  '<p>Demo hesabı bilgileri yetkili demo ekibi tarafından paylaşılır.</p>\n    <label for="demoEmail">E-posta</label>\n    <input id="demoEmail" type="email" placeholder="demo@herotaksi.com.tr" autocomplete="username" required>\n    <label for="pw">Şifre</label>');
+  '<p>Demo yönetici hesabı: <b>demo@herotaksi.com.tr</b>. Şifre, size iletilen demo erişim şifresidir.</p>\n    <label for="demoEmail">E-posta</label>\n    <input id="demoEmail" type="email" value="demo@herotaksi.com.tr" placeholder="demo@herotaksi.com.tr" autocomplete="username" required>\n    <label for="pw">Şifre</label>');
 rep("body: JSON.stringify({password: pw, remember: $('remember').checked})",
   "body: JSON.stringify({email: ($('demoEmail') || {}).value || '', password: pw, remember: $('remember').checked})");
 rep('id="forgotLink" style="display:block;', 'id="forgotLink" style="display:none;');
