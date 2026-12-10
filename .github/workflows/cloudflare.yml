@@ -64,17 +64,22 @@ jobs:
             echo "::error::GATE_HASH geçersiz PBKDF2 biçiminde."
             exit 1
           fi
-          # Demo parola özetleri yoksa mevcut demo veritabanına dokunma; yalnızca demo API/panelini kapalı tut.
-          DEMO_ENABLED=1
-          for NAME in DEMO_ADMIN_HASH DEMO_USER_HASH; do
-            VALUE="${!NAME}"
-            if ! printf '%s' "$VALUE" | grep -Eq '^pbkdf2\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$'; then
-              DEMO_ENABLED=0
-            fi
-          done
+          # Demo parola özetlerini Node ile doğrula; kopyalama sırasında gelen CR/LF/boşlukları temizle.
+          # Secret değerleri yalnızca doğrulama için kullanılır; hiçbir kısmı loglanmaz.
+          DEMO_ENABLED=$(node <<'NODE'
+          const re = /^pbkdf2\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$/;
+          const values = [process.env.DEMO_ADMIN_HASH, process.env.DEMO_USER_HASH]
+            .map(v => String(v || '').trim());
+          const valid = values.every(v => re.test(v));
+          for (const [i, v] of values.entries()) {
+            console.error(`Demo secret ${i + 1}: ${v.length} karakter, biçim ${re.test(v) ? 'geçerli' : 'geçersiz'}`);
+          }
+          process.stdout.write(valid ? '1' : '0');
+          NODE
+          )
           echo "DEMO_ENABLED=$DEMO_ENABLED" >> "$GITHUB_ENV"
           if [ "$DEMO_ENABLED" = "0" ]; then
-            echo "::warning::Demo parola özetleri eksik; demo alt alanı bu yayında kapalı kalacak."
+            echo "::warning::Demo parola özetleri eksik veya hatalı biçimde; demo API/paneli güvenlik için kapalı tutuldu."
           fi
           # Cloudflare API tokenını doğrula.
           V=$(curl -sS https://api.cloudflare.com/client/v4/user/tokens/verify -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
