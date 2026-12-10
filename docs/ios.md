@@ -18,7 +18,9 @@ Sürücü uygulaması siteyi `?sofor=1` bağlantısıyla açar; web tarafı bu b
 
 ## iPhone (iOS)
 
-Ayrı bir `.ipa` yok: Apple, iPhone uygulamalarının macOS + Xcode ile derlenip Apple Developer hesabıyla imzalanmasını şart koşuyor; bu proje o ortam olmadan üretildi.
+Yolcu ve sürücü için ayrı SwiftUI uygulamaları (`HopTaksi` ve `HopTaksiSofor`) bulunur. Sürücü uygulamasında canlı selfie kamerası yalnızca `app.herotaksi.com.tr` güvenilir HTTPS kaynağından istenir; mikrofon ve diğer kaynaklardan medya izni reddedilir. iOS kamera izni sistem istemiyle kullanıcıdan alınır.
+
+Ayrı bir `.ipa` yok: GitHub Actions iki iOS hedefini imzasız iOS Simulator derlemesiyle doğrular. Bu, App Store/TestFlight paketi değildir. Apple Developer hesabı, macOS + Xcode, dağıtım sertifikası ve provisioning profile ile imzalı arşiv/IPA hazırlanıp TestFlight veya App Store Connect'e ayrıca yüklenmelidir.
 
 Kurulum (30 saniye):
 

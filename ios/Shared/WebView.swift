@@ -129,6 +129,24 @@ struct WebView: UIViewRepresentable {
             decisionHandler(.cancel)
         }
 
+        // Kamera erişimi yalnızca HeroTaksi'nin güvenilir HTTPS alan adından ve ana frame'den istenir.
+        // Selfie için mikrofon izni gerekmez; diğer kaynaklardan gelen medya istekleri reddedilir.
+        @available(iOS 15.0, *)
+        func webView(_ webView: WKWebView,
+                     requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                     initiatedByFrame frame: WKFrameInfo,
+                     type: WKMediaCaptureType,
+                     decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+            let trusted = WebView.isOwnHost(origin.host)
+                && origin.protocol.lowercased() == "https"
+                && frame.isMainFrame
+            guard trusted, type == .camera else {
+                decisionHandler(.deny)
+                return
+            }
+            decisionHandler(.prompt)
+        }
+
         // window.open / target=_blank: sitenin sayfaları aynı ekranda, diğerleri Safari'de
         func webView(_ webView: WKWebView,
                      createWebViewWith configuration: WKWebViewConfiguration,

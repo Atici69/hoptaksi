@@ -38,7 +38,9 @@
 	<dict>
 		<key>UIColorName</key>
 		<string>LaunchBackground</string>
-	</dict>
+		<key>NSCameraUsageDescription</key>
+	<string>Hesap profil fotoğrafını çekmek için kamerayı kullanabilirsin.</string>
+</dict>
 	<key>UIStatusBarStyle</key>
 	<string>UIStatusBarStyleDarkContent</string>
 	<key>UISupportedInterfaceOrientations</key>
