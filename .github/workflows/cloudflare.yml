@@ -72,7 +72,7 @@ jobs:
             .map(v => String(v || '').trim());
           const valid = values.every(v => re.test(v));
           for (const [i, v] of values.entries()) {
-            console.log(`Demo secret ${i + 1}: ${v.length} karakter, biçim ${re.test(v) ? 'geçerli' : 'geçersiz'}`);
+            console.error(`Demo secret ${i + 1}: ${v.length} karakter, biçim ${re.test(v) ? 'geçerli' : 'geçersiz'}`);
           }
           process.stdout.write(valid ? '1' : '0');
           NODE
