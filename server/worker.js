@@ -2973,10 +2973,12 @@ async function api(request, env, url) {
 
   // --- yönetim paneli: giriş ---
   if (path === '/api/admin/login' && method === 'POST') {
-    const fk = 'admin:' + (request.headers.get('cf-connecting-ip') || 'x');
+    // Demo girişlerinde hız sınırını IP + e-posta bazında uygula; ortak IP kullanan ziyaretçiler birbirini kilitlemesin.
+    const loginEmail = normEmail(body.email);
+    const fk = 'admin:' + (request.headers.get('cf-connecting-ip') || 'x') + (env.DEMO === '1' ? ':' + loginEmail : '');
     if (await tooManyFails(env, fk)) return jsonC({ ok: false, error: 'Çok fazla hatalı deneme. 10 dakika sonra tekrar dene.' }, 429, origin);
     // Demo sunucu: girişte e-posta da sorulur (DEMO_ADMIN_EMAIL, demo-app.toml)
-    if (env.DEMO === '1' && env.DEMO_ADMIN_EMAIL && normEmail(body.email) !== normEmail(env.DEMO_ADMIN_EMAIL)) {
+    if (env.DEMO === '1' && env.DEMO_ADMIN_EMAIL && loginEmail !== normEmail(env.DEMO_ADMIN_EMAIL)) {
       await noteFail(env, fk); return jsonC({ ok: false, error: 'E-posta ya da şifre hatalı' }, 401, origin);
     }
     const v = await adminVerify(env, body.password);
