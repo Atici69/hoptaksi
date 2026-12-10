@@ -59,6 +59,10 @@ jobs:
             echo "::error::CLOUDFLARE_API_TOKEN gizli değişkeni tanımlanmamış (Settings › Secrets and variables › Actions)."
             exit 1
           fi
+          if [ -z "$IDENTITY_ENCRYPTION_KEY" ]; then
+            echo "::error::IDENTITY_ENCRYPTION_KEY GitHub Actions Secret zorunlu. 32 baytlık Base64 anahtarı güvenli kasadan tanımlayın; otomatik anahtar üretimi yapılmaz."
+            exit 1
+          fi
           for KEY_NAME in SELFIE_ENCRYPTION_KEY IDENTITY_ENCRYPTION_KEY; do
             KEY_VALUE="${!KEY_NAME}"
             if [ -n "$KEY_VALUE" ]; then
@@ -301,13 +305,6 @@ jobs:
               SELFIE_ENCRYPTION_KEY=$(openssl rand -base64 32)
               printf '%s' "$SELFIE_ENCRYPTION_KEY" | wrangler secret put SELFIE_ENCRYPTION_KEY -c app.toml
               echo "Selfie şifreleme anahtarı ilk kurulum için oluşturuldu ve Worker secret olarak saklandı."
-            fi
-          fi
-          if [ -z "$IDENTITY_ENCRYPTION_KEY" ]; then
-            if ! echo "$APP_SECRETS" | grep -q 'IDENTITY_ENCRYPTION_KEY'; then
-              IDENTITY_ENCRYPTION_KEY=$(openssl rand -base64 32)
-              printf '%s' "$IDENTITY_ENCRYPTION_KEY" | wrangler secret put IDENTITY_ENCRYPTION_KEY -c app.toml
-              echo "Kimlik numarası şifreleme anahtarı ilk kurulum için oluşturuldu ve Worker secret olarak saklandı."
             fi
           fi
 
