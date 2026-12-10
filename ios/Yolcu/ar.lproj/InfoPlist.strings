@@ -1,2 +1,4 @@
 "CFBundleDisplayName" = "HeroTaksi";
 "NSLocationWhenInUseUsageDescription" = "نحتاج إلى موقعك لنقلّك من مكانك ولتتابع رحلتك مباشرة.";
+"NSCameraUsageDescription" = "نستخدم الكاميرا لإضافة صورة الملف الشخصي.";
+"NSPhotoLibraryUsageDescription" = "نصل إلى مكتبة الصور لتتمكن من اختيار صورة الملف الشخصي.";

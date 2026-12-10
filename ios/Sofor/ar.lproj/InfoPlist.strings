@@ -1,3 +1,5 @@
 "CFBundleDisplayName" = "HeroTaksi للسائقين";
 "NSLocationWhenInUseUsageDescription" = "نحتاج إلى موقعك لعرض الطلبات الجديدة وقياس الرحلة ومشاركة موقعك مع الراكب.";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "أثناء اتصالك نحتاج إلى موقعك في الخلفية أيضًا لتواصل استقبال الطلبات ولقياس الرحلة.";
+"NSCameraUsageDescription" = "نستخدم الكاميرا للتحقق من هوية السائق وإضافة صورة الملف الشخصي.";
+"NSPhotoLibraryUsageDescription" = "نصل إلى مكتبة الصور لاختيار مستندات السائق المطلوبة وصورة الملف الشخصي.";

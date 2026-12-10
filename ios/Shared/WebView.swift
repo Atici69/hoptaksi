@@ -142,6 +142,21 @@ struct WebView: UIViewRepresentable {
             return nil
         }
 
+        // Kamera/mikrofon erişimi yalnızca HeroTaksi'nin HTTPS alan adından istenebilir.
+        // .prompt sistem iznini gösterir; uygulama izni kendiliğinden vermez.
+        @available(iOS 15.0, *)
+        func webView(_ webView: WKWebView,
+                     requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                     initiatedByFrame frame: WKFrameInfo,
+                     type: WKMediaCaptureType,
+                     decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+            guard NativeBridge.isTrustedHost(origin.host) else {
+                decisionHandler(.deny)
+                return
+            }
+            decisionHandler(.prompt)
+        }
+
         // alert / confirm / prompt (WKWebView kendiliğinden göstermez)
         private func present(_ alert: UIAlertController) {
             var top = UIApplication.shared.connectedScenes
