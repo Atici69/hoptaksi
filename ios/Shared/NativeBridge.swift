@@ -503,7 +503,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
 
     private func pollDriverFeed() {
         guard driverBackgroundActive else { bgTimer?.invalidate(); bgTimer = nil; return }
-        request("/api/driver/feed?x=\\(Int(Date().timeIntervalSince1970 * 1000))") { [weak self] code, json in
+        request("/api/driver/feed?x=\(Int(Date().timeIntervalSince1970 * 1000))") { [weak self] code, json in
             guard let self = self else { return }
             if code == 401 {
                 self.token = ""
@@ -523,7 +523,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
                 let pickup = rd["pickup"] as? String ?? "-"
                 let dest = rd["dest_label"] as? String ?? "-"
                 let fare = (rd["fare"] as? NSNumber)?.intValue ?? 0
-                let title = self.t("Yeni çağrı", "New ride request", "طلب جديد") + (fare > 0 ? " · \\(fare) ₺" : "")
+                let title = self.t("Yeni çağrı", "New ride request", "طلب جديد") + (fare > 0 ? " · \(fare) ₺" : "")
                 self.notify(id: "call-" + id, title: title, body: pickup + " → " + dest) { success in
                     self.pendingRides.remove(id)
                     if success {
