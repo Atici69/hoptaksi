@@ -10,6 +10,9 @@ const load = l => { const w = {}; vm.runInNewContext(fs.readFileSync(new URL('..
 const core = fs.readFileSync(new URL('../brand/i18n.js', import.meta.url), 'utf8');
 const detectBody = (core.match(/function detect\(\) \{([\s\S]*?)\n  \}/) || [])[1] || '';
 ok('kayıtlı dil yoksa Türkçe varsayılan; cihaz dili otomatik seçilmez', !/navigator\.(languages|language)/.test(detectBody) && /return 'tr';/.test(detectBody));
+const core = fs.readFileSync(new URL('../brand/i18n.js', import.meta.url), 'utf8');
+const detectBody = (core.match(/function detect\(\) \{([\s\S]*?)\n  \}/) || [])[1] || '';
+ok('kayıtlı dil yoksa Türkçe varsayılan; cihaz dili otomatik seçilmez', !/navigator\.(languages|language)/.test(detectBody) && /return 'tr';/.test(detectBody));
 const en = load('en'), ar = load('ar');
 const ek = Object.keys(en.HERO_I18N.en), ak = Object.keys(ar.HERO_I18N.ar);
 ok('sözlükler aynı anahtarları taşır (' + ek.length + ')', ek.length > 1000 && ek.length === ak.length && ek.every(k => k in ar.HERO_I18N.ar));
