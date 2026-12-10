@@ -48,16 +48,20 @@ jobs:
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           SELFIE_ENCRYPTION_KEY: ${{ secrets.SELFIE_ENCRYPTION_KEY }}
+          IDENTITY_ENCRYPTION_KEY: ${{ secrets.IDENTITY_ENCRYPTION_KEY }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::CLOUDFLARE_API_TOKEN gizli değişkeni tanımlanmamış (Settings › Secrets and variables › Actions)."
             exit 1
           fi
-          if [ -n "$SELFIE_ENCRYPTION_KEY" ]; then
-            printf '%s' "$SELFIE_ENCRYPTION_KEY" | base64 -d >/dev/null 2>&1 || { echo "::error::SELFIE_ENCRYPTION_KEY geçerli Base64 değil."; exit 1; }
-            SELFIE_KEY_BYTES=$(printf '%s' "$SELFIE_ENCRYPTION_KEY" | base64 -d | wc -c | tr -d ' ')
-            [ "$SELFIE_KEY_BYTES" = "32" ] || { echo "::error::SELFIE_ENCRYPTION_KEY çözülünce tam 32 bayt olmalı."; exit 1; }
-          fi
+          for KEY_NAME in SELFIE_ENCRYPTION_KEY IDENTITY_ENCRYPTION_KEY; do
+            KEY_VALUE="${!KEY_NAME}"
+            if [ -n "$KEY_VALUE" ]; then
+              printf '%s' "$KEY_VALUE" | base64 -d >/dev/null 2>&1 || { echo "::error::$KEY_NAME geçerli Base64 değil."; exit 1; }
+              KEY_BYTES=$(printf '%s' "$KEY_VALUE" | base64 -d | wc -c | tr -d ' ')
+              [ "$KEY_BYTES" = "32" ] || { echo "::error::$KEY_NAME çözülünce tam 32 bayt olmalı."; exit 1; }
+            fi
+          done
           npm i -g wrangler@4 >/dev/null 2>&1
           wrangler --version
           # GATE_HASH Actions Secret yoksa mevcut Cloudflare Worker sırlarını koru.
@@ -267,6 +271,7 @@ jobs:
           SIPAY_MERCHANT_KEY: ${{ secrets.SIPAY_MERCHANT_KEY }}
           SIPAY_BASE_URL: ${{ secrets.SIPAY_BASE_URL }}
           SELFIE_ENCRYPTION_KEY: ${{ secrets.SELFIE_ENCRYPTION_KEY }}
+          IDENTITY_ENCRYPTION_KEY: ${{ secrets.IDENTITY_ENCRYPTION_KEY }}
         run: |
           cd cloudflare
           wrangler deploy -c app.toml
@@ -274,7 +279,7 @@ jobs:
           # E-posta: RESEND_API_KEY (+ isteğe bağlı MAIL_FROM, ADMIN_EMAIL)
           # SMS (şimdilik kapalı): NETGSM_USER, NETGSM_PASS, NETGSM_HEADER — eklense bile panelden açılana kadar SMS gitmez
           # Kartla ödeme (Sipay): SIPAY_APP_ID, SIPAY_APP_SECRET, SIPAY_MERCHANT_KEY (+ canlı için SIPAY_BASE_URL=https://app.sipay.com.tr; yoksa test ortamı)
-          for NAME in ADMIN_PASSWORD ADMIN_EMAIL RESEND_API_KEY MAIL_FROM NETGSM_USER NETGSM_PASS NETGSM_HEADER SIPAY_APP_ID SIPAY_APP_SECRET SIPAY_MERCHANT_KEY SIPAY_BASE_URL GATE_HASH SELFIE_ENCRYPTION_KEY; do
+          for NAME in ADMIN_PASSWORD ADMIN_EMAIL RESEND_API_KEY MAIL_FROM NETGSM_USER NETGSM_PASS NETGSM_HEADER SIPAY_APP_ID SIPAY_APP_SECRET SIPAY_MERCHANT_KEY SIPAY_BASE_URL GATE_HASH SELFIE_ENCRYPTION_KEY IDENTITY_ENCRYPTION_KEY; do
             VAL="${!NAME}"
             if [ "$NAME" = "ADMIN_PASSWORD" ] && [ -n "$VAL" ] && [ "${#VAL}" -lt 16 ]; then
               echo "D1 yönetici özeti mevcut; zayıf/eskimiş bootstrap parolası Worker'a aktarılmadı."
@@ -284,13 +289,20 @@ jobs:
               printf '%s' "$VAL" | wrangler secret put "$NAME" -c app.toml
             fi
           done
-          # Şifreleme anahtarı Actions Secret'ta yoksa mevcut Worker anahtarını koru; ilk kurulumda bir kez üret.
+          # Şifreleme anahtarları Actions Secret'ta yoksa mevcut Worker anahtarını koru; ilk kurulumda bir kez üret.
+          APP_SECRETS=$(wrangler secret list -c app.toml)
           if [ -z "$SELFIE_ENCRYPTION_KEY" ]; then
-            APP_SECRETS=$(wrangler secret list -c app.toml)
             if ! echo "$APP_SECRETS" | grep -q 'SELFIE_ENCRYPTION_KEY'; then
               SELFIE_ENCRYPTION_KEY=$(openssl rand -base64 32)
               printf '%s' "$SELFIE_ENCRYPTION_KEY" | wrangler secret put SELFIE_ENCRYPTION_KEY -c app.toml
               echo "Selfie şifreleme anahtarı ilk kurulum için oluşturuldu ve Worker secret olarak saklandı."
+            fi
+          fi
+          if [ -z "$IDENTITY_ENCRYPTION_KEY" ]; then
+            if ! echo "$APP_SECRETS" | grep -q 'IDENTITY_ENCRYPTION_KEY'; then
+              IDENTITY_ENCRYPTION_KEY=$(openssl rand -base64 32)
+              printf '%s' "$IDENTITY_ENCRYPTION_KEY" | wrangler secret put IDENTITY_ENCRYPTION_KEY -c app.toml
+              echo "Kimlik numarası şifreleme anahtarı ilk kurulum için oluşturuldu ve Worker secret olarak saklandı."
             fi
           fi
 
