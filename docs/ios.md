@@ -12,7 +12,7 @@
 - https://app.herotaksi.com.tr/herotaksi.apk
 - https://app.herotaksi.com.tr/herotaksi-surucu.apk
 
-İkisi birlikte kurulabilir (paket adları farklı: `com.hoptaksi.app` ve `com.hoptaksi.sofor`).
+İkisi birlikte kurulabilir (paket adları farklı: yolcu `com.herotaksi.yolcu`, sürücü `com.herotaksi.surucu`).
 
 Sürücü uygulaması siteyi `?sofor=1` bağlantısıyla açar; web tarafı bu bağlantıda sürücü modunu kendisi açar ve paneli hazırlar.
 
