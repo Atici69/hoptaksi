@@ -4,7 +4,7 @@
  * Türkçe seçiliyken hiçbir şey yapmaz, sayfa olduğu gibi kalır.
  *
  * Dil seçimi: ?lang=en|ar|tr adres parametresi > daha önce seçilen dil (localStorage "hero_lang")
- *             > cihaz dili (Türkçe değilse: Arapça cihazda العربية, diğerlerinde English).
+ *             > varsayılan Türkçe (cihaz dili otomatik olarak seçilmez).
  * Sözlükler: brand/i18n-en.js, brand/i18n-ar.js (anahtar = Türkçe metin).
  * Sayfada <div data-hero-lang></div> (ya da data-hero-lang="compact") olan yere dil seçici çizilir.
  * Çevrilmemesi gereken alanlara translate="no" ya da class="notranslate" ver.
@@ -23,10 +23,9 @@
     if (q) { store(q); return q; }
     var s = stored();
     if (LANGS[s]) return s;
-    var n = ((navigator.languages && navigator.languages[0]) || navigator.language || 'tr').toLowerCase();
-    if (n.indexOf('tr') === 0) return 'tr';
-    if (n.indexOf('ar') === 0) return 'ar';
-    return 'en';
+    // Dil seçimi yalnızca URL parametresi veya kullanıcının kaydettiği tercihle değişir.
+    // Cihaz/tarayıcı dili yasal sayfaları ve uygulamayı kendiliğinden başka dile çevirmemelidir.
+    return 'tr';
   }
 
   var lang = detect();
