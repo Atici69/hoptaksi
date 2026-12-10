@@ -91,7 +91,7 @@ Kaynak ağacından silme, daha önce commit edilmiş JKS veya eski demo erişim 
 - **10 Aralık 2026:** `gizlilik.html` (Türkçe, İngilizce, Arapça) TCKN toplanmasını kapsayacak şekilde güncellendi.
 - Metin şu davranışı anlatır: numara yalnızca iyzico ile kart ödemesinde istenir; nakit ve Hero Cüzdan ödemelerinde istenmez; yolcu isterse sonraki ödemeler için şifreli saklanır; sürücüyle paylaşılmaz; uygulamada maskeli gösterilir; hesap silinince silinir.
 - **Kod 10 Aralık 2026'da eklendi:** `passengers` tablosunda `identity_enc`, `identity_iv`, `identity_mask`, `identity_saved_at`; profil ucunda kaydetme, değiştirme ve kaldırma; `withIdentity()` ile `iyzBuyer()` bağlantısı; `erasePassenger()` temizliği. Test: `tests/identity.mjs`.
-- **Dağıtım:** Worker `IDENTITY_ENCRYPTION_KEY` secret'ını ister. Cloudflare iş akışı bu secret'ı Actions'tan aktarır; Actions'ta yoksa ilk kurulumda 32 baytlık anahtarı bir kez üretir. Natro kurulumunda aynı adla ortam değişkeni tanımlanmalıdır. Anahtar yoksa kaydetme `503` ile güvenli biçimde kapalı kalır.
+- **Dağıtım:** `IDENTITY_ENCRYPTION_KEY` GitHub Actions Secret olarak zorunludur; 32 baytlık Base64 anahtarı güvenli bir parola kasasında saklanmalı ve aynı değer Worker secret'ına aktarılmalıdır. İş akışı anahtar yoksa dağıtımı durdurur; otomatik anahtar üretmez veya var olan anahtarı sessizce değiştirmez. Natro kurulumu kullanılırsa aynı sabit değer ortam değişkeni olarak tanımlanmalıdır. Anahtar yoksa TCKN kaydetme `503` ile güvenli biçimde kapalı kalır.
 - Kod eklenirken uyulacak kurallar:
   - TCKN yalnızca kart ödemesi seçildiğinde istenir; nakit ve cüzdan akışında istenmez.
   - Ayrı bir Worker secret'ı (`IDENTITY_ENCRYPTION_KEY`) ile AES-GCM şifrelenir; selfie anahtarı kullanılmaz.
