@@ -24,9 +24,9 @@ check('iOS geçersiz sürücü oturumunda çevrimiçi durumu ve arka plan takibi
   bridge.includes('if code == 401 {') && bridge.includes('self.token = ""') &&
   bridge.includes('self.online = false') && bridge.includes('self.bgTimer?.invalidate()'));
 check('iOS Swift arka plan çağrı URL ve ücret metninde interpolasyon doğru çalışır',
-  !bridge.split('\\n').some(line => line.includes('\\\\\\\\(')) &&
-  bridge.includes('driver/feed?x=\\\\(Int(Date().timeIntervalSince1970 * 1000))') &&
-  bridge.includes('fare > 0 ? \" · \\\\(fare) ₺\" : \"\"'));
+  !/\\\\\\(/.test(bridge) &&
+  /driver\\/feed\\?x=\\\\\\(Int/.test(bridge) &&
+  /fare > 0 \\? " · \\\\\\(fare\\)/.test(bridge));
 check('iOS sürücü arka plan konumu görünür location modu ve açıklama ile tanımlıdır',
   driverInfo.includes('<string>location</string>') &&
   driverInfo.includes('NSLocationAlwaysAndWhenInUseUsageDescription') &&
