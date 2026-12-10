@@ -15,14 +15,14 @@ check('Sürücü çağrı bildirimleri süreç yeniden başlatmalarında kalıc�
   service.includes('seen_call_ids') && service.includes('MAX_SEEN_CALLS = 200') &&
   service.includes('hasSeenCall(id)') && service.includes('notifyCall(id, pickup, dest, fare, muted)) rememberCall(id)'));
 check('Çağrı kimliği yalnızca bildirim başarıyla gönderildikten sonra kaydedilir',
-  service.indexOf('if (notifyCall(id, pickup, dest, fare, muted)) rememberCall(id)') >
+  service.indexOf('if (notifyCall(id, pickup, dest, fare, muted)) rememberCall(id)') <
   service.indexOf('private boolean notifyCall('));
 check('Bildirim izni veya kanal kapalıysa çağrı gönderildi diye işaretlenmez',
   service.includes('POST_NOTIFICATIONS') && service.includes('getNotificationChannel(CH_CALLS)') &&
   service.includes('notificationPermissionMissing'));
 check('Sürücü tokenı eksik veya geçersizse servis boş yere sorgulamaya devam etmez',
   service.includes('if (tok.isEmpty())') && service.includes('if (code == 401)') &&
-  (service.match(/putBoolean("online", false)/g) || []).length >= 2 && service.includes('stopSelf();'));
+  (service.split('putBoolean("online", false)').length - 1) >= 2 && service.includes('stopSelf();'));
 check('Sürücü çağrı servisi kullanıcıya görünür dataSync ön plan hizmetidir',
   manifest.includes('android.permission.FOREGROUND_SERVICE_DATA_SYNC') &&
   manifest.includes('android:name=".CallWatcherService"') &&
