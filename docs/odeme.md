@@ -15,7 +15,7 @@
 Ödeme akışı iki sağlayıcıda aynıdır: yolcu kartını sağlayıcının 3D Secure sayfasında girer; sunucu dönüşte sonucu
 sağlayıcıdan sorgular, tutar ve yolculuk eşleşirse "ödendi" sayar. Her yolculukta hangi sağlayıcıyla ödendiği (`pay_provider`) saklanır.
 
-> **Canlı iyzico notu:** Gerçek TCKN alanı ve KVKK uyumlu işleme süreci henüz bulunmadığından, doğrulanmış TCKN olmadan gerçek iyzico ödeme isteği başlatılmaz. Bu alan güvenli biçimde eklenene kadar nakit veya Sipay kullanın. Test kancası bu kuralın tek istisnasıdır.
+> **Canlı iyzico notu:** iyzico gerçek TCKN ister. 10 Aralık 2026'da gizlilik politikası TCKN toplanmasını kapsayacak şekilde güncellendi ve kod eklendi: yolcu TCKN'yi Hesap ekranından girer, numara `IDENTITY_ENCRYPTION_KEY` ile şifreli saklanır, uygulamada maskeli görünür. TCKN yoksa ödeme `need_identity` koduyla reddedilir ve uygulama Hesap ekranını önerir. Anahtar tanımlı değilse kaydetme `503` ile kapalıdır. Ayrıntı: `docs/SECURITY-HARDENING.md` › *T.C. kimlik numarası (TCKN): metin ve kod durumu*.
 
 ## Sipay
 
