@@ -413,8 +413,18 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDel
         c.body = body
         c.sound = .default
         let request = UNNotificationRequest(identifier: id, content: c, trigger: nil)
-        UNUserNotificationCenter.current().add(request) { error in
-            DispatchQueue.main.async { completion?(error == nil) }
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { settings in
+            let allowed = settings.authorizationStatus == .authorized
+                || settings.authorizationStatus == .provisional
+                || settings.authorizationStatus == .ephemeral
+            guard allowed else {
+                DispatchQueue.main.async { completion?(false) }
+                return
+            }
+            center.add(request) { error in
+                DispatchQueue.main.async { completion?(error == nil) }
+            }
         }
     }
 
