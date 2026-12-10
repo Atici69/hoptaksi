@@ -163,7 +163,20 @@ export default {
     // Demo panelinin kendi girişi vardır ve ayrı demo veritabanını kullanır; gerçek veriye dokunmaz.
     if (demo) {
       if (path === '/' || path === '/index.html') return asset(request, env, '/_demo/index.html', { noindex: true });
-      if (path === '/admin' || path === '/admin.html') return asset(request, env, '/_demo/admin.html', { noindex: true });
+      if (path === '/admin' || path === '/admin.html') {
+        if (env.DEMO_BACKEND_ENABLED !== '1') {
+          return new Response('Demo yönetim paneli şu anda kapalı. Tanıtım sayfası kullanılabilir.', {
+            status: 503,
+            headers: {
+              'content-type': 'text/plain; charset=utf-8',
+              'cache-control': 'no-store',
+              'x-content-type-options': 'nosniff',
+              'x-robots-tag': 'noindex, nofollow'
+            }
+          });
+        }
+        return asset(request, env, '/_demo/admin.html', { noindex: true });
+      }
       // panel stili (admin.html → styles.css); yoksa ana sayfaya yönlenip panel stilsiz açılıyordu
       if (path === '/styles.css') return asset(request, env, '/_demo/styles.css');
       if ((path.startsWith('/assets/') || path.startsWith('/akis/')) && !path.includes('..')) return asset(request, env, '/_demo' + path, { noindex: true });
