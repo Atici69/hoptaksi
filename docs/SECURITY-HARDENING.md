@@ -83,5 +83,21 @@ Kaynak ağacından silme, daha önce commit edilmiş JKS veya eski demo erişim 
 ## iyzico canlıya geçiş notu
 
 - iyzico isteğinde sahte GSM numarası kullanılmaz. Yolcunun profilinde geçerli cep telefonu yoksa iyzico kart ödemesi başlatılmaz; kullanıcıdan profilini tamamlaması istenir.
-- iyzico `buyer.identityNumber` alanı Türkiye'de gerçek TCKN gerektirir. Yolcu profilinde TCKN alanı ve KVKK süreçleri henüz uygulanmadığından canlı/sandbox gerçek iyzico isteği geçerli TCKN yoksa güvenli biçimde reddedilir; örnek TCKN yalnızca otomatik test kancasında kullanılır. Canlı iyzico'yu açmadan önce veri minimizasyonu, KVKK aydınlatması/hukuki dayanak, erişim kısıtları, saklama-silme süreci ve kullanıcı doğrulaması tasarlanmalıdır. Bu tamamlanana kadar nakit veya Sipay kullanılmalıdır.
+- iyzico `buyer.identityNumber` alanı Türkiye'de gerçek TCKN gerektirir. Gizlilik politikası 10 Aralık 2026'da TCKN toplanmasını kapsayacak şekilde güncellendi (TR/EN/AR) ve aynı gün kod eklendi. Geçerli TCKN yoksa canlı iyzico isteği `need_identity` koduyla reddedilir; örnek TCKN yalnızca otomatik test kancasında kullanılır.
 - Gerçek IP adresi bulunamadığında örnek IP gönderilmez; opsiyonel IP alanı boş bırakılır.
+
+## T.C. kimlik numarası (TCKN): metin ve kod durumu
+
+- **10 Aralık 2026:** `gizlilik.html` (Türkçe, İngilizce, Arapça) TCKN toplanmasını kapsayacak şekilde güncellendi.
+- Metin şu davranışı anlatır: numara yalnızca iyzico ile kart ödemesinde istenir; nakit ve Hero Cüzdan ödemelerinde istenmez; yolcu isterse sonraki ödemeler için şifreli saklanır; sürücüyle paylaşılmaz; uygulamada maskeli gösterilir; hesap silinince silinir.
+- **Kod 10 Aralık 2026'da eklendi:** `passengers` tablosunda `identity_enc`, `identity_iv`, `identity_mask`, `identity_saved_at`; profil ucunda kaydetme, değiştirme ve kaldırma; `withIdentity()` ile `iyzBuyer()` bağlantısı; `erasePassenger()` temizliği. Test: `tests/identity.mjs`.
+- **Dağıtım:** Worker `IDENTITY_ENCRYPTION_KEY` secret'ını ister. Cloudflare iş akışı bu secret'ı Actions'tan aktarır; Actions'ta yoksa ilk kurulumda 32 baytlık anahtarı bir kez üretir. Natro kurulumunda aynı adla ortam değişkeni tanımlanmalıdır. Anahtar yoksa kaydetme `503` ile güvenli biçimde kapalı kalır.
+- Kod eklenirken uyulacak kurallar:
+  - TCKN yalnızca kart ödemesi seçildiğinde istenir; nakit ve cüzdan akışında istenmez.
+  - Ayrı bir Worker secret'ı (`IDENTITY_ENCRYPTION_KEY`) ile AES-GCM şifrelenir; selfie anahtarı kullanılmaz.
+  - `publicPassenger()` ve tüm istemci yanıtlarında tam numara dönmez; yalnızca maskeli değer döner.
+  - Numara günlüklere, hata mesajlarına ve URL'lere yazılmaz.
+  - Yönetim panelinde de yalnızca maskeli değer gösterilir; yönetici API'si tam numarayı açmaz. Tam numara sunucuda yalnızca iyzico isteği hazırlanırken çözülür.
+  - `erasePassenger()` hesap silmede TCKN alanlarını temizler; yasal saklama gereken kayıtlar numara olmadan tutulur.
+  - Biçim kontrolü (`validTckn`) kimlik doğrulaması değildir; gerçek doğrulama için iyzico fraud kontrolleri veya NVI hizmeti ayrıca değerlendirilir.
+- **Hukuki kontrol:** Aydınlatma metni, hukuki dayanak (m.5/2-c sözleşmenin ifası, m.5/2-ç hukuki yükümlülük), saklama süresi ve silme akışı yayına girmeden önce hukukçu tarafından onaylanmalıdır. Açık rıza ana dayanak yapılmamalıdır.
