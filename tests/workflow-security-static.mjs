@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 const admin = fs.readFileSync('.github/workflows/yonetim.yml', 'utf8');
 const demo = fs.readFileSync('.github/workflows/demo-akis.yml', 'utf8');
+const deploy = fs.readFileSync('.github/workflows/cloudflare.yml', 'utf8');
+const site = fs.readFileSync('cloudflare/site.toml', 'utf8');
+const siteWorker = fs.readFileSync('server/site-worker.js', 'utf8');
 function check(name, ok) {
   if (!ok) throw new Error('FAIL: ' + name);
   console.log('PASS: ' + name);
@@ -12,3 +15,6 @@ check('Sürücü eklemede e-posta SQL literal olarak kaçırılır', add.include
 const publish = demo.split('      - name: Dala işle')[1] || '';
 check('Demo görüntü yakalama başarısızsa main dalına commit/push yapılmaz', /^\n        if: success\(\)/.test(publish));
 check('Demo görüntü yakalama job adımı always() koşuluyla yayın yapmaz', !/^\n        if: always\(\)/.test(publish));
+check('Demo tanıtım alan adı demo parolalarından bağımsız olarak her dağıtımda bağlanır', deploy.includes('demo.$ZONE') && deploy.includes('Tanitim alt alani demo sunucusundan bagimsizdir'));
+check('Demo API özel alan adı yalnızca demo kimlik bilgileri geçerliyken bağlanır', deploy.includes('demo-app.$ZONE') && deploy.includes('if [ "$DEMO_ENABLED" = "1" ]; then'));
+check('Demo API kapalıyken tanıtım sayfası açık, yönetim paneli kapalı kalır', site.includes('DEMO_BACKEND_ENABLED = "0"') && siteWorker.includes("env.DEMO_BACKEND_ENABLED !== '1'"));

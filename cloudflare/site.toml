@@ -1,5 +1,5 @@
 # herotaksi.com.tr       · herkese "Yakında" sayfası; yasal sayfalar açık; /admin.html (gerçek panel) demo şifresiyle
-# demo.herotaksi.com.tr  · tam tanıtım sitesi + DEMO yönetim paneli (örnek veriler), yalnızca demo şifresiyle
+# demo.herotaksi.com.tr  · herkese açık tanıtım sitesi; DEMO paneli yalnızca demo sunucusu etkinse
 # Yönlendirme ve şifre kapısı: server/site-worker.js · ayrıntı: docs/demo.md
 name = "herotaksi-site"
 main = "../server/site-worker.js"
@@ -11,6 +11,8 @@ workers_dev = true
 [vars]
 # "yakinda": ana adreste Yakında sayfası · "acik": lansman, ana adreste tam site
 SITE_MODE = "yakinda"
+# Demo API/panelinin dagitimda etkin olup olmadigi; tanitim sayfasini etkilemez.
+DEMO_BACKEND_ENABLED = "0"
 # Gizli indirme sayfasının adresi (herotaksi.com.tr/indir-te6au9). Değiştirilirse eski bağlantı çalışmaz.
 DOWNLOAD_PATH = "/indir-te6au9"
 # GATE_HASH Cloudflare Worker Secret olarak dağıtılır (GitHub Actions: GATE_HASH).

@@ -2,7 +2,7 @@ name: Cloudflare'e yayınla
 
 # app.herotaksi.com.tr       → yolcu + şoför uygulaması ve API (Worker + D1)
 # herotaksi.com.tr           → "Yakında" sayfası + yasal sayfalar; /admin.html demo şifresiyle
-# demo.herotaksi.com.tr      → şifreli tam tanıtım sitesi + DEMO yönetim paneli
+# demo.herotaksi.com.tr      → herkese açık tanıtım sitesi; DEMO paneli yalnızca sunucu etkinse
 # demo-app.herotaksi.com.tr  → DEMO sunucu (ayrı, örnek verili D1: herotaksi-demo-db) · ayrıntı: docs/demo.md
 # Gerekli: CLOUDFLARE_API_TOKEN. ADMIN_PASSWORD yalnızca D1'de yönetici parolası yoksa ilk kurulum için zorunludur.
 on:
@@ -64,7 +64,7 @@ jobs:
             echo "::error::GATE_HASH geçersiz PBKDF2 biçiminde."
             exit 1
           fi
-          # Demo parola özetleri yoksa mevcut demo veritabanına dokunma; demo alt alanını açma.
+          # Demo parola özetleri yoksa mevcut demo veritabanına dokunma; yalnızca demo API/panelini kapalı tut.
           DEMO_ENABLED=1
           for NAME in DEMO_ADMIN_HASH DEMO_USER_HASH; do
             VALUE="${!NAME}"
@@ -233,11 +233,12 @@ jobs:
         run: |
           # routes tablolardan ([assets] vb.) önce, en üst düzeyde olmalı
           sed -i "/^workers_dev/a routes = [ { pattern = \"app.$ZONE\", custom_domain = true } ]" cloudflare/app.toml
+          # Tanitim alt alani demo sunucusundan bagimsizdir; her yayinda site Worker'a baglanir.
+          sed -i "/^workers_dev/a routes = [ { pattern = \"$ZONE\", custom_domain = true }, { pattern = \"www.$ZONE\", custom_domain = true }, { pattern = \"demo.$ZONE\", custom_domain = true } ]" cloudflare/site.toml
+          # Demo API ozel alani ve D1 yalnizca iki gecerli demo parolasi varsa acilir.
           if [ "$DEMO_ENABLED" = "1" ]; then
-            sed -i "/^workers_dev/a routes = [ { pattern = \"$ZONE\", custom_domain = true }, { pattern = \"www.$ZONE\", custom_domain = true }, { pattern = \"demo.$ZONE\", custom_domain = true } ]" cloudflare/site.toml
             sed -i "/^workers_dev/a routes = [ { pattern = \"demo-app.$ZONE\", custom_domain = true } ]" cloudflare/demo-app.toml
-          else
-            sed -i "/^workers_dev/a routes = [ { pattern = \"$ZONE\", custom_domain = true }, { pattern = \"www.$ZONE\", custom_domain = true } ]" cloudflare/site.toml
+            sed -i "s/^DEMO_BACKEND_ENABLED = \"0\"$/DEMO_BACKEND_ENABLED = \"1\"/" cloudflare/site.toml
           fi
           head -8 cloudflare/app.toml cloudflare/site.toml cloudflare/demo-app.toml
 
@@ -322,7 +323,7 @@ jobs:
           if [ "$DEMO_ENABLED" = "1" ]; then
             echo "Demo sunucu: https://herotaksi-demo-app.$WORKERS_SUB.workers.dev · Demo: https://demo.$ZONE (şifreli) · Ana sayfa: https://$ZONE (Yakında)" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "Demo alt alanı demo parolaları güvenli şekilde tanımlanana kadar kapalı bırakıldı." >> "$GITHUB_STEP_SUMMARY"
+            echo "Demo tanıtım alanı açık; yönetim paneli/API demo parola özetleri tanımlanana kadar kapalı." >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ "${{ steps.zone.outputs.status }}" != "active" ]; then
             echo "Alan adı henüz Cloudflare'de etkin değil; şimdilik *.workers.dev adreslerinde yayında. Etkin olunca bu iş yeniden çalıştırılmalı." >> "$GITHUB_STEP_SUMMARY"
