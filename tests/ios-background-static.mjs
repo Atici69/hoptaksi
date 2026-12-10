@@ -23,11 +23,12 @@ check('iOS arka plan başlangıcında çağrı geçmişi sıfırlanmaz',
 check('iOS geçersiz sürücü oturumunda çevrimiçi durumu ve arka plan takibi kapatılır',
   bridge.includes('if code == 401 {') && bridge.includes('self.token = ""') &&
   bridge.includes('self.online = false') && bridge.includes('self.bgTimer?.invalidate()'));
-const hasDoubleEscapedInterpolation = bridge.split("\n").some(line => line.includes("\\\\("));
+const slash = String.fromCharCode(92);
+const hasDoubleEscapedInterpolation = bridge.split("\n").some(line => line.includes(slash + slash + "("));
 check('iOS Swift arka plan çağrı URL ve ücret metninde interpolasyon doğru çalışır',
   !hasDoubleEscapedInterpolation &&
-  bridge.includes(String.raw`driver/feed?x=\(Int(Date().timeIntervalSince1970 * 1000))`) &&
-  bridge.includes(String.raw`fare > 0 ? " · \(fare) ₺" : ""`));
+  bridge.includes("driver/feed?x=" + slash + "(Int(Date().timeIntervalSince1970 * 1000))") &&
+  bridge.includes('fare > 0 ? " · ' + slash + '(fare) ₺" : ""'));
 check('iOS sürücü arka plan konumu görünür location modu ve açıklama ile tanımlıdır',
   driverInfo.includes('<string>location</string>') &&
   driverInfo.includes('NSLocationAlwaysAndWhenInUseUsageDescription') &&
