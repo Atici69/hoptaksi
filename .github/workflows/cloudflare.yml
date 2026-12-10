@@ -11,7 +11,12 @@ on:
   workflow_dispatch:
     inputs:
       confirm_live_deploy:
-        description: 'Canlı dağıtımı başlatmayı açıkça onaylıyorum'
+        description: 'Canlı uygulama/site dağıtımını başlatmayı açıkça onaylıyorum'
+        required: true
+        type: boolean
+        default: false
+      confirm_demo_deploy:
+        description: 'Demo sunucusunu ayrıca dağıtmayı açıkça onaylıyorum (demo en son)'
         required: true
         type: boolean
         default: false
@@ -307,7 +312,8 @@ jobs:
           fi
 
       - name: Demo sunucu (örnek verili)
-        if: ${{ env.DEMO_ENABLED == '1' }}
+        # Demo, canlı uygulama dağıtımından ayrı ve ikinci açık onay olmadan asla yayınlanmaz.
+        if: ${{ env.DEMO_ENABLED == '1' && inputs.confirm_demo_deploy == true }}
         env:
           DEMO_ADMIN_HASH: ${{ secrets.DEMO_ADMIN_HASH }}
           DEMO_USER_HASH: ${{ secrets.DEMO_USER_HASH }}
