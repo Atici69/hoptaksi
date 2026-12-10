@@ -34,6 +34,8 @@ jobs:
         run: node tests/hash-password.mjs
       - name: Yönetim workflow SQL ve demo yayın güvenliği
         run: node tests/workflow-security-static.mjs
+      - name: Demo paneli parola sızıntısı regresyonu
+        run: node tests/demo-panel-security.mjs
       - name: Sunucuyu başlat
         run: |
           bash natro/build.sh "$RUNNER_TEMP/ht"
