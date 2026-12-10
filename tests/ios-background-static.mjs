@@ -15,6 +15,9 @@ check('iOS sürücü çağrı tekilleştirmesi uygulama yeniden açıldığında
 check('iOS çağrı bildirimi gönderim sonucu gelmeden kalıcı olarak tüketilmez',
   bridge.includes('pendingRides.contains(id)') && bridge.includes('if success {') &&
   bridge.includes('self.rememberRide(id)') && bridge.includes('self.pendingRides.remove(id)'));
+check('iOS çağrı bildirimi kullanıcı izni yoksa başarı sayılmaz',
+  bridge.includes('getNotificationSettings') && bridge.includes('settings.authorizationStatus == .authorized') &&
+  bridge.includes('completion?(false)'));
 check('iOS arka plan başlangıcında çağrı geçmişi sıfırlanmaz',
   !bridge.includes('seenRides.removeAll()'));
 check('iOS geçersiz sürücü oturumunda çevrimiçi durumu ve arka plan takibi kapatılır',
