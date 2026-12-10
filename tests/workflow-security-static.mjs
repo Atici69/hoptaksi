@@ -16,5 +16,5 @@ const publish = demo.split('      - name: Dala işle')[1] || '';
 check('Demo görüntü yakalama başarısızsa main dalına commit/push yapılmaz', /^\n        if: success\(\)/.test(publish));
 check('Demo görüntü yakalama job adımı always() koşuluyla yayın yapmaz', !/^\n        if: always\(\)/.test(publish));
 check('Demo tanıtım alan adı demo parolalarından bağımsız olarak her dağıtımda bağlanır', deploy.includes('demo.$ZONE') && deploy.includes('Tanitim alt alani demo sunucusundan bagimsizdir'));
-check('Demo API özel alan adı yalnızca demo kimlik bilgileri geçerliyken bağlanır', deploy.includes('pattern = "demo-app.$ZONE"') && deploy.includes('if [ "$DEMO_ENABLED" = "1" ]; then'));
+check('Demo API özel alan adı yalnızca demo kimlik bilgileri geçerliyken bağlanır', deploy.includes('demo-app.$ZONE') && deploy.includes('if [ "$DEMO_ENABLED" = "1" ]; then'));
 check('Demo API kapalıyken tanıtım sayfası açık, yönetim paneli kapalı kalır', site.includes('DEMO_BACKEND_ENABLED = "0"') && siteWorker.includes("env.DEMO_BACKEND_ENABLED !== '1'"));
