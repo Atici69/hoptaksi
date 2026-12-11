@@ -24,3 +24,9 @@ check('Demo ana alan adı her dağıtımda 410 Gone ile kapalıdır', deploy.inc
 check('Demo API alan adı yalnızca 410 Gone döndüren kapalı Worker çalıştırır', demoConfig.includes('pattern = "demo-app.herotaksi.com.tr"') && demoConfig.includes('DEMO = "1"') && appGate.includes("env.DEMO || '') === '1'") && appGate.includes('status: 410'));
 check('Demo veritabanı, örnek veri ve demo yayını devre dışıdır', deploy.includes('Demo sunucusunu kalici kapat') && !deploy.includes('confirm_demo_deploy') && !deploy.includes('demo-seed.mjs'));
 check('Demo API ve tanıtım alanı kapalıdır; ana site demo kimlik bilgilerine bağlı değildir', site.includes('DEMO_BACKEND_ENABLED = "0"') && siteWorker.includes("host === 'demo.herotaksi.com.tr'"));
+check('Gerçek admin paneli demo kapatma kuralıyla 410 yapılmaz; GATE_HASH kapısı korunur', !siteWorker.includes("if (path === '/_giris' || path === '/_cikis' || path === '/admin' || path === '/admin.html')") && siteWorker.includes("if (path === '/admin' || path === '/admin.html')") && siteWorker.includes('gateOk(request, env)'));
+const downloadPage = fs.readFileSync('marketing/indir/index.html', 'utf8');
+const appConfig = fs.readFileSync('cloudflare/app.toml', 'utf8');
+check('Yolcu ve sürücü Android indirme düğmeleri gerçek APK uç noktalarına bağlı ve etkin', (downloadPage.match(/href="https:\/\/app\.herotaksi\.com\.tr\/dl\/herotaksi\.apk"/g) || []).length === 1 && (downloadPage.match(/href="https:\/\/app\.herotaksi\.com\.tr\/dl\/herotaksi-surucu\.apk"/g) || []).length === 1 && !/data-os="android"[^>]*aria-disabled="true"/.test(downloadPage));
+check('Canlı APK indirme kapısı açık olarak yapılandırılmış', /APK_ACIK = "1"/.test(appConfig));
+
