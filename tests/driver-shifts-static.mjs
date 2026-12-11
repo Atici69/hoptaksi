@@ -109,6 +109,10 @@ check('Sürücü uygulaması çevrimiçi durumunu sunucu vardiyasına bağlar',
   driverApp.includes("store.get('online', false)") &&
   driverApp.includes("api('/driver/identity/status')") &&
   driverApp.includes("if(S.online) endDriverShift();"));
+check('Dinlenme kilidi çevrimiçi düğmesine basılmadan önce kalan süreyle gösterilir',
+  worker.includes('rest_remaining_ms:restRemaining') &&
+  driverApp.includes("Number(st.rest_remaining_ms||0)>0") &&
+  driverApp.includes('restWaitText(st.rest_remaining_ms)'));
 
 console.log('— Android kamera izin güvenliği');
 check('Sürücü Android uygulaması kamera iznini tanımlar',
