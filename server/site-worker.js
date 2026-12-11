@@ -72,7 +72,12 @@ function loginPage(next, error) {
 .card{width:100%;max-width:380px;background:#121a25;border:1px solid #ffffff14;border-radius:24px;padding:32px 28px;box-shadow:0 30px 80px #0008}
 img{height:44px;display:block;margin:0 auto 22px}h1{font-size:20px;margin:0 0 6px;text-align:center}p{margin:0 0 22px;color:#9fb0c4;text-align:center;font-size:14px}
 input{width:100%;padding:14px 16px;border-radius:14px;border:1px solid #ffffff22;background:#0B0F14;color:#fff;font-size:16px;outline:none}
-input:focus{border-color:#FFD21F}button{width:100%;margin-top:14px;padding:14px;border:0;border-radius:14px;background:#FFD21F;color:#0B0F14;font-weight:800;font-size:16px;cursor:pointer}
+input:focus{border-color:#FFD21F}
+.password-wrap{position:relative}
+.password-wrap input{padding-right:58px}
+.password-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:#FFD21F;font-size:13px;font-weight:700;cursor:pointer}
+.password-toggle:focus-visible{outline:2px solid #FFD21F;outline-offset:2px}
+button[type=submit]{width:100%;margin-top:14px;padding:14px;border:0;border-radius:14px;background:#FFD21F;color:#0B0F14;font-weight:800;font-size:16px;cursor:pointer}
 .err{background:#ff4d4d1f;color:#ff9a9a;border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:14px;text-align:center}
 </style></head><body>
 <form class="card" method="post" action="/_giris">
@@ -80,9 +85,25 @@ input:focus{border-color:#FFD21F}button{width:100%;margin-top:14px;padding:14px;
 <h1>Yönetici erişimi</h1><p>Bu alan yalnızca yetkili yöneticiler içindir.</p>
 ${error ? '<div class="err">' + esc(error) + '</div>' : ''}
 <input type="hidden" name="next" value="${esc(next)}">
-<input type="password" name="password" placeholder="Şifre" autocomplete="current-password" autofocus required>
+<div class="password-wrap">
+<input id="admin-password" type="password" name="password" placeholder="Şifre" autocomplete="current-password" autofocus required>
+<button class="password-toggle" type="button" id="toggle-password" aria-controls="admin-password" aria-pressed="false">Göster</button>
+</div>
 <button type="submit">Giriş yap</button>
-</form></body></html>`, {
+</form>
+<script>
+(function(){
+  var field=document.getElementById('admin-password');
+  var toggle=document.getElementById('toggle-password');
+  if(!field||!toggle)return;
+  toggle.addEventListener('click',function(){
+    var visible=field.type==='password';
+    field.type=visible?'text':'password';
+    toggle.textContent=visible?'Gizle':'Göster';
+    toggle.setAttribute('aria-pressed',visible?'true':'false');
+  });
+})();
+</script></body></html>`, {
     status: error ? 401 : 200,
     headers: {
       'content-type': 'text/html; charset=utf-8',
