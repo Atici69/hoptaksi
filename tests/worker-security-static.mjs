@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { check, summary } from './lib.mjs';
 
 const worker = readFileSync(new URL('../server/worker.js', import.meta.url), 'utf8');
+const heroTrustClient = readFileSync(new URL('../server/hero-trust-client.mjs', import.meta.url), 'utf8');
 const admin = readFileSync(new URL('../marketing/public/admin.html', import.meta.url), 'utf8');
 const passengerApp = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const passengerMain = readFileSync(new URL('../android/java/com/herotaksi/yolcu/Main.java', import.meta.url), 'utf8');
@@ -13,6 +14,7 @@ const iosBridge = readFileSync(new URL('../ios/Shared/NativeBridge.swift', impor
 const siteWorker = readFileSync(new URL('../server/site-worker.js', import.meta.url), 'utf8');
 const driverApp = readFileSync(new URL('../sofor.html', import.meta.url), 'utf8');
 const deployWorkflow = readFileSync(new URL('../.github/workflows/cloudflare.yml', import.meta.url), 'utf8');
+const natroBuild = readFileSync(new URL('../natro/build.sh', import.meta.url), 'utf8');
 
 console.log('— Site giriş kapısı');
 check('Kapı parolası büyük/küçük harfe duyarlıdır ve otomatik normalize edilmez',
@@ -268,6 +270,26 @@ check('Android yolcu ve sürücü WebView yerel dosya erişimini kapatır',
   driverMain.includes('s.setAllowFileAccess(false)') &&
   driverMain.includes('s.setAllowFileAccessFromFileURLs(false)') &&
   driverMain.includes('s.setAllowUniversalAccessFromFileURLs(false)'));
+
+check('Natro app paketi Worker tarafından kullanılan HERO TRUST modülünü de taşır',
+  natroBuild.includes('cp "$ROOT/server/hero-trust-client.mjs" "$OUT/app/hero-trust-client.mjs"'));
+
+console.log('— HERO TRUST server-side challenge bridge');
+check('HERO TRUST challenge uç noktası yalnızca doğrulanmış sürücü oturumu ister ve hız sınırı uygular',
+  worker.includes("/api/driver/identity/hero-trust/challenge") &&
+  worker.includes("checkDriver(env, driverTokenOf(request, body))") &&
+  worker.includes("hero-trust-challenge:"));
+check('HERO TRUST köprüsü feature flag olmadan kapalıdır ve mevcut manuel inceleme korunur',
+  heroTrustClient.includes("HERO_TRUST_ENABLED") &&
+  worker.includes("mevcut yönetici incelemesi kullanılabilir") &&
+  worker.includes("/api/driver/identity/selfie") &&
+  worker.includes("/api/admin/driver/identity-review"));
+check('HERO TRUST tenant anahtarı yalnız Worker sunucu modülünde kullanılır; Android istemcilerine eklenmez',
+  worker.includes("requestHeroTrustDriverChallenge") &&
+  !driverMain.includes("HERO_TRUST_API_KEY") &&
+  !passengerMain.includes("HERO_TRUST_API_KEY") &&
+  !driverApp.includes("HERO_TRUST_API_KEY") &&
+  !passengerApp.includes("HERO_TRUST_API_KEY"));
 
 console.log('— Yolcu KVKK bilgilendirmesi');
 check('Yolcu kaydında aydınlatma bilgisi ve kullanım koşulları ayrı alınır',

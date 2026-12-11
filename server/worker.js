@@ -1,3 +1,4 @@
+import { requestHeroTrustDriverChallenge } from "./hero-trust-client.mjs";
 // HeroTaksi — statik uygulama + yolcu/sürücü eşleştirme API'si (D1)
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
@@ -3769,6 +3770,29 @@ async function api(request, env, url, ctx) {
     return jsonC({ ok: true, enabled: !!on }, 200, origin);
   }
 
+
+  // --- HERO TRUST: yalnızca sunucudan challenge üretimi; medya aktarımı henüz kapalı ---
+  if (path === '/api/driver/identity/hero-trust/challenge' && method === 'POST') {
+    const d = await checkDriver(env, driverTokenOf(request, body));
+    if (!d) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    if (!d.photo) return jsonC({ ok: false, error: 'Önce profil fotoğrafını tamamla.' }, 409, origin);
+    if (await limited(env, 'hero-trust-challenge:' + d.id, 5, 60000)) {
+      return jsonC({ ok: false, error: 'Çok fazla kimlik doğrulama isteği. Biraz sonra tekrar dene.' }, 429, origin);
+    }
+    try {
+      const challenge = await requestHeroTrustDriverChallenge(env, d.id);
+      return jsonC({ ok: true, identity_provider: 'hero_trust', challenge }, 201, origin);
+    } catch (error) {
+      const code = error && error.code === 'disabled' ? 'disabled' : 'unavailable';
+      return jsonC({
+        ok: false,
+        identity_provider: 'hero_trust',
+        error: code === 'disabled'
+          ? 'HERO TRUST henüz etkinleştirilmedi; mevcut yönetici incelemesi kullanılabilir.'
+          : 'HERO TRUST şu anda yanıt vermiyor; mevcut yönetici incelemesi kullanılabilir.'
+      }, 503, origin);
+    }
+  }
 
   // --- sürücü kimlik doğrulama: canlı selfie gönder, yönetici incelemesi bekle ---
   if (path === '/api/driver/identity/selfie' && method === 'POST') {

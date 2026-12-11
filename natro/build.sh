@@ -11,6 +11,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/app/public" "$OUT/site"
 # --- uygulama + API ---
 cp "$ROOT/natro/app.cjs" "$ROOT/natro/server.js" "$OUT/app/"
 cp "$ROOT/server/worker.js" "$OUT/app/worker.js"
+cp "$ROOT/server/hero-trust-client.mjs" "$OUT/app/hero-trust-client.mjs"
 printf '{\n  "name": "herotaksi",\n  "private": true,\n  "type": "module",\n  "engines": { "node": ">=22.13" },\n  "scripts": { "start": "node app.cjs" }\n}\n' > "$OUT/app/package.json"
 cp "$ROOT"/{index.html,sofor.html,kampanyalar.html,gizlilik.html,kullanim-kosullari.html,mesafeli-sozlesme.html,iptal-iade.html,sifre-yenile.html,hesap-sil.html,sw.js,manifest.webmanifest,sofor.webmanifest} "$OUT/app/public/"
 mkdir -p "$OUT/app/public/dl"; cp "$ROOT"/herotaksi.apk "$ROOT"/herotaksi-surucu.apk "$OUT/app/public/dl/" 2>/dev/null || true   # indirme sunucudan geçip sayılır
