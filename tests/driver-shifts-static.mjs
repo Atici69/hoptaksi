@@ -12,6 +12,7 @@ const appToml=readFileSync(new URL('../cloudflare/app.toml',import.meta.url),'ut
 const natroServer=readFileSync(new URL('../natro/server.js',import.meta.url),'utf8');
 const shiftIntegration=readFileSync(new URL('./driver-shifts.mjs',import.meta.url),'utf8');
 
+// Profil fotoğrafı yalnızca yönetici tarafından atanır; sürücü tarafında yükleme akışı yoktur.
 console.log('— Sürücü kimlik doğrulama');
 check('Selfie ve vardiya tabloları D1 ensure şemasına eklenir',
   worker.includes('CREATE TABLE IF NOT EXISTS driver_shifts') &&
