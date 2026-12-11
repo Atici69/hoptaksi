@@ -8,6 +8,7 @@ export const HERO_TRUST_VERSION = "0.2.0";
 
 const CHALLENGES = Object.freeze(["turn_left", "turn_right", "look_up", "look_down", "blink"]);
 const verifiedEvidence = new WeakSet();
+const generatedChallenges = new WeakSet();
 const encoder = new TextEncoder();
 
 function bytesToBase64Url(bytes) {
@@ -39,13 +40,19 @@ export function createLivenessChallenge({ now = Date.now(), ttlMs = 90_000, cryp
   const first = actionBytes[0] % CHALLENGES.length;
   let second = actionBytes[1] % CHALLENGES.length;
   if (second === first) second = (second + 1) % CHALLENGES.length;
-  return Object.freeze({
+  const challenge = Object.freeze({
     id: bytesToBase64Url(random),
     actions: Object.freeze([CHALLENGES[first], CHALLENGES[second]]),
     issuedAt: now,
     expiresAt: now + ttlMs,
     version: HERO_TRUST_VERSION
   });
+  generatedChallenges.add(challenge);
+  return challenge;
+}
+
+export function isGeneratedLivenessChallenge(challenge) {
+  return !!challenge && generatedChallenges.has(challenge);
 }
 
 export function isChallengeFresh(challenge, now = Date.now()) {
