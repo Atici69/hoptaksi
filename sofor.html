@@ -1072,35 +1072,86 @@ function finishSend(fin){
 
 
 var SELFIE_STREAM=null;
+var SELFIE_REQUEST_ID=0;
+var SELFIE_READY=false;
+var SELFIE_SENDING=false;
+function stopSelfieStream(){
+  if(SELFIE_STREAM){try{SELFIE_STREAM.getTracks().forEach(function(t){t.stop();});}catch(e){}SELFIE_STREAM=null;}
+}
 function closeSelfieCapture(){
-  if(SELFIE_STREAM){SELFIE_STREAM.getTracks().forEach(function(t){t.stop();});SELFIE_STREAM=null;}
+  SELFIE_REQUEST_ID++;SELFIE_READY=false;SELFIE_SENDING=false;stopSelfieStream();
   var m=document.getElementById('heroSelfieModal');if(m)m.remove();
 }
-async function beginSelfieCapture(){
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){alert('Bu cihazda kamera açılamadı. Uygulamayı güncelle veya tarayıcıdan dene.');return;}
+function selfieMessage(message,isError){
+  var el=document.getElementById('heroSelfieMsg');
+  if(el){el.textContent=message;el.style.color=isError?'#b42318':'#596579';}
+}
+async function startSelfieCamera(requestId){
+  var take=document.getElementById('heroSelfieTake'),retry=document.getElementById('heroSelfieRetry'),video=document.getElementById('heroSelfieVideo');
+  if(!take||!video||requestId!==SELFIE_REQUEST_ID)return;
+  SELFIE_READY=false;take.disabled=true;if(retry)retry.hidden=true;
+  selfieMessage('Kamera açılıyor. İzin penceresini onaylayabilirsin; vazgeçmek için alttaki düğme her zaman kullanılabilir.');
+  stopSelfieStream();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    selfieMessage('Bu cihazda kamera erişimi desteklenmiyor. Uygulamayı güncelle veya tarayıcıdan tekrar dene.',true);
+    if(retry)retry.hidden=false;return;
+  }
   try{
-    SELFIE_STREAM=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:720},height:{ideal:960}},audio:false});
-    var m=document.createElement('div');m.id='heroSelfieModal';
-    m.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(10,15,25,.94);display:flex;align-items:center;justify-content:center;padding:18px';
-    m.innerHTML='<div style="width:100%;max-width:440px;background:#fff;border-radius:20px;padding:16px;color:#172033"><h2 style="margin:0 0 8px">Canlı kimlik kontrolü</h2><p style="font-size:13px;color:#596579">Yüzün aydınlık ve net görünsün. Fotoğraf yalnızca yönetici incelemesi için şifreli saklanır; 7 gün içinde temizlenir.</p><video id="heroSelfieVideo" autoplay playsinline style="width:100%;max-height:55vh;object-fit:cover;border-radius:14px;background:#111"></video><canvas id="heroSelfieCanvas" style="display:none"></canvas><div style="display:flex;gap:8px;margin-top:12px"><button id="heroSelfieTake" class="btn lime" style="flex:1">Selfie çek ve gönder</button><button id="heroSelfieCancel" class="btn ghost">Vazgeç</button></div><div id="heroSelfieMsg" style="font-size:13px;margin-top:8px"></div></div>';
-    document.body.appendChild(m);
-    var v=document.getElementById('heroSelfieVideo');v.srcObject=SELFIE_STREAM;
-    document.getElementById('heroSelfieCancel').onclick=closeSelfieCapture;
-    document.getElementById('heroSelfieTake').onclick=async function(){
-      var c=document.getElementById('heroSelfieCanvas');
-      var w=v.videoWidth||640,h=v.videoHeight||800,scale=Math.min(1,720/Math.max(w,h));
-      c.width=Math.round(w*scale);c.height=Math.round(h*scale);
-      c.getContext('2d').drawImage(v,0,0,c.width,c.height);
-      var data=c.toDataURL('image/jpeg',0.72).split(',')[1];
-      var b=document.getElementById('heroSelfieTake'),msg=document.getElementById('heroSelfieMsg');
-      b.disabled=true;msg.textContent='Güvenli şekilde gönderiliyor…';
-      try{
-        var r=await api('/driver/identity/selfie',{method:'POST',body:{data:data,mime:'image/jpeg'}});
-        if(!r||!r.ok)throw new Error((r&&r.error)||'Selfie gönderilemedi');
-        closeSelfieCapture();toast('Selfie gönderildi. Yönetici onayı bekleniyor.');alert('Kimlik fotoğrafın gönderildi. Yönetici onayından sonra çevrimiçi olabilirsin.');
-      }catch(err){b.disabled=false;msg.textContent=err.message;}
-    };
-  }catch(e){closeSelfieCapture();alert('Kamera açılamadı. Kamera iznini kontrol et.');}
+    var stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:720},height:{ideal:960}},audio:false});
+    if(requestId!==SELFIE_REQUEST_ID||!document.getElementById('heroSelfieModal')){
+      stream.getTracks().forEach(function(t){t.stop();});return;
+    }
+    SELFIE_STREAM=stream;video.srcObject=stream;
+    await new Promise(function(resolve,reject){
+      if(video.readyState>=2&&video.videoWidth>0){resolve();return;}
+      var done=false,timer=setTimeout(function(){finish(new Error('Kamera görüntüsü zamanında hazır olmadı.'));},10000);
+      function finish(err){
+        if(done)return;done=true;clearTimeout(timer);
+        video.removeEventListener('loadeddata',onReady);video.removeEventListener('error',onError);
+        if(err)reject(err);else resolve();
+      }
+      function onReady(){if(video.videoWidth>0)finish();}
+      function onError(){finish(new Error('Kamera görüntüsü okunamadı.'));}
+      video.addEventListener('loadeddata',onReady);video.addEventListener('error',onError);
+      try{var p=video.play();if(p&&p.catch)p.catch(function(e){finish(e);});}catch(e){finish(e);}
+    });
+    if(requestId!==SELFIE_REQUEST_ID)return;
+    SELFIE_READY=true;take.disabled=false;selfieMessage('Kamera hazır. Yüzün net göründüğünde selfie çekebilirsin.');
+  }catch(e){
+    if(requestId!==SELFIE_REQUEST_ID)return;
+    stopSelfieStream();SELFIE_READY=false;
+    selfieMessage('Kamera açılamadı: '+(e&&e.name==='NotAllowedError'?'Kamera izni verilmedi.':(e&&e.message?e.message:'Kamera erişimi başarısız.'))+' İzni kontrol edip tekrar deneyebilirsin.',true);
+    if(retry)retry.hidden=false;
+  }
+}
+async function beginSelfieCapture(){
+  closeSelfieCapture();var requestId=++SELFIE_REQUEST_ID;
+  var m=document.createElement('div');m.id='heroSelfieModal';
+  m.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(10,15,25,.94);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto';
+  m.innerHTML='<div style="width:100%;max-width:440px;max-height:95%;overflow:auto;background:#fff;border-radius:20px;padding:16px;color:#172033"><h2 style="margin:0 0 8px">Canlı kimlik kontrolü</h2><p style="font-size:13px;color:#596579">Yüzün aydınlık ve net görünsün. Fotoğraf yalnızca yönetici incelemesi için şifreli saklanır; 7 gün içinde temizlenir.</p><video id="heroSelfieVideo" autoplay muted playsinline style="width:100%;max-height:48vh;object-fit:cover;border-radius:14px;background:#111"></video><canvas id="heroSelfieCanvas" style="display:none"></canvas><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button id="heroSelfieTake" class="btn lime" style="flex:1" disabled>Selfie çek ve gönder</button><button id="heroSelfieRetry" class="btn ghost" hidden>Tekrar dene</button><button id="heroSelfieCancel" class="btn ghost">Vazgeç</button></div><div id="heroSelfieMsg" role="status" aria-live="polite" style="font-size:13px;margin-top:8px">Kamera hazırlanıyor…</div></div>';
+  document.body.appendChild(m);
+  document.getElementById('heroSelfieCancel').onclick=closeSelfieCapture;
+  document.getElementById('heroSelfieRetry').onclick=function(){startSelfieCamera(requestId);};
+  document.getElementById('heroSelfieTake').onclick=async function(){
+    var v=document.getElementById('heroSelfieVideo'),c=document.getElementById('heroSelfieCanvas'),b=document.getElementById('heroSelfieTake');
+    if(!SELFIE_READY||!v||v.readyState<2||!v.videoWidth){selfieMessage('Kamera görüntüsü henüz hazır değil. Lütfen bekle veya tekrar dene.',true);return;}
+    if(SELFIE_SENDING)return;
+    try{
+      var w=v.videoWidth,h=v.videoHeight,scale=Math.min(1,720/Math.max(w,h));
+      c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));
+      var ctx=c.getContext('2d');if(!ctx)throw new Error('Fotoğraf hazırlanamadı.');
+      ctx.drawImage(v,0,0,c.width,c.height);
+      var data=c.toDataURL('image/jpeg',0.72).split(',')[1];if(!data)throw new Error('Fotoğraf verisi oluşturulamadı.');
+      SELFIE_SENDING=true;b.disabled=true;selfieMessage('Güvenli şekilde gönderiliyor…');
+      var r=await api('/driver/identity/selfie',{method:'POST',body:{data:data,mime:'image/jpeg'}});
+      if(!r||!r.ok)throw new Error((r&&r.error)||'Selfie gönderilemedi');
+      closeSelfieCapture();toast('Selfie gönderildi. Yönetici onayı bekleniyor.');alert('Kimlik fotoğrafın gönderildi. Yönetici onayından sonra çevrimiçi olabilirsin.');
+    }catch(err){
+      SELFIE_SENDING=false;if(b&&document.getElementById('heroSelfieModal'))b.disabled=!SELFIE_READY;
+      selfieMessage((err&&err.message)||'Selfie gönderilemedi. Tekrar deneyebilirsin.',true);
+    }
+  };
+  startSelfieCamera(requestId);
 }
 async function startDriverShift(){
   try{
