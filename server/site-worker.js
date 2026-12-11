@@ -144,6 +144,14 @@ export default {
       });
     }
 
+    // Eski demo giris ve panel URL'leri de artik kullanilamaz.
+    if (path === '/_giris' || path === '/_cikis' || path === '/admin' || path === '/admin.html') {
+      return new Response('HeroTaksi yonetim/demo girisi bu adresten kapatildi.', {
+        status: 410,
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'x-content-type-options': 'nosniff' }
+      });
+    }
+
     // --- giriş / çıkış (her iki adreste) ---
     if (path === '/_giris') {
       if (request.method === 'POST') {
