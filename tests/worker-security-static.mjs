@@ -33,6 +33,16 @@ check('Site yanıtları temel güvenlik başlıklarını içerir',
   siteWorker.includes("h.set('referrer-policy', 'no-referrer')") &&
   siteWorker.includes("h.set('x-frame-options', 'DENY')") &&
   siteWorker.includes("h.set('strict-transport-security', 'max-age=31536000')"));
+check('Gerçek yönetici paneli ikinci GATE_HASH kapısı olmadan kendi giriş ekranını açar',
+  /if \(path === '\/admin' \|\| path === '\/admin\.html'\) \{[\s\S]{0,260}return asset\(request, env, '\/admin\.html', \{ noindex: true \}\);/.test(siteWorker) &&
+  !/if \(path === '\/admin' \|\| path === '\/admin\.html'\) \{[\s\S]{0,220}gateOk\(request, env\)/.test(siteWorker));
+check('Yönetici giriş ekranında mevcut e-posta tabanlı şifremi unuttum akışı bulunur',
+  admin.includes('forgotLink') && admin.includes("'/api/auth/forgot'") &&
+  /kind:\s*'a'/.test(admin));
+check('Yönetici şifre yenileme sunucu tarafında tek kullanımlık süreli tokenla yapılır',
+  worker.includes("path === '/api/auth/forgot'") && worker.includes("path === '/api/auth/reset'") &&
+  worker.includes("kind === 'a'") && worker.includes('RESET_MIN * 60000') &&
+  worker.includes("UPDATE resets SET used = 1 WHERE id = ? AND used = 0"));
 check('Demo sitesi, eski yönetici paneli ve demo giriş URLleri 410 Gone döndürür',
   siteWorker.includes("host === 'demo.herotaksi.com.tr'") &&
   siteWorker.includes("path === '/_giris'") &&
