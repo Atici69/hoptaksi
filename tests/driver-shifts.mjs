@@ -37,6 +37,9 @@ check('onaylanan selfie ile ilk vardiya açılır',(await post('/api/driver/shif
 const repeated=await post('/api/driver/shift/start',{},first.H);
 check('aynı açık vardiya ikinci kez çoğaltılmaz',repeated.ok&&repeated.already===true,JSON.stringify(repeated));
 check('vardiya kapatılır',(await post('/api/driver/shift/end',{reason:'driver'},first.H)).ok);
+const afterEnd=await get('/api/driver/identity/status',first.H);
+check('vardiya kapandıktan sonra dinlenme kilidi ve kalan süre sürücü durumunda bildirilir',
+  Number(afterEnd.rest_remaining_ms)>0&&Number(afterEnd.rest_minutes)===480,JSON.stringify(afterEnd));
 check('tüketilen selfie yeni vardiyada tekrar kullanılamaz',(await post('/api/driver/shift/start',{},first.H)).status===409);
 
 console.log('— Dinlenme ve vardiya devri');
