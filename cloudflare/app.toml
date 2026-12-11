@@ -12,7 +12,7 @@ workers_dev = true
 WEB_GATE = "0"
 # APK indirme kapısı (server/apk-kapisi.js): "0" = indirmeler kapalı, "1" = açık.
 # Satış sürecinde kapalı tut. Gerçek bir alıcıya dosya vermek için geçici olarak "1" yap.
-APK_ACIK = "0"
+APK_ACIK = "1"
 # GATE_HASH Cloudflare Worker Secret olarak dağıtılır (GitHub Actions: GATE_HASH).
 [assets]
 directory = "../_cf/app"
