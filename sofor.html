@@ -1153,6 +1153,11 @@ async function beginSelfieCapture(){
   };
   startSelfieCamera(requestId);
 }
+function restWaitText(ms){
+  var minutes=Math.max(1,Math.ceil(Number(ms||0)/60000));
+  var hours=Math.floor(minutes/60), rest=minutes%60;
+  return (hours?hours+' saat ':'')+(rest?rest+' dakika':'');
+}
 async function startDriverShift(){
   if(!ME.photo){
     alert('Profil fotoğrafın henüz eklenmemiş. Kimlik selfie işleminden önce yönetici profil fotoğrafını hesabına eklemelidir. Lütfen yöneticinle iletişime geç.');
@@ -1160,15 +1165,24 @@ async function startDriverShift(){
   }
   try{
     var st=await api('/driver/identity/status');
-    if(st&&st.shift){S.online=true;store.set('online',true);startPoll();startGeo();render();return;}
-    if(!st||!st.identity||st.identity.status!=='approved'){await beginSelfieCapture();return;}
+    if(!st||!st.ok)throw new Error((st&&st.error)||'Sürücü durumu sunucudan alınamadı. İnternet bağlantını kontrol edip tekrar dene.');
+    if(st.shift){S.online=true;store.set('online',true);startPoll();startGeo();render();return;}
+    if(Number(st.rest_remaining_ms||0)>0){
+      alert('Zorunlu dinlenme süren henüz tamamlanmadı. Yeniden çevrimiçi olabilmen için yaklaşık '+restWaitText(st.rest_remaining_ms)+' beklemelisin.');
+      return;
+    }
+    if(!st.identity||st.identity.status!=='approved'){await beginSelfieCapture();return;}
     var r=await api('/driver/shift/start',{method:'POST',body:{}});
     if(r && !r.ok && r.code==='identity_required'){await beginSelfieCapture();return;}
-    if(!r||!r.ok)throw new Error((r&&r.error)||'Vardiya başlatılamadı');
+    if(!r||!r.ok){
+      var message=(r&&r.error)||'Vardiya başlatılamadı';
+      if(r&&Number(r.rest_remaining_ms)>0)message+=' Kalan süre: '+restWaitText(r.rest_remaining_ms)+'.';
+      throw new Error(message);
+    }
     S.online=true;S.shiftWarned=false;S.shiftRemainingMs=null;lastShiftStatusAt=0;store.set('online',true);
     if(window.HopNative){try{HopNative.setOnline(true);}catch(e){}}
     startPoll();startGeo();render();toast('Vardiyan başladı · güvenli sürüşler');
-  }catch(e){alert(e.message);}
+  }catch(e){alert(e.message||'Vardiya başlatılamadı. Lütfen tekrar dene.');}
 }
 async function endDriverShift(){
   try{
