@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
 import { check, summary } from "./lib.mjs";
 import { consumeChallenge, insertAuditEvent, insertChallenge, insertVerification } from "../server/hero-trust-store.mjs";
+import { verifySignedInferenceEvidence } from "../server/hero-trust.mjs";
 
 const raw = new DatabaseSync(":memory:");
 raw.exec(readFileSync(new URL("../migrations/0001_hero_trust.sql", import.meta.url), "utf8"));
@@ -47,13 +48,33 @@ try { await insertChallenge(db, { challenge: expired, tenantId: "tenant-a", subj
 catch { expiredRejected = true; }
 check("Süresi dolmuş challenge kaydedilmez", expiredRejected);
 
+const keyPair = await webcrypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
+const publicKeyJwk = await webcrypto.subtle.exportKey("jwk", keyPair.publicKey);
+const payload = {
+  issuer: "inference-service", audience: "hero-taksi", subject: "driver-1",
+  challengeId: challenge.id, issuedAt: now - 500, expiresAt: now + 30_000,
+  liveness: { passed: true, modelVersion: "live-v1" },
+  faceMatch: { passed: true, modelVersion: "face-v1" }
+};
+const signedPayload = JSON.stringify(payload);
+const signature = Buffer.from(await webcrypto.subtle.sign(
+  { name: "Ed25519" }, keyPair.privateKey, new TextEncoder().encode(signedPayload)
+)).toString("base64url");
+const evidence = await verifySignedInferenceEvidence({
+  signedPayload, signature, publicKeyJwk,
+  expected: { issuer: payload.issuer, audience: payload.audience, subject: payload.subject, challengeId: payload.challengeId },
+  now, cryptoApi: webcrypto
+});
 const verify = {
   verificationId: "verification-1", challengeHash: inserted.challengeHash,
-  tenantId: "tenant-a", subjectId: "driver-1", status: "manual_review",
-  reasonCode: "liveness_not_confirmed", issuer: "inference-service",
-  livenessModelVersion: "live-v1", faceModelVersion: "face-v1",
-  evidenceIssuedAt: now, evidenceExpiresAt: now + 30_000, now
+  tenantId: "tenant-a", subjectId: "driver-1", evidence, now
 };
+let forgedWriteRejected = false;
+try {
+  await insertVerification(db, { ...verify, evidence: { ...evidence }, verificationId: "forged" });
+} catch { forgedWriteRejected = true; }
+check("İstemcinin taklit ettiği evidence nesnesi D1'e yazılamaz", forgedWriteRejected);
+
 const unconsumed = { id: "unconsumed-challenge-identifier-1234567890", issuedAt: now - 1000, expiresAt: now + 60_000 };
 const unconsumedRecord = await insertChallenge(db, { challenge: unconsumed, tenantId: "tenant-a", subjectId: "driver-3", now, cryptoApi: webcrypto });
 let unconsumedWriteRejected = false;
@@ -61,14 +82,15 @@ try { await insertVerification(db, { ...verify, verificationId: "verification-un
 catch { unconsumedWriteRejected = true; }
 check("Tüketilmemiş challenge için inference kaydı oluşturulamaz", unconsumedWriteRejected);
 
-await insertVerification(db, verify);
+const saved = await insertVerification(db, verify);
+check("D1 kararını imzalı kanıttan kendisi üretir", saved.status === "approved" && saved.reason === "trusted_liveness_and_face_match_passed");
 let replayInsertRejected = false;
 try { await insertVerification(db, { ...verify, verificationId: "verification-2" }); }
 catch { replayInsertRejected = true; }
 check("Aynı challenge için ikinci doğrulama kaydı UNIQUE kısıtıyla engellenir", replayInsertRejected);
 
 let invalidStatusRejected = false;
-try { await insertVerification(db, { ...verify, verificationId: "verification-3", challengeHash: "other-hash", status: "approved_by_client" }); }
+try { await insertVerification(db, { ...verify, verificationId: "verification-3", challengeHash: "other-hash" }); }
 catch { invalidStatusRejected = true; }
 check("İzin verilmeyen doğrulama durumu yazılamaz", invalidStatusRejected);
 
