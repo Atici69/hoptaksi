@@ -1461,24 +1461,30 @@ $('generateDriverPassword').addEventListener('click', function(){
 $('showDriverPassword').addEventListener('change', function(){
   $('newDrvForm').elements.password.type = this.checked ? 'text' : 'password';
 });
+var createdDriverCredentialsTimer = 0;
+function clearCreatedDriverCredentials(){
+  if(createdDriverCredentialsTimer){ clearTimeout(createdDriverCredentialsTimer); createdDriverCredentialsTimer = 0; }
+  $('createdDriverEmail').textContent = '';
+  $('createdDriverPassword').textContent = '';
+  $('driverCreatedCredentials').classList.add('hidden');
+}
 $('newDrvForm').addEventListener('submit', async function(e){
   e.preventDefault();
   var f = e.target;
   var createdEmail = f.email.value, createdPassword = f.password.value;
   try{
     var r = await apost('/api/admin/drivers', { name: f.name.value, email: createdEmail, phone: f.phone.value, password: createdPassword });
+    clearCreatedDriverCredentials();
     $('createdDriverEmail').textContent = createdEmail;
     $('createdDriverPassword').textContent = createdPassword;
     $('driverCreatedCredentials').classList.remove('hidden');
+    createdDriverCredentialsTimer = setTimeout(clearCreatedDriverCredentials, 120000);
     f.reset(); f.classList.add('hidden'); fmsg(f, '', true);
     await loadDrivers(); openDriver(r.id, 'arac');
   }catch(err){ fmsg(f, err.message); }
 });
-$('closeCreatedDriverCredentials').addEventListener('click', function(){
-  $('createdDriverEmail').textContent = '';
-  $('createdDriverPassword').textContent = '';
-  $('driverCreatedCredentials').classList.add('hidden');
-});
+$('closeCreatedDriverCredentials').addEventListener('click', clearCreatedDriverCredentials);
+window.addEventListener('pagehide', clearCreatedDriverCredentials);
 $('drvBack').addEventListener('click', function(){ $('drvDetail').classList.add('hidden'); $('drvList').classList.remove('hidden'); loadDrivers(); });
 $('dTabs').addEventListener('click', function(e){ var b = e.target.closest('button[data-t]'); if(b) showTab(b.dataset.t); });
 function showTab(t){
