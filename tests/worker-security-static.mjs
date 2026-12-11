@@ -39,6 +39,13 @@ check('Gerçek yönetici paneli ikinci GATE_HASH kapısı olmadan kendi giriş e
 check('Yönetici giriş ekranında mevcut e-posta tabanlı şifremi unuttum akışı bulunur',
   admin.includes('forgotLink') && admin.includes("'/api/auth/forgot'") &&
   /kind:\s*'a'/.test(admin));
+check('Yeni sürücü için kriptografik rastgele ilk şifre üretimi ve göster/gizle kontrolü bulunur',
+  admin.includes('id="generateDriverPassword"') &&
+  admin.includes('window.crypto.getRandomValues(values)') &&
+  admin.includes('id="showDriverPassword"') &&
+  admin.includes("this.checked ? 'text' : 'password'") &&
+  admin.includes('mevcut şifre daha sonra görüntülenemez'));
+
 check('Yönetici giriş ekranında parola göster/gizle seçeneği bulunur',
   admin.includes('id="showLoginPassword"') &&
   admin.includes("$('pw').type = this.checked ? 'text' : 'password';"));
