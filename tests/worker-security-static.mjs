@@ -55,6 +55,10 @@ check('Yeni sürücünün ilk giriş bilgileri oluşturma başarılı olduktan s
 check('Yönetici giriş ekranında parola göster/gizle seçeneği bulunur',
   admin.includes('id="showLoginPassword"') &&
   admin.includes("$('pw').type = this.checked ? 'text' : 'password';"));
+check('Sürücü başvurusu onayı hesap, araç, belgeler ve başvuru durumunu tek D1 batch işleminde yazar',
+  /const approval = \[[\\s\\S]{0,1000}UPDATE applications SET status = 'onaylandi'[\\s\\S]{0,1800}INSERT INTO drivers[\\s\\S]{0,1000}env\\.DB\\.batch\\(approval\\)/.test(worker) &&
+  /WHERE id = \\? AND status = \\? AND status NOT IN \\('taslak', 'onaylandi'\\)/.test(worker) &&
+  /if \\(!committed\\[0\\]\\?\\.meta\\?\\.changes \\|\\| !committed\\[1\\]\\?\\.meta\\?\\.changes\\)/.test(worker));
 check('Yönetici şifre yenileme sunucu tarafında tek kullanımlık süreli tokenla yapılır',
   worker.includes("path === '/api/auth/forgot'") && worker.includes("path === '/api/auth/reset'") &&
   worker.includes("kind === 'a'") && worker.includes('RESET_MIN * 60000') &&
