@@ -134,6 +134,9 @@ jobs:
       - name: HERO TRUST güvenlik politikası birim testleri
         if: ${{ !cancelled() }}
         run: node --check server/hero-trust.mjs && node --check tests/hero-trust-unit.mjs && node tests/hero-trust-unit.mjs
+      - name: HERO TRUST D1 challenge ve replay koruması
+        if: ${{ !cancelled() }}
+        run: node --check server/hero-trust-store.mjs && node --check tests/hero-trust-store.mjs && node tests/hero-trust-store.mjs
       - name: Uçtan uca (Chrome)
         if: ${{ !cancelled() }}
         run: OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/e2e.mjs
