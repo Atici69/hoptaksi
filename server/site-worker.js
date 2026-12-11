@@ -1,7 +1,7 @@
 /* HeroTaksi · herotaksi.com.tr ve demo.herotaksi.com.tr (statik dosyalar + demo kapısı)
 
    herotaksi.com.tr / www  → herkese "Yakında" sayfası (_yakinda/). Yasal sayfalar açık kalır.
-                             /admin.html (gerçek yönetim paneli) yalnızca demo şifresiyle açılır.
+                             /admin.html gerçek yönetim panelinin kendi güvenli girişini açar; ikinci bir kapı yoktur.
    herotaksi.com.tr<DOWNLOAD_PATH> → gizli indirme sayfası (yalnızca bağlantıyı bilen açar; arama motorlarına kapalı).
    demo.herotaksi.com.tr   → herkese açık tanıtım sayfası (marketing/demo) ve DEMO yönetim paneli (_demo/admin.html).
                              Demo panel örnek verili ayrı sunucuya (demo-app.herotaksi.com.tr) bağlıdır; şifresiz kapı yok.
@@ -207,7 +207,9 @@ export default {
 
     // --- herotaksi.com.tr: herkese "Yakında" ---
     if (path === '/admin' || path === '/admin.html') {
-      if (!(await gateOk(request, env))) return redirect('/_giris?next=' + encodeURIComponent('/admin.html'));
+      // Yönetici HTML giriş ekranı kendi API oturum doğrulamasını kullanır.
+      // Burada ikinci bir GATE_HASH kapısı kullanmak, mevcut e-posta tabanlı
+      // "Şifremi unuttum" akışına erişimi engelliyordu.
       return asset(request, env, '/admin.html', { noindex: true });
     }
     const page = path.replace(/^\/+|\.html$|\/+$/g, '');
