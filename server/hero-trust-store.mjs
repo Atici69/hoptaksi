@@ -37,7 +37,7 @@ export async function insertChallenge(db, {
       challenge.expiresAt - challenge.issuedAt > 180_000) throw new TypeError("Invalid or expired challenge");
   const tenant = requiredCode(tenantId, "tenantId", 128);
   const subject = requiredCode(subjectId, "subjectId", 128);
-  const purposeValue = requiredText(purpose, "purpose", 80);
+  const purposeValue = requiredCode(purpose, "purpose", 80);
   const challengeHash = await hashChallengeId(challenge.id, cryptoApi);
   await db.prepare(`INSERT INTO hero_trust_challenges
     (challenge_hash, tenant_id, subject_id, purpose, issued_at, expires_at, consumed_at, created_at)
@@ -59,8 +59,8 @@ export async function consumeChallenge(db, {
     SET consumed_at = ?
     WHERE challenge_hash = ? AND tenant_id = ? AND subject_id = ? AND purpose = ?
       AND consumed_at IS NULL AND issued_at <= ? AND expires_at > ?`)
-    .bind(now, challengeHash, requiredText(tenantId, "tenantId"),
-      requiredText(subjectId, "subjectId"), requiredText(purpose, "purpose", 80), now, now).run();
+    .bind(now, challengeHash, requiredCode(tenantId, "tenantId", 128),
+      requiredCode(subjectId, "subjectId", 128), requiredCode(purpose, "purpose", 80), now, now).run();
   const changes = Number(result?.meta?.changes ?? result?.changes ?? 0);
   return Object.freeze({ consumed: changes === 1, challengeHash });
 }
