@@ -97,6 +97,12 @@ check('Sürücü uygulaması gerçek kamera görüntüsü alır ve selfie API yo
   driverApp.includes("api('/driver/identity/selfie'") &&
   driverApp.includes("api('/driver/shift/start'") &&
   driverApp.includes("api('/driver/shift/end'"));
+check('Sürücü profilinde yalnız yönetici tarafından tanımlanan fotoğraf gösterilir; sürücü yükleme/değiştirme alanı yoktur',
+  driverApp.includes('Profil fotoğrafın yönetici tarafından tanımlandı.') &&
+  driverApp.includes('Fotoğrafını yönetici eklemelidir.') &&
+  !/input[^>]+type=["']file/i.test(driverApp));
+check('Profil fotoğrafı eksik sürücüye selfie kamerası açılmadan önce yönetici uyarısı verilir',
+  /async function startDriverShift\(\)[\\s\\S]{0,260}if\(!ME\.photo\)[\\s\\S]{0,280}yönetici profil fotoğrafını hesabına eklemelidir/.test(driverApp));
 check('Sürücü uygulaması çevrimiçi durumunu sunucu vardiyasına bağlar',
   driverApp.includes("store.get('online', false)") &&
   driverApp.includes("api('/driver/identity/status')") &&
