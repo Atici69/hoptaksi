@@ -347,6 +347,13 @@
             <div class="factions"><button class="btn ghost" type="button" id="generateDriverPassword">Güvenli şifre üret</button><label style="display:flex;align-items:center;gap:6px;font-weight:400"><input type="checkbox" id="showDriverPassword" style="width:auto"> Şifreyi göster</label></div>
             <div class="factions"><button class="btn primary" type="submit">Sürücüyü ekle</button><span class="fmsg" id="newDrvMsg"></span></div>
           </form>
+          <div id="driverCreatedCredentials" class="panel hidden" role="status" style="margin-bottom:16px;border-color:var(--lime)">
+            <b>Sürücü hesabı oluşturuldu · ilk giriş bilgileri</b>
+            <p class="hint" style="margin:6px 0">Bu bilgiler yalnızca bu ekranda gösterilir. Şifreyi sürücüye güvenli bir kanaldan ilet; ekranı kapatınca tekrar görüntülenemez.</p>
+            <div class="item"><span>E-posta</span><b id="createdDriverEmail"></b></div>
+            <div class="item"><span>İlk şifre</span><b id="createdDriverPassword" style="overflow-wrap:anywhere"></b></div>
+            <button class="linkbtn" type="button" id="closeCreatedDriverCredentials">Bilgileri gizle</button>
+          </div>
           <div class="filters"><input type="text" id="q" placeholder="İsim, e-posta veya plaka ara…"></div>
           <table class="table" id="tblDrv">
             <thead><tr><th>Sürücü</th><th>Plaka</th><th>Seviye</th><th>Yolculuk</th><th>Kazanç</th><th>Puan</th><th>Kayıp eşya</th><th>Durum</th></tr></thead>
@@ -1457,11 +1464,20 @@ $('showDriverPassword').addEventListener('change', function(){
 $('newDrvForm').addEventListener('submit', async function(e){
   e.preventDefault();
   var f = e.target;
+  var createdEmail = f.email.value, createdPassword = f.password.value;
   try{
-    var r = await apost('/api/admin/drivers', { name: f.name.value, email: f.email.value, phone: f.phone.value, password: f.password.value });
+    var r = await apost('/api/admin/drivers', { name: f.name.value, email: createdEmail, phone: f.phone.value, password: createdPassword });
+    $('createdDriverEmail').textContent = createdEmail;
+    $('createdDriverPassword').textContent = createdPassword;
+    $('driverCreatedCredentials').classList.remove('hidden');
     f.reset(); f.classList.add('hidden'); fmsg(f, '', true);
     await loadDrivers(); openDriver(r.id, 'arac');
   }catch(err){ fmsg(f, err.message); }
+});
+$('closeCreatedDriverCredentials').addEventListener('click', function(){
+  $('createdDriverEmail').textContent = '';
+  $('createdDriverPassword').textContent = '';
+  $('driverCreatedCredentials').classList.add('hidden');
 });
 $('drvBack').addEventListener('click', function(){ $('drvDetail').classList.add('hidden'); $('drvList').classList.remove('hidden'); loadDrivers(); });
 $('dTabs').addEventListener('click', function(e){ var b = e.target.closest('button[data-t]'); if(b) showTab(b.dataset.t); });
