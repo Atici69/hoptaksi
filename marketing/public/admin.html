@@ -110,6 +110,7 @@
     <p>Devam etmek için yönetici şifreni gir.</p>
     <label for="pw">Şifre</label>
     <input id="pw" type="password" placeholder="••••••••" autocomplete="current-password" required>
+    <label for="showLoginPassword" style="display:flex;align-items:center;gap:8px;margin:10px 0 0;font-weight:400;font-size:14px"><input type="checkbox" id="showLoginPassword" style="width:auto"> Şifreyi göster</label>
     <label style="display:flex;align-items:center;gap:8px;margin:12px 0 0;font-weight:400;font-size:14px"><input type="checkbox" id="remember" checked style="width:auto"> Bu cihazda oturumu açık tut (7 gün)</label>
     <div class="err" id="err"></div>
     <button class="btn primary" type="submit" id="loginBtn">Giriş yap</button>
@@ -2264,6 +2265,9 @@ $('fAppNote').addEventListener('submit', async function(e){
   catch(err){ fmsg(f, err.message); }
 });
 
+$('showLoginPassword').addEventListener('change', function(){
+  $('pw').type = this.checked ? 'text' : 'password';
+});
 $('loginForm').addEventListener('submit', async function(e){
   e.preventDefault();
   $('err').textContent = '';
