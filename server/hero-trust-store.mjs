@@ -62,6 +62,11 @@ export async function insertVerification(db, {
   now = Date.now()
 } = {}) {
   if (!ALLOWED_STATUS.has(status)) throw new TypeError("Invalid verification status");
+  const consumed = await db.prepare(`SELECT challenge_hash FROM hero_trust_challenges
+    WHERE challenge_hash = ? AND tenant_id = ? AND subject_id = ? AND consumed_at IS NOT NULL`)
+    .bind(requiredText(challengeHash, "challengeHash", 128),
+      requiredText(tenantId, "tenantId"), requiredText(subjectId, "subjectId")).first();
+  if (!consumed) throw new Error("Challenge must be consumed for this tenant and subject before recording evidence");
   if (!Number.isFinite(evidenceIssuedAt) || !Number.isFinite(evidenceExpiresAt) ||
       evidenceExpiresAt <= evidenceIssuedAt || evidenceExpiresAt - evidenceIssuedAt > 120_000) {
     throw new TypeError("Invalid evidence time range");
