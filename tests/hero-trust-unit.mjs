@@ -5,7 +5,7 @@ import {
   isChallengeFresh,
   isValidTckn,
   normalizeTckn
-} from "../server/hero-trust.js";
+} from "../server/hero-trust.mjs";
 
 const fixedCrypto = {
   getRandomValues(bytes) {
