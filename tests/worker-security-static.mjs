@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { check, summary } from './lib.mjs';
 
 const worker = readFileSync(new URL('../server/worker.js', import.meta.url), 'utf8');
+const heroTrustClient = readFileSync(new URL('../server/hero-trust-client.mjs', import.meta.url), 'utf8');
 const admin = readFileSync(new URL('../marketing/public/admin.html', import.meta.url), 'utf8');
 const passengerApp = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const passengerMain = readFileSync(new URL('../android/java/com/herotaksi/yolcu/Main.java', import.meta.url), 'utf8');
@@ -275,7 +276,7 @@ check('HERO TRUST challenge uç noktası yalnızca doğrulanmış sürücü otur
   worker.includes("checkDriver(env, driverTokenOf(request, body))") &&
   worker.includes("hero-trust-challenge:"));
 check('HERO TRUST köprüsü feature flag olmadan kapalıdır ve mevcut manuel inceleme korunur',
-  worker.includes("HERO_TRUST_ENABLED") &&
+  heroTrustClient.includes("HERO_TRUST_ENABLED") &&
   worker.includes("mevcut yönetici incelemesi kullanılabilir") &&
   worker.includes("/api/driver/identity/selfie") &&
   worker.includes("/api/admin/driver/identity-review"));
