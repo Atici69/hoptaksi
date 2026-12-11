@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS hero_trust_challenges (
   expires_at INTEGER NOT NULL,
   consumed_at INTEGER,
   created_at INTEGER NOT NULL,
-  CHECK (expires_at > issued_at)
+  CHECK (expires_at > issued_at),
+  UNIQUE (challenge_hash, tenant_id, subject_id)
 );
 CREATE INDEX IF NOT EXISTS idx_ht_challenges_expiry
   ON hero_trust_challenges(expires_at);
@@ -26,7 +27,9 @@ CREATE TABLE IF NOT EXISTS hero_trust_verifications (
   face_model_version TEXT NOT NULL,
   evidence_issued_at INTEGER NOT NULL,
   evidence_expires_at INTEGER NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  FOREIGN KEY (challenge_hash, tenant_id, subject_id)
+    REFERENCES hero_trust_challenges(challenge_hash, tenant_id, subject_id)
 );
 CREATE INDEX IF NOT EXISTS idx_ht_verifications_tenant_subject
   ON hero_trust_verifications(tenant_id, subject_id, created_at);
