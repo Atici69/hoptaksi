@@ -80,6 +80,15 @@ check('Yönetici vardiya ayarlarını ve geçmişini görebilir',
 check('Admin panelinde vardiya ve kimlik bölümü bulunur',
   admin.includes('data-sec="vardiya"') && admin.includes('id="sec-vardiya"') &&
   admin.includes('id="identityApprove"') && admin.includes('id="identityReject"'));
+check('Selfie ekranı kamera izni beklenirken de vazgeçme düğmesini açık tutar',
+  /heroSelfieCancel[\\s\\S]{0,160}closeSelfieCapture/.test(driverApp) &&
+  driverApp.indexOf('document.body.appendChild(m)') < driverApp.indexOf('startSelfieCamera(requestId)'));
+check('Selfie kamera akışı iptal sonrası geç gelirse izleri durdurur',
+  driverApp.includes('requestId!==SELFIE_REQUEST_ID') &&
+  driverApp.includes('stream.getTracks().forEach(function(t){t.stop();})'));
+check('Selfie çekimi yalnız kamera görüntüsü hazır olduğunda etkinleşir ve yeniden deneme sunar',
+  driverApp.includes('SELFIE_READY') && driverApp.includes("id=\\'heroSelfieRetry\\'") &&
+  driverApp.includes('video.readyState<2'));
 check('Sürücü uygulaması gerçek kamera görüntüsü alır ve selfie API yoluna gönderir',
   driverApp.includes('navigator.mediaDevices.getUserMedia') &&
   driverApp.includes('toDataURL') &&
