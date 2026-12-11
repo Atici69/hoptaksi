@@ -109,6 +109,9 @@ check('Sürücü uygulaması çevrimiçi durumunu sunucu vardiyasına bağlar',
   driverApp.includes("store.get('online', false)") &&
   driverApp.includes("api('/driver/identity/status')") &&
   driverApp.includes("if(S.online) endDriverShift();"));
+check('Dinlenme zorunluluğu yalnız dağıtım değişkeni 0 iken pasif; varsayılan olarak etkin kalır',
+  /env\.DRIVER_REST_ENFORCED === '0' \? 0 : clampInt\(r && r\.shift_rest_minutes, 0, 1440, 480\)/.test(worker) &&
+  appToml.includes('DRIVER_REST_ENFORCED = "0"'));
 check('Dinlenme kilidi çevrimiçi düğmesine basılmadan önce kalan süreyle gösterilir',
   worker.includes('rest_remaining_ms:restRemaining') &&
   driverApp.includes("Number(st.rest_remaining_ms||0)>0") &&
