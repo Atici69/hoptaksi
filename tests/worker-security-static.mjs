@@ -33,11 +33,11 @@ check('Site yanıtları temel güvenlik başlıklarını içerir',
   siteWorker.includes("h.set('referrer-policy', 'no-referrer')") &&
   siteWorker.includes("h.set('x-frame-options', 'DENY')") &&
   siteWorker.includes("h.set('strict-transport-security', 'max-age=31536000')"));
-check('Demo sitesi, eski yönetici paneli ve demo giriş URLleri 410 Gone döndürür',
+check('Demo alan adı kapalı kalırken gerçek /admin paneli demo kapısından bağımsız açılır',
   siteWorker.includes("host === 'demo.herotaksi.com.tr'") &&
-  siteWorker.includes("path === '/_giris'") &&
-  siteWorker.includes("path === '/admin.html'") &&
-  siteWorker.includes('status: 410'));
+  siteWorker.includes("if (path === '/_giris' || path === '/_cikis') return redirect('/admin')") &&
+  siteWorker.includes("return asset(request, env, '/admin.html', { noindex: true })") &&
+  !/path === '\/admin'[^]*gateOk\(request, env\)/.test(siteWorker));
 
 check('Production CORS allowlist eski preview alan adlarını içermez',
   !worker.includes('freebuff.site') && !worker.includes('atici69.github.io'));

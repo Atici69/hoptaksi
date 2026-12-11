@@ -144,13 +144,8 @@ export default {
       });
     }
 
-    // Eski demo giris ve panel URL'leri de artik kullanilamaz.
-    if (path === '/_giris' || path === '/_cikis' || path === '/admin' || path === '/admin.html') {
-      return new Response('HeroTaksi yonetim/demo girisi bu adresten kapatildi.', {
-        status: 410,
-        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'x-content-type-options': 'nosniff' }
-      });
-    }
+    // Eski demo kapısı kaldırıldı. Eski giriş/çıkış URL'leri gerçek yönetim paneline gider.
+    if (path === '/_giris' || path === '/_cikis') return redirect('/admin');
 
     // --- giriş / çıkış (her iki adreste) ---
     if (path === '/_giris') {
@@ -204,15 +199,16 @@ export default {
       return asset(request, env, '/_indir/index.html', { noindex: true });
     }
 
-    // --- lansman: SITE_MODE = "acik" ise ana adreste tam site (admin.html yine demo şifresiyle) ---
+    // --- lansman: SITE_MODE = "acik" ise ana adreste tam site ---
     if (env.SITE_MODE === 'acik' && path !== '/admin' && path !== '/admin.html' && !path.startsWith('/_demo/') && !path.startsWith('/_yakinda/') && !path.startsWith('/_indir/')) {
       const res = await asset(request, env, path);
       return res.status === 404 ? redirect('/') : res;
     }
 
     // --- herotaksi.com.tr: herkese "Yakında" ---
+    // Gerçek yönetim panelinin kendi /api/admin/login kimlik doğrulaması vardır.
+    // Demo kapısı kullanılmaz; admin.html yalnızca panel giriş ekranını sunar.
     if (path === '/admin' || path === '/admin.html') {
-      if (!(await gateOk(request, env))) return redirect('/_giris?next=' + encodeURIComponent('/admin.html'));
       return asset(request, env, '/admin.html', { noindex: true });
     }
     const page = path.replace(/^\/+|\.html$|\/+$/g, '');
