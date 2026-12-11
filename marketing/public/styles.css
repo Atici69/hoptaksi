@@ -281,3 +281,58 @@ section.alt{background:linear-gradient(180deg,var(--bg),var(--bg2))}
 footer{background:var(--ink);color:#CFC6B4;border-top:0}
 footer a:hover{color:var(--lime)}
 ::selection{background:var(--lime);color:var(--ink)}
+
+
+/* Mobil üst menü: dil seçiciyi kompakt tut, indirme butonunu görünür bırak. */
+@media (max-width:600px){
+  nav.top .row{
+    min-height:64px;
+    height:auto;
+    gap:8px;
+    flex-wrap:nowrap;
+  }
+  nav.top .brand{
+    min-width:0;
+    flex:0 1 auto;
+    gap:6px;
+    white-space:nowrap;
+    font-size:clamp(15px,4.2vw,18px);
+  }
+  nav.top .brand .mark{
+    width:30px;
+    height:30px;
+    flex:0 0 30px;
+  }
+  nav.top .cta{
+    min-width:0;
+    flex:0 0 auto;
+    gap:6px;
+    margin-left:auto;
+  }
+  nav.top .cta .hero-lang.compact{
+    flex:0 0 54px;
+    width:54px;
+    min-width:54px;
+  }
+  nav.top .cta .hero-lang.compact select{
+    display:block;
+    width:54px;
+    max-width:54px;
+    min-height:34px;
+    padding:5px 3px;
+    font-size:11px;
+  }
+  nav.top .cta .btn.primary{
+    padding:7px 8px;
+    font-size:clamp(10px,2.9vw,12px);
+    line-height:1.2;
+    white-space:nowrap;
+    gap:4px;
+  }
+}
+@media (max-width:360px){
+  nav.top .brand .mark{width:26px;height:26px;flex-basis:26px}
+  nav.top .cta .hero-lang.compact,
+  nav.top .cta .hero-lang.compact select{width:48px;max-width:48px;min-width:48px;flex-basis:48px}
+  nav.top .cta .btn.primary{padding:6px 7px;font-size:10px}
+}
