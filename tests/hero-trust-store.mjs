@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
 import { check, summary } from "./lib.mjs";
-import { consumeChallenge, insertChallenge, insertVerification } from "../server/hero-trust-store.mjs";
+import { consumeChallenge, insertAuditEvent, insertChallenge, insertVerification } from "../server/hero-trust-store.mjs";
 
 const raw = new DatabaseSync(":memory:");
 raw.exec(readFileSync(new URL("../migrations/0001_hero_trust.sql", import.meta.url), "utf8"));
@@ -34,6 +34,13 @@ check("Eşzamanlı iki tüketim denemesinden yalnızca biri başarılı", [first
 const wrongTenant = await consumeChallenge(db, { challengeId: challenge.id, tenantId: "tenant-b", subjectId: "driver-1", now: now + 200, cryptoApi: webcrypto });
 check("Tenant uyuşmazlığı challenge tüketemez", wrongTenant.consumed === false);
 
+const scoped = { id: "subject-bound-challenge-identifier-123456789", issuedAt: now - 1000, expiresAt: now + 60_000 };
+await insertChallenge(db, { challenge: scoped, tenantId: "tenant-a", subjectId: "driver-2", now, cryptoApi: webcrypto });
+const wrongSubject = await consumeChallenge(db, { challengeId: scoped.id, tenantId: "tenant-a", subjectId: "driver-1", now: now + 50, cryptoApi: webcrypto });
+check("Subject uyuşmazlığı challenge tüketemez", wrongSubject.consumed === false);
+const rightSubject = await consumeChallenge(db, { challengeId: scoped.id, tenantId: "tenant-a", subjectId: "driver-2", now: now + 60, cryptoApi: webcrypto });
+check("Doğru tenant ve subject challenge'ı tüketebilir", rightSubject.consumed === true);
+
 const expired = { id: "expired-challenge-identifier-123456789012345", issuedAt: now - 90_000, expiresAt: now - 1 };
 let expiredRejected = false;
 try { await insertChallenge(db, { challenge: expired, tenantId: "tenant-a", subjectId: "driver-1", now, cryptoApi: webcrypto }); }
@@ -57,6 +64,15 @@ let invalidStatusRejected = false;
 try { await insertVerification(db, { ...verify, verificationId: "verification-3", challengeHash: "other-hash", status: "approved_by_client" }); }
 catch { invalidStatusRejected = true; }
 check("İzin verilmeyen doğrulama durumu yazılamaz", invalidStatusRejected);
+
+await insertAuditEvent(db, {
+  eventId: "audit-1", tenantId: "tenant-a", subjectId: "driver-1",
+  verificationId: "verification-1", eventType: "verification_recorded",
+  reasonCode: "liveness_not_confirmed", now
+});
+const audit = raw.prepare("SELECT * FROM hero_trust_audit WHERE event_id = ?").get("audit-1");
+check("Audit kaydı yalnızca olay ve karar metadata'sı tutar",
+  audit?.event_type === "verification_recorded" && !("image" in (audit || {})) && !("identity_number" in (audit || {})));
 
 raw.close();
 process.exit(summary() ? 1 : 0);
