@@ -77,7 +77,7 @@ input:focus{border-color:#FFD21F}button{width:100%;margin-top:14px;padding:14px;
 </style></head><body>
 <form class="card" method="post" action="/_giris">
 <img src="/brand/herotaksi-logo.svg" alt="HeroTaksi">
-<h1>Demo erişimi</h1><p>Bu alan yalnızca yetkili tanıtımlar içindir.</p>
+<h1>Yönetici erişimi</h1><p>Bu alan yalnızca yetkili yöneticiler içindir.</p>
 ${error ? '<div class="err">' + esc(error) + '</div>' : ''}
 <input type="hidden" name="next" value="${esc(next)}">
 <input type="password" name="password" placeholder="Şifre" autocomplete="current-password" autofocus required>
@@ -135,6 +135,22 @@ export default {
     const host = url.hostname.toLowerCase();
     const path = url.pathname;
     const demo = host.startsWith('demo.');
+
+    // Demo alan adi ve tum alt yollar kalici olarak kapali.
+    if (host === 'demo.herotaksi.com.tr') {
+      return new Response('HeroTaksi demo hizmeti kapatildi.', {
+        status: 410,
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'x-content-type-options': 'nosniff' }
+      });
+    }
+
+    // Eski demo giris ve panel URL'leri de artik kullanilamaz.
+    if (path === '/_giris' || path === '/_cikis' || path === '/admin' || path === '/admin.html') {
+      return new Response('HeroTaksi yonetim/demo girisi bu adresten kapatildi.', {
+        status: 410,
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'x-content-type-options': 'nosniff' }
+      });
+    }
 
     // --- giriş / çıkış (her iki adreste) ---
     if (path === '/_giris') {

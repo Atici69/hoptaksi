@@ -10,7 +10,7 @@ workers_dev = true
 # Demo şifresinin PBKDF2 özeti (düz şifre depoda yok). Değiştirmek: docs/demo.md
 [vars]
 # "yakinda": ana adreste Yakında sayfası · "acik": lansman, ana adreste tam site
-SITE_MODE = "yakinda"
+SITE_MODE = "acik"
 # Demo API/panelinin dagitimda etkin olup olmadigi; tanitim sayfasini etkilemez.
 DEMO_BACKEND_ENABLED = "0"
 # Gizli indirme sayfasının adresi (herotaksi.com.tr/indir-te6au9). Değiştirilirse eski bağlantı çalışmaz.
