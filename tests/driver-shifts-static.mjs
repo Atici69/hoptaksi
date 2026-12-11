@@ -12,6 +12,7 @@ const appToml=readFileSync(new URL('../cloudflare/app.toml',import.meta.url),'ut
 const natroServer=readFileSync(new URL('../natro/server.js',import.meta.url),'utf8');
 const shiftIntegration=readFileSync(new URL('./driver-shifts.mjs',import.meta.url),'utf8');
 
+// Profil fotoğrafı yalnızca yönetici tarafından atanır; sürücü tarafında yükleme akışı yoktur.
 console.log('— Sürücü kimlik doğrulama');
 check('Selfie ve vardiya tabloları D1 ensure şemasına eklenir',
   worker.includes('CREATE TABLE IF NOT EXISTS driver_shifts') &&
@@ -97,6 +98,13 @@ check('Sürücü uygulaması gerçek kamera görüntüsü alır ve selfie API yo
   driverApp.includes("api('/driver/identity/selfie'") &&
   driverApp.includes("api('/driver/shift/start'") &&
   driverApp.includes("api('/driver/shift/end'"));
+check('Sürücü profilinde yalnız yönetici tarafından tanımlanan fotoğraf gösterilir; sürücü yükleme/değiştirme alanı yoktur',
+  driverApp.includes('Profil fotoğrafın yönetici tarafından tanımlandı.') &&
+  driverApp.includes('Fotoğrafını yönetici eklemelidir.') &&
+  !/input[^>]+type=["']file/i.test(driverApp));
+check('Profil fotoğrafı eksik sürücüye selfie kamerası açılmadan önce yönetici uyarısı verilir',
+  driverApp.includes('async function startDriverShift(){\n  if(!ME.photo){') &&
+  driverApp.includes('yönetici profil fotoğrafını hesabına eklemelidir.'));
 check('Sürücü uygulaması çevrimiçi durumunu sunucu vardiyasına bağlar',
   driverApp.includes("store.get('online', false)") &&
   driverApp.includes("api('/driver/identity/status')") &&

@@ -1154,6 +1154,10 @@ async function beginSelfieCapture(){
   startSelfieCamera(requestId);
 }
 async function startDriverShift(){
+  if(!ME.photo){
+    alert('Profil fotoğrafın henüz eklenmemiş. Kimlik selfie işleminden önce yönetici profil fotoğrafını hesabına eklemelidir. Lütfen yöneticinle iletişime geç.');
+    return;
+  }
   try{
     var st=await api('/driver/identity/status');
     if(st&&st.shift){S.online=true;store.set('online',true);startPoll();startGeo();render();return;}
@@ -1931,6 +1935,9 @@ function viewAcc(){
     + '</div>'
     + '<div class="card pf"><div class="h2" style="font-weight:700;margin-bottom:2px">Bilgilerimi güncelle</div>'
     + '<div class="muted sm">Plaka yolcuya gösterilir; değişiklikler yöneticine de bildirilir.</div>'
+    + '<div style="display:flex;align-items:center;gap:12px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--surf2)">'
+    + (ME.photo ? '<img src="' + ME.photo + '" alt="Sürücü profil fotoğrafı" style="width:68px;height:68px;border-radius:50%;object-fit:cover;border:2px solid var(--line)">' : '<div aria-hidden="true" style="width:68px;height:68px;border-radius:50%;display:grid;place-items:center;background:var(--line);font-size:28px">🙂</div>')
+    + '<div style="min-width:0"><b>Profil fotoğrafı</b><div class="muted sm" style="margin-top:4px">' + (ME.photo ? 'Profil fotoğrafın yönetici tarafından tanımlandı.' : 'Profil fotoğrafın henüz eklenmemiş. Fotoğrafını yönetici eklemelidir. Güvenlik nedeniyle buradan fotoğraf yükleyemez veya değiştiremezsin.') + '</div></div></div>'
     + '<label for="pfPlate">Plaka</label><input id="pfPlate" maxlength="16" autocapitalize="characters" placeholder="34 T 1234" value="' + esc(pfVal('plate', ME.plate)) + '" style="text-transform:uppercase">'
     + '<label for="pfEmail">E-posta (giriş için)</label><input id="pfEmail" type="email" maxlength="120" autocapitalize="off" spellcheck="false" value="' + esc(pfVal('email', ME.email)) + '">'
     + '<label for="pfPhone">Cep telefonu</label><input id="pfPhone" type="tel" maxlength="20" placeholder="05xx xxx xx xx" value="' + esc(pfVal('phone', ME.phone)) + '">'
