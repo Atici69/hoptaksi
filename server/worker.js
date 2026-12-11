@@ -3799,11 +3799,16 @@ async function api(request, env, url, ctx) {
     const shift=await activeShift(env,d.id), cfg=await shiftConfig(env), now=Date.now(), used=await driverShiftUsage(env,d.id,now);
     const continuous=shift?Math.max(0,now-num(shift.started_at)):0, maxMs=cfg.maxMinutes*60000;
     const remaining=Math.max(0,Math.min(maxMs-used,maxMs-continuous));
+    // Son vardiya kapanışından beri geçen süreyi çevrimiçi düğmesine basılmadan bildir.
+    // Böylece sürücü, selfie onayı verilmiş olsa bile dinlenme kilidinin nedenini ve kalan süreyi görür.
+    const prior=shift?null:await env.DB.prepare("SELECT ended_at FROM driver_shifts WHERE driver_id=? AND status='ended' ORDER BY ended_at DESC LIMIT 1").bind(d.id).first();
+    const restRemaining=prior&&cfg.restMinutes>0?Math.max(0,cfg.restMinutes*60000-(now-num(prior.ended_at))):0;
     // Yerel E2E testlerinde kamera/manuel admin adımı taklit edilir; yalnız TRIP_TEST=1 ortamında.
     const testShift=!shift && env.TRIP_TEST==='1' ? {id:'test-shift',started_at:now,plate:''} : null;
     const testIdentity=!check && env.TRIP_TEST==='1' ? {id:'test-identity',status:'approved',reviewed_at:now,created:now} : null;
     return json({ok:true,identity:check||testIdentity,shift:shift?{id:shift.id,started_at:shift.started_at,plate:shift.plate}:testShift,
-      used_ms:used,continuous_ms:continuous,max_minutes:cfg.maxMinutes,warn_minutes:cfg.warnMinutes,remaining_ms:remaining,test_bypass:env.TRIP_TEST==='1'});
+      used_ms:used,continuous_ms:continuous,max_minutes:cfg.maxMinutes,warn_minutes:cfg.warnMinutes,remaining_ms:remaining,
+      rest_minutes:cfg.restMinutes,rest_remaining_ms:restRemaining,test_bypass:env.TRIP_TEST==='1'});
   }
   if (path === '/api/driver/shift/start' && method === 'POST') {
     const d=await checkDriver(env,driverTokenOf(request,body));
