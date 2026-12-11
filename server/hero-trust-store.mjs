@@ -14,6 +14,14 @@ function requiredText(value, name, max = 200) {
   return value.trim();
 }
 
+function requiredCode(value, name, max = 100) {
+  const text = requiredText(value, name, max);
+  if (!/^[A-Za-z0-9][A-Za-z0-9:_-]*$/.test(text)) {
+    throw new TypeError("Invalid " + name + " format");
+  }
+  return text;
+}
+
 export async function hashChallengeId(challengeId, cryptoApi = globalThis.crypto) {
   const id = requiredText(challengeId, "challengeId", 256);
   if (!cryptoApi?.subtle) throw new Error("SHA-256 unavailable");
@@ -27,8 +35,8 @@ export async function insertChallenge(db, {
   if (!challenge || !Number.isFinite(challenge.issuedAt) || !Number.isFinite(challenge.expiresAt) ||
       challenge.issuedAt > now || challenge.expiresAt <= now ||
       challenge.expiresAt - challenge.issuedAt > 180_000) throw new TypeError("Invalid or expired challenge");
-  const tenant = requiredText(tenantId, "tenantId");
-  const subject = requiredText(subjectId, "subjectId");
+  const tenant = requiredCode(tenantId, "tenantId", 128);
+  const subject = requiredCode(subjectId, "subjectId", 128);
   const purposeValue = requiredText(purpose, "purpose", 80);
   const challengeHash = await hashChallengeId(challenge.id, cryptoApi);
   await db.prepare(`INSERT INTO hero_trust_challenges
@@ -88,7 +96,7 @@ export async function insertVerification(db, {
      inference_issuer, liveness_model_version, face_model_version,
      evidence_issued_at, evidence_expires_at, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .bind(requiredText(verificationId, "verificationId", 128), suppliedHash, tenant, subject,
+    .bind(requiredCode(verificationId, "verificationId", 128), suppliedHash, tenant, subject,
       decision.status, decision.reason, requiredText(evidence.issuer, "issuer", 200),
       requiredText(evidence.liveness.modelVersion, "livenessModelVersion", 100),
       requiredText(evidence.faceMatch.modelVersion, "faceModelVersion", 100),
