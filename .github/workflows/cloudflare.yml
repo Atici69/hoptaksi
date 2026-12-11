@@ -15,11 +15,6 @@ on:
         required: true
         type: boolean
         default: false
-      confirm_demo_deploy:
-        description: 'Demo sunucusunu ayrıca dağıtmayı açıkça onaylıyorum (demo en son)'
-        required: true
-        type: boolean
-        default: false
 
 permissions:
   contents: read
