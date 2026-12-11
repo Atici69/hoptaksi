@@ -1750,7 +1750,8 @@ async function shiftConfig(env) {
   return {
     maxMinutes,
     warnMinutes: clampInt(r && r.shift_warn_minutes, 30, maxMinutes, Math.min(480, maxMinutes)),
-    restMinutes: clampInt(r && r.shift_rest_minutes, 0, 1440, 480)
+    // Geçici test anahtarı: '0' dinlenme kilidini pasife alır; '1' ile yeniden etkinleşir.
+    restMinutes: env.DRIVER_REST_ENFORCED === '0' ? 0 : clampInt(r && r.shift_rest_minutes, 0, 1440, 480)
   };
 }
 async function activeShift(env, driverId) {
