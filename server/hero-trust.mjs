@@ -134,6 +134,11 @@ export async function verifySignedInferenceEvidence({
   return evidence;
 }
 
+/** Persistence boundary helper: only verifier-created evidence objects pass. */
+export function isVerifiedInferenceEvidence(evidence) {
+  return !!evidence && verifiedEvidence.has(evidence);
+}
+
 /** Only objects returned by verifySignedInferenceEvidence can be evaluated. */
 export function evaluateEvidence(evidence) {
   if (!evidence || !verifiedEvidence.has(evidence)) {
