@@ -4,6 +4,8 @@ const demo = fs.readFileSync('.github/workflows/demo-akis.yml', 'utf8');
 const deploy = fs.readFileSync('.github/workflows/cloudflare.yml', 'utf8');
 const site = fs.readFileSync('cloudflare/site.toml', 'utf8');
 const siteWorker = fs.readFileSync('server/site-worker.js', 'utf8');
+const demoConfig = fs.readFileSync('cloudflare/demo-app.toml', 'utf8');
+const appGate = fs.readFileSync('server/apk-kapisi.js', 'utf8');
 function check(name, ok) {
   if (!ok) throw new Error('FAIL: ' + name);
   console.log('PASS: ' + name);
@@ -18,6 +20,7 @@ check('Demo görüntü yakalama job adımı always() koşuluyla yayın yapmaz', 
 check('Canlı dağıtım otomatik tetiklenmez; manuel onay gerektirir', deploy.includes('workflow_dispatch:') && deploy.includes('confirm_live_deploy') && deploy.includes("inputs.confirm_live_deploy == true") && !deploy.includes('workflow_run:'));
 check('TCKN anahtarı canlı dağıtım öncesi sabit Actions Secret olarak zorunludur; otomatik üretilmez', deploy.includes('IDENTITY_ENCRYPTION_KEY GitHub Actions Secret zorunlu') && !deploy.includes('IDENTITY_ENCRYPTION_KEY=$(openssl rand -base64 32)'));
 check('Demo tanıtım alan adı demo parolalarından bağımsız olarak her dağıtımda bağlanır', deploy.includes('demo.$ZONE') && deploy.includes('Tanitim alt alani demo sunucusundan bagimsizdir'));
-check('Demo API özel alan adı yalnızca demo kimlik bilgileri geçerliyken bağlanır', deploy.includes('demo-app.$ZONE') && deploy.includes('if [ "$DEMO_ENABLED" = "1" ]; then'));
-check('Demo sunucusu canlı dağıtımdan ayrı ikinci açık onay olmadan yayınlanmaz', deploy.includes('confirm_demo_deploy') && deploy.includes("inputs.confirm_demo_deploy == true") && deploy.includes("env.DEMO_ENABLED == '1' && inputs.confirm_demo_deploy == true"));
-check('Demo API kapalıyken tanıtım sayfası açık, yönetim paneli kapalı kalır', site.includes('DEMO_BACKEND_ENABLED = "0"') && siteWorker.includes("env.DEMO_BACKEND_ENABLED !== '1'"));
+check('Demo ana alan adı her dağıtımda 410 Gone ile kapalıdır', deploy.includes('demo.$ZONE') && siteWorker.includes("host === 'demo.herotaksi.com.tr'") && siteWorker.includes('status: 410'));
+check('Demo API alan adı yalnızca 410 Gone döndüren kapalı Worker çalıştırır', demoConfig.includes('pattern = "demo-app.herotaksi.com.tr"') && demoConfig.includes('DEMO = "1"') && appGate.includes("env.DEMO || '') === '1'") && appGate.includes('status: 410'));
+check('Demo veritabanı, örnek veri ve demo yayını devre dışıdır', deploy.includes('Demo sunucusunu kalici kapat') && !deploy.includes('confirm_demo_deploy') && !deploy.includes('demo-seed.mjs'));
+check('Demo API ve tanıtım alanı kapalıdır; ana site demo kimlik bilgilerine bağlı değildir', site.includes('DEMO_BACKEND_ENABLED = "0"') && siteWorker.includes("host === 'demo.herotaksi.com.tr'"));
