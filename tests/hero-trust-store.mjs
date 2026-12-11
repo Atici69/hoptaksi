@@ -108,7 +108,7 @@ check("Aynı challenge için ikinci doğrulama kaydı UNIQUE kısıtıyla engell
 let invalidStatusRejected = false;
 try { await insertVerification(db, { ...verify, verificationId: "verification-3", challengeHash: "other-hash" }); }
 catch { invalidStatusRejected = true; }
-check("İzin verilmeyen doğrulama durumu yazılamaz", invalidStatusRejected);
+check("Challenge hash uyuşmazlığı doğrulama kaydını engeller", invalidStatusRejected);
 
 await insertAuditEvent(db, {
   eventId: "audit-1", tenantId: "tenant-a", subjectId: "driver-1",
@@ -118,6 +118,15 @@ await insertAuditEvent(db, {
 const audit = raw.prepare("SELECT * FROM hero_trust_audit WHERE event_id = ?").get("audit-1");
 check("Audit kaydı yalnızca olay ve karar metadata'sı tutar",
   audit?.event_type === "verification_recorded" && !("image" in (audit || {})) && !("identity_number" in (audit || {})));
+
+let freeformAuditRejected = false;
+try {
+  await insertAuditEvent(db, {
+    eventId: "audit-2", tenantId: "tenant-a", subjectId: "driver-1",
+    eventType: "free text containing personal data", reasonCode: "reason", now
+  });
+} catch { freeformAuditRejected = true; }
+check("Audit alanları serbest metin/kişisel veri kabul etmez", freeformAuditRejected);
 
 raw.close();
 process.exit(summary() ? 1 : 0);
