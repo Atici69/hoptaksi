@@ -207,7 +207,9 @@ export default {
 
     // --- herotaksi.com.tr: herkese "Yakında" ---
     if (path === '/admin' || path === '/admin.html') {
-      if (!(await gateOk(request, env))) return redirect('/_giris?next=' + encodeURIComponent('/admin.html'));
+      // Yönetici HTML giriş ekranı kendi API oturum doğrulamasını kullanır.
+      // Burada ikinci bir GATE_HASH kapısı kullanmak, mevcut e-posta tabanlı
+      // "Şifremi unuttum" akışına erişimi engelliyordu.
       return asset(request, env, '/admin.html', { noindex: true });
     }
     const page = path.replace(/^\/+|\.html$|\/+$/g, '');
