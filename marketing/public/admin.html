@@ -110,6 +110,7 @@
     <p>Devam etmek için yönetici şifreni gir.</p>
     <label for="pw">Şifre</label>
     <input id="pw" type="password" placeholder="••••••••" autocomplete="current-password" required>
+    <label for="showLoginPassword" style="display:flex;align-items:center;gap:8px;margin:10px 0 0;font-weight:400;font-size:14px"><input type="checkbox" id="showLoginPassword" style="width:auto"> Şifreyi göster</label>
     <label style="display:flex;align-items:center;gap:8px;margin:12px 0 0;font-weight:400;font-size:14px"><input type="checkbox" id="remember" checked style="width:auto"> Bu cihazda oturumu açık tut (7 gün)</label>
     <div class="err" id="err"></div>
     <button class="btn primary" type="submit" id="loginBtn">Giriş yap</button>
@@ -342,9 +343,17 @@
             <label>Ad soyad<input name="name" required maxlength="60"></label>
             <label>E-posta (giriş için)<input name="email" type="email" required maxlength="120"></label>
             <label>Telefon<input name="phone" maxlength="20" placeholder="05xx xxx xx xx"></label>
-            <label>İlk şifre (en az 8 karakter)<input name="password" required minlength="8" maxlength="100"></label>
+            <label>İlk şifre (en az 8 karakter)<input name="password" type="password" required minlength="8" maxlength="100" autocomplete="new-password"></label>
+            <div class="factions"><button class="btn ghost" type="button" id="generateDriverPassword">Güvenli şifre üret</button><label style="display:flex;align-items:center;gap:6px;font-weight:400"><input type="checkbox" id="showDriverPassword" style="width:auto"> Şifreyi göster</label></div>
             <div class="factions"><button class="btn primary" type="submit">Sürücüyü ekle</button><span class="fmsg" id="newDrvMsg"></span></div>
           </form>
+          <div id="driverCreatedCredentials" class="panel hidden" role="status" style="margin-bottom:16px;border-color:var(--lime)">
+            <b>Sürücü hesabı oluşturuldu · ilk giriş bilgileri</b>
+            <p class="hint" style="margin:6px 0">Bu bilgiler yalnızca bu ekranda gösterilir. Şifreyi sürücüye güvenli bir kanaldan ilet; ekranı kapatınca tekrar görüntülenemez.</p>
+            <div class="item"><span>E-posta</span><b id="createdDriverEmail"></b></div>
+            <div class="item"><span>İlk şifre</span><b id="createdDriverPassword" style="overflow-wrap:anywhere"></b></div>
+            <button class="linkbtn" type="button" id="closeCreatedDriverCredentials">Bilgileri gizle</button>
+          </div>
           <div class="filters"><input type="text" id="q" placeholder="İsim, e-posta veya plaka ara…"></div>
           <table class="table" id="tblDrv">
             <thead><tr><th>Sürücü</th><th>Plaka</th><th>Seviye</th><th>Yolculuk</th><th>Kazanç</th><th>Puan</th><th>Kayıp eşya</th><th>Durum</th></tr></thead>
@@ -1430,15 +1439,52 @@ document.querySelector('#tblDrv tbody').addEventListener('click', function(e){
   var tr = e.target.closest('tr[data-id]'); if(tr) openDriver(tr.dataset.id);
 });
 $('newDrvBtn').addEventListener('click', function(){ $('newDrvForm').classList.toggle('hidden'); });
+$('generateDriverPassword').addEventListener('click', function(){
+  var input = $('newDrvForm').elements.password;
+  if (!window.crypto || !window.crypto.getRandomValues) { fmsg($('newDrvForm'), 'Güvenli şifre üretimi bu tarayıcıda desteklenmiyor.'); return; }
+  var alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%*-_';
+  var limit = Math.floor(0x100000000 / alphabet.length) * alphabet.length;
+  var result = '';
+  while (result.length < 20) {
+    var values = new Uint32Array(24);
+    window.crypto.getRandomValues(values);
+    for (var i = 0; i < values.length && result.length < 20; i++) {
+      if (values[i] < limit) result += alphabet[values[i] % alphabet.length];
+    }
+  }
+  input.value = result;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  $('showDriverPassword').checked = true;
+  input.type = 'text';
+  fmsg($('newDrvForm'), 'Geçici şifre oluşturuldu. Sürücüye güvenli kanaldan ilet; mevcut şifre daha sonra görüntülenemez.', true);
+});
+$('showDriverPassword').addEventListener('change', function(){
+  $('newDrvForm').elements.password.type = this.checked ? 'text' : 'password';
+});
+var createdDriverCredentialsTimer = 0;
+function clearCreatedDriverCredentials(){
+  if(createdDriverCredentialsTimer){ clearTimeout(createdDriverCredentialsTimer); createdDriverCredentialsTimer = 0; }
+  $('createdDriverEmail').textContent = '';
+  $('createdDriverPassword').textContent = '';
+  $('driverCreatedCredentials').classList.add('hidden');
+}
 $('newDrvForm').addEventListener('submit', async function(e){
   e.preventDefault();
   var f = e.target;
+  var createdEmail = f.email.value, createdPassword = f.password.value;
   try{
-    var r = await apost('/api/admin/drivers', { name: f.name.value, email: f.email.value, phone: f.phone.value, password: f.password.value });
+    var r = await apost('/api/admin/drivers', { name: f.name.value, email: createdEmail, phone: f.phone.value, password: createdPassword });
+    clearCreatedDriverCredentials();
+    $('createdDriverEmail').textContent = createdEmail;
+    $('createdDriverPassword').textContent = createdPassword;
+    $('driverCreatedCredentials').classList.remove('hidden');
+    createdDriverCredentialsTimer = setTimeout(clearCreatedDriverCredentials, 120000);
     f.reset(); f.classList.add('hidden'); fmsg(f, '', true);
     await loadDrivers(); openDriver(r.id, 'arac');
   }catch(err){ fmsg(f, err.message); }
 });
+$('closeCreatedDriverCredentials').addEventListener('click', clearCreatedDriverCredentials);
+window.addEventListener('pagehide', clearCreatedDriverCredentials);
 $('drvBack').addEventListener('click', function(){ $('drvDetail').classList.add('hidden'); $('drvList').classList.remove('hidden'); loadDrivers(); });
 $('dTabs').addEventListener('click', function(e){ var b = e.target.closest('button[data-t]'); if(b) showTab(b.dataset.t); });
 function showTab(t){
@@ -2264,6 +2310,9 @@ $('fAppNote').addEventListener('submit', async function(e){
   catch(err){ fmsg(f, err.message); }
 });
 
+$('showLoginPassword').addEventListener('change', function(){
+  $('pw').type = this.checked ? 'text' : 'password';
+});
 $('loginForm').addEventListener('submit', async function(e){
   e.preventDefault();
   $('err').textContent = '';

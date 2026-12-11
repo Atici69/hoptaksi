@@ -39,6 +39,37 @@ check('Gerçek yönetici paneli ikinci GATE_HASH kapısı olmadan kendi giriş e
 check('Yönetici giriş ekranında mevcut e-posta tabanlı şifremi unuttum akışı bulunur',
   admin.includes('forgotLink') && admin.includes("'/api/auth/forgot'") &&
   /kind:\s*'a'/.test(admin));
+check('Yeni sürücü için kriptografik rastgele ilk şifre üretimi ve göster/gizle kontrolü bulunur',
+  admin.includes('id="generateDriverPassword"') &&
+  admin.includes('window.crypto.getRandomValues(values)') &&
+  admin.includes('id="showDriverPassword"') &&
+  admin.includes("this.checked ? 'text' : 'password'") &&
+  admin.includes('mevcut şifre daha sonra görüntülenemez'));
+check('Yeni sürücünün ilk giriş bilgileri oluşturma başarılı olduktan sonra tek seferlik gösterilir ve gizlenince temizlenir',
+  admin.includes('id="driverCreatedCredentials"') &&
+  admin.includes("$('createdDriverEmail').textContent = createdEmail") &&
+  admin.includes("$('createdDriverPassword').textContent = createdPassword") &&
+  admin.includes("$('createdDriverPassword').textContent = '';") &&
+  admin.includes("$('driverCreatedCredentials').classList.add('hidden')"));
+
+check('Tek seferlik sürücü ilk giriş bilgileri zaman aşımında ve sayfadan ayrılırken otomatik temizlenir',
+  admin.includes('createdDriverCredentialsTimer = setTimeout(clearCreatedDriverCredentials, 120000)') &&
+  admin.includes('window.addEventListener(\'pagehide\', clearCreatedDriverCredentials)') &&
+  admin.includes('function clearCreatedDriverCredentials()'));
+check('Yönetici giriş ekranında parola göster/gizle seçeneği bulunur',
+  admin.includes('id="showLoginPassword"') &&
+  admin.includes("$('pw').type = this.checked ? 'text' : 'password';"));
+const approvalStart = worker.indexOf('const approval = [');
+const approvalEnd = worker.indexOf('const committed = await env.DB.batch(approval)', approvalStart);
+const approvalBlock = worker.slice(approvalStart, approvalEnd);
+check('Sürücü başvurusu onayı hesap, araç, belgeler ve başvuru durumunu tek D1 batch işleminde yazar',
+  approvalStart >= 0 && approvalEnd > approvalStart &&
+  approvalBlock.includes("UPDATE applications SET status = 'onaylandi'") &&
+  approvalBlock.includes('INSERT INTO drivers') &&
+  approvalBlock.includes('INSERT INTO vehicles') &&
+  approvalBlock.includes('INSERT INTO documents') &&
+  approvalBlock.includes('status NOT IN (\'taslak\', \'onaylandi\')') &&
+  worker.includes('if (!committed[0]?.meta?.changes || !committed[1]?.meta?.changes)'));
 check('Yönetici şifre yenileme sunucu tarafında tek kullanımlık süreli tokenla yapılır',
   worker.includes("path === '/api/auth/forgot'") && worker.includes("path === '/api/auth/reset'") &&
   worker.includes("kind === 'a'") && worker.includes('RESET_MIN * 60000') &&
@@ -115,6 +146,13 @@ check('Sürücü fotoğrafı bağlantısı en fazla iki dakika geçerlidir',
   /exp > Date\.now\(\) \+ 2 \* 60 \* 1000 \+ 5000/.test(worker));
 check('Sürücü fotoğrafı yanıtı önbelleğe alınmaz',
   /'cache-control': 'private, no-store'/.test(worker));
+
+check('Mevcut push-token uç noktası yalnız iOS paketlerini ve APNs token biçimini kaydeder',
+  /const expectedBundle = role === 'driver' \? 'com\.herotaksi\.surucu' : 'com\.herotaksi\.yolcu'/.test(worker) &&
+  /if \(bundle !== expectedBundle\)/.test(worker) &&
+  /if \(!\/\^\[a-f0-9\]\{64,200\}\$\/i\.test\(rawToken\)\)/.test(worker) &&
+  /VALUES \(\?, \?, \?, \?, 'ios', \?, \?, \?\)/.test(worker) &&
+  !/platform\s*=\s*'android'/.test(worker));
 
 check('iyzico ve Sipay yolculuk tahsilatı kampanya/borç kapanışıyla tek transaction içindedir',
   /async function finalizeRideCardPayment[\s\S]{0,2600}env\.DB\.batch\(statements\)/.test(worker) &&

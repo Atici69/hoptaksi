@@ -547,7 +547,33 @@ public class Main extends Activity {
     @Override
     protected void onDestroy() {
         ui.removeCallbacks(fadeOut);
-        if (web != null) web.destroy();
+
+        // Activity kapanırken WebView kamera izni bekliyor olabilir.
+        // Bekleyen izin isteğini açıkça reddet; aksi halde WebChromeClient tarafında
+        // eski PermissionRequest referansı yaşamaya devam edebilir.
+        if (cameraPermissionRequest != null) {
+            try { cameraPermissionRequest.deny(); } catch (Exception ignored) {}
+            cameraPermissionRequest = null;
+        }
+
+        // Bekleyen konum izni geri çağrısını da kapat.
+        if (geoCallback != null) {
+            try { geoCallback.invoke(geoOrigin, false, false); } catch (Exception ignored) {}
+            geoCallback = null;
+            geoOrigin = null;
+        }
+
+        // Modal açıkken Activity kapanırsa kamera izlerini serbest bırak.
+        if (web != null) {
+            try {
+                web.evaluateJavascript(
+                    "try{if(typeof closeSelfieCapture==='function')closeSelfieCapture();" +
+                    "else if(window.SELFIE_STREAM){window.SELFIE_STREAM.getTracks().forEach(function(t){t.stop();});}}" +
+                    "catch(e){}", null);
+            } catch (Exception ignored) {}
+            web.destroy();
+            web = null;
+        }
         super.onDestroy();
     }
 }

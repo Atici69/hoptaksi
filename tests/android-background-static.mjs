@@ -32,6 +32,11 @@ check('Android 15 dataSync süre sınırında servis durur ve kullanıcıya bilg
   service.includes('Arka planda çağrı dinleme durdu') && service.includes('stopForeground(STOP_FOREGROUND_REMOVE)'));
 check('Sürücü WebView konumu yalnız güvenilir uygulama kaynağına verir',
   driverMain.includes('if (!trustedOrigin(origin))') && driverMain.includes('callback.invoke(origin, true, false)'));
+check('Sürücü Activity kapanırken bekleyen kamera ve konum izinleri temizlenir',
+  driverMain.includes('cameraPermissionRequest.deny()') &&
+  driverMain.includes('cameraPermissionRequest = null;') &&
+  driverMain.includes('geoCallback.invoke(geoOrigin, false, false)') &&
+  driverMain.includes("typeof closeSelfieCapture==='function'"));
 check('Yolcu arka plan yolculuk izleme servisinin süresi sınırlıdır',
   passengerManifest.includes('android:name=".RideWatcherService"') &&
   passengerService.includes('MAX_MS = 4L * 3600 * 1000') &&
