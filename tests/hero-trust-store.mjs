@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
 import { check, summary } from "./lib.mjs";
 import { consumeChallenge, insertAuditEvent, insertChallenge, insertVerification } from "../server/hero-trust-store.mjs";
-import { verifySignedInferenceEvidence } from "../server/hero-trust.mjs";
+import { createLivenessChallenge, verifySignedInferenceEvidence } from "../server/hero-trust.mjs";
 
 const raw = new DatabaseSync(":memory:");
 raw.exec(readFileSync(new URL("../migrations/0001_hero_trust.sql", import.meta.url), "utf8"));
@@ -21,7 +21,16 @@ const db = {
   }
 };
 const now = 1_800_000_000_000;
-const challenge = { id: "opaque-random-challenge-identifier-1234567890", issuedAt: now - 1000, expiresAt: now + 60_000 };
+const challenge = createLivenessChallenge({ now: now - 1000, ttlMs: 60_000, cryptoApi: webcrypto });
+let forgedChallengeRejected = false;
+try {
+  await insertChallenge(db, {
+    challenge: { id: "caller-made-challenge-id-123456789", issuedAt: now - 1000, expiresAt: now + 60_000 },
+    tenantId: "tenant-a", subjectId: "driver-1", now, cryptoApi: webcrypto
+  });
+} catch { forgedChallengeRejected = true; }
+check("İstemcinin taklit ettiği challenge nesnesi D1'e kaydedilemez", forgedChallengeRejected);
+
 const inserted = await insertChallenge(db, { challenge, tenantId: "tenant-a", subjectId: "driver-1", now, cryptoApi: webcrypto });
 check("Challenge yalnızca hash olarak D1'e yazılır",
   raw.prepare("SELECT challenge_hash FROM hero_trust_challenges").get().challenge_hash === inserted.challengeHash &&
@@ -35,20 +44,20 @@ check("Eşzamanlı iki tüketim denemesinden yalnızca biri başarılı", [first
 const wrongTenant = await consumeChallenge(db, { challengeId: challenge.id, tenantId: "tenant-b", subjectId: "driver-1", now: now + 200, cryptoApi: webcrypto });
 check("Tenant uyuşmazlığı challenge tüketemez", wrongTenant.consumed === false);
 
-const scoped = { id: "subject-bound-challenge-identifier-123456789", issuedAt: now - 1000, expiresAt: now + 60_000 };
+const scoped = createLivenessChallenge({ now: now - 1000, ttlMs: 60_000, cryptoApi: webcrypto });
 await insertChallenge(db, { challenge: scoped, tenantId: "tenant-a", subjectId: "driver-2", now, cryptoApi: webcrypto });
 const wrongSubject = await consumeChallenge(db, { challengeId: scoped.id, tenantId: "tenant-a", subjectId: "driver-1", now: now + 50, cryptoApi: webcrypto });
 check("Subject uyuşmazlığı challenge tüketemez", wrongSubject.consumed === false);
 const rightSubject = await consumeChallenge(db, { challengeId: scoped.id, tenantId: "tenant-a", subjectId: "driver-2", now: now + 60, cryptoApi: webcrypto });
 check("Doğru tenant ve subject challenge'ı tüketebilir", rightSubject.consumed === true);
 
-const purposeChallenge = { id: "purpose-bound-challenge-identifier-123456789", issuedAt: now - 1000, expiresAt: now + 60_000 };
+const purposeChallenge = createLivenessChallenge({ now: now - 1000, ttlMs: 60_000, cryptoApi: webcrypto });
 await insertChallenge(db, { challenge: purposeChallenge, tenantId: "tenant-a", subjectId: "driver-5", purpose: "driver_onboarding", now, cryptoApi: webcrypto });
 const wrongPurpose = await consumeChallenge(db, { challengeId: purposeChallenge.id, tenantId: "tenant-a", subjectId: "driver-5", purpose: "passenger_identity", now: now + 70, cryptoApi: webcrypto });
 const rightPurpose = await consumeChallenge(db, { challengeId: purposeChallenge.id, tenantId: "tenant-a", subjectId: "driver-5", purpose: "driver_onboarding", now: now + 80, cryptoApi: webcrypto });
 check("Purpose uyuşmazlığı challenge tüketimini engeller", !wrongPurpose.consumed && rightPurpose.consumed);
 
-const expired = { id: "expired-challenge-identifier-123456789012345", issuedAt: now - 90_000, expiresAt: now - 1 };
+const expired = createLivenessChallenge({ now: now - 90_000, ttlMs: 15_000, cryptoApi: webcrypto });
 let expiredRejected = false;
 try { await insertChallenge(db, { challenge: expired, tenantId: "tenant-a", subjectId: "driver-1", now, cryptoApi: webcrypto }); }
 catch { expiredRejected = true; }
@@ -81,7 +90,7 @@ try {
 } catch { forgedWriteRejected = true; }
 check("İstemcinin taklit ettiği evidence nesnesi D1'e yazılamaz", forgedWriteRejected);
 
-const unconsumed = { id: "unconsumed-challenge-identifier-1234567890", issuedAt: now - 1000, expiresAt: now + 60_000 };
+const unconsumed = createLivenessChallenge({ now: now - 1000, ttlMs: 60_000, cryptoApi: webcrypto });
 const unconsumedRecord = await insertChallenge(db, { challenge: unconsumed, tenantId: "tenant-a", subjectId: "driver-3", now, cryptoApi: webcrypto });
 const unconsumedPayload = {
   issuer: "inference-service", audience: "hero-taksi", subject: "driver-3",
@@ -107,7 +116,7 @@ check("Tüketilmemiş challenge için inference kaydı oluşturulamaz", unconsum
 const saved = await insertVerification(db, verify);
 check("D1 kararını imzalı kanıttan kendisi üretir", saved.status === "approved" && saved.reason === "trusted_liveness_and_face_match_passed");
 
-const reviewChallenge = { id: "manual-review-challenge-identifier-123456789", issuedAt: now - 1000, expiresAt: now + 60_000 };
+const reviewChallenge = createLivenessChallenge({ now: now - 1000, ttlMs: 60_000, cryptoApi: webcrypto });
 const reviewRecord = await insertChallenge(db, { challenge: reviewChallenge, tenantId: "tenant-a", subjectId: "driver-4", now, cryptoApi: webcrypto });
 const reviewConsumed = await consumeChallenge(db, { challengeId: reviewChallenge.id, tenantId: "tenant-a", subjectId: "driver-4", now: now + 10, cryptoApi: webcrypto });
 const reviewPayload = {
