@@ -77,8 +77,24 @@ check("İstemcinin taklit ettiği evidence nesnesi D1'e yazılamaz", forgedWrite
 
 const unconsumed = { id: "unconsumed-challenge-identifier-1234567890", issuedAt: now - 1000, expiresAt: now + 60_000 };
 const unconsumedRecord = await insertChallenge(db, { challenge: unconsumed, tenantId: "tenant-a", subjectId: "driver-3", now, cryptoApi: webcrypto });
+const unconsumedPayload = {
+  issuer: "inference-service", audience: "hero-taksi", subject: "driver-3",
+  challengeId: unconsumed.id, issuedAt: now - 500, expiresAt: now + 30_000,
+  liveness: { passed: true, modelVersion: "live-v1" },
+  faceMatch: { passed: true, modelVersion: "face-v1" }
+};
+const unconsumedSigned = JSON.stringify(unconsumedPayload);
+const unconsumedSignature = Buffer.from(await webcrypto.subtle.sign(
+  { name: "Ed25519" }, keyPair.privateKey, new TextEncoder().encode(unconsumedSigned)
+)).toString("base64url");
+const unconsumedEvidence = await verifySignedInferenceEvidence({
+  signedPayload: unconsumedSigned, signature: unconsumedSignature, publicKeyJwk,
+  expected: { issuer: unconsumedPayload.issuer, audience: unconsumedPayload.audience,
+    subject: unconsumedPayload.subject, challengeId: unconsumedPayload.challengeId },
+  now, cryptoApi: webcrypto
+});
 let unconsumedWriteRejected = false;
-try { await insertVerification(db, { ...verify, verificationId: "verification-unconsumed", challengeHash: unconsumedRecord.challengeHash, subjectId: "driver-3" }); }
+try { await insertVerification(db, { ...verify, verificationId: "verification-unconsumed", challengeHash: unconsumedRecord.challengeHash, subjectId: "driver-3", evidence: unconsumedEvidence }); }
 catch { unconsumedWriteRejected = true; }
 check("Tüketilmemiş challenge için inference kaydı oluşturulamaz", unconsumedWriteRejected);
 
