@@ -19,6 +19,12 @@
 - Yolcu tarafındaki arka plan izleme yalnızca devam eden yolculuğun durumunu kısa süreli kontrol eder.
 - Yolcu için arka plan sorgulaması kalıcı çağrı dinleme mekanizması değildir; uygulama kapatılırsa veya sistem askıya alırsa anlık bildirim garantisi vermez.
 
+### Kod tabanındaki kesin sınır
+- `/api/device/push-token` uç noktası sürücü/yolcu oturumunu doğrular, yalnızca `com.herotaksi.surucu` veya `com.herotaksi.yolcu` paket kimliğini kabul eder ve tokenı `ios` platformu olarak kaydeder.
+- Token biçimi APNs'in hex cihaz tokenı biçimine göre doğrulanır. Bu endpoint Android FCM registration tokenı kabul eden bir endpoint değildir.
+- `notifyDriversOfNewRide` yalnızca `platform = 'ios'` cihazlarını sorgular ve APNs ile gönderim yapar. Android sürücü için FCM göndericisi veya token kayıt akışı mevcut değildir.
+- Sonuç: Android'de mevcut polling, push bildirimiyle desteklenmiyor. Arka plan çağrı teslimatında temel üretim engeli budur.
+
 ## Üretim için gerekli mimari
 
 Sürücü çağrılarını güvenilir biçimde teslim etmek için polling tek başına yeterli değildir. Önerilen üretim mimarisi:
