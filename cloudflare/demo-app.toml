@@ -1,31 +1,15 @@
-# demo-app.herotaksi.com.tr · DEMO sunucu: canlıyla aynı kod, ayrı ve örnek verili veritabanı (herotaksi-demo-db)
-# demo.herotaksi.com.tr'deki demo yönetim paneli ve demo yolcu/sürücü uygulamaları buraya bağlanır.
-# E-posta, SMS ve ödeme anahtarları verilmez: demoda gerçek e-posta/SMS gitmez, kart çekilmez.
+# Demo API kapali: eski demo-app alan adi yalnizca 410 Gone donduren guvenli kapida kalir.
 name = "herotaksi-demo-app"
 main = "../server/apk-kapisi.js"
 compatibility_date = "2026-11-29"
 account_id = "51ac27e7aae8f840f7f8869e429f0b8f"
 workers_dev = true
+routes = [ { pattern = "demo-app.herotaksi.com.tr", custom_domain = true } ]
 
-# Demo kısıtları: yönetici şifresi, e-posta/SMS/ödeme ayarları demodan değiştirilemez (server/worker.js › DEMO_LOCKED)
 [vars]
 DEMO = "1"
-DEMO_ADMIN_EMAIL = "demo@herotaksi.com.tr"
-# APK indirme kapısı (server/apk-kapisi.js): "0" = indirmeler kapalı, "1" = açık.
 APK_ACIK = "0"
 
 [assets]
 directory = "../_cf/demoapp"
 binding = "ASSETS"
-
-[ai]
-binding = "AI"
-
-[[d1_databases]]
-binding = "DB"
-database_name = "herotaksi-demo-db"
-database_id = "DEMO_D1_ID_PLACEHOLDER"
-
-# Günlük hakediş taslakları demoda da oluşsun (03:05 İstanbul)
-[triggers]
-crons = ["5 0 * * *"]
