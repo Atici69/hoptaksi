@@ -1,6 +1,6 @@
 # app.herotaksi.com.tr · yolcu + şoför uygulaması ve API (Cloudflare Workers + D1)
 name = "herotaksi-app"
-main = "../server/worker.js"
+main = "../server/apk-kapisi.js"
 compatibility_date = "2026-11-29"
 account_id = "51ac27e7aae8f840f7f8869e429f0b8f"
 workers_dev = true
@@ -10,6 +10,9 @@ workers_dev = true
 # Demo şifresiyle giriş yapan tarayıcı (herotaksi.com.tr/_giris) ekranları görür. Kapatmak için WEB_GATE = "0".
 [vars]
 WEB_GATE = "1"
+# APK indirme kapısı (server/apk-kapisi.js): "0" = indirmeler kapalı, "1" = açık.
+# Satış sürecinde kapalı tut. Gerçek bir alıcıya dosya vermek için geçici olarak "1" yap.
+APK_ACIK = "0"
 # GATE_HASH Cloudflare Worker Secret olarak dağıtılır (GitHub Actions: GATE_HASH).
 [assets]
 directory = "../_cf/app"
