@@ -43,3 +43,12 @@
 ## Veri modeli
 - `driver_shifts`: sürücü, araç, plaka, başlangıç/bitiş ve vardiya durumu.
 - `driver_identity_checks`: selfie'nin şifreli içeriği, IV, inceleme durumu ve yönetici kararı.
+
+
+## HERO TRUST challenge köprüsü (hazırlık, kapalı)
+- HeroTaksi Worker içinde `POST /api/driver/identity/hero-trust/challenge` uç noktası hazırlanmıştır.
+- Uç nokta yalnızca oturumu doğrulanmış sürücü için çalışır; sürücü kimliği, Worker içinde `HERO_TRUST_SUBJECT_SECRET` ile HMAC türetilmiş opak referansa dönüştürülür. Ham sürücü ID'si HERO TRUST'a gönderilmez.
+- Sunucu bağlantısı yalnızca Worker ortam değişkenleriyle yapılandırılır: `HERO_TRUST_ENABLED`, `HERO_TRUST_API_URL`, `HERO_TRUST_API_KEY`, `HERO_TRUST_SUBJECT_SECRET`. Gizli anahtarlar Worker Secret olarak tutulmalı; APK, tarayıcı kodu, GitHub deposu veya istemci yanıtına konmamalıdır.
+- Varsayılan durumda `HERO_TRUST_ENABLED` ayarlı değildir; uç nokta kapalıdır. Bu aşamada sürücü uygulamasının mevcut selfie gönderme ve yönetici incelemesi akışı değiştirilmemiştir.
+- Köprü yalnızca kısa ömürlü challenge üretir. Fotoğraf/selfie yüklemez, medya URL'si veya yükleme izni üretmez, yüz karşılaştırması/liveness sonucu vermez ve sürücüyü otomatik onaylamaz.
+- Gerçek HERO TRUST API dağıtımı, tenant anahtarı ve Cloudflare kurulumu tamamlanmadan etkinleştirilmemelidir. Mevcut manuel yönetici incelemesi geri dönüş yolu olarak kalır.
