@@ -1,47 +1,54 @@
 # HERO TRUST — Architecture and delivery gates
 
-HERO TRUST is the first-party identity and liveness subsystem for the Hero Taksi passenger and driver applications.
+HERO TRUST is being developed as an independently deployable identity-verification service. Hero Taksi is its first planned integration, not its permanent code boundary.
 
-## Current repository baseline
+## Repository separation target
 
-- Driver selfie capture exists, but the current Worker stores the encrypted image as `pending`; it does not perform liveness detection or face matching.
-- Passenger TCKN handling currently validates the Turkish ID-number checksum and stores the value encrypted with a separate key. A checksum is not proof that the number belongs to the account holder and is not a query against the civil registry.
-- Driver shift/rest enforcement is server-side. UI reminders may be muted independently, but the server-side fatigue/safety guard must not be silently bypassed in production.
+The future public repository `Atici69/hero-trust` will own the verification service, API contract, tenant isolation, inference adapter, migrations, SDK/client and operational documentation. The Hero Taksi repository will retain camera UX, authenticated account context and a thin API client. Shared verification policy must not remain duplicated across products.
 
-## Shared architecture
+## Current Hero Taksi baseline
 
-1. **Capture clients** — native Android/iOS camera capture with explicit camera permission and consent.
-2. **Challenge service** — short-lived, one-use server challenge; randomized liveness prompts; replay protection.
-3. **Trusted inference runtime** — performs liveness and face comparison outside untrusted client JavaScript. The runtime must return signed, versioned evidence. Client-supplied scores are never accepted.
-4. **Policy engine** — fail-closed decision: approve only when authenticated liveness and face-match evidence both pass; otherwise retry or send to exception review.
-5. **Identity vault** — encrypt identity numbers and biometric templates separately; never return raw values to clients; strict access controls and short retention.
-6. **Admin console** — show status, evidence provenance, reason codes and audit trail; raw biometric material is not shown by default.
+- Driver selfie capture stores an encrypted submission as `pending`; it does not currently perform liveness detection or face matching.
+- Passenger TCKN handling validates the checksum and stores the value encrypted. A checksum does not prove ownership or query an official registry.
+- Driver shift/rest enforcement is server-side and must not be bypassed as part of identity work.
 
-## Passenger KYC boundary
+## Trust boundary
 
-- Local TCKN checksum validation can detect malformed numbers only.
-- Official name/TCKN/identity status confirmation requires an authorized government interface or a legally permitted verification channel. HERO TRUST must not claim official verification when it has only performed checksum validation.
-- KYC must be purpose-limited. Do not collect identity documents or biometrics unless necessary, with a valid legal basis, transparent notice and appropriate explicit consent where required.
+1. Capture clients obtain a short-lived, one-use challenge from the server.
+2. A trusted inference service performs liveness and face comparison outside untrusted client code.
+3. The inference service signs the exact JSON payload with Ed25519. The Worker verifies the signature using a pinned public key and binds issuer, audience, subject and challenge ID to authenticated server-side state.
+4. The policy engine accepts only evidence objects created by the verifier in-process. Client-supplied scores, `passed` flags and `signatureVerified` booleans are never sufficient.
+5. Invalid, expired, replayed or mismatched evidence fails closed to pending review. Challenge consumption and replay protection must be persisted atomically in D1 before production use.
 
-## Automatic approval policy
+## Signed inference payload contract
 
-Automatic approval is disabled until all of the following are true:
-- A trusted inference runtime is deployed and reachable from the Worker through an authenticated private binding.
-- Liveness and face-match models have documented versions, calibrated thresholds and demographic performance evaluation.
-- The Worker verifies signed inference results, challenge freshness, one-time use and account binding.
-- Replay, printed-photo, screen-replay, video-injection, low-light, occlusion and false-reject tests pass.
-- KVKK assessment, retention/deletion rules, access logging and incident response are approved.
+The signed UTF-8 JSON payload contains `issuer`, `audience`, `subject`, `challengeId`, `issuedAt`, `expiresAt`, `liveness` and `faceMatch`. Both model results carry a boolean `passed` and a non-empty `modelVersion`. The signature is Ed25519 over the exact payload bytes; do not parse and re-serialize before verification.
 
-The current Worker runtime does not contain a trusted face-recognition/liveness inference engine. Do not replace this missing capability with client-side booleans or unconditional approval.
+The verifier in this phase validates cryptographic signature, expiry, request binding and model provenance. It does not implement a biometric model, issue an official identity assertion, or persist one-time challenge consumption. Those remain later integration gates.
 
-## Operating cost note
+## Passenger identity boundary
 
-The policy code can be owned by Hero Taksi and avoid per-verification SaaS fees. Inference still needs compute. A self-hosted model avoids a third-party per-check provider but requires an owned server/compute environment, operations and security maintenance. No zero-cost or error-free guarantee is made.
+- TCKN checksum validation detects malformed values only.
+- Official name/TCKN/identity status confirmation requires an authorized government interface or legally permitted verification channel.
+- Data collection must be purpose-limited, supported by a valid legal basis and transparent notice; biometric processing requires a dedicated KVKK assessment.
+
+## Automatic approval release gates
+
+Automatic approval remains disabled until all of the following are complete:
+- Trusted inference runtime deployed behind authenticated private service-to-service access.
+- Public verification key pinned and rotated through controlled configuration.
+- Challenge issuance, account/role binding, one-time consumption and replay prevention persisted atomically.
+- Model versions, thresholds and demographic performance evaluated and documented.
+- Real-device anti-spoof, low-light, occlusion, false-reject and recovery tests pass.
+- KVKK assessment, retention/deletion, least-privilege access, audit and incident response approved.
 
 ## Delivery sequence
 
-- Phase 1: common challenge, evidence contract, status model and tests (this foundation).
-- Phase 2: authenticated inference runtime and model packaging.
-- Phase 3: Worker routes, D1 migrations, passenger and driver client integration.
-- Phase 4: admin console, retention automation, security and accessibility tests.
-- Phase 5: staged device tests; no production auto-approval until all gates pass.
+- Phase 1: challenge primitive, signed evidence contract, fail-closed policy and unit tests.
+- Phase 2: D1 schema, authenticated service binding, challenge consumption and replay protection.
+- Phase 3: inference runtime and versioned model operations.
+- Phase 4: driver/passenger Android integration, Turkish/English/Arabic UX and admin review.
+- Phase 5: tenant isolation, versioned public API, SDK, quotas, webhooks and independent deployment.
+- Phase 6: staged device/security tests and KVKK/legal review before production automatic approval.
+
+No live face model, official government identity verification or zero-error guarantee is claimed by this code.
