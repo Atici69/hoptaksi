@@ -45,6 +45,12 @@ check('Yeni sürücü için kriptografik rastgele ilk şifre üretimi ve göster
   admin.includes('id="showDriverPassword"') &&
   admin.includes("this.checked ? 'text' : 'password'") &&
   admin.includes('mevcut şifre daha sonra görüntülenemez'));
+check('Yeni sürücünün ilk giriş bilgileri oluşturma başarılı olduktan sonra tek seferlik gösterilir ve gizlenince temizlenir',
+  admin.includes('id="driverCreatedCredentials"') &&
+  admin.includes("$('createdDriverEmail').textContent = createdEmail") &&
+  admin.includes("$('createdDriverPassword').textContent = createdPassword") &&
+  admin.includes("$('createdDriverPassword').textContent = '';") &&
+  admin.includes("$('driverCreatedCredentials').classList.add('hidden')"));
 
 check('Yönetici giriş ekranında parola göster/gizle seçeneği bulunur',
   admin.includes('id="showLoginPassword"') &&
