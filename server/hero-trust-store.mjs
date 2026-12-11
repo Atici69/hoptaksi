@@ -66,7 +66,7 @@ export async function consumeChallenge(db, {
 }
 
 export async function insertVerification(db, {
-  verificationId, challengeHash, tenantId, subjectId, evidence, now = Date.now()
+  verificationId, challengeHash, tenantId, subjectId, purpose = "identity", evidence, now = Date.now()
 } = {}) {
   if (!isVerifiedInferenceEvidence(evidence)) {
     throw new Error("Only verifier-created signed evidence can be persisted");
@@ -79,8 +79,8 @@ export async function insertVerification(db, {
     throw new Error("Evidence does not match the persisted challenge or subject");
   }
   const consumed = await db.prepare(`SELECT challenge_hash FROM hero_trust_challenges
-    WHERE challenge_hash = ? AND tenant_id = ? AND subject_id = ? AND consumed_at IS NOT NULL`)
-    .bind(suppliedHash, tenant, subject).first();
+    WHERE challenge_hash = ? AND tenant_id = ? AND subject_id = ? AND purpose = ? AND consumed_at IS NOT NULL`)
+    .bind(suppliedHash, tenant, subject, requiredCode(purpose, "purpose", 80)).first();
   if (!consumed) throw new Error("Challenge must be consumed for this tenant and subject before recording evidence");
   if (!Number.isFinite(evidence.issuedAt) || !Number.isFinite(evidence.expiresAt) ||
       evidence.expiresAt <= evidence.issuedAt || evidence.expiresAt - evidence.issuedAt > 120_000 ||
@@ -107,10 +107,18 @@ export async function insertVerification(db, {
 export async function insertAuditEvent(db, {
   eventId, tenantId, subjectId, verificationId = null, eventType, reasonCode, now = Date.now()
 } = {}) {
+  const tenant = requiredCode(tenantId, "tenantId", 128);
+  const subject = requiredCode(subjectId, "subjectId", 128);
+  const verification = verificationId == null ? null : requiredCode(verificationId, "verificationId", 128);
+  if (verification) {
+    const owner = await db.prepare(`SELECT verification_id FROM hero_trust_verifications
+      WHERE verification_id = ? AND tenant_id = ? AND subject_id = ?`)
+      .bind(verification, tenant, subject).first();
+    if (!owner) throw new Error("Audit verification does not belong to this tenant and subject");
+  }
   await db.prepare(`INSERT INTO hero_trust_audit
     (event_id, tenant_id, subject_id, verification_id, event_type, reason_code, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)`)
-    .bind(requiredCode(eventId, "eventId", 128), requiredCode(tenantId, "tenantId", 128),
-      requiredCode(subjectId, "subjectId", 128), verificationId,
+    .bind(requiredCode(eventId, "eventId", 128), tenant, subject, verification,
       requiredCode(eventType, "eventType", 80), requiredCode(reasonCode, "reasonCode", 100), now).run();
 }
