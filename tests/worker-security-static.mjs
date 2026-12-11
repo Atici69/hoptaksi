@@ -52,6 +52,10 @@ check('Yeni sürücünün ilk giriş bilgileri oluşturma başarılı olduktan s
   admin.includes("$('createdDriverPassword').textContent = '';") &&
   admin.includes("$('driverCreatedCredentials').classList.add('hidden')"));
 
+check('Tek seferlik sürücü ilk giriş bilgileri zaman aşımında ve sayfadan ayrılırken otomatik temizlenir',
+  admin.includes('createdDriverCredentialsTimer = setTimeout(clearCreatedDriverCredentials, 120000)') &&
+  admin.includes('window.addEventListener(\'pagehide\', clearCreatedDriverCredentials)') &&
+  admin.includes('function clearCreatedDriverCredentials()'));
 check('Yönetici giriş ekranında parola göster/gizle seçeneği bulunur',
   admin.includes('id="showLoginPassword"') &&
   admin.includes("$('pw').type = this.checked ? 'text' : 'password';"));
