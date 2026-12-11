@@ -1,9 +1,9 @@
 name: Cloudflare'e yayınla
 
 # app.herotaksi.com.tr       → yolcu + şoför uygulaması ve API (Worker + D1)
-# herotaksi.com.tr           → "Yakında" sayfası + yasal sayfalar; /admin.html demo şifresiyle
-# demo.herotaksi.com.tr      → herkese açık tanıtım sitesi; DEMO paneli yalnızca sunucu etkinse
-# demo-app.herotaksi.com.tr  → DEMO sunucu (ayrı, örnek verili D1: herotaksi-demo-db) · ayrıntı: docs/demo.md
+# herotaksi.com.tr           → herkese açık ana site + yasal sayfalar; yönetici girişi ayrı kapıda
+# demo.herotaksi.com.tr      → kapalı (410 Gone)
+# demo-app.herotaksi.com.tr  → kapalı (410 Gone)
 # Gerekli: CLOUDFLARE_API_TOKEN. ADMIN_PASSWORD yalnızca D1'de yönetici parolası yoksa ilk kurulum için zorunludur.
 on:
   # Lansman hazırlıkları sürerken main testleri otomatik canlı dağıtım başlatmaz.
@@ -242,8 +242,7 @@ jobs:
           sed -i "/^workers_dev/a routes = [ { pattern = \"app.$ZONE\", custom_domain = true } ]" cloudflare/app.toml
           # Tanitim alt alani demo sunucusundan bagimsizdir; her yayinda site Worker'a baglanir.
           sed -i "/^workers_dev/a routes = [ { pattern = \"$ZONE\", custom_domain = true }, { pattern = \"www.$ZONE\", custom_domain = true }, { pattern = \"demo.$ZONE\", custom_domain = true } ]" cloudflare/site.toml
-          # Demo API alani daima kapali Worker'a bagli kalir.
-          sed -i "/^workers_dev/a routes = [ { pattern = \"demo-app.$ZONE\", custom_domain = true } ]" cloudflare/demo-app.toml
+          # Demo API rotasi demo-app.toml icinde tanimli ve kapali Worker'a baglidir.
           head -8 cloudflare/app.toml cloudflare/site.toml cloudflare/demo-app.toml
 
       - name: Uygulama + API
