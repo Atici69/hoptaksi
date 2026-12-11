@@ -3,7 +3,7 @@
  * Store only opaque challenge hashes and verification metadata; never biometric media.
  * The caller must derive tenantId/subjectId from authenticated server-side context.
  */
-import { evaluateEvidence, isVerifiedInferenceEvidence } from "./hero-trust.mjs";
+import { evaluateEvidence, isGeneratedLivenessChallenge, isVerifiedInferenceEvidence } from "./hero-trust.mjs";
 
 const encoder = new TextEncoder();
 
@@ -32,7 +32,10 @@ export async function hashChallengeId(challengeId, cryptoApi = globalThis.crypto
 export async function insertChallenge(db, {
   challenge, tenantId, subjectId, purpose = "identity", now = Date.now(), cryptoApi = globalThis.crypto
 } = {}) {
-  if (!challenge || !Number.isFinite(challenge.issuedAt) || !Number.isFinite(challenge.expiresAt) ||
+  if (!isGeneratedLivenessChallenge(challenge)) {
+    throw new Error("Only server-generated liveness challenges can be persisted");
+  }
+  if (!Number.isFinite(now) || !Number.isFinite(challenge.issuedAt) || !Number.isFinite(challenge.expiresAt) ||
       challenge.issuedAt > now || challenge.expiresAt <= now ||
       challenge.expiresAt - challenge.issuedAt > 180_000) throw new TypeError("Invalid or expired challenge");
   const tenant = requiredCode(tenantId, "tenantId", 128);
