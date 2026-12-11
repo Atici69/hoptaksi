@@ -343,7 +343,8 @@
             <label>Ad soyad<input name="name" required maxlength="60"></label>
             <label>E-posta (giriş için)<input name="email" type="email" required maxlength="120"></label>
             <label>Telefon<input name="phone" maxlength="20" placeholder="05xx xxx xx xx"></label>
-            <label>İlk şifre (en az 8 karakter)<input name="password" required minlength="8" maxlength="100"></label>
+            <label>İlk şifre (en az 8 karakter)<input name="password" type="password" required minlength="8" maxlength="100" autocomplete="new-password"></label>
+            <div class="factions"><button class="btn ghost" type="button" id="generateDriverPassword">Güvenli şifre üret</button><label style="display:flex;align-items:center;gap:6px;font-weight:400"><input type="checkbox" id="showDriverPassword" style="width:auto"> Şifreyi göster</label></div>
             <div class="factions"><button class="btn primary" type="submit">Sürücüyü ekle</button><span class="fmsg" id="newDrvMsg"></span></div>
           </form>
           <div class="filters"><input type="text" id="q" placeholder="İsim, e-posta veya plaka ara…"></div>
@@ -1431,6 +1432,28 @@ document.querySelector('#tblDrv tbody').addEventListener('click', function(e){
   var tr = e.target.closest('tr[data-id]'); if(tr) openDriver(tr.dataset.id);
 });
 $('newDrvBtn').addEventListener('click', function(){ $('newDrvForm').classList.toggle('hidden'); });
+$('generateDriverPassword').addEventListener('click', function(){
+  var input = $('newDrvForm').elements.password;
+  if (!window.crypto || !window.crypto.getRandomValues) { fmsg($('newDrvForm'), 'Güvenli şifre üretimi bu tarayıcıda desteklenmiyor.'); return; }
+  var alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%*-_';
+  var limit = Math.floor(0x100000000 / alphabet.length) * alphabet.length;
+  var result = '';
+  while (result.length < 20) {
+    var values = new Uint32Array(24);
+    window.crypto.getRandomValues(values);
+    for (var i = 0; i < values.length && result.length < 20; i++) {
+      if (values[i] < limit) result += alphabet[values[i] % alphabet.length];
+    }
+  }
+  input.value = result;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  $('showDriverPassword').checked = true;
+  input.type = 'text';
+  fmsg($('newDrvForm'), 'Geçici şifre oluşturuldu. Sürücüye güvenli kanaldan ilet; mevcut şifre daha sonra görüntülenemez.', true);
+});
+$('showDriverPassword').addEventListener('change', function(){
+  $('newDrvForm').elements.password.type = this.checked ? 'text' : 'password';
+});
 $('newDrvForm').addEventListener('submit', async function(e){
   e.preventDefault();
   var f = e.target;
