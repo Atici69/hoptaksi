@@ -66,7 +66,7 @@
       var h = '';
       if (compact) {
         h = '<select data-hl-sel aria-label="Dil · Language · اللغة">';
-        for (var c in LANGS) h += '<option value="' + c + '"' + (c === lang ? ' selected' : '') + '>' + c.toUpperCase() + ' · ' + LANGS[c] + '</option>';
+        for (var c in LANGS) h += '<option value="' + c + '"' + (c === lang ? ' selected' : '') + '>' + c.toUpperCase() + '</option>';
         h += '</select>';
       } else for (var k in LANGS) h += '<button type="button" data-hl="' + k + '" lang="' + k + '" aria-pressed="' + (k === lang) + '">' + LANGS[k] + '</button>';
       el.innerHTML = h;
