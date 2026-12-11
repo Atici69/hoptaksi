@@ -90,7 +90,7 @@ check('Selfie kamera akışı iptal sonrası geç gelirse izleri durdurur',
 check('Selfie çekimi yalnız kamera görüntüsü hazır olduğunda etkinleşir ve yeniden deneme sunar',
   driverApp.includes('SELFIE_READY') &&
   driverApp.includes('heroSelfieRetry') &&
-  driverApp.includes('video.readyState<2'));
+  driverApp.includes('v.readyState<2'));
 check('Sürücü uygulaması gerçek kamera görüntüsü alır ve selfie API yoluna gönderir',
   driverApp.includes('navigator.mediaDevices.getUserMedia') &&
   driverApp.includes('toDataURL') &&
