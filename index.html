@@ -618,8 +618,9 @@ var S = {
   trips: store.get('trips', []),
   driverMode: store.get('driverMode', false),
   earnings: store.get('earnings', 0),
-  rideId:null, rideCode:null, rideStatus:null, rideExpiresIn:null,
+  rideId:null, rideCode:null, rideStatus:null, rideExpiresIn:null, shareId:null, shareUrl:'',
   me: store.get('me2', {name:'', phone:''}),
+  bookingForOther:false, guestName:'', guestPhone:'',
   searchFor:'dest', routePts:null, drvPos:null, lostFor:null, stops:[], stopIdx:0, rideStops:null,
   /* üyelik: giriş anahtarı ve hesap bilgisi */
   ptok: store.get('ptok', ''), user: store.get('puser', null),
@@ -650,7 +651,7 @@ function syncNativePassengerToken(){
 function api(path, opts){
   opts = opts || {};
   var h = {'content-type':'application/json'};
-  if(DTOK) h['x-driver-token'] = DTOK;
+  if(DTOK && S.driverMode) h['x-driver-token'] = DTOK;
   if(S.ptok) h['x-passenger-token'] = S.ptok;
   return fetch('/api'+path, {
     method: opts.method || 'GET',
@@ -882,6 +883,9 @@ function applyRide(ride){
     return;
   }
   if(S.midStop){ S.midStop = null; S.midPick = null; S.searchFor = 'dest'; endMapPick(); }
+  S.bookingForOther = !!ride.booking_for;
+  S.guestName = ride.guest_name || '';
+  S.guestPhone = ride.guest_phone || '';
   if(ride.rebroadcast){
     toast('Kabul gelmedi · çağrı yeniden iletildi ('+(((ride.rounds)||1)+1)+'. tur)');
     alertRebroadcast();
@@ -1306,6 +1310,14 @@ function viewConfirm(){
     + '<span class="tag">'+ic('shield')+'Sigortalı yolculuk</span></div>';
 
   h += whenHtml();   /* önce ne zaman: şimdi ya da rezervasyon */
+  h += '<div class="card" style="text-align:left;padding:12px 14px"><div class="krow"><b>Yolculuk kimin için?</b></div><div class="row">'
+    + '<button class="btn '+(!S.bookingForOther?'lime':'ghost')+'" data-act="bookfor" data-id="self">Kendim için</button>'
+    + '<button class="btn '+(S.bookingForOther?'lime':'ghost')+'" data-act="bookfor" data-id="other">Başkası için</button></div>'
+    + (S.bookingForOther
+      ? '<input id="guestName" type="text" maxlength="40" autocomplete="name" placeholder="Yolcunun adı soyadı" value="'+esc(S.guestName)+'" style="width:100%;padding:13px;margin:8px 0 6px;border-radius:14px;background:var(--bg);border:1px solid var(--line);color:var(--text)">'
+        + '<input id="guestPhone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="Yolcunun telefon numarası" value="'+esc(S.guestPhone)+'" style="width:100%;padding:13px;margin:4px 0 6px;border-radius:14px;background:var(--bg);border:1px solid var(--line);color:var(--text)">'
+        + '<div class="muted sm">Sürücü bu yolcuyu arar. Ödeme ve yolculuk kaydı senin hesabında kalır.</div>'
+      : '<div class="muted sm">Kendi yolculuğun için devam et.</div>') + '</div>';
   var est = fareEstimate(S.dist,S.dur,S.vehicle), rng = fareRange(S.dist,S.dur,S.vehicle);
   h += '<div class="card" style="text-align:left;padding:12px 14px">'
     + '<div class="krow"><span>Açılış ücreti</span><span>'+tl(est.open)+'</span></div>'
@@ -1395,6 +1407,7 @@ function viewPickup(){
     + '<div style="text-align:right"><div class="muted sm">Plaka</div><b style="font-size:17px">'+d.plate+'</b></div></div>'
     + '<div class="progress"><i id="prog" style="width:4%"></i></div>'
     + driverCard(d)
+    + '<div class="card center" style="margin-top:12px;padding:14px"><small class="muted">'+(S.bookingForOther?'Misafirin biniş kodu':'Biniş kodun')+'</small><div id="pickupPinValue" style="font-size:30px;font-weight:900;letter-spacing:7px;margin:5px 0">'+esc(d.code || '------')+'</div><small class="muted">'+(S.bookingForOther?'Bu kodu yolcuya ilet; sürücüye yalnızca araca binerken söylemesini hatırlat.':'Bu kodu yalnızca araca binerken sürücüye söyle.')+'</small></div>'
     + '<div class="btnrow"><button class="btn ghost" data-act="msg">Mesaj'+chatBadge()+'</button>'
     + '<button class="btn ghost" data-act="call">Ara</button></div>'
     + '<button class="btn ghost" style="margin-top:9px" data-act="midstop">+ Durak ekle</button>'
@@ -1408,9 +1421,9 @@ function viewArrived(){
   return '<div class="grab"></div>'
     + '<div class="center" style="margin-bottom:10px"><span class="tagline">Kahramanın geldi!</span></div>'
     + driverCard(d)
+    + '<div class="card center" style="margin-top:12px;padding:14px"><small class="muted">'+(S.bookingForOther?'Misafirin biniş kodu':'Biniş kodun')+'</small><div id="pickupPinValue" style="font-size:30px;font-weight:900;letter-spacing:7px;margin:5px 0">'+esc(d.code || '------')+'</div><small class="muted">'+(S.bookingForOther?'Bu kodu yolcuya ilet. Sürücü doğrulayınca yolculuk başlayacak.':'Kodu sürücüne söyle. Sürücü doğrulayınca yolculuk başlayacak.')+'</small></div>'
     + '<button class="btn ghost" data-act="msg" style="margin-bottom:9px">Kahramanına mesaj yaz'+chatBadge()+'</button>'
     + noshowNote()
-    + '<button class="btn" data-act="start">Yolculuğa başla</button>'
     + '<button class="btn ghost" style="margin-top:9px" data-act="cancel">'+cancelLabel('İptal et')+'</button>';
 }
 /* yolcu iptali: sürücü geldiyse ya da yolun büyük kısmını gittiyse iptal ücreti yansır */
@@ -1486,6 +1499,8 @@ function viewTrip(){
     + '<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="midstop">+ Durak ekle</button>'
     + (S.endReq ? '<button class="btn ghost" disabled>İnme isteğin iletildi</button>' : '<button class="btn ghost" data-act="endreq">Burada ineceğim</button>') + '</div>'
     + '<div class="btnrow" style="margin-top:8px"><button class="btn ghost" data-act="share">Yolculuğu paylaş</button>'
+    + (S.shareUrl ? '<button class="btn ghost" data-act="sharelink">Bağlantıyı paylaş</button>' : '')
+    + (S.shareId ? '<button class="btn ghost" data-act="sharestop">Paylaşımı durdur</button>' : '')
     + '<button class="btn red" data-act="sos">Acil durum</button></div>'
     + '<div class="sheetnote">Yolculuk bilgilerini yakınlarınla paylaşabilir, acil durumda 112\'yi tek dokunuşla arayabilirsin.</div>';
 }
@@ -1643,13 +1658,64 @@ function startCountdown(ms){
 }
 function stopCountdown(){ if(cdTimer){ clearInterval(cdTimer); cdTimer=null; } }
 
-function shareTrip(){
-  var plate = (S.driver && S.driver.plate) ? S.driver.plate : '';
-  var txt = 'HeroTaksi yolculuğum: ' + (S.dest ? S.dest.name : '') + (plate ? ' · Araç: ' + plate : '')
-          + (S.driver && S.driver.name ? ' · Sürücü: ' + S.driver.name : '');
-  if (navigator.share) { navigator.share({ title:'HeroTaksi yolculuğum', text: txt }).catch(function(){}); }
-  else if (navigator.clipboard) { navigator.clipboard.writeText(txt).then(function(){ toast('Yolculuk bilgisi kopyalandı'); }, function(){ toast(txt); }); }
-  else { toast(txt); }
+async function shareTrip(){
+  if(!S.ptok || !S.rideId){ toast('Güvenli paylaşım için giriş ve aktif yolculuk gerekli'); return; }
+  var lang=(window.HeroI18n && window.HeroI18n.lang)||'tr';
+  var labels=lang==='en'?{pick:'Choose a trusted contact number, or enter 0 to add a new contact:',name:'Trusted contact name',phone:'Trusted contact mobile number'}:
+    lang==='ar'?{pick:'اختر رقم جهة اتصال موثوقة أو أدخل 0 لإضافة جهة جديدة:',name:'اسم جهة الاتصال الموثوقة',phone:'رقم هاتف جهة الاتصال'}:
+    {pick:'Güvenilir kişi numarasını seç veya yeni kişi eklemek için 0 yaz:',name:'Güvendiğin kişinin adı',phone:'Güvendiğin kişinin cep telefonu'};
+  try {
+    var list=await api('/p/trusted-contacts');
+    var contacts=(list && list.contacts)||[], contact=null, smsEnabled=!!(list && list.sms_enabled);
+    if(contacts.length){
+      var menu=contacts.map(function(x,i){return (i+1)+'. '+x.name+' · '+x.phone;}).join('\n');
+      var selected=prompt(labels.pick+'\n'+menu+'\n0. Yeni kişi ekle');
+      if(selected===null) return;
+      var n=Number(selected);
+      if(Number.isInteger(n) && n>=1 && n<=contacts.length) contact=contacts[n-1];
+      else if(selected.trim()!=='0'){ toast('Geçerli bir kişi numarası seç'); return; }
+    }
+    if(!contact){
+      var name=prompt(labels.name);
+      if(!name || name.trim().length<2) return;
+      var phone=prompt(labels.phone);
+      if(!phone) return;
+      var added=await api('/p/trusted-contacts',{method:'POST',body:{name:name.trim(),phone:phone}});
+      if(!added.ok || !added.contact || !added.contact.id){ toast(added.error || 'Güvenilir kişi kaydedilemedi'); return; }
+      contact=added.contact;
+      smsEnabled=!!added.sms_enabled;
+    }
+    if(smsEnabled && !contact.verified_at){
+      var sent=await api('/p/trusted-contacts/verify/send',{method:'POST',body:{contact_id:contact.id}});
+      if(!sent.ok){toast(sent.error || 'Telefon doğrulama kodu gönderilemedi');return;}
+      var code=prompt(lang==='en'?'Enter the verification code sent to this contact':lang==='ar'?'أدخل رمز التحقق المرسل إلى جهة الاتصال':'Bu kişiye SMS ile gönderilen doğrulama kodunu yaz');
+      if(!code) return;
+      var verified=await api('/p/trusted-contacts/verify',{method:'POST',body:{contact_id:contact.id,code:code}});
+      if(!verified.ok){toast(verified.error || 'Telefon doğrulanamadı');return;}
+      contact.verified_at=Date.now();
+    }
+    var share=await api('/p/ride/share',{method:'POST',body:{ride_id:S.rideId,contact_id:contact.id}});
+    if(!share.ok || !share.url){ toast(share.error || 'Yolculuk paylaşımı oluşturulamadı'); return; }
+    S.shareId=share.share_id || null;
+    S.shareUrl=share.url;
+    render();
+    toast('Özel paylaşım bağlantısı hazır. Güvendiğin kişiye gönderebilirsin.');
+  } catch(e){ toast('Paylaşım şu anda tamamlanamadı'); }
+}
+function shareLinkNow(){
+  if(!S.shareUrl) return;
+  var text='HeroTaksi canlı yolculuk paylaşımı. Bağlantı 12 saat geçerlidir.';
+  if(navigator.share){ navigator.share({title:'HeroTaksi yolculuğu',text:text,url:S.shareUrl}).catch(function(){}); }
+  else if(navigator.clipboard){ navigator.clipboard.writeText(S.shareUrl).then(function(){toast('Özel paylaşım bağlantısı kopyalandı');},function(){prompt('Bağlantıyı kopyala',S.shareUrl);}); }
+  else { prompt('Bağlantıyı kopyala',S.shareUrl); }
+}
+async function stopTripShare(){
+  if(!S.ptok || !S.shareId) return;
+  try {
+    var r = await api('/p/ride/share/revoke',{method:'POST',body:{share_id:S.shareId}});
+    if(r.ok){ S.shareId=null; S.shareUrl=''; render(); toast('Yolculuk paylaşımı durduruldu'); }
+    else toast(r.error || 'Paylaşım durdurulamadı');
+  } catch(e){ toast('Paylaşım durdurulamadı'); }
 }
 
 function viewTrips(){
@@ -2692,18 +2758,32 @@ function searchAddr(q){
   }, 300);
 }
 
+function bookingPayload(){
+  if(!S.bookingForOther) return {booking_for:0, guest_name:'', guest_phone:''};
+  var name = (document.getElementById('guestName') ? document.getElementById('guestName').value : S.guestName).trim();
+  var rawPhone = (document.getElementById('guestPhone') ? document.getElementById('guestPhone').value : S.guestPhone).trim();
+  var digits = rawPhone.replace(/\D/g, '');
+  if(digits.indexOf('90')===0 && digits.length===12) digits='0'+digits.slice(2);
+  if(digits.length===10 && digits.charAt(0)==='5') digits='0'+digits;
+  if(name.length<2){ toast('Yolcunun adını ve soyadını yaz'); return null; }
+  if(!/^05\d{9}$/.test(digits)){ toast('Yolcunun geçerli cep telefonu gerekli'); return null; }
+  S.guestName = name; S.guestPhone = digits;
+  return {booking_for:1, guest_name:name, guest_phone:digits};
+}
+
 function orderRide(){
   unlockAudio();
   if(!S.ptok || !S.user){ toast('Taksi çağırmak için üye girişi yap'); S.afterAuth=true; S.authMode = 'register'; S.authMsg=''; S.tab='acc'; render(); return; }
   if(!PICKUP.real){ toast('Önce alınış noktasını seç'); S.searchFor='pickup'; S.phase='search'; render(); return; }
   var fare = fareFor(S.dist,S.dur,S.vehicle);
   if(S.whenMode==='later' && resCfg().enabled){ orderReservation(fare); return; }
+  var booking = bookingPayload(); if(!booking) return;
   S.fare = fare;
   S.phase = 'matching';
   render();
   api('/ride',{method:'POST', body:{
     pickup: PICKUP.label, dest_label: S.dest.name, vehicle: S.vehicle,
-    fare: fare, dist: S.dist, dur: S.dur, client: S.me.name, client_phone: S.me.phone,
+    fare: fare, dist: S.dist, dur: S.dur, booking_for:booking.booking_for, guest_name:booking.guest_name, guest_phone:booking.guest_phone,
     pickup_lat: PICKUP.lat, pickup_lon: PICKUP.lon, dest_lat: S.dest.lat, dest_lon: S.dest.lon,
     stops: S.stops.map(function(st){ return {label: st.name, lat: st.lat, lon: st.lon}; })
   }}).then(function(r){
@@ -2723,10 +2803,12 @@ function orderReservation(fare){
   if(!at || at - Date.now() < c.min_lead_min*60000 - 30000){ toast('Rezervasyon en az '+c.min_lead_min+' dakika sonrası için yapılabilir'); return; }
   if(at - Date.now() > c.max_days*86400000){ toast('Rezervasyon en çok '+c.max_days+' gün sonrası için yapılabilir'); return; }
   if(S.resBusy) return;
+  var booking = bookingPayload(); if(!booking) return;
   S.resBusy = true;
   api('/ride',{method:'POST', body:{
     pickup: PICKUP.label, dest_label: S.dest.name, vehicle: S.vehicle,
     fare: fare, dist: S.dist, dur: S.dur, sched_at: at,
+    booking_for:booking.booking_for, guest_name:booking.guest_name, guest_phone:booking.guest_phone,
     pickup_lat: PICKUP.lat, pickup_lon: PICKUP.lon, dest_lat: S.dest.lat, dest_lon: S.dest.lon,
     stops: S.stops.map(function(st){ return {label: st.name, lat: st.lat, lon: st.lon}; })
   }}).then(function(r){
@@ -2769,9 +2851,7 @@ function startTripAnim(){
 }
 
 function startTrip(){
-  if(S.rideId){
-    api('/ride/start',{method:'POST', body:{id:S.rideId}}).catch(function(){});
-  }
+  // Yolcu yalnızca sürücünün sunucuda doğrulanmış "riding" durumunu izler.
   S.phase = 'trip';
   render();
   startTripAnim();
@@ -2952,6 +3032,7 @@ document.addEventListener('click', function(e){
   else if(act==='again'){ pickPlace(id); }
   else if(act==='veh'){ S.vehicle=id; render(); }
   else if(act==='when'){ S.whenMode = id; if(id==='later' && !S.whenTime) resDefaultTime(); render(); }
+  else if(act==='bookfor'){ S.bookingForOther = id==='other'; render(); }
   else if(act==='rescancel'){ resCancel(id); }
   else if(act==='pay'){ setPay(nextPay()); }
   else if(act==='order'){ orderRide(); }
@@ -2970,6 +3051,8 @@ document.addEventListener('click', function(e){
   else if(act==='msg'){ chatOpen(); }
   else if(act==='call'){ toast('Sürücüyle uygulama içi arama yakında'); }
   else if(act==='share'){ shareTrip(); }
+  else if(act==='sharelink'){ shareLinkNow(); }
+  else if(act==='sharestop'){ stopTripShare(); }
   else if(act==='sos'){ if(confirm('112 Acil Çağrı Merkezi aransın mı?')) location.href='tel:112'; }
   else if(act==='dmode'){
     S.driverMode = !S.driverMode;
@@ -3000,6 +3083,8 @@ document.addEventListener('change', function(e){
   else if(t && t.id==='whenTime'){ S.whenTime = t.value; render(); }
 });
 document.addEventListener('input', function(e){
+  if(e.target && e.target.id==='guestName'){ S.guestName = e.target.value; return; }
+  if(e.target && e.target.id==='guestPhone'){ S.guestPhone = e.target.value; return; }
   if(e.target && e.target.id==='topIn'){
     /* tutar yazılırken ekran yeniden çizilmez; yalnız özet ve düğmeler güncellenir */
     S.topAmt = parseInt(e.target.value, 10) || 0; S.topErr = '';

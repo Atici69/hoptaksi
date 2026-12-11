@@ -50,6 +50,12 @@ jobs:
       - name: Cloudflare Worker yönetici kimlik doğrulama regresyonu
         if: ${{ !cancelled() }}
         run: node tests/worker-security-static.mjs
+      - name: Cloudflare Worker biniş PIN güvenliği
+        if: ${{ !cancelled() }}
+        run: node --check tests/pickup-pin-static.mjs && node tests/pickup-pin-static.mjs
+      - name: Biniş PIN uçtan uca güvenlik testi
+        if: ${{ !cancelled() }}
+        run: node --check tests/pickup-pin.mjs && node tests/pickup-pin.mjs
       - name: Sürücü vardiyası ve kimlik güvenliği
         if: ${{ !cancelled() }}
         run: node --check server/worker.js && node --check tests/driver-shifts-static.mjs && node tests/driver-shifts-static.mjs
@@ -80,6 +86,12 @@ jobs:
       - name: Rezervasyon testleri
         if: ${{ !cancelled() }}
         run: node tests/reserve.mjs
+      - name: Başkası adına çağrı ve rezervasyon
+        if: ${{ !cancelled() }}
+        run: node --check tests/delegated-booking.mjs && node tests/delegated-booking.mjs
+      - name: Güvenilir kişiye özel canlı yolculuk paylaşımı
+        if: ${{ !cancelled() }}
+        run: node --check tests/trusted-sharing.mjs && node tests/trusted-sharing.mjs
       - name: Yönetici silme testleri
         if: ${{ !cancelled() }}
         run: node tests/admindelete.mjs

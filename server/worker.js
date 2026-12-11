@@ -221,7 +221,8 @@ async function ensure(env) {
     'drv_lat REAL', 'drv_lon REAL', 'drv_at INTEGER', 'client_phone TEXT', 'client_ip TEXT', 'pay_ref TEXT', 'pay_status TEXT', 'stops TEXT', 'stop_idx INTEGER DEFAULT 0', 'end_req INTEGER DEFAULT 0', 'early INTEGER DEFAULT 0',
     'board_lat REAL', 'board_lon REAL', 'board_at INTEGER', 'drop_lat REAL', 'drop_lon REAL', 'drop_at INTEGER',
     'trip_lat REAL', 'trip_lon REAL', 'trip_at INTEGER', 'trip_km REAL DEFAULT 0', 'trip_wait INTEGER DEFAULT 0',
-    'trip_pts INTEGER DEFAULT 0', 'trip_gps INTEGER DEFAULT 0', 'trip_gap REAL DEFAULT 0', 'meter_max INTEGER DEFAULT 0']) {
+    'trip_pts INTEGER DEFAULT 0', 'trip_gps INTEGER DEFAULT 0', 'trip_gap REAL DEFAULT 0', 'meter_max INTEGER DEFAULT 0',
+    'booking_for INTEGER DEFAULT 0', 'booker_name TEXT', 'booker_phone TEXT']) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_driver ON rides(driver_id)').run();
@@ -280,6 +281,23 @@ async function ensure(env) {
     `CREATE TABLE IF NOT EXISTS ride_msgs (id TEXT PRIMARY KEY, ride_id TEXT NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL, created INTEGER)`
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_ride_msgs ON ride_msgs(ride_id, created)').run();
+  // Yolcu tarafından tanımlanan güvenilir kişiler ve süreli/iptal edilebilir yolculuk paylaşım bağlantıları.
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS trusted_contacts (
+    id TEXT PRIMARY KEY, passenger_id TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL,
+    created INTEGER NOT NULL, UNIQUE(passenger_id, phone)
+  )`).run();
+  try { await env.DB.prepare('ALTER TABLE trusted_contacts ADD COLUMN verified_at INTEGER').run(); } catch (e) { /* already exists */ }
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_trusted_contacts_owner ON trusted_contacts(passenger_id, created)').run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS trusted_contact_codes (
+    contact_id TEXT PRIMARY KEY, passenger_id TEXT NOT NULL, code_hash TEXT NOT NULL,
+    expires_at INTEGER NOT NULL, tries INTEGER DEFAULT 0, created INTEGER NOT NULL
+  )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS ride_shares (
+    id TEXT PRIMARY KEY, ride_id TEXT NOT NULL, passenger_id TEXT NOT NULL, contact_id TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL, revoked INTEGER DEFAULT 0, created INTEGER NOT NULL
+  )`).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_ride_shares_owner ON ride_shares(passenger_id, ride_id, revoked)').run();
+
   for (const col of ['msg_n INTEGER DEFAULT 0', 'msg_at INTEGER DEFAULT 0', "pax_lang TEXT DEFAULT ''", "drv_lang TEXT DEFAULT ''"]) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
@@ -2565,6 +2583,24 @@ async function saveTripStep(env, row, lat, lon, now, extraGps) {
   return Object.assign({}, row, st, { trip_pts: (row.trip_pts || 0) + 1, trip_gps: (row.trip_gps || 0) + (extraGps ? 1 : 0) });
 }
 // Yolculuk başlarken biniş noktası: sürücünün son konumu (2 dk'dan yeni) yoksa alınış noktası
+function newPickupPin() {
+  const bytes = new Uint32Array(1);
+  crypto.getRandomValues(bytes);
+  return String(bytes[0] % 1000000).padStart(6, '0');
+}
+
+// D1 rate_hits tablosu mevcut ve Worker örnekleri arasında ortaktır.
+async function pickupPinGate(env, rideId, driverId, supplied, expected) {
+  const key = 'ridepin:' + rideId + ':' + driverId;
+  if (await tooManyFails(env, key, 5)) return { ok:false, locked:true };
+  if (typeof supplied === 'string' && /^\d{4,6}$/.test(supplied) && sameStr(supplied, String(expected || ''))) {
+    await clearFails(env, key);
+    return { ok:true };
+  }
+  await noteFail(env, key);
+  return { ok:false, locked: await tooManyFails(env, key, 5) };
+}
+
 async function startTrip(env, row, now) {
   let lat = row.pickup_lat, lon = row.pickup_lon, gps = 0;
   if (row.driver_id) {
@@ -2674,7 +2710,6 @@ function publicRide(r, forDriver, windowMs) {
     no_show: r.no_show || 0,
     cancel_by: r.cancel_by || '',
     extra_due: r.extra_due || 0,
-    verify: r.verify || null,
     rounds: r.rounds || 0,
     stops: parseStops(r.stops),
     stop_idx: r.stop_idx || 0,
@@ -2686,16 +2721,20 @@ function publicRide(r, forDriver, windowMs) {
     updated: r.updated,
     sched_at: r.sched_at || null,
     res_fee: r.res_fee || 0,
+    booking_for: r.booking_for || 0,
     expiresIn: r.status === 'searching'
       ? Math.max(0, win - (Date.now() - r.updated))
       : null
   };
   if (forDriver) {
     base.client = r.client;
+    base.booker_name = r.booking_for ? (r.booker_name || '') : '';
     if (r._pax) { base.pax_rating = r._pax.rating; base.pax_rated = r._pax.n; }
     if (r.status === 'done') base.pax_stars = r.pax_stars || 0;
     if (r.status !== 'searching') base.client_phone = r.client_phone || '';
   } else {
+    base.verify = r.verify || null; // PIN yalnızca yolcuya gösterilir.
+    if (r.booking_for) { base.guest_name = r.client || ''; base.guest_phone = r.client_phone || ''; }
     base.driver = r.driver_name
       ? {
           name: r.driver_name,
@@ -2876,10 +2915,11 @@ async function reserveTick(env, force) {
     if (r.driver_id) {
       const busy = await driverActiveRide(env, r.driver_id);
       if (!busy) {
-        const verify = String(Math.floor(1000 + Math.random() * 9000));
+        const verify = newPickupPin();
         const res = await env.DB.prepare("UPDATE rides SET status = 'accepted', verify = ?, updated = ? WHERE id = ? AND status = 'scheduled'")
           .bind(verify, now, r.id).run();
         if (res.meta && res.meta.changes) await resNotify(env, r, 'Sürücün yola çıkıyor', 'Rezervasyonun için sürücün ' + (r.driver_plate || '') + ' plakalı araçla yola çıkıyor.');
+        if (res.meta && res.meta.changes && r.booking_for && r.client_phone) { try { if (await smsEnabled(env)) await sendSms(env, r.client_phone, 'HeroTaksi: Biniş kodun ' + verify + '. Bu kodu yalnızca araca binerken sürücüye söyle.'); } catch (e) {} }
         continue;
       }
       if (now < r.sched_at - 5 * 60000) continue;   // sürücünün yolculuğu bitsin diye bekle
@@ -3630,6 +3670,83 @@ async function api(request, env, url, ctx) {
       return json({ ok: true, token: await makePassengerToken(env, u.id, ver) });
     }
 
+    if (path === '/api/p/trusted-contacts' && method === 'GET') {
+      const rows = await env.DB.prepare('SELECT id, name, phone, verified_at, created FROM trusted_contacts WHERE passenger_id = ? ORDER BY created DESC LIMIT 20').bind(u.id).all();
+      return json({ ok:true, contacts:rows.results || [], sms_enabled:await smsEnabled(env) });
+    }
+    if (path === '/api/p/trusted-contacts' && method === 'POST') {
+      const name = str(body.name, 60), phone = normPhone(body.phone);
+      if (name.length < 2 || !phone) return json({ ok:false, error:'Güvenilir kişinin adı ve geçerli cep telefonu gerekli' }, 400);
+      const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM trusted_contacts WHERE passenger_id = ?').bind(u.id).first();
+      if (num(count && count.n) >= 20) return json({ ok:false, error:'En fazla 20 güvenilir kişi ekleyebilirsin' }, 429);
+      if (await limited(env, 'trusted-contact:' + u.id, 20, 60 * 60 * 1000)) return json({ ok:false, error:'Güvenilir kişi ekleme sınırına ulaştın' }, 429);
+      const id = crypto.randomUUID(), now = Date.now();
+      try {
+        await env.DB.prepare('INSERT INTO trusted_contacts (id, passenger_id, name, phone, created) VALUES (?, ?, ?, ?, ?)')
+          .bind(id, u.id, name, phone, now).run();
+      } catch (e) {
+        const old = await env.DB.prepare('SELECT id, name, phone, verified_at, created FROM trusted_contacts WHERE passenger_id = ? AND phone = ?').bind(u.id, phone).first();
+        if (old) return json({ ok:true, contact:old, existing:true, sms_enabled:await smsEnabled(env) });
+        throw e;
+      }
+      return json({ ok:true, contact:{ id, name, phone, verified_at:null, created:now }, sms_enabled:await smsEnabled(env) });
+    }
+    if (path === '/api/p/trusted-contacts/verify/send' && method === 'POST') {
+      if (!(await smsEnabled(env))) return json({ ok:false, sms_enabled:false, error:'SMS doğrulaması şu an kapalı' }, 503);
+      const contactId = str(body.contact_id, 60);
+      const contact = await env.DB.prepare('SELECT id, phone FROM trusted_contacts WHERE id = ? AND passenger_id = ?').bind(contactId, u.id).first();
+      if (!contact) return json({ ok:false, error:'Güvenilir kişi bulunamadı' }, 404);
+      if (await limited(env, 'trusted-verify:' + contact.id, 3, 60 * 60 * 1000)) return json({ ok:false, error:'Bu kişiye çok fazla doğrulama kodu gönderildi' }, 429);
+      const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)), now = Date.now();
+      await env.DB.prepare('INSERT INTO trusted_contact_codes (contact_id, passenger_id, code_hash, expires_at, tries, created) VALUES (?, ?, ?, ?, 0, ?) ON CONFLICT(contact_id) DO UPDATE SET code_hash=excluded.code_hash, expires_at=excluded.expires_at, tries=0, created=excluded.created')
+        .bind(contact.id, u.id, await sha256hex('trusted:' + contact.id + ':' + code), now + 5 * 60000, now).run();
+      const sent = await sendSms(env, contact.phone, 'HeroTaksi güvenilir kişi doğrulama kodu: ' + code + ' (5 dakika geçerli).');
+      return sent ? json({ ok:true }) : json({ ok:false, error:'Doğrulama SMS’i gönderilemedi' }, 502);
+    }
+    if (path === '/api/p/trusted-contacts/verify' && method === 'POST') {
+      const contactId = str(body.contact_id, 60), code = String(body.code || '').replace(/\D/g, '').slice(0, 6);
+      const contact = await env.DB.prepare('SELECT id FROM trusted_contacts WHERE id = ? AND passenger_id = ?').bind(contactId, u.id).first();
+      if (!contact) return json({ ok:false, error:'Güvenilir kişi bulunamadı' }, 404);
+      const row = await env.DB.prepare('SELECT * FROM trusted_contact_codes WHERE contact_id = ? AND passenger_id = ?').bind(contactId, u.id).first();
+      if (!row || row.expires_at <= Date.now() || row.tries >= 5) return json({ ok:false, error:'Kodun süresi doldu; yeni kod iste' }, 400);
+      if (await sha256hex('trusted:' + contactId + ':' + code) !== row.code_hash) {
+        await env.DB.prepare('UPDATE trusted_contact_codes SET tries = tries + 1 WHERE contact_id = ?').bind(contactId).run();
+        return json({ ok:false, error:'Doğrulama kodu hatalı' }, 400);
+      }
+      await env.DB.prepare('UPDATE trusted_contacts SET verified_at = ? WHERE id = ? AND passenger_id = ?').bind(Date.now(), contactId, u.id).run();
+      await env.DB.prepare('DELETE FROM trusted_contact_codes WHERE contact_id = ?').bind(contactId).run();
+      return json({ ok:true, verified:true });
+    }
+    if (path === '/api/p/trusted-contacts/delete' && method === 'POST') {
+      const id = str(body.id, 60);
+      if (!id) return json({ ok:false, error:'Kişi seçilmedi' }, 400);
+      await env.DB.prepare('DELETE FROM trusted_contacts WHERE id = ? AND passenger_id = ?').bind(id, u.id).run();
+      await env.DB.prepare('UPDATE ride_shares SET revoked = 1 WHERE contact_id = ? AND passenger_id = ?').bind(id, u.id).run();
+      await env.DB.prepare('DELETE FROM trusted_contact_codes WHERE contact_id = ? AND passenger_id = ?').bind(id, u.id).run();
+      return json({ ok:true });
+    }
+    if (path === '/api/p/ride/share' && method === 'POST') {
+      const rideId = str(body.ride_id, 60), contactId = str(body.contact_id, 60);
+      const ride = await env.DB.prepare('SELECT id, passenger_id, status FROM rides WHERE id = ?').bind(rideId).first();
+      if (!ride || ride.passenger_id !== u.id) return json({ ok:false, error:'Bu yolculuğu paylaşma yetkin yok' }, 404);
+      if (!['accepted','arriving','arrived','riding'].includes(ride.status)) return json({ ok:false, error:'Yalnızca sürücüsü atanmış aktif yolculuk paylaşılabilir' }, 409);
+      const contact = await env.DB.prepare('SELECT id, name, phone FROM trusted_contacts WHERE id = ? AND passenger_id = ?').bind(contactId, u.id).first();
+      if (!contact) return json({ ok:false, error:'Güvenilir kişi bulunamadı' }, 404);
+      const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
+      const token = b64url(tokenBytes);
+      const tokenHash = await sha256hex('ride-share:' + token);
+      const id = crypto.randomUUID(), now = Date.now(), expires = now + 12 * 60 * 60 * 1000;
+      await env.DB.prepare('UPDATE ride_shares SET revoked = 1 WHERE ride_id = ? AND passenger_id = ? AND revoked = 0').bind(rideId, u.id).run();
+      await env.DB.prepare('INSERT INTO ride_shares (id, ride_id, passenger_id, contact_id, token_hash, expires_at, revoked, created) VALUES (?, ?, ?, ?, ?, ?, 0, ?)')
+        .bind(id, rideId, u.id, contactId, tokenHash, expires, now).run();
+      return json({ ok:true, share_id:id, contact:{ name:contact.name, phone:contact.phone }, expires_at:expires,
+        url:'https://app.herotaksi.com.tr/share.html?t=' + encodeURIComponent(token) });
+    }
+    if (path === '/api/p/ride/share/revoke' && method === 'POST') {
+      const id = str(body.share_id, 60);
+      const res = await env.DB.prepare('UPDATE ride_shares SET revoked = 1 WHERE id = ? AND passenger_id = ? AND revoked = 0').bind(id, u.id).run();
+      return json({ ok:true, revoked:!!(res.meta && res.meta.changes) });
+    }
     if (path === '/api/p/trips' && method === 'GET') {
       const rows = await env.DB.prepare(
         `SELECT id, code, status, pickup, dest_label, vehicle, fare, tip, stars, dist, dur, payment, driver_name, driver_plate, created, updated
@@ -5321,8 +5438,14 @@ async function api(request, env, url, ctx) {
     const pax = pg.u;
     const pla = coord(body.pickup_lat, 90), plo = coord(body.pickup_lon, 180);
     const dla = coord(body.dest_lat, 90), dlo = coord(body.dest_lon, 180);
-    // ad ve telefon üyelikten gelir; yolcunun gönderdiği değerler kullanılmaz
-    const client = str(pax.name, 40) || 'Yolcu', phone = String(pax.phone || '').replace(/[^0-9+]/g, '').slice(0, 16);
+    // Çağrıyı açan hesap ödeme/iptal ve yolculuk kaydının sahibidir.
+    // Başkası adına çağrıda sürücüye gerçek yolcunun adı ve telefonu verilir.
+    const bookingFor = body.booking_for === true || Number(body.booking_for) === 1;
+    const guestName = str(body.guest_name, 40), guestPhone = normPhone(body.guest_phone);
+    if (bookingFor && (guestName.length < 2 || !guestPhone)) return json({ ok:false, error:'Misafir yolcunun adı ve geçerli telefonu gerekli' }, 400);
+    const client = bookingFor ? guestName : (str(pax.name, 40) || 'Yolcu');
+    const phone = bookingFor ? guestPhone : String(pax.phone || '').replace(/[^0-9+]/g, '').slice(0, 16);
+    const bookerName = str(pax.name, 40), bookerPhone = String(pax.phone || '').replace(/[^0-9+]/g, '').slice(0, 16);
     if (pla == null || plo == null || dla == null || dlo == null) return json({ ok: false, error: 'Alınış ve varış noktası gerekli' }, 400);
     if (str(body.pickup, 120).length < 2 || str(body.dest_label, 120).length < 2) return json({ ok: false, error: 'Adres eksik' }, 400);
     if (!TARIFFS[body.vehicle]) return json({ ok: false, error: 'Taksi türü geçersiz' }, 400);
@@ -5378,9 +5501,9 @@ async function api(request, env, url, ctx) {
     const code = await freshCode(env);
     const now = Date.now();
     await env.DB.prepare(
-      `INSERT INTO rides (id, code, status, pickup, dest_label, vehicle, fare, dist, dur, client, client_phone,
+      `INSERT INTO rides (id, code, status, pickup, dest_label, vehicle, fare, dist, dur, client, client_phone, booking_for, booker_name, booker_phone,
          pickup_lat, pickup_lon, dest_lat, dest_lon, client_ip, passenger_id, stops, stop_idx, created, updated, sched_at, res_fee)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
     ).bind(
       id,
       code,
@@ -5393,6 +5516,9 @@ async function api(request, env, url, ctx) {
       Math.round(dur),
       client,
       phone,
+      bookingFor ? 1 : 0,
+      bookerName,
+      bookerPhone,
       pla, plo, dla, dlo,
       ip,
       pax.id,
@@ -5435,6 +5561,22 @@ async function api(request, env, url, ctx) {
   }
 
   // --- çağrı durumu (yolcu yoklar) ---
+  if (path === '/api/ride/shared' && method === 'GET') {
+    const token = str(url.searchParams.get('token'), 160);
+    if (token.length < 30) return json({ ok:false, error:'Paylaşım bağlantısı geçersiz' }, 404);
+    const tokenHash = await sha256hex('ride-share:' + token);
+    const share = await env.DB.prepare('SELECT ride_id, expires_at, revoked FROM ride_shares WHERE token_hash = ?').bind(tokenHash).first();
+    if (!share || share.revoked || share.expires_at <= Date.now()) return json({ ok:false, error:'Paylaşım bağlantısının süresi dolmuş veya iptal edilmiş' }, 404);
+    const r = await env.DB.prepare('SELECT status, pickup, dest_label, vehicle, driver_name, driver_plate, drv_lat, drv_lon, drv_at, updated FROM rides WHERE id = ?').bind(share.ride_id).first();
+    if (!r || !['accepted','arriving','arrived','riding'].includes(r.status)) return json({ ok:false, error:'Bu yolculuk artık paylaşılmıyor' }, 404);
+    const out = { ok:true, ride:{ status:r.status, pickup:r.pickup, destination:r.dest_label, vehicle:r.vehicle,
+      driver_name:r.driver_name || '', driver_plate:r.driver_plate || '', updated:r.updated, expires_at:share.expires_at } };
+    if (r.drv_lat != null && r.drv_lon != null && r.drv_at && Date.now() - r.drv_at <= 90000) {
+      out.ride.driver_location = { lat:r.drv_lat, lon:r.drv_lon, at:r.drv_at };
+    }
+    return json(out, 200, origin);
+  }
+
   if (path === '/api/ride' && method === 'GET') {
     const id = str(url.searchParams.get('id'), 60);
     const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
@@ -5483,7 +5625,7 @@ async function api(request, env, url, ctx) {
         row._photo_url = '/api/ride/photo?id=' + encodeURIComponent(row.id) + '&exp=' + exp + '&sig=' + encodeURIComponent(sig) + '&v=' + row._photo_at;
       }
     }
-    const out = publicRide(row, false, windowMs);
+    const out = publicRide(row, isDriverOwner && !isPassengerOwner, windowMs);
     out.rebroadcast = rebroadcast;
     if (row.no_show || row.cancel_reason === 'yolcu_iptal_ucretli') {
       const fch = await env.DB.prepare('SELECT amount, status, method FROM pax_charges WHERE ride_id = ? ORDER BY created DESC LIMIT 1').bind(row.id).first();
@@ -5616,7 +5758,7 @@ async function api(request, env, url, ctx) {
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
     // Aynı sürücü kabulü tekrar gönderdiyse (cevap telefona ulaşmadıysa) başarı say.
     if (row.driver_id === drv.id && ['accepted', 'arriving', 'arrived', 'riding'].includes(row.status)) {
-      return json({ ok: true, verify: row.verify, nav: drv.nav, ride: publicRide(row, true, windowMs) });
+      return json({ ok: true, nav: drv.nav, ride: publicRide(row, true, windowMs) });
     }
     if (row.status !== 'searching') return json({ ok: false, error: 'Bu çağrı artık müsait değil' }, 409);
     if (Date.now() - row.updated > windowMs) {
@@ -5625,7 +5767,7 @@ async function api(request, env, url, ctx) {
     const cur = await driverActiveRide(env, drv.id);
     if (cur) return json({ ok: false, error: 'Devam eden bir yolculuğun var', active: publicRide(cur, true, windowMs) }, 409);
     const sum = await driverSummary(env, drv);
-    const verify = String(Math.floor(1000 + Math.random() * 9000));
+    const verify = newPickupPin();
     const res = await env.DB.prepare(
       `UPDATE rides SET status = 'accepted', driver_id = ?, driver_name = ?, driver_plate = ?, driver_car = ?,
         driver_rating = ?, verify = ?, drv_lat = ?, drv_lon = ?, drv_at = ?, updated = ? WHERE id = ? AND status = 'searching'`
@@ -5642,7 +5784,8 @@ async function api(request, env, url, ctx) {
       await env.DB.prepare('UPDATE rides SET accept_lat = ?, accept_lon = ?, accept_dist = ? WHERE id = ?')
         .bind(drv.last_lat, drv.last_lon, Math.round(haversineKm(drv.last_lat, drv.last_lon, row.pickup_lat, row.pickup_lon) * 1000), id).run();
     }
-    return json({ ok: true, verify, nav: drv.nav });
+    if (row.booking_for && row.client_phone) { try { if (await smsEnabled(env)) await sendSms(env, row.client_phone, 'HeroTaksi: Biniş kodun ' + verify + '. Bu kodu yalnızca araca binerken sürücüye söyle.'); } catch (e) {} }
+    return json({ ok: true, nav: drv.nav });
   }
 
   // --- yolcu: yolculuk sırasında durak ekle (önce buraya / varıştan önce) ---
@@ -5875,6 +6018,9 @@ async function api(request, env, url, ctx) {
     }
 
     if (next === 'riding') {
+      const suppliedPin = typeof body.pin === 'string' ? body.pin.trim() : '';
+      const pinCheck = await pickupPinGate(env, id, sdrv.id, suppliedPin, row.verify);
+      if (!pinCheck.ok) return json({ ok:false, error:pinCheck.locked ? 'Biniş kodu deneme sınırı aşıldı. 10 dakika sonra tekrar dene.' : 'Biniş kodu hatalı. Yolcunun ekranındaki 4–6 haneli kodu gir.' }, 403);
       await startTrip(env, row, Date.now());
       queuePassengerPush(ctx, env, id, 'riding');
       return json({ ok: true, status: next });
@@ -5893,11 +6039,8 @@ async function api(request, env, url, ctx) {
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
     const gateStart = await rideOwnerGate(env, request, body, row, 'start');
     if (gateStart) return gateStart;
-    if (['accepted', 'arriving', 'arrived'].indexOf(row.status) < 0) {
-      return json({ ok: false, error: 'Yolculuk bu durumda başlatılamaz' }, 409);
-    }
-    await startTrip(env, row, Date.now());
-    return json({ ok: true, status: 'riding' });
+    // Yolcu ekranı yalnızca sürücünün başlattığı durumu izler; yolcu bu endpoint ile başlatamaz.
+    return json({ ok:false, error:'Yolculuğu yalnızca sürücü, yolcunun biniş kodunu doğrulayarak başlatabilir.' }, 403);
   }
 
   // --- yolcu: ödeme + puan ---

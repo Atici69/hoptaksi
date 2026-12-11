@@ -1044,12 +1044,20 @@ function advance(){
     } else send();
     return;
   }
+  var startPin = '';
+  if(step.next === 'riding'){
+    var pinField = el('pickupPinInput');
+    startPin = pinField ? pinField.value.trim() : '';
+    if(!/^\d{4,6}$/.test(startPin)){ toast('Yolcunun biniş kodunu gir (4–6 hane)'); if(pinField) pinField.focus(); return; }
+  }
   S.busy = true;
-  api('/ride/status', { method:'POST', body:{ id:S.ride.id, status:step.next }}).then(function(r){
+  var statusBody = { id:S.ride.id, status:step.next };
+  if(step.next === 'riding') statusBody.pin = startPin;
+  api('/ride/status', { method:'POST', body:statusBody }).then(function(r){
     S.busy = false;
     if(r && r.__status === 401){ needLogin(); return; }
     if(r && r.ok){ S.ride.status = step.next; render(); }
-    else toast('Durum güncellenemedi');
+    else toast((r && r.error) || 'Durum güncellenemedi');
   }).catch(function(){ S.busy = false; toast('Bağlantı hatası'); });
 }
 function finishSend(fin){
@@ -1544,6 +1552,7 @@ function viewRide(){
   var fare = r.fare || 0;
   var net = netOf(fare);
   var ridingNow = r.status === 'riding';
+  var needsPin = ['accepted','arriving','arrived'].indexOf(r.status) >= 0;
   var pendingStop = ridingNow && (r.stop_idx || 0) < (r.stops || []).length ? (r.stop_idx || 0) + 1 : 0;
   var meterNum = Math.round(parseFloat(String(S.meter).replace(',', '.')));
   var rg = meterRange(r), early = rg.early, meterLo = rg.lo, meterHi = rg.hi;
@@ -1556,6 +1565,7 @@ function viewRide(){
     + '<div class="card">'
     + '<div class="steps">' + [0,1,2].map(function(i){ return '<i class="' + (i <= step.idx ? 'on':'') + '"></i>'; }).join('') + '</div>'
     + '<div class="muted sm" style="margin-top:8px">' + esc(hint) + '</div>'
+     + (needsPin ? '<div class="krow" style="margin-top:12px"><span>Yolcunun biniş kodu</span><span class="v">zorunlu</span></div><input id="pickupPinInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{4,6}" placeholder="4–6 haneli kod" style="width:100%;padding:16px;margin:4px 0 8px;border-radius:16px;background:var(--bg);border:1px solid var(--line);color:var(--fg);font-size:26px;font-weight:800;text-align:center;letter-spacing:6px"><div class="muted sm" style="margin-bottom:8px">Yolcu kodu sana söylemeden yolculuğu başlatma.</div>' : '')
     + routeHtml(r)
     + (ridingNow
         ? '<div class="krow" style="border:0;padding-bottom:2px"><span>Taksimetre tutarı (₺)</span><span class="v">sürücü girer</span></div>'
@@ -1570,6 +1580,7 @@ function viewRide(){
         : '<div class="krow"><span>Yolculuk tutarı</span><span class="v">' + tl(fare) + '</span></div>'
           + '<div class="krow"><span>Elinde kalacak · ' + netNote() + '</span><span class="v" style="color:var(--lime-ink)">' + tl(net) + '</span></div>')
     + '<div class="krow"><span>Yolcu</span><span class="v">' + esc(r.client || 'Yolcu') + '</span></div>'
+    + (r.booking_for ? '<div class="krow"><span>Rezervasyonu yapan</span><span class="v">' + esc(r.booker_name || '—') + '</span></div><div class="muted sm" style="margin:4px 0 8px">Yolcu misafir; telefonla gerçek yolcuyu ara. Uygulama mesajları rezervasyonu yapan hesaba gider.</div>' : '')
     + '</div>'
 
     + '<button class="btn lime" data-act="navgo" style="margin-bottom:8px">🧭 ' + (pendingStop ? pendingStop + '. durağa' : ridingNow ? 'Varışa' : 'Yolcuya') + ' yol tarifi · ' + esc(NAVN[ME.nav] || 'Harita') + '</button>'
