@@ -119,6 +119,13 @@ check('Sürücü fotoğrafı bağlantısı en fazla iki dakika geçerlidir',
 check('Sürücü fotoğrafı yanıtı önbelleğe alınmaz',
   /'cache-control': 'private, no-store'/.test(worker));
 
+check('Mevcut push-token uç noktası yalnız iOS paketlerini ve APNs token biçimini kaydeder',
+  /const expectedBundle = role === 'driver' \? 'com\\.herotaksi\\.surucu' : 'com\\.herotaksi\\.yolcu'/.test(worker) &&
+  /if \(bundle !== expectedBundle\)/.test(worker) &&
+  /if \(!\/\^\[a-f0-9\]\{64,200\}\$\/i\.test\(rawToken\)\)/.test(worker) &&
+  /VALUES \(\?, \?, \?, \?, 'ios', \?, \?, \?\)/.test(worker) &&
+  !/platform\s*=\s*'android'/.test(worker));
+
 check('iyzico ve Sipay yolculuk tahsilatı kampanya/borç kapanışıyla tek transaction içindedir',
   /async function finalizeRideCardPayment[\s\S]{0,2600}env\.DB\.batch\(statements\)/.test(worker) &&
   /finalizeRideCardPayment\(env, row, 'iyzico'/.test(worker) &&
