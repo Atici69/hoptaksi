@@ -24,7 +24,7 @@ The future public repository `Atici69/hero-trust` will own the verification serv
 
 The signed UTF-8 JSON payload contains `issuer`, `audience`, `subject`, `challengeId`, `issuedAt`, `expiresAt`, `liveness` and `faceMatch`. Both model results carry a boolean `passed` and a non-empty `modelVersion`. The signature is Ed25519 over the exact payload bytes; do not parse and re-serialize before verification.
 
-The verifier in this phase validates cryptographic signature, expiry, request binding and model provenance. It does not implement a biometric model, issue an official identity assertion, or persist one-time challenge consumption. Those remain later integration gates.
+The verifier validates cryptographic signature, expiry, request binding and model provenance. The isolated D1 store now persists one-time challenges as SHA-256 hashes, binds them to tenant/subject/purpose, atomically consumes them with a conditional UPDATE, and enforces one verification per challenge with a UNIQUE constraint. It stores verification metadata and audit event metadata only; it does not store biometric media. The store primitives are not yet wired to production Worker routes or a deployed HERO TRUST service. No biometric model or official identity assertion is implemented.
 
 ## Passenger identity boundary
 
