@@ -269,6 +269,23 @@ check('Android yolcu ve sürücü WebView yerel dosya erişimini kapatır',
   driverMain.includes('s.setAllowFileAccessFromFileURLs(false)') &&
   driverMain.includes('s.setAllowUniversalAccessFromFileURLs(false)'));
 
+console.log('— HERO TRUST server-side challenge bridge');
+check('HERO TRUST challenge uç noktası yalnızca doğrulanmış sürücü oturumu ister ve hız sınırı uygular',
+  worker.includes("/api/driver/identity/hero-trust/challenge") &&
+  worker.includes("checkDriver(env, driverTokenOf(request, body))") &&
+  worker.includes("hero-trust-challenge:"));
+check('HERO TRUST köprüsü feature flag olmadan kapalıdır ve mevcut manuel inceleme korunur',
+  worker.includes("HERO_TRUST_ENABLED") &&
+  worker.includes("mevcut yönetici incelemesi kullanılabilir") &&
+  worker.includes("/api/driver/identity/selfie") &&
+  worker.includes("/api/admin/driver/identity-review"));
+check('HERO TRUST tenant anahtarı yalnız Worker sunucu modülünde kullanılır; Android istemcilerine eklenmez',
+  worker.includes("requestHeroTrustDriverChallenge") &&
+  !driverMain.includes("HERO_TRUST_API_KEY") &&
+  !passengerMain.includes("HERO_TRUST_API_KEY") &&
+  !driverApp.includes("HERO_TRUST_API_KEY") &&
+  !passengerApp.includes("HERO_TRUST_API_KEY"));
+
 console.log('— Yolcu KVKK bilgilendirmesi');
 check('Yolcu kaydında aydınlatma bilgisi ve kullanım koşulları ayrı alınır',
   passengerApp.includes('KVKK Aydınlatma Metnini okudum ve bilgi edindim') &&
