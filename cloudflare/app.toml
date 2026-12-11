@@ -9,7 +9,7 @@ workers_dev = true
 # Android/iOS uygulamaları, yasal sayfalar, şifre yenileme, hesap silme ve API etkilenmez.
 # Demo şifresiyle giriş yapan tarayıcı (herotaksi.com.tr/_giris) ekranları görür. Kapatmak için WEB_GATE = "0".
 [vars]
-WEB_GATE = "1"
+WEB_GATE = "0"
 # APK indirme kapısı (server/apk-kapisi.js): "0" = indirmeler kapalı, "1" = açık.
 # Satış sürecinde kapalı tut. Gerçek bir alıcıya dosya vermek için geçici olarak "1" yap.
 APK_ACIK = "0"
