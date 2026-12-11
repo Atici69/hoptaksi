@@ -100,6 +100,32 @@ check("Tüketilmemiş challenge için inference kaydı oluşturulamaz", unconsum
 
 const saved = await insertVerification(db, verify);
 check("D1 kararını imzalı kanıttan kendisi üretir", saved.status === "approved" && saved.reason === "trusted_liveness_and_face_match_passed");
+
+const reviewChallenge = { id: "manual-review-challenge-identifier-123456789", issuedAt: now - 1000, expiresAt: now + 60_000 };
+const reviewRecord = await insertChallenge(db, { challenge: reviewChallenge, tenantId: "tenant-a", subjectId: "driver-4", now, cryptoApi: webcrypto });
+const reviewConsumed = await consumeChallenge(db, { challengeId: reviewChallenge.id, tenantId: "tenant-a", subjectId: "driver-4", now: now + 10, cryptoApi: webcrypto });
+const reviewPayload = {
+  issuer: "inference-service", audience: "hero-taksi", subject: "driver-4",
+  challengeId: reviewChallenge.id, issuedAt: now - 500, expiresAt: now + 30_000,
+  liveness: { passed: false, modelVersion: "live-v1" },
+  faceMatch: { passed: true, modelVersion: "face-v1" }
+};
+const reviewSigned = JSON.stringify(reviewPayload);
+const reviewSignature = Buffer.from(await webcrypto.subtle.sign(
+  { name: "Ed25519" }, keyPair.privateKey, new TextEncoder().encode(reviewSigned)
+)).toString("base64url");
+const reviewEvidence = await verifySignedInferenceEvidence({
+  signedPayload: reviewSigned, signature: reviewSignature, publicKeyJwk,
+  expected: { issuer: reviewPayload.issuer, audience: reviewPayload.audience,
+    subject: reviewPayload.subject, challengeId: reviewPayload.challengeId },
+  now, cryptoApi: webcrypto
+});
+const reviewSaved = await insertVerification(db, {
+  verificationId: "verification-review", challengeHash: reviewRecord.challengeHash,
+  tenantId: "tenant-a", subjectId: "driver-4", evidence: reviewEvidence, now
+});
+check("Liveness başarısızsa D1 otomatik onay yerine manuel inceleme yazar",
+  reviewConsumed.consumed && reviewSaved.status === "manual_review" && reviewSaved.reason === "liveness_not_confirmed");
 let replayInsertRejected = false;
 try { await insertVerification(db, { ...verify, verificationId: "verification-2" }); }
 catch { replayInsertRejected = true; }
