@@ -42,6 +42,12 @@ check("Subject uyuşmazlığı challenge tüketemez", wrongSubject.consumed === 
 const rightSubject = await consumeChallenge(db, { challengeId: scoped.id, tenantId: "tenant-a", subjectId: "driver-2", now: now + 60, cryptoApi: webcrypto });
 check("Doğru tenant ve subject challenge'ı tüketebilir", rightSubject.consumed === true);
 
+const purposeChallenge = { id: "purpose-bound-challenge-identifier-123456789", issuedAt: now - 1000, expiresAt: now + 60_000 };
+await insertChallenge(db, { challenge: purposeChallenge, tenantId: "tenant-a", subjectId: "driver-5", purpose: "driver_onboarding", now, cryptoApi: webcrypto });
+const wrongPurpose = await consumeChallenge(db, { challengeId: purposeChallenge.id, tenantId: "tenant-a", subjectId: "driver-5", purpose: "passenger_identity", now: now + 70, cryptoApi: webcrypto });
+const rightPurpose = await consumeChallenge(db, { challengeId: purposeChallenge.id, tenantId: "tenant-a", subjectId: "driver-5", purpose: "driver_onboarding", now: now + 80, cryptoApi: webcrypto });
+check("Purpose uyuşmazlığı challenge tüketimini engeller", !wrongPurpose.consumed && rightPurpose.consumed);
+
 const expired = { id: "expired-challenge-identifier-123456789012345", issuedAt: now - 90_000, expiresAt: now - 1 };
 let expiredRejected = false;
 try { await insertChallenge(db, { challenge: expired, tenantId: "tenant-a", subjectId: "driver-1", now, cryptoApi: webcrypto }); }
@@ -142,6 +148,16 @@ await insertAuditEvent(db, {
   reasonCode: "liveness_not_confirmed", now
 });
 const audit = raw.prepare("SELECT * FROM hero_trust_audit WHERE event_id = ?").get("audit-1");
+let crossTenantAuditRejected = false;
+try {
+  await insertAuditEvent(db, {
+    eventId: "audit-cross-tenant", tenantId: "tenant-b", subjectId: "driver-1",
+    verificationId: "verification-1", eventType: "verification_recorded",
+    reasonCode: "test_reason", now
+  });
+} catch { crossTenantAuditRejected = true; }
+check("Audit başka tenant'ın doğrulama kaydına bağlanamaz", crossTenantAuditRejected);
+
 check("Audit kaydı yalnızca olay ve karar metadata'sı tutar",
   audit?.event_type === "verification_recorded" && !("image" in (audit || {})) && !("identity_number" in (audit || {})));
 
