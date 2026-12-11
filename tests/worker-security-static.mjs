@@ -14,6 +14,7 @@ const iosBridge = readFileSync(new URL('../ios/Shared/NativeBridge.swift', impor
 const siteWorker = readFileSync(new URL('../server/site-worker.js', import.meta.url), 'utf8');
 const driverApp = readFileSync(new URL('../sofor.html', import.meta.url), 'utf8');
 const deployWorkflow = readFileSync(new URL('../.github/workflows/cloudflare.yml', import.meta.url), 'utf8');
+const natroBuild = readFileSync(new URL('../natro/build.sh', import.meta.url), 'utf8');
 
 console.log('— Site giriş kapısı');
 check('Kapı parolası büyük/küçük harfe duyarlıdır ve otomatik normalize edilmez',
@@ -269,6 +270,9 @@ check('Android yolcu ve sürücü WebView yerel dosya erişimini kapatır',
   driverMain.includes('s.setAllowFileAccess(false)') &&
   driverMain.includes('s.setAllowFileAccessFromFileURLs(false)') &&
   driverMain.includes('s.setAllowUniversalAccessFromFileURLs(false)'));
+
+check('Natro app paketi Worker tarafından kullanılan HERO TRUST modülünü de taşır',
+  natroBuild.includes('cp "$ROOT/server/hero-trust-client.mjs" "$OUT/app/hero-trust-client.mjs"'));
 
 console.log('— HERO TRUST server-side challenge bridge');
 check('HERO TRUST challenge uç noktası yalnızca doğrulanmış sürücü oturumu ister ve hız sınırı uygular',
