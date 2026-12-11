@@ -39,6 +39,9 @@ check('Gerçek yönetici paneli ikinci GATE_HASH kapısı olmadan kendi giriş e
 check('Yönetici giriş ekranında mevcut e-posta tabanlı şifremi unuttum akışı bulunur',
   admin.includes('forgotLink') && admin.includes("'/api/auth/forgot'") &&
   /kind:\s*'a'/.test(admin));
+check('Yönetici giriş ekranında parola göster/gizle seçeneği bulunur',
+  admin.includes('id="showLoginPassword"') &&
+  admin.includes("$('pw').type = this.checked ? 'text' : 'password';"));
 check('Yönetici şifre yenileme sunucu tarafında tek kullanımlık süreli tokenla yapılır',
   worker.includes("path === '/api/auth/forgot'") && worker.includes("path === '/api/auth/reset'") &&
   worker.includes("kind === 'a'") && worker.includes('RESET_MIN * 60000') &&
