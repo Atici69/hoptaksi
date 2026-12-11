@@ -4884,27 +4884,38 @@ async function api(request, env, url, ctx) {
       const docs = (await env.DB.prepare('SELECT * FROM app_docs WHERE app_id = ?').bind(a.id).all()).results || [];
       const photo = docs.filter(x => x.kind === 'fotograf')[0];
       const did = crypto.randomUUID(), now = Date.now();
-      await env.DB.prepare(
-        `INSERT INTO drivers (id, name, email, phone, pw, status, free_rides, photo, photo_at, note, created, updated)
-         VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)`
-      ).bind(did, a.name, a.email, a.phone, await hashPassword(pw || randHex(16)), FREE_RIDES, photo ? photo.data : null, photo ? now : null,
-        'Başvurudan eklendi (' + new Date(a.created).toISOString().slice(0, 10) + ')', now, now).run();
-      let vid = '';
-      if (a.vehicle_status !== 'yok' && a.plate) {
-        vid = crypto.randomUUID();
-        await env.DB.prepare(
+      const vid = a.vehicle_status !== 'yok' && a.plate ? crypto.randomUUID() : '';
+      // Hesap, araç, belgeler ve başvuru durumu tek D1 transaction'ında yazılır.
+      // Başka bir yönetici aynı başvuruyu eşzamanlı onaylarsa koşullu ilk UPDATE yalnızca bir isteğin ilerlemesine izin verir.
+      const approval = [
+        env.DB.prepare("UPDATE applications SET status = 'onaylandi', driver_id = ?, updated = ? WHERE id = ? AND status = ? AND status NOT IN ('taslak', 'onaylandi')")
+          .bind(did, now, a.id, a.status),
+        env.DB.prepare(
+          `INSERT INTO drivers (id, name, email, phone, pw, status, free_rides, photo, photo_at, note, created, updated)
+           SELECT ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?
+           WHERE EXISTS (SELECT 1 FROM applications WHERE id = ? AND status = 'onaylandi' AND driver_id = ?)`
+        ).bind(did, a.name, a.email, a.phone, await hashPassword(pw || randHex(16)), FREE_RIDES, photo ? photo.data : null, photo ? now : null,
+          'Başvurudan eklendi (' + new Date(a.created).toISOString().slice(0, 10) + ')', now, now, a.id, did)
+      ];
+      if (vid) {
+        approval.push(env.DB.prepare(
           `INSERT INTO vehicles (id, driver_id, plate, brand, model, color, year, class, active, created, updated)
-           VALUES (?, ?, ?, ?, ?, '', ?, ?, 1, ?, ?)`
-        ).bind(vid, did, a.plate, a.brand, a.model, a.year, a.class, now, now).run();
+           SELECT ?, ?, ?, ?, ?, '', ?, ?, 1, ?, ?
+           WHERE EXISTS (SELECT 1 FROM drivers WHERE id = ?)`
+        ).bind(vid, did, a.plate, a.brand, a.model, a.year, a.class, now, now, did));
       }
       for (const x of docs) {
         const onVehicle = (x.kind === 'ruhsat' || x.kind === 'ibb_taksi_ruhsati' || x.kind === 'sigorta') ? vid : '';
-        await env.DB.prepare(
+        approval.push(env.DB.prepare(
           `INSERT INTO documents (id, driver_id, vehicle_id, kind, name, mime, size, expires, data, created)
-           VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?)`
-        ).bind(crypto.randomUUID(), did, onVehicle, x.kind, x.name, x.mime, x.size, x.data, now).run();
+           SELECT ?, ?, ?, ?, ?, ?, ?, '', ?, ?
+           WHERE EXISTS (SELECT 1 FROM drivers WHERE id = ?)`
+        ).bind(crypto.randomUUID(), did, onVehicle, x.kind, x.name, x.mime, x.size, x.data, now, did));
       }
-      await env.DB.prepare("UPDATE applications SET status = 'onaylandi', driver_id = ?, updated = ? WHERE id = ?").bind(did, now, a.id).run();
+      const committed = await env.DB.batch(approval);
+      if (!committed[0]?.meta?.changes || !committed[1]?.meta?.changes) {
+        return jsonC({ ok: false, error: 'Başvuru başka bir işlemde değişti. Listeyi yenileyip tekrar kontrol et.' }, 409, origin);
+      }
       const first = a.name.split(' ')[0];
       const how = pw ? 'Yöneticinin sana ilettiği şifreyle' : 'Şifreni sürücü uygulamasındaki "Şifremi unuttum" ile belirleyip';
       try {
