@@ -71,8 +71,8 @@ export async function insertVerification(db, {
   if (!isVerifiedInferenceEvidence(evidence)) {
     throw new Error("Only verifier-created signed evidence can be persisted");
   }
-  const tenant = requiredText(tenantId, "tenantId");
-  const subject = requiredText(subjectId, "subjectId");
+  const tenant = requiredCode(tenantId, "tenantId", 128);
+  const subject = requiredCode(subjectId, "subjectId", 128);
   const expectedHash = await hashChallengeId(evidence.challengeId);
   const suppliedHash = requiredText(challengeHash, "challengeHash", 128);
   if (expectedHash !== suppliedHash || evidence.subject !== subject) {
@@ -97,9 +97,9 @@ export async function insertVerification(db, {
      evidence_issued_at, evidence_expires_at, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(requiredCode(verificationId, "verificationId", 128), suppliedHash, tenant, subject,
-      decision.status, decision.reason, requiredText(evidence.issuer, "issuer", 200),
-      requiredText(evidence.liveness.modelVersion, "livenessModelVersion", 100),
-      requiredText(evidence.faceMatch.modelVersion, "faceModelVersion", 100),
+      decision.status, decision.reason, requiredCode(evidence.issuer, "issuer", 200),
+      requiredCode(evidence.liveness.modelVersion, "livenessModelVersion", 100),
+      requiredCode(evidence.faceMatch.modelVersion, "faceModelVersion", 100),
       evidence.issuedAt, evidence.expiresAt, now).run();
   return Object.freeze({ verificationId, status: decision.status, reason: decision.reason });
 }
@@ -110,7 +110,7 @@ export async function insertAuditEvent(db, {
   await db.prepare(`INSERT INTO hero_trust_audit
     (event_id, tenant_id, subject_id, verification_id, event_type, reason_code, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)`)
-    .bind(requiredText(eventId, "eventId", 128), requiredText(tenantId, "tenantId"),
-      requiredText(subjectId, "subjectId"), verificationId,
-      requiredText(eventType, "eventType", 80), requiredText(reasonCode, "reasonCode", 100), now).run();
+    .bind(requiredCode(eventId, "eventId", 128), requiredCode(tenantId, "tenantId", 128),
+      requiredCode(subjectId, "subjectId", 128), verificationId,
+      requiredCode(eventType, "eventType", 80), requiredCode(reasonCode, "reasonCode", 100), now).run();
 }
