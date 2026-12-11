@@ -3,8 +3,9 @@
  * Store only opaque challenge hashes and verification metadata; never biometric media.
  * The caller must derive tenantId/subjectId from authenticated server-side context.
  */
+import { evaluateEvidence, isVerifiedInferenceEvidence } from "./hero-trust.mjs";
+
 const encoder = new TextEncoder();
-const ALLOWED_STATUS = new Set(["pending_review", "manual_review", "approved", "rejected"]);
 
 function requiredText(value, name, max = 200) {
   if (typeof value !== "string" || !value.trim() || value.length > max) {
@@ -57,33 +58,42 @@ export async function consumeChallenge(db, {
 }
 
 export async function insertVerification(db, {
-  verificationId, challengeHash, tenantId, subjectId, status, reasonCode,
-  issuer, livenessModelVersion, faceModelVersion, evidenceIssuedAt, evidenceExpiresAt,
-  now = Date.now()
+  verificationId, challengeHash, tenantId, subjectId, evidence, now = Date.now()
 } = {}) {
-  if (!ALLOWED_STATUS.has(status)) throw new TypeError("Invalid verification status");
+  if (!isVerifiedInferenceEvidence(evidence)) {
+    throw new Error("Only verifier-created signed evidence can be persisted");
+  }
+  const tenant = requiredText(tenantId, "tenantId");
+  const subject = requiredText(subjectId, "subjectId");
+  const expectedHash = await hashChallengeId(evidence.challengeId);
+  const suppliedHash = requiredText(challengeHash, "challengeHash", 128);
+  if (expectedHash !== suppliedHash || evidence.subject !== subject) {
+    throw new Error("Evidence does not match the persisted challenge or subject");
+  }
   const consumed = await db.prepare(`SELECT challenge_hash FROM hero_trust_challenges
     WHERE challenge_hash = ? AND tenant_id = ? AND subject_id = ? AND consumed_at IS NOT NULL`)
-    .bind(requiredText(challengeHash, "challengeHash", 128),
-      requiredText(tenantId, "tenantId"), requiredText(subjectId, "subjectId")).first();
+    .bind(suppliedHash, tenant, subject).first();
   if (!consumed) throw new Error("Challenge must be consumed for this tenant and subject before recording evidence");
-  if (!Number.isFinite(evidenceIssuedAt) || !Number.isFinite(evidenceExpiresAt) ||
-      evidenceExpiresAt <= evidenceIssuedAt || evidenceExpiresAt - evidenceIssuedAt > 120_000) {
-    throw new TypeError("Invalid evidence time range");
+  if (!Number.isFinite(evidence.issuedAt) || !Number.isFinite(evidence.expiresAt) ||
+      evidence.expiresAt <= evidence.issuedAt || evidence.expiresAt - evidence.issuedAt > 120_000 ||
+      !Number.isFinite(now) || evidence.expiresAt <= now) {
+    throw new TypeError("Invalid or expired evidence time range");
+  }
+  const decision = evaluateEvidence(evidence);
+  if (decision.status !== "approved" && decision.status !== "manual_review") {
+    throw new Error("Evidence did not produce a persistable decision");
   }
   await db.prepare(`INSERT INTO hero_trust_verifications
     (verification_id, challenge_hash, tenant_id, subject_id, status, reason_code,
      inference_issuer, liveness_model_version, face_model_version,
      evidence_issued_at, evidence_expires_at, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .bind(requiredText(verificationId, "verificationId", 128),
-      requiredText(challengeHash, "challengeHash", 128),
-      requiredText(tenantId, "tenantId"), requiredText(subjectId, "subjectId"),
-      status, requiredText(reasonCode, "reasonCode", 100), requiredText(issuer, "issuer", 200),
-      requiredText(livenessModelVersion, "livenessModelVersion", 100),
-      requiredText(faceModelVersion, "faceModelVersion", 100),
-      evidenceIssuedAt, evidenceExpiresAt, now).run();
-  return Object.freeze({ verificationId, status });
+    .bind(requiredText(verificationId, "verificationId", 128), suppliedHash, tenant, subject,
+      decision.status, decision.reason, requiredText(evidence.issuer, "issuer", 200),
+      requiredText(evidence.liveness.modelVersion, "livenessModelVersion", 100),
+      requiredText(evidence.faceMatch.modelVersion, "faceModelVersion", 100),
+      evidence.issuedAt, evidence.expiresAt, now).run();
+  return Object.freeze({ verificationId, status: decision.status, reason: decision.reason });
 }
 
 export async function insertAuditEvent(db, {
