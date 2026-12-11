@@ -54,6 +54,13 @@ const verify = {
   livenessModelVersion: "live-v1", faceModelVersion: "face-v1",
   evidenceIssuedAt: now, evidenceExpiresAt: now + 30_000, now
 };
+const unconsumed = { id: "unconsumed-challenge-identifier-1234567890", issuedAt: now - 1000, expiresAt: now + 60_000 };
+const unconsumedRecord = await insertChallenge(db, { challenge: unconsumed, tenantId: "tenant-a", subjectId: "driver-3", now, cryptoApi: webcrypto });
+let unconsumedWriteRejected = false;
+try { await insertVerification(db, { ...verify, verificationId: "verification-unconsumed", challengeHash: unconsumedRecord.challengeHash, subjectId: "driver-3" }); }
+catch { unconsumedWriteRejected = true; }
+check("Tüketilmemiş challenge için inference kaydı oluşturulamaz", unconsumedWriteRejected);
+
 await insertVerification(db, verify);
 let replayInsertRejected = false;
 try { await insertVerification(db, { ...verify, verificationId: "verification-2" }); }
