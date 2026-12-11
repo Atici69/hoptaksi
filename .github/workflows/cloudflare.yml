@@ -96,7 +96,7 @@ jobs:
           process.stdout.write(valid ? '1' : '0');
           NODE
           )
-          echo "DEMO_ENABLED=$DEMO_ENABLED" >> "$GITHUB_ENV"
+          echo "DEMO_ENABLED=0" >> "$GITHUB_ENV"
           if [ "$DEMO_ENABLED" = "0" ]; then
             echo "::warning::Demo parola özetleri eksik veya hatalı biçimde; demo API/paneli güvenlik için kapalı tutuldu."
           fi
@@ -166,25 +166,8 @@ jobs:
           # Gizli indirme sayfası (adres: site.toml › DOWNLOAD_PATH)
           mkdir -p _cf/site/_indir
           cp marketing/indir/index.html _cf/site/_indir/
-          # Demo sitesi (demo.herotaksi.com.tr): tam site; uygulama ve API bağlantıları demo sunucuya, APK'lar gerçeğe
-          mkdir -p _cf/site/_demo
-          cp -r marketing/public/. _cf/site/_demo/
-          cp gizlilik.html kullanim-kosullari.html mesafeli-sozlesme.html iptal-iade.html _cf/site/_demo/
-          for f in _cf/site/_demo/*.html; do
-            sed -i -E 's#https://app\.herotaksi\.com\.tr(/[a-z-]+\.apk)#@@APK@@\1#g; s#https://app\.herotaksi\.com\.tr#https://demo-app.herotaksi.com.tr#g; s#@@APK@@#https://app.herotaksi.com.tr#g' "$f"
-          done
-          for f in gizlilik kullanim-kosullari mesafeli-sozlesme iptal-iade; do
-            sed -i "s#https://demo-app.herotaksi.com.tr/$f\"#$f.html\"#g" _cf/site/_demo/index.html
-          done
-          # Demo ana sayfası: ayrı tanıtım sayfası (indirme düğmesi yok)
-          cp marketing/demo/index.html _cf/site/_demo/index.html
-          node tools/demo-panel.mjs marketing/public/admin.html _cf/site/_demo/admin.html
-          # Canlı akış ekranları (Demo akış ekranları iş akışı üretir)
-          if [ -d marketing/demo/akis ]; then mkdir -p _cf/site/_demo/akis && cp marketing/demo/akis/* _cf/site/_demo/akis/; fi
-          # Demo sunucunun dosyaları: uygulamanın aynısı, APK'sız
+          # Demo API kapali Worker icin bos statik dizin.
           mkdir -p _cf/demoapp
-          cp -r _cf/app/. _cf/demoapp/
-          rm -rf _cf/demoapp/dl
 
       - name: Veritabanı (D1)
         run: |
@@ -259,11 +242,8 @@ jobs:
           sed -i "/^workers_dev/a routes = [ { pattern = \"app.$ZONE\", custom_domain = true } ]" cloudflare/app.toml
           # Tanitim alt alani demo sunucusundan bagimsizdir; her yayinda site Worker'a baglanir.
           sed -i "/^workers_dev/a routes = [ { pattern = \"$ZONE\", custom_domain = true }, { pattern = \"www.$ZONE\", custom_domain = true }, { pattern = \"demo.$ZONE\", custom_domain = true } ]" cloudflare/site.toml
-          # Demo API ozel alani ve D1 yalnizca iki gecerli demo parolasi varsa acilir.
-          if [ "$DEMO_ENABLED" = "1" ]; then
-            sed -i "/^workers_dev/a routes = [ { pattern = \"demo-app.$ZONE\", custom_domain = true } ]" cloudflare/demo-app.toml
-            sed -i "s/^DEMO_BACKEND_ENABLED = \"0\"$/DEMO_BACKEND_ENABLED = \"1\"/" cloudflare/site.toml
-          fi
+          # Demo API alani daima kapali Worker'a bagli kalir.
+          sed -i "/^workers_dev/a routes = [ { pattern = \"demo-app.$ZONE\", custom_domain = true } ]" cloudflare/demo-app.toml
           head -8 cloudflare/app.toml cloudflare/site.toml cloudflare/demo-app.toml
 
       - name: Uygulama + API
@@ -308,33 +288,12 @@ jobs:
             fi
           fi
 
-      - name: Demo sunucu (örnek verili)
-        # Demo, canlı uygulama dağıtımından ayrı ve ikinci açık onay olmadan asla yayınlanmaz.
-        if: ${{ env.DEMO_ENABLED == '1' && inputs.confirm_demo_deploy == true }}
-        env:
-          DEMO_ADMIN_HASH: ${{ secrets.DEMO_ADMIN_HASH }}
-          DEMO_USER_HASH: ${{ secrets.DEMO_USER_HASH }}
+      - name: Demo sunucusunu kalici kapat
         run: |
           set -e
           cd cloudflare
           wrangler deploy -c demo-app.toml
-          # Tablolar ilk istekte kurulur; ardından demo veritabanı boşsa (ya da elle sıfırlama istendiyse) örnek veriler yüklenir
-          for i in 1 2 3 4 5 6; do
-            curl -s -o /dev/null -w '%{http_code}\n' "https://herotaksi-demo-app.$WORKERS_SUB.workers.dev/api/admin/stats" | grep -q 401 && break
-            sleep 5
-          done
-          N=$(wrangler d1 execute herotaksi-demo-db --remote --json --command "SELECT COUNT(*) AS n FROM drivers" -c demo-app.toml \
-            | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s.slice(s.indexOf('[')))[0].results[0].n)}catch(e){console.log('x')}})")
-          echo "Demo sürücü sayısı: $N"
-          if [ "$N" = "0" ]; then
-            node ../tools/demo-seed.mjs > ../_cf/demo-seed.sql
-            head -1 ../_cf/demo-seed.sql
-            wrangler d1 execute herotaksi-demo-db --remote --file ../_cf/demo-seed.sql -c demo-app.toml
-            echo "Demo verileri yüklendi: $(head -1 ../_cf/demo-seed.sql)" >> "$GITHUB_STEP_SUMMARY"
-          fi
-          # Demo şifresi değiştiyse (tools/demo-seed.mjs) demo yöneticisi ve demo hesapları yeni şifreye geçer
-          node ../tools/demo-seed.mjs --sifre > ../_cf/demo-sifre.sql
-          wrangler d1 execute herotaksi-demo-db --remote --file ../_cf/demo-sifre.sql -c demo-app.toml
+          echo "Demo API 410 Gone modunda kapatildi." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Tanıtım sitesi + yönetim paneli
         run: |
@@ -346,11 +305,7 @@ jobs:
         run: |
           echo "Alan adı durumu: ${{ steps.zone.outputs.status }}" >> "$GITHUB_STEP_SUMMARY"
           echo "Uygulama: https://herotaksi-app.$WORKERS_SUB.workers.dev · Site: https://herotaksi-site.$WORKERS_SUB.workers.dev" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$DEMO_ENABLED" = "1" ]; then
-            echo "Demo sunucu: https://herotaksi-demo-app.$WORKERS_SUB.workers.dev · Demo: https://demo.$ZONE (şifreli) · Ana sayfa: https://$ZONE (Yakında)" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "Demo tanıtım alanı açık; yönetim paneli/API demo parola özetleri tanımlanana kadar kapalı." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          echo "Demo site ve API kapali (410 Gone). Ana sayfa acik: https://$ZONE" >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ steps.zone.outputs.status }}" != "active" ]; then
             echo "Alan adı henüz Cloudflare'de etkin değil; şimdilik *.workers.dev adreslerinde yayında. Etkin olunca bu iş yeniden çalıştırılmalı." >> "$GITHUB_STEP_SUMMARY"
           fi
