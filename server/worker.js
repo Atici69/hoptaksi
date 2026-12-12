@@ -344,7 +344,7 @@ async function ensure(env) {
   for (const col of ['face_ref TEXT', 'face_ref_at INTEGER', 'face_consent_at INTEGER']) {
     try { await env.DB.prepare('ALTER TABLE drivers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
-  for (const col of ['face_dist REAL', 'face_live INTEGER DEFAULT 0', 'face_desc TEXT', "face_flag TEXT DEFAULT ''", 'auto INTEGER DEFAULT 0']) {
+  for (const col of ['face_dist REAL', 'face_live INTEGER DEFAULT 0', 'face_desc TEXT', "face_flag TEXT DEFAULT ''", 'auto INTEGER DEFAULT 0', 'motion_speed REAL', 'motion_m REAL']) {
     try { await env.DB.prepare('ALTER TABLE driver_identity_checks ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
   for (const col of ['face_auto INTEGER DEFAULT 1', 'face_threshold REAL DEFAULT 0.5', 'face_reject REAL DEFAULT 0.65']) {
@@ -1821,6 +1821,33 @@ async function faceDecision(env, d, face, cfg) {
   out.flag = out.dist > cfg.reject ? 'eslesmedi' : 'belirsiz';
   return out;
 }
+// ---- selfie sırasında araç durmuş olmalı ----
+// Sürücü uygulaması selfie ekranı açıkken telefonun konumunu izler ve özetini gönderir:
+// { first:{lat,lon,acc,t}, last:{lat,lon,acc,t}, max_speed (m/sn, bilinmiyorsa null), n (konum sayısı) }
+const STILL_MAX_SPEED = 1.5;     // m/sn ≈ 5 km/sa: bunun üstü "hareket halinde"
+const STILL_MIN_SPAN = 3000;     // en az 3 sn izlenmiş olmalı
+const STILL_MAX_ACC = 100;       // son konum en çok 100 m hassasiyetli olmalı
+function parseMotion(m) {
+  if (!m || typeof m !== 'object') return null;
+  const fix = f => {
+    if (!f || typeof f !== 'object') return null;
+    const lat = Number(f.lat), lon = Number(f.lon), acc = Number(f.acc), t = Number(f.t);
+    if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && acc >= 0 && acc <= 5000 && t > 0)) return null;
+    return { lat, lon, acc, t };
+  };
+  const a = fix(m.first), b = fix(m.last), n = Number(m.n);
+  if (!a || !b || !(n >= 2) || b.t < a.t) return null;
+  const sp = m.max_speed == null ? 0 : Number(m.max_speed);
+  if (!Number.isFinite(sp) || sp < 0) return null;
+  const moved = haversineKm(a.lat, a.lon, b.lat, b.lon) * 1000;
+  const slack = Math.max(20, Math.min(60, a.acc + b.acc));
+  return {
+    speed: Math.round(sp * 100) / 100, moved: Math.round(moved),
+    weak: b.acc > STILL_MAX_ACC || b.t - a.t < STILL_MIN_SPAN,
+    moving: sp > STILL_MAX_SPEED || moved > slack
+  };
+}
+
 const FACE_FLAG_TEXT = {
   kapali: 'Otomatik onay kapalı', riza_yok: 'Sürücü otomatik eşleştirmeye rıza vermedi', referans_yok: 'Profil fotoğrafının yüz referansı yok',
   canlilik: 'Canlılık testi geçilmedi', fazla_benzer: 'Profil fotoğrafının kendisi olabilir', tekrar: 'Daha önce gönderilmiş görüntü',
@@ -3855,6 +3882,11 @@ async function api(request, env, url, ctx) {
     const selfieBytes=b64Bytes(data);
     if(selfieBytes.length<4||selfieBytes[0]!==0xff||selfieBytes[1]!==0xd8||selfieBytes[selfieBytes.length-2]!==0xff||selfieBytes[selfieBytes.length-1]!==0xd9)
       return json({ok:false,error:'Selfie dosyası geçerli bir JPEG değil.'},400);
+    // Selfie yalnızca araç dururken çekilebilir (elle ya da otomatik onay fark etmez)
+    const motion=parseMotion(body.motion);
+    if(!motion) return json({ok:false,code:'location_required',error:'Kimlik kontrolü için konum gerekli. Konum iznini açıp tekrar dene.'},409);
+    if(motion.moving) return json({ok:false,code:'vehicle_moving',error:'Araç hareket halinde. Güvenli bir yerde durduktan sonra selfie çekebilirsin.'},409);
+    if(motion.weak) return json({ok:false,code:'location_weak',error:'Konum henüz netleşmedi. Birkaç saniye bekleyip tekrar dene.'},409);
     let encrypted;
     try { encrypted = await encryptSelfie(env,data); }
     catch (e) { return json({ok:false,error:'Kimlik doğrulama güvenli biçimde yapılandırılmamış. Yöneticiyle görüş.'},503); }
@@ -3870,10 +3902,10 @@ async function api(request, env, url, ctx) {
     const dec=await faceDecision(env,d,face,await faceConfig(env));
     await env.DB.prepare("UPDATE driver_identity_checks SET status='superseded' WHERE driver_id=? AND status='pending'").bind(d.id).run();
     await env.DB.prepare(`INSERT INTO driver_identity_checks
-      (id,driver_id,status,image_enc,image_iv,created,reviewed_at,reviewed_by,review_note,face_dist,face_live,face_desc,face_flag,auto)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      (id,driver_id,status,image_enc,image_iv,created,reviewed_at,reviewed_by,review_note,face_dist,face_live,face_desc,face_flag,auto,motion_speed,motion_m)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(id,d.id,dec.status,encrypted.enc,encrypted.iv,now,dec.auto?now:null,dec.auto?'auto':'',dec.auto?'Otomatik yüz eşleşmesi':'',
-        dec.dist,face&&face.live?1:0,face&&face.consent?JSON.stringify(face.desc):null,dec.flag,dec.auto).run();
+        dec.dist,face&&face.live?1:0,face&&face.consent?JSON.stringify(face.desc):null,dec.flag,dec.auto,motion.speed,motion.moved).run();
     if(dec.auto) return json({ok:true,check_id:id,status:'approved',auto:true,message:'Kimliğin doğrulandı. Vardiyan başlatılıyor.'});
     return json({ok:true,check_id:id,status:'pending',auto:false,flag:dec.flag,
       message:dec.flag==='eslesmedi'?'Yüzün profil fotoğrafınla eşleşmedi. Selfie yönetici incelemesine gönderildi.'
@@ -4339,7 +4371,7 @@ async function api(request, env, url, ctx) {
       try {
         const selfie=await decryptSelfie(env,c.image_enc,c.image_iv);
         return jsonC({ok:true,check:{id:c.id,status:c.status,created:c.created,reviewed_at:c.reviewed_at,review_note:c.review_note,
-            auto:!!c.auto,reviewed_by:c.reviewed_by||'',face_dist:c.face_dist,face_live:!!c.face_live,face_flag:c.face_flag||'',face_flag_text:FACE_FLAG_TEXT[c.face_flag]||''},
+            auto:!!c.auto,reviewed_by:c.reviewed_by||'',motion_speed:c.motion_speed,motion_m:c.motion_m,face_dist:c.face_dist,face_live:!!c.face_live,face_flag:c.face_flag||'',face_flag_text:FACE_FLAG_TEXT[c.face_flag]||''},
           driver:d?{id:d.id,name:d.name,email:d.email,photo:d.photo?'data:image/jpeg;base64,'+d.photo:''}:null,
           selfie:'data:image/jpeg;base64,'+selfie},200,origin);
       } catch(e) { return jsonC({ok:false,error:'Selfie şifreli kaydı açılamadı; anahtar kontrol edilmeli.'},503,origin); }

@@ -1079,6 +1079,67 @@ function stopSelfieStream(){
   if(SELFIE_STREAM){try{SELFIE_STREAM.getTracks().forEach(function(t){t.stop();});}catch(e){}SELFIE_STREAM=null;}
 }
 var SELFIE_LIVE=null;
+/* ---- Selfie sırasında araç durmuş olmalı: ekran açıkken konum izlenir ---- */
+var STILL={watch:null,timer:null,fixes:[],denied:false};
+var STILL_MAX_SPEED=1.5, STILL_MIN_SPAN=3000, STILL_MAX_ACC=100;
+function stillStart(){
+  stillStop();STILL.fixes=[];STILL.denied=false;
+  if(!navigator.geolocation){STILL.denied=true;return;}
+  var opt={enableHighAccuracy:true,maximumAge:0,timeout:15000};
+  function onFix(p){
+    var c=p&&p.coords;if(!c)return;
+    // Zaman: konumun bize ulaştığı an (bazı cihazlar önbellekli konumu eski zaman damgasıyla tekrar verir)
+    STILL.fixes.push({lat:c.latitude,lon:c.longitude,acc:Math.round(c.accuracy||9999),t:Date.now(),
+      speed:(c.speed==null||isNaN(c.speed))?null:c.speed});
+    if(STILL.fixes.length>60)STILL.fixes.splice(1,STILL.fixes.length-60);
+  }
+  function onErr(e){if(e&&e.code===1)STILL.denied=true;}
+  try{STILL.watch=navigator.geolocation.watchPosition(onFix,onErr,opt);}catch(e){}
+  // Duran telefonda bazı cihazlar yeni konum bildirmez: 2 sn'de bir ayrıca sorulur
+  STILL.timer=setInterval(function(){try{navigator.geolocation.getCurrentPosition(onFix,onErr,opt);}catch(e){}},2000);
+  try{navigator.geolocation.getCurrentPosition(onFix,onErr,opt);}catch(e){}
+}
+function stillStop(){
+  if(STILL.watch!=null){try{navigator.geolocation.clearWatch(STILL.watch);}catch(e){}STILL.watch=null;}
+  if(STILL.timer){clearInterval(STILL.timer);STILL.timer=null;}
+}
+function geoM(a,b){var R=6371000,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r;
+  var x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)*Math.sin(dn/2);return 2*R*Math.asin(Math.sqrt(x));}
+// Dönüş: {state:'ok'|'moving'|'wait'|'denied', motion}
+function stillState(){
+  if(STILL.denied)return {state:'denied'};
+  var f=STILL.fixes;if(!f.length)return {state:'wait'};
+  // Duran telefon çoğu zaman yeni konum bildirmez: son konum 10 sn'den yeniyse "hâlâ orada" sayılır
+  var latest=f[f.length-1], at=Date.now();
+  var now=at-latest.t<=10000?{lat:latest.lat,lon:latest.lon,acc:latest.acc,t:at,speed:latest.speed}:latest;
+  var recent=f.filter(function(x){return now.t-x.t<=15000;});
+  if(now!==latest)recent.push(now);
+  if(recent.length<2)return {state:'wait'};
+  var first=recent[0], maxSp=0, hasSp=false;
+  recent.forEach(function(x){if(x.speed!=null){hasSp=true;if(x.speed>maxSp)maxSp=x.speed;}});
+  var motion={first:{lat:first.lat,lon:first.lon,acc:first.acc,t:first.t},last:{lat:now.lat,lon:now.lon,acc:now.acc,t:now.t},
+    max_speed:hasSp?Math.round(maxSp*100)/100:null,n:recent.length};
+  var slack=Math.max(20,Math.min(60,first.acc+now.acc));
+  if(maxSp>STILL_MAX_SPEED||geoM(first,now)>slack)return {state:'moving',motion:motion};
+  if(recent.length<2||now.acc>STILL_MAX_ACC||now.t-first.t<STILL_MIN_SPAN)return {state:'wait',motion:motion};
+  return {state:'ok',motion:motion};
+}
+var STILL_MSG={moving:'Araç hareket halinde. Güvenli bir yerde durduğunda kimlik kontrolü kendiliğinden devam eder.',
+  wait:'Konum alınıyor; aracın durduğundan emin oluyoruz…',
+  denied:'Kimlik kontrolü için konum izni gerekli. Telefon ayarlarından konum iznini açıp tekrar dene.'};
+// Araç durana kadar bekler (selfie ekranı kapanırsa durur)
+function waitStill(requestId){
+  return new Promise(function(resolve){
+    var last='';
+    (function check(){
+      if(requestId!==SELFIE_REQUEST_ID)return;
+      var st=stillState();
+      if(st.state==='ok')return resolve(st);
+      if(st.state!==last){selfieMessage(STILL_MSG[st.state],st.state!=='wait');last=st.state;}
+      setTimeout(check,700);
+    })();
+  });
+}
 function loadHeroYuz(){
   if(window.HeroYuz)return Promise.resolve(window.HeroYuz);
   return new Promise(function(resolve,reject){
@@ -1090,7 +1151,7 @@ function loadHeroYuz(){
 }
 function closeSelfieCapture(){
   if(SELFIE_LIVE){try{SELFIE_LIVE.cancel();}catch(e){}SELFIE_LIVE=null;}
-  SELFIE_REQUEST_ID++;SELFIE_READY=false;SELFIE_SENDING=false;stopSelfieStream();
+  SELFIE_REQUEST_ID++;SELFIE_READY=false;SELFIE_SENDING=false;stopSelfieStream();stillStop();
   var m=document.getElementById('heroSelfieModal');if(m)m.remove();
 }
 function selfieMessage(message,isError){
@@ -1140,22 +1201,32 @@ async function startSelfieCamera(requestId){
 // Model yüklenemezse ya da test geçilemezse eski yol (yönetici onayı) her zaman açık kalır.
 var SELFIE_FACE={auto:false,consent:false};
 function autoFaceWanted(){var cb=document.getElementById('heroFaceConsent');return SELFIE_FACE.auto&&!!(cb&&cb.checked);}
+var SELFIE_AUTO_RUN=0;
 function startAutoFace(requestId){
-  if(!autoFaceWanted()||SELFIE_LIVE||requestId!==SELFIE_REQUEST_ID)return;
+  if(!autoFaceWanted()||SELFIE_LIVE||SELFIE_AUTO_RUN===requestId||requestId!==SELFIE_REQUEST_ID)return;
+  SELFIE_AUTO_RUN=requestId;
   var v=document.getElementById('heroSelfieVideo'),c=document.getElementById('heroSelfieCanvas');
   selfieMessage('Yüz doğrulama hazırlanıyor…');
-  loadHeroYuz().then(function(Y){
+  Promise.all([loadHeroYuz(),waitStill(requestId)]).then(function(r){
+    var Y=r[0];
+    SELFIE_AUTO_RUN=0;
     if(requestId!==SELFIE_REQUEST_ID||!autoFaceWanted())return;
+    var movedDuring=false;
     SELFIE_LIVE=Y.liveness(v,c,function(m){if(requestId===SELFIE_REQUEST_ID)selfieMessage(m);},{timeoutMs:35000});
+    var guard=setInterval(function(){
+      if(requestId!==SELFIE_REQUEST_ID||!SELFIE_LIVE){clearInterval(guard);return;}
+      if(stillState().state==='moving'){movedDuring=true;clearInterval(guard);try{SELFIE_LIVE.cancel();}catch(e){}}
+    },700);
     return SELFIE_LIVE.done.then(function(res){
-      SELFIE_LIVE=null;
+      clearInterval(guard);SELFIE_LIVE=null;
       if(requestId!==SELFIE_REQUEST_ID)return;
+      if(movedDuring){startAutoFace(requestId);return;}
       if(!res.live){selfieMessage('Otomatik doğrulama tamamlanamadı. "Selfie çek ve gönder" ile yönetici onayına gönderebilir ya da "Tekrar dene"ye basabilirsin.',true);var rt=document.getElementById('heroSelfieRetry');if(rt)rt.hidden=false;return;}
       var data=c.toDataURL('image/jpeg',0.72).split(',')[1];
       return sendSelfie(data,{descriptor:res.descriptor,live:true,consent:true});
     });
   }).catch(function(){
-    SELFIE_LIVE=null;
+    SELFIE_LIVE=null;SELFIE_AUTO_RUN=0;
     if(requestId===SELFIE_REQUEST_ID)selfieMessage('Yüz motoru açılamadı. Selfie çekip yönetici onayına gönderebilirsin.',true);
   });
 }
@@ -1164,7 +1235,9 @@ async function sendSelfie(data,face){
   if(SELFIE_SENDING)return;
   try{
     SELFIE_SENDING=true;if(b)b.disabled=true;selfieMessage('Güvenli şekilde gönderiliyor…');
-    var body={data:data,mime:'image/jpeg'};if(face)body.face=face;
+    var still=stillState();
+    if(still.state!=='ok'){SELFIE_SENDING=false;if(b)b.disabled=!SELFIE_READY;selfieMessage(STILL_MSG[still.state],true);return;}
+    var body={data:data,mime:'image/jpeg',motion:still.motion};if(face)body.face=face;
     var r=await api('/driver/identity/selfie',{method:'POST',body:body});
     if(!r||!r.ok)throw new Error((r&&r.error)||'Selfie gönderilemedi');
     if(face&&face.consent)SELFIE_FACE.consent=true;
@@ -1179,6 +1252,7 @@ async function sendSelfie(data,face){
 async function beginSelfieCapture(face){
   closeSelfieCapture();var requestId=++SELFIE_REQUEST_ID;
   if(face)SELFIE_FACE={auto:!!face.auto,consent:!!face.consent};
+  stillStart();
   var m=document.createElement('div');m.id='heroSelfieModal';
   m.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(10,15,25,.94);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto';
   m.innerHTML='<div style="width:100%;max-width:440px;max-height:95%;overflow:auto;background:#fff;border-radius:20px;padding:16px;color:#172033"><h2 style="margin:0 0 8px">Canlı kimlik kontrolü</h2><p style="font-size:13px;color:#596579">Yüzün aydınlık ve net görünsün. Fotoğraf şifreli saklanır; 7 gün içinde temizlenir.</p>'+(SELFIE_FACE.auto?'<label style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:#344054;background:#fff8db;border-radius:12px;padding:10px;margin:0 0 10px"><input type="checkbox" id="heroFaceConsent" style="margin-top:2px"'+(SELFIE_FACE.consent?' checked':'')+'><span><b>Otomatik onay (beklemeden çevrimiçi ol):</b> Selfiemin, kayıtlı profil fotoğrafımla HeroTaksi\'nin kendi yüz eşleştirme sistemiyle karşılaştırılmasına açık rıza veriyorum. Yüz verim hiçbir dış servise gönderilmez, yalnızca kimlik doğrulama için kullanılır ve 7 gün içinde silinir. İşaretlemezsen selfien yönetici onayına gider.</span></label>':'')+'<video id="heroSelfieVideo" autoplay muted playsinline style="width:100%;max-height:48vh;object-fit:cover;border-radius:14px;background:#111"></video><canvas id="heroSelfieCanvas" style="display:none"></canvas><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button id="heroSelfieTake" class="btn lime" style="flex:1" disabled>Selfie çek ve gönder</button><button id="heroSelfieRetry" class="btn ghost" hidden>Tekrar dene</button><button id="heroSelfieCancel" class="btn ghost">Vazgeç</button></div><div id="heroSelfieMsg" role="status" aria-live="polite" style="font-size:13px;margin-top:8px">Kamera hazırlanıyor…</div></div>';

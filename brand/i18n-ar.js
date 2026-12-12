@@ -1666,3 +1666,12 @@ Object.assign(window.HERO_I18N.ar,{
 "Yüzün profil fotoğrafınla eşleşmedi. Selfie yönetici incelemesine gönderildi.": "لم يتطابق وجهك مع صورة ملفك الشخصي. أُرسلت الصورة الذاتية لمراجعة المسؤول.",
 "Kimlik fotoğrafın gönderildi. Yönetici onayından sonra çevrimiçi olabilirsin.": "تم إرسال صورة هويتك. يمكنك الاتصال بعد موافقة المسؤول."
 });
+/* selfie sırasında araç durmalı */
+Object.assign(window.HERO_I18N.ar,{
+"Araç hareket halinde. Güvenli bir yerde durduğunda kimlik kontrolü kendiliğinden devam eder.": "المركبة في حالة حركة. سيستمر التحقق من الهوية تلقائيًا عندما تتوقف في مكان آمن.",
+"Konum alınıyor; aracın durduğundan emin oluyoruz…": "جارٍ تحديد موقعك؛ نتأكد من توقف المركبة…",
+"Kimlik kontrolü için konum izni gerekli. Telefon ayarlarından konum iznini açıp tekrar dene.": "يلزم إذن الموقع للتحقق من الهوية. فعّل إذن الموقع من إعدادات الهاتف وحاول مرة أخرى.",
+"Kimlik kontrolü için konum gerekli. Konum iznini açıp tekrar dene.": "يلزم الموقع للتحقق من الهوية. فعّل إذن الموقع وحاول مرة أخرى.",
+"Araç hareket halinde. Güvenli bir yerde durduktan sonra selfie çekebilirsin.": "المركبة في حالة حركة. يمكنك التقاط الصورة الذاتية بعد التوقف في مكان آمن.",
+"Konum henüz netleşmedi. Birkaç saniye bekleyip tekrar dene.": "لم يتحدد موقعك بدقة بعد. انتظر بضع ثوانٍ وحاول مرة أخرى."
+});

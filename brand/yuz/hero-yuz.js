@@ -108,15 +108,19 @@
       canvas.width = Math.max(1, Math.round(w * sc)); canvas.height = Math.max(1, Math.round(h * sc));
       canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
     }
+    var settle = null;
     var api = {
-      cancel: function () { stopped = true; },
+      cancel: function () { stopped = true; if (settle) settle({ live: false, descriptor: null, reason: 'iptal' }); },
       done: null
     };
     api.done = load().then(function () {
       var f = root.faceapi;
       say('Yüzünü çerçevenin ortasına getir ve kameraya bak.');
       return new Promise(function (resolve) {
-        function finish(res) { stopped = true; resolve(res); }
+        var settled = false;
+        function finish(res) { stopped = true; if (!settled) { settled = true; resolve(res); } }
+        settle = finish;
+        if (stopped) return finish({ live: false, descriptor: null, reason: 'iptal' });
         function tick() {
           if (stopped) return;
           if (Date.now() - t0 > timeoutMs) {

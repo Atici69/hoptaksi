@@ -1426,6 +1426,7 @@ async function openIdentityReview(id){
     if(ck.auto) info.push('<b>Otomatik onaylandı</b>'+(ck.status==='revoked'?' · <b style="color:var(--danger)">geri alındı</b>':''));
     if(ck.face_dist!=null) info.push('Sürücü cihazının ölçtüğü mesafe: <b>'+Number(ck.face_dist).toFixed(2)+'</b>'+(ck.face_live?' · canlılık testi geçti':' · canlılık testi yok'));
     if(ck.face_flag_text) info.push(esc(ck.face_flag_text));
+    if(ck.motion_speed!=null) info.push('Selfie anında araç: <b>duruyordu</b> (en yüksek hız '+Math.round(Number(ck.motion_speed)*3.6)+' km/sa, konum farkı '+Math.round(Number(ck.motion_m)||0)+' m)');
     info.push('<span id="identityRemeasure">Panel fotoğrafları yeniden ölçüyor…</span>');
     $('identityFace').innerHTML=info.join('<br>');
     remeasureIdentity(id,d.driver.photo,d.selfie);

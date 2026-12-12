@@ -25,7 +25,8 @@ check('fotoğraf kaydı photo_at döndürür', ph.ok && ph.photo_at > 0, JSON.st
 await post('/api/admin/driver-shift-config', { max_minutes: 600, warn_minutes: 480, rest_minutes: 0 }, A);
 const L = await post('/api/driver/login', { email: 'yuz' + stamp + '@test.com', password: 'sifre1234' });
 const H = { 'x-driver-token': L.token };
-const selfie = (face) => post('/api/driver/identity/selfie', { data: JPEG, mime: 'image/jpeg', face }, H);
+const STILL = () => { const t = Date.now(); return { first: { lat: 41.0, lon: 28.6, acc: 12, t: t - 5000 }, last: { lat: 41.00003, lon: 28.60002, acc: 10, t }, max_speed: 0.2, n: 4 }; };
+const selfie = (face, motion) => post('/api/driver/identity/selfie', { data: JPEG, mime: 'image/jpeg', face, motion: motion === undefined ? STILL() : motion }, H);
 const endShift = () => post('/api/driver/shift/end', { reason: 'driver' }, H);
 
 console.log('— Referans');
@@ -46,6 +47,22 @@ const drv = await get('/api/admin/driver?id=' + d.id, A);
 check('biyometrik vektör yönetim yanıtında açık verilmez', drv.ok !== false && !JSON.stringify(drv).includes(String(ref[0]).slice(0, 8)) && (drv.driver ? drv.driver.has_face_ref === true : true), JSON.stringify(drv).slice(0, 200));
 st = await get('/api/driver/identity/status', H);
 check('referans varken sürücüye otomatik onay sunulur', st.face && st.face.auto === true, JSON.stringify(st.face));
+
+console.log('— Araç durmuş olmalı');
+const tt = Date.now();
+let m1 = await selfie({ descriptor: near(ref, 0.07), live: true, consent: true }, null);
+check('konum özeti yoksa selfie kabul edilmez', m1.status === 409 && m1.code === 'location_required', JSON.stringify(m1));
+let m2 = await selfie({ descriptor: near(ref, 0.07), live: true, consent: true }, { first: { lat: 41, lon: 28.6, acc: 10, t: tt - 5000 }, last: { lat: 41, lon: 28.6, acc: 10, t: tt }, max_speed: 8.3, n: 5 });
+check('hız 30 km/sa iken selfie reddedilir', m2.status === 409 && m2.code === 'vehicle_moving', JSON.stringify(m2));
+let m3 = await selfie({ descriptor: near(ref, 0.07), live: true, consent: true }, { first: { lat: 41, lon: 28.6, acc: 10, t: tt - 6000 }, last: { lat: 41.0008, lon: 28.6, acc: 10, t: tt }, max_speed: null, n: 3 });
+check('hız bilinmese de 90 m yer değiştirme hareket sayılır', m3.status === 409 && m3.code === 'vehicle_moving', JSON.stringify(m3));
+let m4 = await selfie({ descriptor: near(ref, 0.07), live: true, consent: true }, { first: { lat: 41, lon: 28.6, acc: 10, t: tt - 1000 }, last: { lat: 41, lon: 28.6, acc: 10, t: tt }, max_speed: 0, n: 2 });
+check('3 sn izlenmeden selfie kabul edilmez', m4.status === 409 && m4.code === 'location_weak', JSON.stringify(m4));
+let m5 = await selfie({ descriptor: near(ref, 0.07), live: true, consent: true }, { first: { lat: 41, lon: 28.6, acc: 10, t: tt - 5000 }, last: { lat: 41, lon: 28.6, acc: 400, t: tt }, max_speed: 0, n: 3 });
+check('konum hassasiyeti zayıfsa selfie kabul edilmez', m5.status === 409 && m5.code === 'location_weak', JSON.stringify(m5));
+let m6 = await selfie({ descriptor: near(ref, 0.07), live: true, consent: true }, { first: { lat: 41, lon: 28.6, acc: 25, t: tt - 5000 }, last: { lat: 41.0002, lon: 28.6, acc: 25, t: tt }, max_speed: 0.4, n: 4 });
+check('GPS oynaması (22 m, hassasiyet içinde) durgun sayılır', m6.ok && m6.status === 'approved', JSON.stringify(m6));
+await endShift();
 
 console.log('— Karar');
 let s1 = await selfie({ descriptor: same, live: true, consent: false });
@@ -73,7 +90,7 @@ const d5 = await get('/api/admin/driver/identity-check?id=' + s5.check_id, A);
 check('panele düşen kontrolde neden ve mesafe yazılı', d5.ok && d5.check.face_flag_text.length > 0 && d5.check.face_dist > 0.5, JSON.stringify(d5.check));
 check('yeni selfie gelince eski bekleyen kontrol listeden çıkar', !(list.checks || []).some(x => x.id === s5.check_id));
 const det = await get('/api/admin/driver/identity-check?id=' + s6.check_id, A);
-check('detayda mesafe ve otomatik bilgisi', det.ok && det.check.auto === true && det.check.face_dist > 0 && det.check.face_live === true, JSON.stringify(det.check));
+check('detayda mesafe, otomatik ve araç durumu bilgisi', det.ok && det.check.auto === true && det.check.face_dist > 0 && det.check.face_live === true && det.check.motion_speed === 0.2, JSON.stringify(det.check));
 const rv = await post('/api/admin/driver/identity-revoke', { id: s6.check_id }, A);
 check('otomatik onay geri alınınca vardiya kapanır', rv.ok && rv.shift_ended === true, JSON.stringify(rv));
 st = await get('/api/driver/identity/status', H);

@@ -7,6 +7,22 @@ Net değilse selfie bugünkü gibi yönetici onayına düşer.
 **Ücret yok, dış servis yok.** Model ve kütüphane depoda (`brand/yuz/`, face-api · MIT lisansı). Fotoğraflar ve yüz
 verisi hiçbir dış servise gönderilmez.
 
+## Selfie sırasında araç durmuş olmalı
+
+Bu kural hem otomatik onayda hem yönetici onayına giden selfiede geçerlidir.
+
+- Selfie ekranı açılınca sürücü uygulaması telefonun konumunu izlemeye başlar. Hız 5 km/sa'in üstündeyse ya da konum
+  GPS hassasiyetinden fazla değişiyorsa ekranda "Araç hareket halinde" yazar. Canlılık testi başlamaz, selfie de gönderilemez.
+  Test sürerken araç hareket ederse test iptal olur; araç durunca kendiliğinden yeniden başlar.
+- Telefon, konumun özetini (ilk/son konum, en yüksek hız) selfieyle birlikte gönderir. Sunucu da kontrol eder:
+  - Konum yoksa → `location_required`
+  - Hareket varsa → `vehicle_moving`
+  - 3 saniyeden kısa izlendiyse ya da son konumun hassasiyeti 100 m'den kötüyse → `location_weak`
+
+  Bu üç durumda selfie hiç kaydedilmez.
+- Panelde her kontrol için selfie anındaki en yüksek hız ve konum farkı görünür.
+- Konum yalnızca bu kontrol için kullanılır, saklanmaz. Kayda sadece hız ve metre olarak fark yazılır.
+
 ## Nasıl çalışır
 
 | Adım | Nerede | Ne olur |
@@ -75,4 +91,4 @@ doğrulamadır ve sürücüler çalışan değildir, ancak "vardiya başlatma" b
 
 ## Test
 
-`tests/face-auto.mjs` (sunucu kararları, 38 kontrol). CI'da *Otomatik selfie onayı* adımıdır.
+`tests/face-auto.mjs` (sunucu kararları ve araç durma kuralı, 44 kontrol). CI'da *Otomatik selfie onayı* adımıdır.
