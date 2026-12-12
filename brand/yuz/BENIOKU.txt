@@ -1,0 +1,2 @@
+face-api (vladmandic/face-api, commit 189226d, MIT) ve modelleri.
+Dış servise bağlanmaz; tüm çıkarım cihazda yapılır, karar HeroTaksi sunucusunda verilir.

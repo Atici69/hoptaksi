@@ -1635,3 +1635,43 @@
 ["(\\d+) gün\\b","$1 days"],
 ["(\\d+)\\. durak\\b","Stop $1"],
 ["(\\d+)\\. DURAK\\b","STOP $1"]];
+
+/* canlı kimlik kontrolü ve otomatik selfie onayı */
+Object.assign(window.HERO_I18N.en,{
+"Canlı kimlik kontrolü": "Live identity check",
+"Yüzün aydınlık ve net görünsün. Fotoğraf şifreli saklanır; 7 gün içinde temizlenir.": "Make sure your face is well lit and clear. The photo is stored encrypted and deleted within 7 days.",
+"Otomatik onay (beklemeden çevrimiçi ol):": "Automatic approval (go online without waiting):",
+"Selfiemin, kayıtlı profil fotoğrafımla HeroTaksi'nin kendi yüz eşleştirme sistemiyle karşılaştırılmasına açık rıza veriyorum. Yüz verim hiçbir dış servise gönderilmez, yalnızca kimlik doğrulama için kullanılır ve 7 gün içinde silinir. İşaretlemezsen selfien yönetici onayına gider.": "I give my explicit consent for my selfie to be compared with my registered profile photo by HeroTaksi's own face matching system. My face data is never sent to any outside service, is used only for identity verification and is deleted within 7 days. If you leave this unticked, your selfie goes to an administrator for approval.",
+"Selfie çek ve gönder": "Take and send selfie",
+"Kamera hazırlanıyor…": "Preparing camera…",
+"Kamera açılıyor. İzin penceresini onaylayabilirsin; vazgeçmek için alttaki düğme her zaman kullanılabilir.": "Opening camera. You can allow access in the permission window; the button below always lets you cancel.",
+"Kamera hazır. Yüzün net göründüğünde selfie çekebilirsin.": "Camera ready. Take your selfie when your face is clearly visible.",
+"Yüz doğrulama hazırlanıyor…": "Preparing face verification…",
+"Yüzünü çerçevenin ortasına getir ve kameraya bak.": "Center your face in the frame and look at the camera.",
+"Şimdi başını yavaşça sağa ya da sola çevir.": "Now slowly turn your head to the right or left.",
+"Güzel. Şimdi tekrar kameraya bak.": "Good. Now look at the camera again.",
+"Doğrulanıyor…": "Verifying…",
+"Yüz net alınamadı. Tekrar kameraya bak.": "Your face wasn't captured clearly. Look at the camera again.",
+"Kadrajda yalnızca sen olmalısın.": "Only you should be in the frame.",
+"Telefonu biraz yaklaştır.": "Bring the phone a little closer.",
+"Yüzün görünmüyor. Baştan başlayalım: kameraya bak.": "Your face isn't visible. Let's start over: look at the camera.",
+"Otomatik doğrulama tamamlanamadı. \"Selfie çek ve gönder\" ile yönetici onayına gönderebilir ya da \"Tekrar dene\"ye basabilirsin.": "Automatic verification could not be completed. You can send it for administrator approval with \"Take and send selfie\" or tap \"Try again\".",
+"Yüz motoru açılamadı. Selfie çekip yönetici onayına gönderebilirsin.": "The face engine could not start. You can take a selfie and send it for administrator approval.",
+"Otomatik onay kapalı. Selfie çekip yönetici onayına gönderebilirsin.": "Automatic approval is off. You can take a selfie and send it for administrator approval.",
+"Güvenli şekilde gönderiliyor…": "Sending securely…",
+"Kimliğin doğrulandı": "Your identity is verified",
+"Kimliğin doğrulandı. Vardiyan başlatılıyor.": "Your identity is verified. Starting your shift.",
+"Selfie gönderildi. Yönetici onayı bekleniyor.": "Selfie sent. Waiting for administrator approval.",
+"Selfie alındı. Yönetici kimliğini doğruladıktan sonra vardiya başlatabilirsin.": "Selfie received. You can start your shift once an administrator verifies your identity.",
+"Yüzün profil fotoğrafınla eşleşmedi. Selfie yönetici incelemesine gönderildi.": "Your face did not match your profile photo. The selfie has been sent for administrator review.",
+"Kimlik fotoğrafın gönderildi. Yönetici onayından sonra çevrimiçi olabilirsin.": "Your identity photo has been sent. You can go online after administrator approval."
+});
+/* selfie sırasında araç durmalı */
+Object.assign(window.HERO_I18N.en,{
+"Araç hareket halinde. Güvenli bir yerde durduğunda kimlik kontrolü kendiliğinden devam eder.": "The vehicle is moving. The identity check will continue automatically once you stop in a safe place.",
+"Konum alınıyor; aracın durduğundan emin oluyoruz…": "Getting your location; making sure the vehicle has stopped…",
+"Kimlik kontrolü için konum izni gerekli. Telefon ayarlarından konum iznini açıp tekrar dene.": "Location permission is required for the identity check. Turn on location permission in your phone settings and try again.",
+"Kimlik kontrolü için konum gerekli. Konum iznini açıp tekrar dene.": "Location is required for the identity check. Turn on location permission and try again.",
+"Araç hareket halinde. Güvenli bir yerde durduktan sonra selfie çekebilirsin.": "The vehicle is moving. You can take a selfie after stopping in a safe place.",
+"Konum henüz netleşmedi. Birkaç saniye bekleyip tekrar dene.": "Your location isn't precise yet. Wait a few seconds and try again."
+});

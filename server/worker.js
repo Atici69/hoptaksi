@@ -340,6 +340,16 @@ async function ensure(env) {
   for (const col of ['shift_max_minutes INTEGER DEFAULT 600', 'shift_warn_minutes INTEGER DEFAULT 480', 'shift_rest_minutes INTEGER DEFAULT 480']) {
     try { await env.DB.prepare('ALTER TABLE settings ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
+  // ---- otomatik selfie onayı (kendi yüz eşleştirme motorumuz; dış servis yok) ----
+  for (const col of ['face_ref TEXT', 'face_ref_at INTEGER', 'face_consent_at INTEGER']) {
+    try { await env.DB.prepare('ALTER TABLE drivers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  for (const col of ['face_dist REAL', 'face_live INTEGER DEFAULT 0', 'face_desc TEXT', "face_flag TEXT DEFAULT ''", 'auto INTEGER DEFAULT 0', 'motion_speed REAL', 'motion_m REAL']) {
+    try { await env.DB.prepare('ALTER TABLE driver_identity_checks ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  for (const col of ['face_auto INTEGER DEFAULT 1', 'face_threshold REAL DEFAULT 0.5', 'face_reject REAL DEFAULT 0.65']) {
+    try { await env.DB.prepare('ALTER TABLE settings ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
 
   // ---- yolcu yönetimi: durum gerekçesi, yönetici notu; sürücü şikâyetleri; uygulama içi bildirimler ----
   for (const col of ["note TEXT DEFAULT ''", "status_reason TEXT DEFAULT ''", 'status_at INTEGER']) {
@@ -1754,6 +1764,96 @@ async function shiftConfig(env) {
     restMinutes: env.DRIVER_REST_ENFORCED === '0' ? 0 : clampInt(r && r.shift_rest_minutes, 0, 1440, 480)
   };
 }
+// ===================== HeroTaksi yüz motoru (otomatik selfie onayı) =====================
+// Yüz parmak izi (128 sayılık vektör) açık kaynak modelle cihazda çıkarılır (brand/yuz, MIT).
+// Referans yalnızca yönetim panelinde, yöneticinin yüklediği profil fotoğrafından üretilir; sürücü referansı
+// değiştiremez ve göremez. Eşleşme kararını sunucu verir. Fotoğraflar hiçbir dış servise gönderilmez.
+const FACE_DIM = 128;
+function parseFaceDesc(v) {
+  if (!Array.isArray(v) || v.length !== FACE_DIM) return null;
+  const out = new Array(FACE_DIM);
+  let n2 = 0;
+  for (let i = 0; i < FACE_DIM; i++) {
+    const x = Number(v[i]);
+    if (!Number.isFinite(x) || Math.abs(x) > 1) return null;
+    out[i] = Math.round(x * 100000) / 100000;
+    n2 += x * x;
+  }
+  const norm = Math.sqrt(n2);
+  return norm >= 0.3 && norm <= 3 ? out : null;
+}
+function faceDist(a, b) {
+  let s = 0;
+  for (let i = 0; i < FACE_DIM; i++) { const d = a[i] - b[i]; s += d * d; }
+  return Math.sqrt(s);
+}
+function storedDesc(v) { try { return parseFaceDesc(JSON.parse(String(v || ''))); } catch (e) { return null; } }
+async function faceConfig(env) {
+  let r = null;
+  try { r = await env.DB.prepare('SELECT face_auto, face_threshold, face_reject FROM settings WHERE id = 1').first(); } catch (e) { r = null; }
+  const thr = Number(r && r.face_threshold), rej = Number(r && r.face_reject);
+  const threshold = Number.isFinite(thr) && thr >= 0.3 && thr <= 0.6 ? thr : 0.5;
+  return {
+    auto: !(r && Number(r.face_auto) === 0),
+    threshold,
+    reject: Number.isFinite(rej) && rej >= threshold && rej <= 0.9 ? rej : Math.max(threshold, 0.65)
+  };
+}
+// Selfie için otomatik karar: { status, auto, dist, flag }
+//   approved/auto : canlılık geçti, rıza var, mesafe eşiğin altında
+//   pending       : referans yok, rıza yok, belirsiz, eşleşmedi, şüpheli → yönetici incelemesi (bugünkü akış)
+async function faceDecision(env, d, face, cfg) {
+  const out = { status: 'pending', auto: 0, dist: null, flag: '' };
+  if (!face) return out;
+  if (!cfg.auto) { out.flag = 'kapali'; return out; }
+  if (!face.consent) { out.flag = 'riza_yok'; return out; }
+  const ref = storedDesc(d.face_ref);
+  if (!ref) { out.flag = 'referans_yok'; return out; }
+  out.dist = Math.round(faceDist(face.desc, ref) * 10000) / 10000;
+  if (!face.live) { out.flag = 'canlilik'; return out; }
+  // Profil fotoğrafının kendisi ya da ondan üretilmiş vektör gönderildiyse canlı selfie değildir
+  if (out.dist < 0.08) { out.flag = 'fazla_benzer'; return out; }
+  // Aynı vektörün tekrar gönderilmesi (kayıttan oynatma) engellenir
+  const prev = (await env.DB.prepare('SELECT face_desc FROM driver_identity_checks WHERE driver_id = ? AND face_desc IS NOT NULL ORDER BY created DESC LIMIT 20')
+    .bind(d.id).all()).results || [];
+  for (const p of prev) { const pd = storedDesc(p.face_desc); if (pd && faceDist(pd, face.desc) < 0.02) { out.flag = 'tekrar'; return out; } }
+  if (out.dist <= cfg.threshold) { out.status = 'approved'; out.auto = 1; return out; }
+  out.flag = out.dist > cfg.reject ? 'eslesmedi' : 'belirsiz';
+  return out;
+}
+// ---- selfie sırasında araç durmuş olmalı ----
+// Sürücü uygulaması selfie ekranı açıkken telefonun konumunu izler ve özetini gönderir:
+// { first:{lat,lon,acc,t}, last:{lat,lon,acc,t}, max_speed (m/sn, bilinmiyorsa null), n (konum sayısı) }
+const STILL_MAX_SPEED = 1.5;     // m/sn ≈ 5 km/sa: bunun üstü "hareket halinde"
+const STILL_MIN_SPAN = 3000;     // en az 3 sn izlenmiş olmalı
+const STILL_MAX_ACC = 100;       // son konum en çok 100 m hassasiyetli olmalı
+function parseMotion(m) {
+  if (!m || typeof m !== 'object') return null;
+  const fix = f => {
+    if (!f || typeof f !== 'object') return null;
+    const lat = Number(f.lat), lon = Number(f.lon), acc = Number(f.acc), t = Number(f.t);
+    if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && acc >= 0 && acc <= 5000 && t > 0)) return null;
+    return { lat, lon, acc, t };
+  };
+  const a = fix(m.first), b = fix(m.last), n = Number(m.n);
+  if (!a || !b || !(n >= 2) || b.t < a.t) return null;
+  const sp = m.max_speed == null ? 0 : Number(m.max_speed);
+  if (!Number.isFinite(sp) || sp < 0) return null;
+  const moved = haversineKm(a.lat, a.lon, b.lat, b.lon) * 1000;
+  const slack = Math.max(20, Math.min(60, a.acc + b.acc));
+  return {
+    speed: Math.round(sp * 100) / 100, moved: Math.round(moved),
+    weak: b.acc > STILL_MAX_ACC || b.t - a.t < STILL_MIN_SPAN,
+    moving: sp > STILL_MAX_SPEED || moved > slack
+  };
+}
+
+const FACE_FLAG_TEXT = {
+  kapali: 'Otomatik onay kapalı', riza_yok: 'Sürücü otomatik eşleştirmeye rıza vermedi', referans_yok: 'Profil fotoğrafının yüz referansı yok',
+  canlilik: 'Canlılık testi geçilmedi', fazla_benzer: 'Profil fotoğrafının kendisi olabilir', tekrar: 'Daha önce gönderilmiş görüntü',
+  eslesmedi: 'Yüz eşleşmedi', belirsiz: 'Eşleşme belirsiz'
+};
+
 async function activeShift(env, driverId) {
   return env.DB.prepare("SELECT * FROM driver_shifts WHERE driver_id = ? AND status = 'active' ORDER BY started_at DESC LIMIT 1").bind(driverId).first();
 }
@@ -2031,8 +2131,9 @@ async function driverSummary(env, d) {
 }
 function publicDriver(d) {
   if (!d) return null;
-  const { pw, photo, ...rest } = d;
+  const { pw, photo, face_ref, ...rest } = d;
   rest.photo = photo ? 'data:image/jpeg;base64,' + photo : '';
+  rest.has_face_ref = !!face_ref;
   return rest;
 }
 
@@ -3781,22 +3882,41 @@ async function api(request, env, url, ctx) {
     const selfieBytes=b64Bytes(data);
     if(selfieBytes.length<4||selfieBytes[0]!==0xff||selfieBytes[1]!==0xd8||selfieBytes[selfieBytes.length-2]!==0xff||selfieBytes[selfieBytes.length-1]!==0xd9)
       return json({ok:false,error:'Selfie dosyası geçerli bir JPEG değil.'},400);
+    // Selfie yalnızca araç dururken çekilebilir (elle ya da otomatik onay fark etmez)
+    const motion=parseMotion(body.motion);
+    if(!motion) return json({ok:false,code:'location_required',error:'Kimlik kontrolü için konum gerekli. Konum iznini açıp tekrar dene.'},409);
+    if(motion.moving) return json({ok:false,code:'vehicle_moving',error:'Araç hareket halinde. Güvenli bir yerde durduktan sonra selfie çekebilirsin.'},409);
+    if(motion.weak) return json({ok:false,code:'location_weak',error:'Konum henüz netleşmedi. Birkaç saniye bekleyip tekrar dene.'},409);
     let encrypted;
     try { encrypted = await encryptSelfie(env,data); }
     catch (e) { return json({ok:false,error:'Kimlik doğrulama güvenli biçimde yapılandırılmamış. Yöneticiyle görüş.'},503); }
     const now=Date.now(), id=crypto.randomUUID();
     await env.DB.prepare('DELETE FROM driver_identity_checks WHERE created < ?').bind(now-7*86400000).run();
+    // Cihazda çıkarılan yüz vektörü (isteğe bağlı). Rıza yoksa ya da vektör geçersizse selfie yönetici incelemesine gider.
+    let face=null;
+    if(body.face&&typeof body.face==='object'){
+      const desc=parseFaceDesc(body.face.descriptor);
+      if(desc) face={desc,live:body.face.live===true,consent:body.face.consent===true};
+    }
+    if(face&&face.consent&&!d.face_consent_at) await env.DB.prepare('UPDATE drivers SET face_consent_at=? WHERE id=?').bind(now,d.id).run();
+    const dec=await faceDecision(env,d,face,await faceConfig(env));
     await env.DB.prepare("UPDATE driver_identity_checks SET status='superseded' WHERE driver_id=? AND status='pending'").bind(d.id).run();
     await env.DB.prepare(`INSERT INTO driver_identity_checks
-      (id,driver_id,status,image_enc,image_iv,created) VALUES(?,?,'pending',?,?,?)`)
-      .bind(id,d.id,encrypted.enc,encrypted.iv,now).run();
-    return json({ok:true,check_id:id,status:'pending',message:'Selfie alındı. Yönetici kimliğini doğruladıktan sonra vardiya başlatabilirsin.'});
+      (id,driver_id,status,image_enc,image_iv,created,reviewed_at,reviewed_by,review_note,face_dist,face_live,face_desc,face_flag,auto,motion_speed,motion_m)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(id,d.id,dec.status,encrypted.enc,encrypted.iv,now,dec.auto?now:null,dec.auto?'auto':'',dec.auto?'Otomatik yüz eşleşmesi':'',
+        dec.dist,face&&face.live?1:0,face&&face.consent?JSON.stringify(face.desc):null,dec.flag,dec.auto,motion.speed,motion.moved).run();
+    if(dec.auto) return json({ok:true,check_id:id,status:'approved',auto:true,message:'Kimliğin doğrulandı. Vardiyan başlatılıyor.'});
+    return json({ok:true,check_id:id,status:'pending',auto:false,flag:dec.flag,
+      message:dec.flag==='eslesmedi'?'Yüzün profil fotoğrafınla eşleşmedi. Selfie yönetici incelemesine gönderildi.'
+        :'Selfie alındı. Yönetici kimliğini doğruladıktan sonra vardiya başlatabilirsin.'});
   }
   if (path === '/api/driver/identity/status' && method === 'GET') {
     await env.DB.prepare('DELETE FROM driver_identity_checks WHERE created < ?').bind(Date.now()-7*86400000).run();
     const d=await checkDriver(env,driverTokenOf(request,{}));
     if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
-    const check=await env.DB.prepare("SELECT id,status,created,reviewed_at,review_note FROM driver_identity_checks WHERE driver_id=? ORDER BY created DESC LIMIT 1").bind(d.id).first();
+    const check=await env.DB.prepare("SELECT id,status,created,reviewed_at,review_note,auto FROM driver_identity_checks WHERE driver_id=? ORDER BY created DESC LIMIT 1").bind(d.id).first();
+    const fcfg=await faceConfig(env);
     const shift=await activeShift(env,d.id), cfg=await shiftConfig(env), now=Date.now(), used=await driverShiftUsage(env,d.id,now);
     const continuous=shift?Math.max(0,now-num(shift.started_at)):0, maxMs=cfg.maxMinutes*60000;
     const remaining=Math.max(0,Math.min(maxMs-used,maxMs-continuous));
@@ -3809,7 +3929,8 @@ async function api(request, env, url, ctx) {
     const testIdentity=!check && env.TRIP_TEST==='1' ? {id:'test-identity',status:'approved',reviewed_at:now,created:now} : null;
     return json({ok:true,identity:check||testIdentity,shift:shift?{id:shift.id,started_at:shift.started_at,plate:shift.plate}:testShift,
       used_ms:used,continuous_ms:continuous,max_minutes:cfg.maxMinutes,warn_minutes:cfg.warnMinutes,remaining_ms:remaining,
-      rest_minutes:cfg.restMinutes,rest_remaining_ms:restRemaining,test_bypass:env.TRIP_TEST==='1'});
+      rest_minutes:cfg.restMinutes,rest_remaining_ms:restRemaining,test_bypass:env.TRIP_TEST==='1',
+      face:{auto:fcfg.auto&&!!d.face_ref,consent:!!d.face_consent_at}});
   }
   if (path === '/api/driver/shift/start' && method === 'POST') {
     const d=await checkDriver(env,driverTokenOf(request,body));
@@ -4186,11 +4307,61 @@ async function api(request, env, url, ctx) {
     }
     if (path === '/api/admin/driver/identity-checks' && method === 'GET') {
       await env.DB.prepare('DELETE FROM driver_identity_checks WHERE created < ?').bind(Date.now()-7*86400000).run();
-      const rows=await env.DB.prepare(`SELECT c.id,c.driver_id,c.status,c.created,d.name,d.email,
+      const rows=await env.DB.prepare(`SELECT c.id,c.driver_id,c.status,c.created,c.face_dist,c.face_flag,c.auto,d.name,d.email,
         (SELECT plate FROM vehicles v WHERE v.driver_id=d.id AND v.active=1 ORDER BY v.updated DESC LIMIT 1) AS plate
         FROM driver_identity_checks c JOIN drivers d ON d.id=c.driver_id
         WHERE c.status='pending' ORDER BY c.created ASC LIMIT 100`).all();
-      return jsonC({ok:true,checks:rows.results||[]},200,origin);
+      // Son 7 günün otomatik onayları: sürücüyü bekletmeden sonradan denetim için
+      const autos=await env.DB.prepare(`SELECT c.id,c.driver_id,c.status,c.created,c.face_dist,d.name,d.email
+        FROM driver_identity_checks c JOIN drivers d ON d.id=c.driver_id
+        WHERE c.auto=1 ORDER BY c.created DESC LIMIT 100`).all();
+      const flagText=r=>Object.assign(r,{face_flag_text:FACE_FLAG_TEXT[r.face_flag]||''});
+      return jsonC({ok:true,checks:(rows.results||[]).map(flagText),auto_checks:autos.results||[],face:await faceConfig(env)},200,origin);
+    }
+    if (path === '/api/admin/face-config' && method === 'GET') {
+      const missing=await env.DB.prepare("SELECT COUNT(*) AS n FROM drivers WHERE status!='deleted' AND photo IS NOT NULL AND photo!='' AND face_ref IS NULL").first();
+      return jsonC({ok:true,config:await faceConfig(env),missing_refs:num(missing&&missing.n)},200,origin);
+    }
+    if (path === '/api/admin/face-config' && method === 'POST') {
+      const thr=Number(body.threshold), rej=Number(body.reject);
+      if(!(thr>=0.3&&thr<=0.6)) return jsonC({ok:false,error:'Onay eşiği 0,30 ile 0,60 arasında olmalı'},400,origin);
+      if(!(rej>=thr&&rej<=0.9)) return jsonC({ok:false,error:'Eşleşmedi eşiği onay eşiğinden küçük olamaz (en çok 0,90)'},400,origin);
+      await env.DB.prepare(`INSERT INTO settings(id,face_auto,face_threshold,face_reject,updated) VALUES(1,?,?,?,?)
+        ON CONFLICT(id) DO UPDATE SET face_auto=excluded.face_auto,face_threshold=excluded.face_threshold,face_reject=excluded.face_reject,updated=excluded.updated`)
+        .bind(body.auto===false?0:1,thr,rej,Date.now()).run();
+      return jsonC({ok:true,config:await faceConfig(env)},200,origin);
+    }
+    // Yüz referansı yalnızca yönetim panelinde, sürücünün kayıtlı profil fotoğrafından üretilir
+    if (path === '/api/admin/driver/face-missing' && method === 'GET') {
+      const rows=await env.DB.prepare(`SELECT id,name,photo,photo_at FROM drivers
+        WHERE status!='deleted' AND photo IS NOT NULL AND photo!='' AND face_ref IS NULL ORDER BY created DESC LIMIT 10`).all();
+      return jsonC({ok:true,drivers:(rows.results||[]).map(r=>({id:r.id,name:r.name,photo_at:r.photo_at,photo:'data:image/jpeg;base64,'+r.photo}))},200,origin);
+    }
+    if (path === '/api/admin/driver/face-ref' && method === 'POST') {
+      const id=str(body.id,60), now=Date.now();
+      if(body.none===true){
+        // Fotoğrafta yüz bulunamadı: referans boş kalır, sürücü elle onaya devam eder
+        await env.DB.prepare("UPDATE drivers SET face_ref='', face_ref_at=? WHERE id=? AND photo_at IS ?").bind(now,id,body.photo_at==null?null:num(body.photo_at)).run();
+        return jsonC({ok:true,none:true},200,origin);
+      }
+      const desc=parseFaceDesc(body.descriptor);
+      if(!desc) return jsonC({ok:false,error:'Yüz referansı geçersiz'},400,origin);
+      // Referans hangi fotoğraftan üretildiyse ona bağlanır; bu arada fotoğraf değiştiyse kaydedilmez
+      const r=await env.DB.prepare('UPDATE drivers SET face_ref=?, face_ref_at=? WHERE id=? AND photo IS NOT NULL AND photo_at IS ?')
+        .bind(JSON.stringify(desc),now,id,body.photo_at==null?null:num(body.photo_at)).run();
+      if(!r.meta||!r.meta.changes) return jsonC({ok:false,error:'Sürücü bulunamadı ya da fotoğrafı değişti; yeniden dene'},409,origin);
+      return jsonC({ok:true},200,origin);
+    }
+    // Otomatik onayı sonradan geri al: kontrol iptal edilir, bu onayla açılmış vardiya kapanır
+    if (path === '/api/admin/driver/identity-revoke' && method === 'POST') {
+      const id=str(body.id,60), now=Date.now();
+      const c=await env.DB.prepare('SELECT id,driver_id,auto FROM driver_identity_checks WHERE id=?').bind(id).first();
+      if(!c||!c.auto) return jsonC({ok:false,error:'Otomatik onaylı kontrol bulunamadı'},404,origin);
+      await env.DB.prepare("UPDATE driver_identity_checks SET status='revoked',reviewed_at=?,reviewed_by='admin',review_note=? WHERE id=?")
+        .bind(now,str(body.note,500)||'Otomatik onay yönetici tarafından geri alındı',id).run();
+      const sh=await env.DB.prepare("UPDATE driver_shifts SET status='ended',ended_at=?,end_reason='identity_revoked',updated=? WHERE identity_check_id=? AND status='active'")
+        .bind(now,now,id).run();
+      return jsonC({ok:true,shift_ended:!!(sh.meta&&sh.meta.changes)},200,origin);
     }
     if (path === '/api/admin/driver/identity-check' && method === 'GET') {
       const id=str(url.searchParams.get('id'),60);
@@ -4199,7 +4370,8 @@ async function api(request, env, url, ctx) {
       const d=await env.DB.prepare('SELECT id,name,email,photo FROM drivers WHERE id=?').bind(c.driver_id).first();
       try {
         const selfie=await decryptSelfie(env,c.image_enc,c.image_iv);
-        return jsonC({ok:true,check:{id:c.id,status:c.status,created:c.created,reviewed_at:c.reviewed_at,review_note:c.review_note},
+        return jsonC({ok:true,check:{id:c.id,status:c.status,created:c.created,reviewed_at:c.reviewed_at,review_note:c.review_note,
+            auto:!!c.auto,reviewed_by:c.reviewed_by||'',motion_speed:c.motion_speed,motion_m:c.motion_m,face_dist:c.face_dist,face_live:!!c.face_live,face_flag:c.face_flag||'',face_flag_text:FACE_FLAG_TEXT[c.face_flag]||''},
           driver:d?{id:d.id,name:d.name,email:d.email,photo:d.photo?'data:image/jpeg;base64,'+d.photo:''}:null,
           selfie:'data:image/jpeg;base64,'+selfie},200,origin);
       } catch(e) { return jsonC({ok:false,error:'Selfie şifreli kaydı açılamadı; anahtar kontrol edilmeli.'},503,origin); }
@@ -4834,9 +5006,11 @@ async function api(request, env, url, ctx) {
       if (!d) return jsonC({ ok: false, error: 'Sürücü bulunamadı' }, 404, origin);
       const data = cleanB64(body.data);
       if (data && (data.length > PHOTO_MAX || !B64_RE.test(data))) return jsonC({ ok: false, error: 'Fotoğraf çok büyük' }, 400, origin);
-      await env.DB.prepare('UPDATE drivers SET photo = ?, photo_at = ?, updated = ? WHERE id = ?')
-        .bind(data || null, Date.now(), Date.now(), id).run();
-      return jsonC({ ok: true }, 200, origin);
+      const photoAt = Date.now();
+      // Yeni fotoğrafın yüz referansı panelde hemen yeniden üretilir (photo_at ile eşleşir)
+      await env.DB.prepare('UPDATE drivers SET photo = ?, photo_at = ?, face_ref = NULL, face_ref_at = NULL, updated = ? WHERE id = ?')
+        .bind(data || null, photoAt, photoAt, id).run();
+      return jsonC({ ok: true, photo_at: photoAt }, 200, origin);
     }
 
     if (path === '/api/admin/applications' && method === 'GET') {
@@ -4967,8 +5141,10 @@ async function api(request, env, url, ctx) {
       const open = await env.DB.prepare("SELECT COUNT(*) AS n FROM payouts WHERE driver_id = ? AND status IN ('taslak', 'onaylandi')").bind(id).first();
       await env.DB.prepare(
         `UPDATE drivers SET status = 'deleted', email = ?, phone = '', pw = '', tok_ver = COALESCE(tok_ver, 0) + 1, photo = NULL, photo_at = NULL,
-           note = '', last_lat = NULL, last_lon = NULL, last_at = NULL, updated = ? WHERE id = ?`
+           face_ref = NULL, face_ref_at = NULL, face_consent_at = NULL, note = '', last_lat = NULL, last_lon = NULL, last_at = NULL, updated = ? WHERE id = ?`
       ).bind('silindi-' + id + '@silindi.invalid', now, id).run();
+      // Kimlik selfie'leri ve yüz vektörleri (biyometrik) hemen silinir; 7 günlük saklama beklenmez.
+      await env.DB.prepare('DELETE FROM driver_identity_checks WHERE driver_id = ?').bind(id).run();
       // Sürücüye ait yolculuk mesajları ve çevirileri silinir; yolculuk/hakediş kayıtları korunur.
       await env.DB.prepare("DELETE FROM ride_msg_tr WHERE msg_id IN (SELECT id FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE driver_id = ?))").bind(id).run();
       await env.DB.prepare("DELETE FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE driver_id = ?)").bind(id).run();

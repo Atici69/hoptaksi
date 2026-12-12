@@ -515,10 +515,26 @@
         </form>
       </div>
       <div class="panel">
+        <h3>Otomatik selfie onayı (HeroTaksi yüz motoru)</h3>
+        <p class="hint">Sürücü çevrimiçi olurken canlılık testiyle selfie çeker; selfie kayıtlı profil fotoğrafıyla kendi motorumuzda karşılaştırılır. Mesafe onay eşiğinin altındaysa vardiya beklemeden açılır, değilse selfie aşağıdaki listeye düşer. Dış servis kullanılmaz. Daha küçük eşik = daha sıkı.</p>
+        <form id="faceConfigForm" class="fgrid" style="max-width:760px;margin:14px 0">
+          <label style="display:flex;gap:8px;align-items:center"><input name="auto" type="checkbox"> Otomatik onay açık</label>
+          <label>Onay eşiği (0,30–0,60)<input name="threshold" type="number" min="0.3" max="0.6" step="0.01" required></label>
+          <label>"Eşleşmedi" eşiği (en çok 0,90)<input name="reject" type="number" min="0.3" max="0.9" step="0.01" required></label>
+          <div class="factions"><button class="btn primary" type="submit">Kaydet</button><span class="fmsg"></span></div>
+        </form>
+        <div class="factions"><span id="faceRefInfo" class="hint">Yüz referansları kontrol ediliyor…</span><button class="btn ghost" id="faceRefBuild" type="button">Eksik referansları oluştur</button></div>
+      </div>
+      <div class="panel">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
           <h3>Onay bekleyen selfie kontrolleri</h3><button class="btn ghost" id="shiftRefresh" type="button">Yenile</button>
         </div>
         <div class="hscroll"><table class="table" id="tblIdentity"><thead><tr><th>Sürücü</th><th>Plaka</th><th>Gönderim</th><th>Durum</th><th></th></tr></thead><tbody><tr><td colspan="5">Yükleniyor…</td></tr></tbody></table></div>
+      </div>
+      <div class="panel">
+        <h3>Otomatik onaylananlar (son 7 gün · sonradan denetim)</h3>
+        <p class="hint">Sürücüyü bekletmeden onaylanan selfieler. İncele'de panel aynı fotoğrafları kendisi de yeniden ölçer; hatalı onayı geri alırsan o onayla açılan vardiya hemen kapanır.</p>
+        <div class="hscroll"><table class="table" id="tblIdentityAuto"><thead><tr><th>Sürücü</th><th>Zaman</th><th>Mesafe</th><th></th></tr></thead><tbody><tr><td colspan="4">Yükleniyor…</td></tr></tbody></table></div>
       </div>
       <div class="panel">
         <h3>Son 14 günün vardiyaları</h3>
@@ -531,8 +547,9 @@
           <div><b>Hesap profil fotoğrafı</b><img id="identityProfile" alt="Sürücü profil fotoğrafı" style="width:100%;max-width:320px;display:block;border-radius:14px;margin-top:8px"></div>
           <div><b>Vardiya başlangıcı selfie</b><img id="identitySelfie" alt="Canlı selfie" style="width:100%;max-width:320px;display:block;border-radius:14px;margin-top:8px"></div>
         </div>
+        <div id="identityFace" class="hint" style="margin-top:12px"></div>
         <label style="display:block;margin-top:14px">İnceleme notu<textarea id="identityNote" rows="2" maxlength="500"></textarea></label>
-        <div class="factions"><button class="btn primary" id="identityApprove" type="button">Kimliği onayla</button><button class="btn danger" id="identityReject" type="button">Reddet</button><span id="identityMsg" class="hint"></span></div>
+        <div class="factions"><button class="btn primary" id="identityApprove" type="button">Kimliği onayla</button><button class="btn danger" id="identityReject" type="button">Reddet</button><button class="btn danger hidden" id="identityRevoke" type="button">Otomatik onayı geri al</button><span id="identityMsg" class="hint"></span></div>
       </div>
     </section>
 
@@ -1379,8 +1396,15 @@ async function loadShiftAdmin(){
     var [checks,shifts]=await Promise.all([aget('/api/admin/driver/identity-checks'),aget('/api/admin/driver-shifts')]);
     SHIFT_ADMIN.checks=checks.checks||[]; SHIFT_ADMIN.shifts=shifts.shifts||[];
     $('tblIdentity').querySelector('tbody').innerHTML=SHIFT_ADMIN.checks.length?SHIFT_ADMIN.checks.map(function(c){
-      return '<tr><td><b>'+esc(c.name)+'</b><br><small>'+esc(c.email)+'</small></td><td>'+esc(c.plate||'—')+'</td><td>'+fdate(c.created)+'</td><td><span class="pill warn">İnceleme bekliyor</span></td><td><button class="btn ghost" data-identity="'+esc(c.id)+'" type="button">İncele</button></td></tr>';
+      var fl=c.face_flag_text?'<br><small style="color:'+(c.face_flag==='eslesmedi'?'var(--danger)':'var(--muted)')+'">'+esc(c.face_flag_text)+(c.face_dist!=null?' · mesafe '+Number(c.face_dist).toFixed(2):'')+'</small>':'';
+      return '<tr><td><b>'+esc(c.name)+'</b><br><small>'+esc(c.email)+'</small></td><td>'+esc(c.plate||'—')+'</td><td>'+fdate(c.created)+'</td><td><span class="pill warn">İnceleme bekliyor</span>'+fl+'</td><td><button class="btn ghost" data-identity="'+esc(c.id)+'" type="button">İncele</button></td></tr>';
     }).join(''):'<tr><td colspan="5" style="color:var(--muted)">Bekleyen selfie kontrolü yok.</td></tr>';
+    var autos=checks.auto_checks||[];
+    $('tblIdentityAuto').querySelector('tbody').innerHTML=autos.length?autos.map(function(c){
+      var st=c.status==='revoked'?'<span class="pill off">Geri alındı</span>':'';
+      return '<tr><td><b>'+esc(c.name)+'</b><br><small>'+esc(c.email)+'</small></td><td>'+fdate(c.created)+'</td><td>'+(c.face_dist!=null?Number(c.face_dist).toFixed(2):'—')+' '+st+'</td><td><button class="btn ghost" data-identity="'+esc(c.id)+'" type="button">İncele</button></td></tr>';
+    }).join(''):'<tr><td colspan="4" style="color:var(--muted)">Son 7 günde otomatik onay yok.</td></tr>';
+    loadFaceAdmin();
     $('tblShifts').querySelector('tbody').innerHTML=SHIFT_ADMIN.shifts.length?SHIFT_ADMIN.shifts.map(function(x){
       var ms=(x.ended_at||Date.now())-x.started_at;
       return '<tr><td>'+esc(x.name)+'<br><small>'+esc(x.email)+'</small></td><td>'+esc(x.plate)+'</td><td>'+fdate(x.started_at)+'</td><td>'+fdate(x.ended_at)+'</td><td>'+durationText(ms)+'</td><td><span class="pill '+(x.status==='active'?'ok':'off')+'">'+(x.status==='active'?'Açık':'Kapalı')+'</span></td></tr>';
@@ -1395,6 +1419,17 @@ async function openIdentityReview(id){
     $('identityProfile').src=d.driver.photo||'';
     $('identitySelfie').src=d.selfie||'';
     $('identityNote').value=d.check.review_note||'';
+    var ck=d.check, pend=ck.status==='pending';
+    $('identityApprove').classList.toggle('hidden',!pend); $('identityReject').classList.toggle('hidden',!pend);
+    $('identityRevoke').classList.toggle('hidden',!(ck.auto&&ck.status!=='revoked'));
+    var info=[];
+    if(ck.auto) info.push('<b>Otomatik onaylandı</b>'+(ck.status==='revoked'?' · <b style="color:var(--danger)">geri alındı</b>':''));
+    if(ck.face_dist!=null) info.push('Sürücü cihazının ölçtüğü mesafe: <b>'+Number(ck.face_dist).toFixed(2)+'</b>'+(ck.face_live?' · canlılık testi geçti':' · canlılık testi yok'));
+    if(ck.face_flag_text) info.push(esc(ck.face_flag_text));
+    if(ck.motion_speed!=null) info.push('Selfie anında araç: <b>duruyordu</b> (en yüksek hız '+Math.round(Number(ck.motion_speed)*3.6)+' km/sa, konum farkı '+Math.round(Number(ck.motion_m)||0)+' m)');
+    info.push('<span id="identityRemeasure">Panel fotoğrafları yeniden ölçüyor…</span>');
+    $('identityFace').innerHTML=info.join('<br>');
+    remeasureIdentity(id,d.driver.photo,d.selfie);
     $('identityReview').classList.remove('hidden');
     $('identityMsg').textContent='';
     $('identityReview').scrollIntoView({behavior:'smooth',block:'start'});
@@ -1416,6 +1451,72 @@ $('shiftConfigForm').addEventListener('submit',async function(e){
 $('shiftRefresh').addEventListener('click',loadShiftAdmin);
 $('tblIdentity').addEventListener('click',function(e){var b=e.target.closest('[data-identity]');if(b)openIdentityReview(b.dataset.identity);});
 $('identityApprove').addEventListener('click',function(){reviewIdentity('approved');});
+$('identityRevoke').addEventListener('click',async function(){
+  if(!SHIFT_ADMIN.checkId||!confirm('Otomatik onay geri alınsın mı? Bu onayla açılmış vardiya hemen kapanır.'))return;
+  try{var r=await apost('/api/admin/driver/identity-revoke',{id:SHIFT_ADMIN.checkId,note:$('identityNote').value});
+    $('identityMsg').textContent=r.shift_ended?'Onay geri alındı, vardiya kapatıldı.':'Onay geri alındı.';await loadShiftAdmin();$('identityRevoke').classList.add('hidden');}
+  catch(e){$('identityMsg').textContent=e.message;}
+});
+$('tblIdentityAuto').addEventListener('click',function(e){var b=e.target.closest('[data-identity]');if(b)openIdentityReview(b.dataset.identity);});
+
+/* ---- HeroTaksi yüz motoru (yönetim paneli): referans üretimi, ayarlar, yeniden ölçüm ---- */
+var FACE_ADMIN={building:false};
+function heroYuz(){
+  if(window.HeroYuz)return Promise.resolve(window.HeroYuz);
+  return new Promise(function(resolve,reject){
+    var s=document.createElement('script');s.src='/brand/yuz/hero-yuz.js?v=1';s.async=true;
+    s.onload=function(){window.HeroYuz?resolve(window.HeroYuz):reject(new Error('Yüz motoru yüklenemedi'));};
+    s.onerror=function(){reject(new Error('Yüz motoru yüklenemedi'));};document.head.appendChild(s);
+  });
+}
+// Profil fotoğrafından referans vektör üretip sunucuya kaydeder (fotoğraf değiştiyse sunucu reddeder)
+async function buildFaceRef(id,photo,photoAt){
+  var Y=await heroYuz(), img=await Y.imageFromSrc(photo), r=await Y.describe(img);
+  if(!r){await apost('/api/admin/driver/face-ref',{id:id,none:true,photo_at:photoAt});return false;}
+  await apost('/api/admin/driver/face-ref',{id:id,descriptor:r.descriptor,photo_at:photoAt});return true;
+}
+async function buildMissingFaceRefs(){
+  if(FACE_ADMIN.building)return; FACE_ADMIN.building=true;
+  var done=0,none=0,info=$('faceRefInfo');
+  try{
+    for(var round=0;round<30;round++){
+      var m=await aget('/api/admin/driver/face-missing');
+      if(!m.drivers||!m.drivers.length)break;
+      for(var i=0;i<m.drivers.length;i++){
+        var x=m.drivers[i];
+        if(info)info.textContent='Yüz referansı oluşturuluyor: '+x.name+'…';
+        try{ if(await buildFaceRef(x.id,x.photo,x.photo_at))done++; else none++; }catch(e){ none++; }
+      }
+    }
+    if(info)info.textContent='Yüz referansları güncel.'+(done?' Yeni: '+done+'.':'')+(none?' Fotoğrafında yüz bulunamayan: '+none+' (bu sürücüler elle onaylanır; fotoğrafını yenile).':'');
+  }catch(e){ if(info)info.textContent='Yüz referansları oluşturulamadı: '+e.message; }
+  FACE_ADMIN.building=false;
+}
+async function loadFaceAdmin(){
+  try{
+    var r=await aget('/api/admin/face-config'), f=$('faceConfigForm');
+    f.auto.checked=!!r.config.auto; f.threshold.value=r.config.threshold; f.reject.value=r.config.reject;
+    $('faceRefInfo').textContent=r.missing_refs?('Referansı eksik sürücü: '+r.missing_refs+' — oluşturuluyor…'):'Yüz referansları güncel.';
+    if(r.missing_refs)buildMissingFaceRefs();
+  }catch(e){ $('faceRefInfo').textContent=e.message; }
+}
+// Sürücü cihazının bildirdiği ölçüme güvenmeden panel aynı iki fotoğrafı kendisi ölçer (kurcalanmış uygulamayı yakalar)
+async function remeasureIdentity(id,photo,selfie){
+  var el=function(){return $('identityRemeasure');};
+  try{
+    var Y=await heroYuz(), a=await Y.describe(await Y.imageFromSrc(photo)), b=await Y.describe(await Y.imageFromSrc(selfie));
+    if(SHIFT_ADMIN.checkId!==id||!el())return;
+    if(!a||!b){el().textContent='Panel ölçümü: '+(!a?'profil fotoğrafında':'selfiede')+' yüz bulunamadı.';return;}
+    var dist=Y.distance(a.descriptor,b.descriptor), cfg=$('faceConfigForm'), thr=Number(cfg.threshold.value)||0.5;
+    el().innerHTML='Panelin kendi ölçümü: <b style="color:'+(dist<=thr?'var(--ok)':'var(--danger)')+'">'+dist.toFixed(2)+'</b> ('+(dist<=thr?'aynı kişi':'eşleşmiyor')+')'+(b.faces>1?' · selfiede '+b.faces+' yüz var':'');
+  }catch(e){ if(el())el().textContent='Panel ölçümü yapılamadı: '+e.message; }
+}
+$('faceConfigForm').addEventListener('submit',async function(e){
+  e.preventDefault();var f=e.target;
+  try{await apost('/api/admin/face-config',{auto:f.auto.checked,threshold:+f.threshold.value,reject:+f.reject.value});fmsg(f,'Kaydedildi',true);}
+  catch(err){fmsg(f,err.message);}
+});
+$('faceRefBuild').addEventListener('click',buildMissingFaceRefs);
 $('identityReject').addEventListener('click',function(){reviewIdentity('rejected');});
 
 async function loadDrivers(){
@@ -1787,7 +1888,16 @@ function squarePhoto(file){
 $('dPhotoIn').addEventListener('change', async function(e){
   var file = e.target.files[0]; e.target.value = ''; if(!file) return;
   $('dPhotoMsg').style.color = 'var(--muted)'; $('dPhotoMsg').textContent = 'Yükleniyor…';
-  try{ await apost('/api/admin/driver/photo', { id: DRV.cur, data: await squarePhoto(file) }); await refreshDriver(); $('dPhotoMsg').style.color = 'var(--ok)'; $('dPhotoMsg').textContent = 'Kaydedildi'; }
+  try{
+    var drvId = DRV.cur, ph = await squarePhoto(file);
+    var up = await apost('/api/admin/driver/photo', { id: drvId, data: ph }); await refreshDriver();
+    $('dPhotoMsg').style.color = 'var(--ok)'; $('dPhotoMsg').textContent = 'Kaydedildi · yüz referansı oluşturuluyor…';
+    try{
+      var ok = await buildFaceRef(drvId, 'data:image/jpeg;base64,' + ph, up.photo_at);
+      $('dPhotoMsg').textContent = ok ? 'Kaydedildi · yüz referansı hazır (otomatik selfie onayı açık)' : 'Kaydedildi · fotoğrafta yüz bulunamadı; bu sürücü elle onaylanır';
+      if(!ok) $('dPhotoMsg').style.color = 'var(--danger)';
+    }catch(fe){ $('dPhotoMsg').textContent = 'Kaydedildi · yüz referansı oluşturulamadı (' + fe.message + '); Vardiya bölümünden tekrar dene'; }
+  }
   catch(err){ $('dPhotoMsg').style.color = 'var(--danger)'; $('dPhotoMsg').textContent = err.message; }
 });
 $('dPhotoDel').addEventListener('click', async function(){
@@ -2301,7 +2411,7 @@ $('aApproved').addEventListener('click', function(e){
 $('fApprove').addEventListener('submit', async function(e){
   e.preventDefault(); var f = e.target;
   if(!confirm(APPS.data.application.name + ' için sürücü hesabı açılsın mı?')) return;
-  try{ await apost('/api/admin/application/approve', { id: APPS.cur, password: f.password.value }); await openApp(APPS.cur); load().catch(function(){}); }
+  try{ await apost('/api/admin/application/approve', { id: APPS.cur, password: f.password.value }); await openApp(APPS.cur); load().catch(function(){}); buildMissingFaceRefs().catch(function(){}); }
   catch(err){ fmsg(f, err.message); }
 });
 $('fAppNote').addEventListener('submit', async function(e){

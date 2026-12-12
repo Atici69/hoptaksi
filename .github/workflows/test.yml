@@ -62,6 +62,9 @@ jobs:
       - name: Sürücü vardiyası ve selfie entegrasyonu
         if: ${{ !cancelled() }}
         run: node --check tests/driver-shifts.mjs && node tests/driver-shifts.mjs
+      - name: Otomatik selfie onayı (HeroTaksi yüz motoru)
+        if: ${{ !cancelled() }}
+        run: node --check tests/face-auto.mjs && node tests/face-auto.mjs
       - name: Yönetici şifresi ve hız sınırı
         if: ${{ !cancelled() }}
         run: APP_DIR="$RUNNER_TEMP/ht/app" TMPDIR="$RUNNER_TEMP" node tests/security.mjs

@@ -1,5 +1,7 @@
 // Gerçek D1/SQLite adaptörü üzerinde sürücü selfie ve vardiya API akışı.
 import { get, post, check, summary, admin, JPEG } from './lib.mjs';
+// Selfie sırasında araç durmuş olmalı: duran telefonun konum özeti
+const STILL=()=>{const t=Date.now();return {first:{lat:41.0,lon:28.6,acc:12,t:t-5000},last:{lat:41.00003,lon:28.60002,acc:10,t},max_speed:0.2,n:4};};
 
 const A=await admin();
 const stamp=Date.now();
@@ -16,7 +18,7 @@ const makeDriver=async (label,email,phone)=>{
   return {id:d.id,token:l.token,H:{'x-driver-token':l.token}};
 };
 const submitAndApprove=async (driver)=>{
-  const sent=await post('/api/driver/identity/selfie',{data:JPEG,mime:'image/jpeg'},driver.H);
+  const sent=await post('/api/driver/identity/selfie',{data:JPEG,mime:'image/jpeg',motion:STILL()},driver.H);
   check('canlı selfie gönderilir',sent.ok&&sent.status==='pending',JSON.stringify(sent));
   const pending=await get('/api/admin/driver/identity-checks',A);
   const row=(pending.checks||[]).find(x=>x.id===sent.check_id);

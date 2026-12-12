@@ -103,7 +103,8 @@ check('Sürücü profilinde yalnız yönetici tarafından tanımlanan fotoğraf 
   driverApp.includes('Fotoğrafını yönetici eklemelidir.') &&
   !/input[^>]+type=["']file/i.test(driverApp));
 check('Profil fotoğrafı eksik sürücüye selfie kamerası açılmadan önce yönetici uyarısı verilir',
-  driverApp.includes('async function startDriverShift(){\n  if(!ME.photo){') &&
+  // Profil bilgisi gelmemişse önce sunucudan yeniden sorulur, sonra uyarı verilir (fotoğraf varken yanlış uyarıyı önler)
+  /async function startDriverShift\(\)\{[\s\S]{0,300}if\(!ME\.photo\)\{try\{await loadMe\(\);\}catch\(e\)\{\}\}\s*if\(!ME\.photo\)\{/.test(driverApp) &&
   driverApp.includes('yönetici profil fotoğrafını hesabına eklemelidir.'));
 check('Sürücü uygulaması çevrimiçi durumunu sunucu vardiyasına bağlar',
   driverApp.includes("store.get('online', false)") &&
