@@ -3922,7 +3922,7 @@ async function api(request, env, url, ctx) {
     const latestCheck=await env.DB.prepare("SELECT id,status,created,reviewed_at,review_note,auto FROM driver_identity_checks WHERE driver_id=? ORDER BY created DESC LIMIT 1").bind(d.id).first();
     const check=validCheck||latestCheck;
     const fcfg=await faceConfig(env);
-    const shift=await activeShift(env,d.id), cfg=await shiftConfig(env), now=Date.now(), used=await driverShiftUsage(env,d.id,now);
+    const shift=await activeShift(env,d.id), cfg=await shiftConfig(env), used=await driverShiftUsage(env,d.id,now);
     const continuous=shift?Math.max(0,now-num(shift.started_at)):0, maxMs=cfg.maxMinutes*60000;
     const remaining=Math.max(0,Math.min(maxMs-used,maxMs-continuous));
     // Son vardiya kapanışından beri geçen süreyi çevrimiçi düğmesine basılmadan bildir.
@@ -3949,7 +3949,7 @@ async function api(request, env, url, ctx) {
       return json({ok:false,error:'7 günlük kimlik doğrulama süresi doldu. Yeni canlı selfie doğrulaması gerekli.',code:'identity_required'},409);
     const veh=await activeVehicle(env,d.id);
     if(!veh) return json({ok:false,error:'Hesabına kayıtlı aktif araç yok.'},409);
-    const plate=plateKey(veh.plate), now=Date.now(), cfg=await shiftConfig(env);
+    const plate=plateKey(veh.plate), cfg=await shiftConfig(env);
     const busy=await env.DB.prepare("SELECT id,driver_id FROM driver_shifts WHERE status='active' AND replace(replace(upper(plate),' ',''),'-','')=? LIMIT 1").bind(plate).first();
     if(busy && busy.driver_id!==d.id) return json({ok:false,error:'Bu plakada başka sürücünün vardiyası açık. Önce vardiya devri tamamlanmalı.'},409);
     const used=await driverShiftUsage(env,d.id,now);
