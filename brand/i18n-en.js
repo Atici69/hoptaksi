@@ -1675,3 +1675,5 @@ Object.assign(window.HERO_I18N.en,{
 "Araç hareket halinde. Güvenli bir yerde durduktan sonra selfie çekebilirsin.": "The vehicle is moving. You can take a selfie after stopping in a safe place.",
 "Konum henüz netleşmedi. Birkaç saniye bekleyip tekrar dene.": "Your location isn't precise yet. Wait a few seconds and try again."
 });
+/* yolcu ana ekranı (soft ve sade) */
+Object.assign(window.HERO_I18N.en,{"Nereye gidiyoruz?": "Where to?"});
