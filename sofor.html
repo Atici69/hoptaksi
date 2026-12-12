@@ -1078,7 +1078,18 @@ var SELFIE_SENDING=false;
 function stopSelfieStream(){
   if(SELFIE_STREAM){try{SELFIE_STREAM.getTracks().forEach(function(t){t.stop();});}catch(e){}SELFIE_STREAM=null;}
 }
+var SELFIE_LIVE=null;
+function loadHeroYuz(){
+  if(window.HeroYuz)return Promise.resolve(window.HeroYuz);
+  return new Promise(function(resolve,reject){
+    var s=document.createElement('script');s.src='/brand/yuz/hero-yuz.js?v=1';s.async=true;
+    s.onload=function(){window.HeroYuz?resolve(window.HeroYuz):reject(new Error('Yüz motoru yüklenemedi'));};
+    s.onerror=function(){reject(new Error('Yüz motoru yüklenemedi'));};
+    document.head.appendChild(s);
+  });
+}
 function closeSelfieCapture(){
+  if(SELFIE_LIVE){try{SELFIE_LIVE.cancel();}catch(e){}SELFIE_LIVE=null;}
   SELFIE_REQUEST_ID++;SELFIE_READY=false;SELFIE_SENDING=false;stopSelfieStream();
   var m=document.getElementById('heroSelfieModal');if(m)m.remove();
 }
@@ -1117,6 +1128,7 @@ async function startSelfieCamera(requestId){
     });
     if(requestId!==SELFIE_REQUEST_ID)return;
     SELFIE_READY=true;take.disabled=false;selfieMessage('Kamera hazır. Yüzün net göründüğünde selfie çekebilirsin.');
+    startAutoFace(requestId);
   }catch(e){
     if(requestId!==SELFIE_REQUEST_ID)return;
     stopSelfieStream();SELFIE_READY=false;
@@ -1124,14 +1136,60 @@ async function startSelfieCamera(requestId){
     if(retry)retry.hidden=false;
   }
 }
-async function beginSelfieCapture(){
+// Otomatik onay: rıza verilmişse kamera açılınca canlılık testi kendiliğinden başlar.
+// Model yüklenemezse ya da test geçilemezse eski yol (yönetici onayı) her zaman açık kalır.
+var SELFIE_FACE={auto:false,consent:false};
+function autoFaceWanted(){var cb=document.getElementById('heroFaceConsent');return SELFIE_FACE.auto&&!!(cb&&cb.checked);}
+function startAutoFace(requestId){
+  if(!autoFaceWanted()||SELFIE_LIVE||requestId!==SELFIE_REQUEST_ID)return;
+  var v=document.getElementById('heroSelfieVideo'),c=document.getElementById('heroSelfieCanvas');
+  selfieMessage('Yüz doğrulama hazırlanıyor…');
+  loadHeroYuz().then(function(Y){
+    if(requestId!==SELFIE_REQUEST_ID||!autoFaceWanted())return;
+    SELFIE_LIVE=Y.liveness(v,c,function(m){if(requestId===SELFIE_REQUEST_ID)selfieMessage(m);},{timeoutMs:35000});
+    return SELFIE_LIVE.done.then(function(res){
+      SELFIE_LIVE=null;
+      if(requestId!==SELFIE_REQUEST_ID)return;
+      if(!res.live){selfieMessage('Otomatik doğrulama tamamlanamadı. "Selfie çek ve gönder" ile yönetici onayına gönderebilir ya da "Tekrar dene"ye basabilirsin.',true);var rt=document.getElementById('heroSelfieRetry');if(rt)rt.hidden=false;return;}
+      var data=c.toDataURL('image/jpeg',0.72).split(',')[1];
+      return sendSelfie(data,{descriptor:res.descriptor,live:true,consent:true});
+    });
+  }).catch(function(){
+    SELFIE_LIVE=null;
+    if(requestId===SELFIE_REQUEST_ID)selfieMessage('Yüz motoru açılamadı. Selfie çekip yönetici onayına gönderebilirsin.',true);
+  });
+}
+async function sendSelfie(data,face){
+  var b=document.getElementById('heroSelfieTake');
+  if(SELFIE_SENDING)return;
+  try{
+    SELFIE_SENDING=true;if(b)b.disabled=true;selfieMessage('Güvenli şekilde gönderiliyor…');
+    var body={data:data,mime:'image/jpeg'};if(face)body.face=face;
+    var r=await api('/driver/identity/selfie',{method:'POST',body:body});
+    if(!r||!r.ok)throw new Error((r&&r.error)||'Selfie gönderilemedi');
+    if(face&&face.consent)SELFIE_FACE.consent=true;
+    closeSelfieCapture();
+    if(r.status==='approved'&&r.auto){toast('Kimliğin doğrulandı');await startDriverShift();return;}
+    toast('Selfie gönderildi. Yönetici onayı bekleniyor.');alert(r.message||'Kimlik fotoğrafın gönderildi. Yönetici onayından sonra çevrimiçi olabilirsin.');
+  }catch(err){
+    SELFIE_SENDING=false;if(b&&document.getElementById('heroSelfieModal'))b.disabled=!SELFIE_READY;
+    selfieMessage((err&&err.message)||'Selfie gönderilemedi. Tekrar deneyebilirsin.',true);
+  }
+}
+async function beginSelfieCapture(face){
   closeSelfieCapture();var requestId=++SELFIE_REQUEST_ID;
+  if(face)SELFIE_FACE={auto:!!face.auto,consent:!!face.consent};
   var m=document.createElement('div');m.id='heroSelfieModal';
   m.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(10,15,25,.94);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto';
-  m.innerHTML='<div style="width:100%;max-width:440px;max-height:95%;overflow:auto;background:#fff;border-radius:20px;padding:16px;color:#172033"><h2 style="margin:0 0 8px">Canlı kimlik kontrolü</h2><p style="font-size:13px;color:#596579">Yüzün aydınlık ve net görünsün. Fotoğraf yalnızca yönetici incelemesi için şifreli saklanır; 7 gün içinde temizlenir.</p><video id="heroSelfieVideo" autoplay muted playsinline style="width:100%;max-height:48vh;object-fit:cover;border-radius:14px;background:#111"></video><canvas id="heroSelfieCanvas" style="display:none"></canvas><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button id="heroSelfieTake" class="btn lime" style="flex:1" disabled>Selfie çek ve gönder</button><button id="heroSelfieRetry" class="btn ghost" hidden>Tekrar dene</button><button id="heroSelfieCancel" class="btn ghost">Vazgeç</button></div><div id="heroSelfieMsg" role="status" aria-live="polite" style="font-size:13px;margin-top:8px">Kamera hazırlanıyor…</div></div>';
+  m.innerHTML='<div style="width:100%;max-width:440px;max-height:95%;overflow:auto;background:#fff;border-radius:20px;padding:16px;color:#172033"><h2 style="margin:0 0 8px">Canlı kimlik kontrolü</h2><p style="font-size:13px;color:#596579">Yüzün aydınlık ve net görünsün. Fotoğraf şifreli saklanır; 7 gün içinde temizlenir.</p>'+(SELFIE_FACE.auto?'<label style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:#344054;background:#fff8db;border-radius:12px;padding:10px;margin:0 0 10px"><input type="checkbox" id="heroFaceConsent" style="margin-top:2px"'+(SELFIE_FACE.consent?' checked':'')+'><span><b>Otomatik onay (beklemeden çevrimiçi ol):</b> Selfiemin, kayıtlı profil fotoğrafımla HeroTaksi\'nin kendi yüz eşleştirme sistemiyle karşılaştırılmasına açık rıza veriyorum. Yüz verim hiçbir dış servise gönderilmez, yalnızca kimlik doğrulama için kullanılır ve 7 gün içinde silinir. İşaretlemezsen selfien yönetici onayına gider.</span></label>':'')+'<video id="heroSelfieVideo" autoplay muted playsinline style="width:100%;max-height:48vh;object-fit:cover;border-radius:14px;background:#111"></video><canvas id="heroSelfieCanvas" style="display:none"></canvas><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button id="heroSelfieTake" class="btn lime" style="flex:1" disabled>Selfie çek ve gönder</button><button id="heroSelfieRetry" class="btn ghost" hidden>Tekrar dene</button><button id="heroSelfieCancel" class="btn ghost">Vazgeç</button></div><div id="heroSelfieMsg" role="status" aria-live="polite" style="font-size:13px;margin-top:8px">Kamera hazırlanıyor…</div></div>';
   document.body.appendChild(m);
   document.getElementById('heroSelfieCancel').onclick=closeSelfieCapture;
-  document.getElementById('heroSelfieRetry').onclick=function(){startSelfieCamera(requestId);};
+  document.getElementById('heroSelfieRetry').onclick=function(){if(SELFIE_LIVE){try{SELFIE_LIVE.cancel();}catch(e){}SELFIE_LIVE=null;}startSelfieCamera(requestId);};
+  var consentBox=document.getElementById('heroFaceConsent');
+  if(consentBox)consentBox.onchange=function(){
+    if(consentBox.checked){if(SELFIE_READY)startAutoFace(requestId);}
+    else if(SELFIE_LIVE){try{SELFIE_LIVE.cancel();}catch(e){}SELFIE_LIVE=null;selfieMessage('Otomatik onay kapalı. Selfie çekip yönetici onayına gönderebilirsin.');}
+  };
   document.getElementById('heroSelfieTake').onclick=async function(){
     var v=document.getElementById('heroSelfieVideo'),c=document.getElementById('heroSelfieCanvas'),b=document.getElementById('heroSelfieTake');
     if(!SELFIE_READY||!v||v.readyState<2||!v.videoWidth){selfieMessage('Kamera görüntüsü henüz hazır değil. Lütfen bekle veya tekrar dene.',true);return;}
@@ -1142,10 +1200,8 @@ async function beginSelfieCapture(){
       var ctx=c.getContext('2d');if(!ctx)throw new Error('Fotoğraf hazırlanamadı.');
       ctx.drawImage(v,0,0,c.width,c.height);
       var data=c.toDataURL('image/jpeg',0.72).split(',')[1];if(!data)throw new Error('Fotoğraf verisi oluşturulamadı.');
-      SELFIE_SENDING=true;b.disabled=true;selfieMessage('Güvenli şekilde gönderiliyor…');
-      var r=await api('/driver/identity/selfie',{method:'POST',body:{data:data,mime:'image/jpeg'}});
-      if(!r||!r.ok)throw new Error((r&&r.error)||'Selfie gönderilemedi');
-      closeSelfieCapture();toast('Selfie gönderildi. Yönetici onayı bekleniyor.');alert('Kimlik fotoğrafın gönderildi. Yönetici onayından sonra çevrimiçi olabilirsin.');
+      if(SELFIE_LIVE){try{SELFIE_LIVE.cancel();}catch(e){}SELFIE_LIVE=null;}
+      await sendSelfie(data,null);
     }catch(err){
       SELFIE_SENDING=false;if(b&&document.getElementById('heroSelfieModal'))b.disabled=!SELFIE_READY;
       selfieMessage((err&&err.message)||'Selfie gönderilemedi. Tekrar deneyebilirsin.',true);
@@ -1171,9 +1227,9 @@ async function startDriverShift(){
       alert('Zorunlu dinlenme süren henüz tamamlanmadı. Yeniden çevrimiçi olabilmen için yaklaşık '+restWaitText(st.rest_remaining_ms)+' beklemelisin.');
       return;
     }
-    if(!st.identity||st.identity.status!=='approved'){await beginSelfieCapture();return;}
+    if(!st.identity||st.identity.status!=='approved'){await beginSelfieCapture(st.face);return;}
     var r=await api('/driver/shift/start',{method:'POST',body:{}});
-    if(r && !r.ok && r.code==='identity_required'){await beginSelfieCapture();return;}
+    if(r && !r.ok && r.code==='identity_required'){await beginSelfieCapture(st.face);return;}
     if(!r||!r.ok){
       var message=(r&&r.error)||'Vardiya başlatılamadı';
       if(r&&Number(r.rest_remaining_ms)>0)message+=' Kalan süre: '+restWaitText(r.rest_remaining_ms)+'.';

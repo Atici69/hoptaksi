@@ -1635,3 +1635,34 @@
 ["(\\d+) gün\\b","$1 أيام"],
 ["(\\d+)\\. durak\\b","التوقف $1"],
 ["(\\d+)\\. DURAK\\b","التوقف $1"]];
+
+/* canlı kimlik kontrolü ve otomatik selfie onayı */
+Object.assign(window.HERO_I18N.ar,{
+"Canlı kimlik kontrolü": "التحقق المباشر من الهوية",
+"Yüzün aydınlık ve net görünsün. Fotoğraf şifreli saklanır; 7 gün içinde temizlenir.": "تأكد من أن وجهك واضح وفي إضاءة جيدة. تُحفظ الصورة مشفّرة وتُحذف خلال 7 أيام.",
+"Otomatik onay (beklemeden çevrimiçi ol):": "الموافقة التلقائية (اتصل دون انتظار):",
+"Selfiemin, kayıtlı profil fotoğrafımla HeroTaksi'nin kendi yüz eşleştirme sistemiyle karşılaştırılmasına açık rıza veriyorum. Yüz verim hiçbir dış servise gönderilmez, yalnızca kimlik doğrulama için kullanılır ve 7 gün içinde silinir. İşaretlemezsen selfien yönetici onayına gider.": "أوافق صراحةً على مقارنة صورتي الذاتية بصورة ملفي الشخصي المسجلة عبر نظام مطابقة الوجه الخاص بـ HeroTaksi. لا تُرسل بيانات وجهي إلى أي خدمة خارجية، وتُستخدم فقط للتحقق من الهوية وتُحذف خلال 7 أيام. إذا لم تحدد هذا الخيار، تُرسل صورتك الذاتية إلى المسؤول للموافقة.",
+"Selfie çek ve gönder": "التقط الصورة الذاتية وأرسلها",
+"Kamera hazırlanıyor…": "جارٍ تجهيز الكاميرا…",
+"Kamera açılıyor. İzin penceresini onaylayabilirsin; vazgeçmek için alttaki düğme her zaman kullanılabilir.": "جارٍ فتح الكاميرا. يمكنك السماح بالوصول من نافذة الإذن؛ ويمكنك دائمًا الإلغاء بالزر أدناه.",
+"Kamera hazır. Yüzün net göründüğünde selfie çekebilirsin.": "الكاميرا جاهزة. التقط صورتك الذاتية عندما يظهر وجهك بوضوح.",
+"Yüz doğrulama hazırlanıyor…": "جارٍ تجهيز التحقق من الوجه…",
+"Yüzünü çerçevenin ortasına getir ve kameraya bak.": "ضع وجهك في وسط الإطار وانظر إلى الكاميرا.",
+"Şimdi başını yavaşça sağa ya da sola çevir.": "الآن أدر رأسك ببطء إلى اليمين أو اليسار.",
+"Güzel. Şimdi tekrar kameraya bak.": "جيد. انظر إلى الكاميرا مرة أخرى.",
+"Doğrulanıyor…": "جارٍ التحقق…",
+"Yüz net alınamadı. Tekrar kameraya bak.": "لم يتم التقاط وجهك بوضوح. انظر إلى الكاميرا مرة أخرى.",
+"Kadrajda yalnızca sen olmalısın.": "يجب أن تكون وحدك في الإطار.",
+"Telefonu biraz yaklaştır.": "قرّب الهاتف قليلًا.",
+"Yüzün görünmüyor. Baştan başlayalım: kameraya bak.": "وجهك غير ظاهر. لنبدأ من جديد: انظر إلى الكاميرا.",
+"Otomatik doğrulama tamamlanamadı. \"Selfie çek ve gönder\" ile yönetici onayına gönderebilir ya da \"Tekrar dene\"ye basabilirsin.": "تعذّر إكمال التحقق التلقائي. يمكنك إرسالها لموافقة المسؤول عبر \"التقط الصورة الذاتية وأرسلها\" أو الضغط على \"حاول مرة أخرى\".",
+"Yüz motoru açılamadı. Selfie çekip yönetici onayına gönderebilirsin.": "تعذّر تشغيل محرك الوجه. يمكنك التقاط صورة ذاتية وإرسالها لموافقة المسؤول.",
+"Otomatik onay kapalı. Selfie çekip yönetici onayına gönderebilirsin.": "الموافقة التلقائية متوقفة. يمكنك التقاط صورة ذاتية وإرسالها لموافقة المسؤول.",
+"Güvenli şekilde gönderiliyor…": "جارٍ الإرسال بأمان…",
+"Kimliğin doğrulandı": "تم التحقق من هويتك",
+"Kimliğin doğrulandı. Vardiyan başlatılıyor.": "تم التحقق من هويتك. جارٍ بدء ورديتك.",
+"Selfie gönderildi. Yönetici onayı bekleniyor.": "تم إرسال الصورة الذاتية. بانتظار موافقة المسؤول.",
+"Selfie alındı. Yönetici kimliğini doğruladıktan sonra vardiya başlatabilirsin.": "تم استلام الصورة الذاتية. يمكنك بدء ورديتك بعد أن يتحقق المسؤول من هويتك.",
+"Yüzün profil fotoğrafınla eşleşmedi. Selfie yönetici incelemesine gönderildi.": "لم يتطابق وجهك مع صورة ملفك الشخصي. أُرسلت الصورة الذاتية لمراجعة المسؤول.",
+"Kimlik fotoğrafın gönderildi. Yönetici onayından sonra çevrimiçi olabilirsin.": "تم إرسال صورة هويتك. يمكنك الاتصال بعد موافقة المسؤول."
+});
