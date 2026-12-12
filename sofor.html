@@ -1159,6 +1159,9 @@ function restWaitText(ms){
   return (hours?hours+' saat ':'')+(rest?rest+' dakika':'');
 }
 async function startDriverShift(){
+  // Profil bilgisi açılışta arka planda gelir; henüz gelmediyse ya da bağlantı koptuysa
+  // "fotoğraf yok" demeden önce sunucudan yeniden sorulur.
+  if(!ME.photo){try{await loadMe();}catch(e){}}
   if(!ME.photo){
     alert('Profil fotoğrafın henüz eklenmemiş. Kimlik selfie işleminden önce yönetici profil fotoğrafını hesabına eklemelidir. Lütfen yöneticinle iletişime geç.');
     return;
