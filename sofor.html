@@ -415,6 +415,14 @@ nav button.on svg{background:#FFE9A8}
 #chatOv .cform input{border:1.5px solid var(--line)}
 /* harita katmanları (Leaflet z-index 400+) kendi kutusunda kalsın: giriş ekranının ve alt menünün üstüne çıkmasın */
 .map{isolation:isolate}
+/* üst şerit: logo, SÜRÜCÜ ve durum anahtarı tek satıra sığar */
+header{gap:8px}
+.brand{overflow:hidden}
+.brand .word,.sub{white-space:nowrap}
+.sub{font-size:11px;letter-spacing:1.5px}
+.online{flex:none;white-space:nowrap;padding:5px 5px 5px 12px;gap:8px}
+.online .lab{font-size:13.5px;font-weight:800}
+@media (max-width:374px){.sub{display:none}}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
@@ -541,7 +549,7 @@ function heroBaseLayer(map){
   <header>
     <div class="brand"><img class="logo" src="brand/hero-mark.svg" alt="HeroTaksi" width="34" height="34"><span class="word">hero<b>taksi</b></span><span class="sub">SÜRÜCÜ</span></div>
     <button class="online" id="onlineBox" data-act="online">
-      <span class="dot"></span><span class="lab" id="onlineLab">ÇEVRİMİÇİ</span>
+      <span class="dot"></span><span class="lab" id="onlineLab">Çevrimdışı</span>
       <span class="switch"><i></i></span>
     </button>
   </header>
@@ -1750,7 +1758,8 @@ function sendLoc(force){
 function headerBlock(){
   var on = S.online;
   el('onlineBox').classList.toggle('on', on);
-  el('onlineLab').textContent = on ? (S.shiftRemainingMs == null ? 'ÇEVRİMİÇİ' : 'ÇEVRİMİÇİ · ' + Math.ceil(S.shiftRemainingMs/60000) + ' dk') : 'MOLA';
+  el('onlineLab').textContent = on ? 'Çevrimiçi' : 'Çevrimdışı';
+  el('onlineBox').setAttribute('aria-pressed', on ? 'true' : 'false');
 }
 
 function viewReq(){
