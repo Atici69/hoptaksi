@@ -1677,3 +1677,5 @@ Object.assign(window.HERO_I18N.ar,{
 });
 /* yolcu ana ekranı (soft ve sade) */
 Object.assign(window.HERO_I18N.ar,{"Nereye gidiyoruz?": "إلى أين؟"});
+/* sürücü üst şerit durumu */
+Object.assign(window.HERO_I18N.ar,{"Çevrimiçi": "متصل", "Çevrimdışı": "غير متصل"});
