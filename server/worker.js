@@ -3916,7 +3916,7 @@ async function api(request, env, url, ctx) {
     const d=await checkDriver(env,driverTokenOf(request,{}));
     if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
     const now=Date.now();
-    const validCheck=await env.DB.prepare("SELECT id,status,created,reviewed_at,review_note,auto FROM driver_identity_checks WHERE driver_id=? AND status='approved' AND reviewed_at>=? ORDER BY reviewed_at DESC LIMIT 1")
+    const validCheck=await env.DB.prepare("SELECT id,status,created,reviewed_at,review_note,auto FROM driver_identity_checks WHERE driver_id=? AND status IN ('approved','consumed') AND reviewed_at>=? ORDER BY reviewed_at DESC LIMIT 1")
       .bind(d.id,now-7*86400000).first();
     const latestCheck=await env.DB.prepare("SELECT id,status,created,reviewed_at,review_note,auto FROM driver_identity_checks WHERE driver_id=? ORDER BY created DESC LIMIT 1").bind(d.id).first();
     const check=validCheck||latestCheck;
@@ -3942,7 +3942,7 @@ async function api(request, env, url, ctx) {
     const existing=await activeShift(env,d.id);
     if(existing) return json({ok:true,shift_id:existing.id,already:true});
     const now=Date.now();
-    const ident=await env.DB.prepare("SELECT id,status,reviewed_at FROM driver_identity_checks WHERE driver_id=? AND status='approved' AND reviewed_at>=? ORDER BY reviewed_at DESC LIMIT 1")
+    const ident=await env.DB.prepare("SELECT id,status,reviewed_at FROM driver_identity_checks WHERE driver_id=? AND status IN ('approved','consumed') AND reviewed_at>=? ORDER BY reviewed_at DESC LIMIT 1")
       .bind(d.id,now-7*86400000).first();
     if(!ident || !ident.reviewed_at)
       return json({ok:false,error:'7 günlük kimlik doğrulama süresi doldu. Yeni canlı selfie doğrulaması gerekli.',code:'identity_required'},409);
