@@ -110,6 +110,8 @@ check('Profil fotoğrafı eksik sürücüye selfie kamerası açılmadan önce y
 check('Daha önce rıza vermiş sürücüde selfie ekranında tekrar kutucuk gösterilmez',
   driverApp.includes('SELFIE_FACE.auto&&(SELFIE_FACE.consent||!!(cb&&cb.checked))') &&
   driverApp.includes('SELFIE_FACE.auto&&!SELFIE_FACE.consent?'));
+check('Eski yüz vektörü 7 gün sonra yeniden doğrulamayı engellemez; tekrar koruması 10 dakikayla sınırlıdır',
+  worker.includes('created > ? ORDER BY created DESC LIMIT 20') && worker.includes('Date.now()-10*60000'));
 check('Sürücü uygulaması çevrimiçi durumunu sunucu vardiyasına bağlar',
   driverApp.includes("store.get('online', false)") &&
   driverApp.includes("api('/driver/identity/status')") &&
