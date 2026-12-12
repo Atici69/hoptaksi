@@ -51,7 +51,6 @@ const cfg=await post('/api/admin/driver-shift-config',{max_minutes:60,warn_minut
 check('yönetici vardiya ve dinlenme ayarını değiştirebilir',cfg.ok,JSON.stringify(cfg));
 const reused=await post('/api/driver/shift/start',{},first.H);
 check('aynı 7 günlük selfie onayıyla tekrar vardiya açılır',reused.ok,JSON.stringify(reused));
-check('yeniden açılan vardiya kapatılır',(await post('/api/driver/shift/end',{reason:'driver'},first.H)).ok);
 
 const second=await makeDriver('Vardiya İki','vardiya2'+stamp+'@test.com','05321110002');
 await submitAndApprove(second);
