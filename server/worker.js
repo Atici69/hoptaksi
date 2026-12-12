@@ -1814,8 +1814,9 @@ async function faceDecision(env, d, face, cfg) {
   // Profil fotoğrafının kendisi ya da ondan üretilmiş vektör gönderildiyse canlı selfie değildir
   if (out.dist < 0.08) { out.flag = 'fazla_benzer'; return out; }
   // Aynı vektörün tekrar gönderilmesi (kayıttan oynatma) engellenir
-  const prev = (await env.DB.prepare('SELECT face_desc FROM driver_identity_checks WHERE driver_id = ? AND face_desc IS NOT NULL ORDER BY created DESC LIMIT 20')
-    .bind(d.id).all()).results || [];
+  // Kısa süreli tekrar gönderim koruması: haftalar önceki aynı sürücü yüz vektörü yeni doğrulamayı engellememeli.
+  const prev = (await env.DB.prepare('SELECT face_desc FROM driver_identity_checks WHERE driver_id = ? AND face_desc IS NOT NULL AND created > ? ORDER BY created DESC LIMIT 20')
+    .bind(d.id,Date.now()-10*60000).all()).results || [];
   for (const p of prev) { const pd = storedDesc(p.face_desc); if (pd && faceDist(pd, face.desc) < 0.02) { out.flag = 'tekrar'; return out; } }
   if (out.dist <= cfg.threshold) { out.status = 'approved'; out.auto = 1; return out; }
   out.flag = out.dist > cfg.reject ? 'eslesmedi' : 'belirsiz';
