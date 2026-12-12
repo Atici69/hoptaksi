@@ -4,7 +4,7 @@
 <meta charset="utf-8"/>
 <script src="brand/i18n.js?v=2"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"/>
-<meta name="theme-color" content="#F7F5F0"/>
+<meta name="theme-color" content="#FBF8F2"/>
 <title>HeroTaksi</title>
 <link rel="manifest" href="manifest.webmanifest"/>
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32"/>
@@ -384,6 +384,76 @@ body.riding #tabbar{display:none}
 .resv .rr{font-size:13px;color:#6B6276;margin:6px 0 0;line-height:1.45}
 .resv .ra{display:flex;gap:8px;margin-top:10px}
 .resv .ra button{flex:1;padding:9px;border-radius:14px;border:2px solid var(--line);background:#fff;font:800 13px "Nunito",sans-serif;color:var(--ink);cursor:pointer}
+
+/* ================= SOFT & SADE (2026-12) =================
+   Tek font (Nunito), krem zemin, sarı yalnızca ana düğmede ve seçili durumda,
+   çizgi yerine yumuşak gölge, açık alt menü. Ekranların yapısı ve davranışı değişmez. */
+:root{
+  --bg:#FBF8F2; --surf:#FFFFFF; --surf2:#F5F2EC; --line:#EEE9DF;
+  --lime:#FFD35C; --yellow:#FFD35C; --lime-ink:#7A5A00; --coral:#E8553B; --coral-ink:#B23A26;
+  --text:#262A33; --muted:#6B7080; --ink:#262A33; --red:#D9483A;
+  --pastel-y:#FFF4D1; --pastel-c:#FBE9E4; --pastel-b:#EAF3F8; --pastel-g:#E9F5E2; --ok-ink:#2F6B2A;
+}
+html,body{background:var(--bg);color:var(--text)}
+body,button,input,textarea,select{font-family:"Nunito",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.hfont,.big,.section-title,#brand .word,.btn,.btn.ghost,.btn.red,.veh .vp,.tagline,.avatar,.herohead h2{font-family:"Nunito",sans-serif}
+#brand .word{font-size:17px;padding:6px 14px 6px 10px;box-shadow:0 4px 16px rgba(38,42,51,.08)}
+#sheet{border-radius:28px 28px 0 0;box-shadow:0 -8px 30px rgba(38,42,51,.08);bottom:calc(64px + env(safe-area-inset-bottom))}
+body.riding #sheet{bottom:0}
+.grab{width:40px;height:4px;border-radius:4px;background:#E6E1D8}
+/* açık alt menü */
+#tabbar{left:0;right:0;bottom:0;height:calc(64px + env(safe-area-inset-bottom));padding:0 6px env(safe-area-inset-bottom);border-radius:0;background:#fff;border:0;border-top:1px solid #F0ECE4;box-shadow:0 -4px 20px rgba(38,42,51,.04);gap:0;align-items:center}
+#tabbar button{color:var(--muted);font-size:12px;font-weight:700;height:58px;border-radius:0;background:none;gap:3px}
+#tabbar button svg{fill:var(--muted);box-sizing:content-box;padding:5px 14px;border-radius:999px}
+#tabbar button.on{background:none;color:var(--ink);font-weight:800}
+#tabbar button.on svg{fill:var(--ink);background:#FFE9A8}
+/* ana ekran */
+.herohead{display:block;margin:0 0 16px}
+.herohead .hi{margin:0;font-size:14px;font-weight:600;color:var(--muted)}
+.herohead h2{margin:2px 0 0;font-size:26px;font-weight:800;line-height:1.15;letter-spacing:-.4px}
+.searchbox{background:var(--surf2);border:0;border-radius:18px;min-height:56px;font-size:16px;font-weight:700;color:var(--muted)}
+.searchbox svg{color:var(--muted)}
+.iconbtn{background:#fff;border:0;box-shadow:0 2px 10px rgba(38,42,51,.10);width:44px;height:44px}
+.avatar{background:var(--pastel-y);border:0;color:var(--ink);font-weight:800}
+.pulse{background:var(--lime)}
+.section-title{font-size:17px;font-weight:800;color:var(--ink)}
+.sheetnote{color:var(--muted)}
+.resbanner{border:0;background:var(--pastel-y);border-radius:18px}
+.resbanner small{color:var(--muted)}
+/* düğmeler */
+.btn{border-radius:18px;background:var(--lime);color:var(--ink);font-weight:800;font-size:17px;box-shadow:0 6px 18px rgba(245,183,0,.28)}
+.btn[data-act="order"]{background:var(--lime);color:var(--ink);font-size:18px;min-height:56px;box-shadow:0 6px 18px rgba(245,183,0,.30)}
+.btn.ghost{background:var(--surf2);color:var(--ink);border:0;box-shadow:none;font-size:15px;font-weight:800}
+.btn.red{background:var(--pastel-c);color:var(--coral-ink);border:0;box-shadow:none;font-size:15px;font-weight:800}
+/* kartlar: çizgi yok, yumuşak gölge (uyarı kartlarının satır içi renkli çerçevesi korunur) */
+.card,.receipt,.driver{border:1.5px solid transparent;border-radius:22px;box-shadow:0 6px 24px rgba(38,42,51,.06)}
+.wallet{background:var(--pastel-y);border:0}
+.payrow{border:0;background:var(--surf2);border-radius:16px}
+.veh{border:2px solid transparent;background:var(--surf2);border-radius:20px}
+.veh.on{border-color:#F2C94C;background:var(--pastel-y)}
+.veh .vi{background:#fff}
+.veh.on .vi{background:var(--lime)}
+.chip{background:var(--surf2);border-color:transparent}
+.chip.on{background:var(--lime);color:var(--ink);border-color:var(--lime)}
+#q,.inp{background:var(--surf2);border:0;border-radius:16px}
+.route .bar{background:#E6E1D8}
+.tagline{font-size:14px;font-weight:800;background:var(--pastel-y);color:var(--ink)}
+.progress{background:var(--surf2)}
+.progress i{background:var(--lime)}
+.plate b{background:var(--lime);color:var(--ink)}
+.stars button.on{color:#E0A800}
+.trip{border-bottom-color:var(--line)}
+/* mesajlaşma */
+#chatOv .cpanel{background:var(--bg)}
+#chatOv .chead b{font-family:"Nunito",sans-serif;color:var(--ink)}
+#chatOv .cclose{border:0;background:#fff;box-shadow:0 2px 10px rgba(38,42,51,.10);color:var(--ink)}
+#chatOv .cb{border:0;color:var(--ink);box-shadow:0 2px 8px rgba(38,42,51,.06)}
+#chatOv .cmsg.me .cb{background:var(--lime)}
+#chatOv .cmsg small,#chatOv .ctr,#chatOv .cempty{color:var(--muted)}
+#chatOv .cquick button{border:0;background:var(--surf2);color:var(--ink)}
+.whenseg{background:var(--surf2)}
+#chatOv .cform input{border:1.5px solid var(--line)}
+.whenseg button.on{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(38,42,51,.10)}
 </style>
 </head>
 <body>
@@ -1117,7 +1187,7 @@ function locHelpHtml(){
     : t==='blocked' && n ? '<button class="btn" data-act="appsettings">Ayarları aç</button>'
     : t==='denied' && n ? '<button class="btn" data-act="locrequest">İzin ver</button>'
     : '<button class="btn" data-act="locate">Tekrar dene</button>';
-  return '<div class="card" style="text-align:left;margin:8px 0;border-color:rgba(255,194,75,.45)">'
+  return '<div class="card" style="text-align:left;margin:8px 0;background:var(--pastel-y);box-shadow:none">'
     + '<div style="font-weight:700;margin-bottom:6px">📍 '+esc(msg)+'</div>'
     + '<div class="btnrow">'+btn+'<button class="btn ghost" data-act="mappick0">Haritadan seç</button></div></div>';
 }
@@ -1139,8 +1209,8 @@ function viewIdle(){
     + '<div class="loc" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="pulse"></span>'+esc(PICKUP.label)+'</div></button>'
     + '<button class="iconbtn" data-act="locate" title="Konumumu bul" style="margin-right:8px">◎</button>'
     + '<div class="avatar">'+esc(initials(S.me.name))+'</div></div>'
-    + '<div class="herohead"><div><h2>'+(S.me && S.me.name ? 'Merhaba '+esc(String(S.me.name).split(' ')[0])+'!<br>' : 'Merhaba!<br>')+'Nereye uçuyoruz?</h2>'
-    + '<p>Kahramanın birkaç dakikada kapında.</p></div>' + HERO_TAXI + '</div>'
+    + '<div class="herohead"><div><p class="hi">'+(S.me && S.me.name ? '<span>Merhaba</span> <span translate="no">'+esc(String(S.me.name).split(' ')[0])+'</span>' : 'Merhaba!')+'</p>'
+    + '<h2>Nereye gidiyoruz?</h2></div></div>'
     + locHelpHtml()
     + noshowCard()
     + '<button class="searchbox" data-act="search">'+ic('search')+'<span>Nereye gitmek istersin?</span></button>'
@@ -1760,7 +1830,7 @@ function viewPay(){
 function walletBanner(){
   var w = S.ptok && S.wallet;
   var cs = (S.wdata && S.wdata.campaigns) || S.wpub || [];
-  var st = 'display:block;width:100%;text-align:left;margin:10px 0 2px;border-color:var(--lime-ink);background:linear-gradient(135deg,var(--surf) 55%,var(--surf2))';
+  var st = 'display:block;width:100%;text-align:left;margin:12px 0 2px;border-color:transparent;background:var(--pastel-y);box-shadow:none';
   if(w && w.total > 0){
     var pk = w.perks && w.perks[0];
     return '<button class="card" data-act="gopay" style="'+st+'"><div class="payrow" style="margin:0;border:0;background:none;padding:0">'
@@ -1815,7 +1885,7 @@ function walletHtml(){
   if(!d.enabled) return '';
   var w = d.wallet;
   var h = '<div class="section-title">Hero Cüzdan</div>'
-    + '<div class="card" style="border-color:var(--lime-ink)">'
+    + '<div class="card" style="background:var(--pastel-y);box-shadow:none">'
     + '<div style="display:flex;align-items:center;gap:12px"><span class="pi" style="color:var(--lime-ink)">'+ic('wallet')+'</span>'
     + '<span style="flex:1"><span class="muted sm">Cüzdan bakiyen</span><br><b style="font-size:28px;font-weight:800">'+tl(w.total)+'</b></span></div>'
     + (w.bonus ? '<div class="krow" style="margin-top:6px"><span>Yüklediğin</span><span>'+tl(w.cash)+'</span></div><div class="krow" style="color:var(--lime-ink)"><span>Hediye bakiye</span><span>'+tl(w.bonus)+'</span></div>' : '')
@@ -1949,7 +2019,7 @@ function topDone(){
 
 var INP = 'width:100%;padding:12px;margin:4px 0;border-radius:16px;background:var(--bg);border:1px solid var(--line);color:inherit;font:inherit;font-size:16px';
 function authMsgHtml(){
-  return S.authMsg ? '<div id="authMsg" class="sm" style="margin:6px 0 10px;color:'+(S.authOk?'var(--lime)':'var(--red)')+'">'+esc(S.authMsg)+'</div>' : '<div id="authMsg" style="height:8px"></div>';
+  return S.authMsg ? '<div id="authMsg" class="sm" style="margin:6px 0 10px;color:'+(S.authOk?'var(--ok-ink)':'var(--red)')+'">'+esc(S.authMsg)+'</div>' : '<div id="authMsg" style="height:8px"></div>';
 }
 function linkBtn(act, label, v){
   return '<button data-act="'+act+'"'+(v?' data-v="'+v+'"':'')+' style="display:block;margin:12px auto 0;color:var(--muted);font-size:13px;font-weight:700;text-decoration:underline">'+label+'</button>';

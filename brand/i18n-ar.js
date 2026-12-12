@@ -1675,3 +1675,5 @@ Object.assign(window.HERO_I18N.ar,{
 "Araç hareket halinde. Güvenli bir yerde durduktan sonra selfie çekebilirsin.": "المركبة في حالة حركة. يمكنك التقاط الصورة الذاتية بعد التوقف في مكان آمن.",
 "Konum henüz netleşmedi. Birkaç saniye bekleyip tekrar dene.": "لم يتحدد موقعك بدقة بعد. انتظر بضع ثوانٍ وحاول مرة أخرى."
 });
+/* yolcu ana ekranı (soft ve sade) */
+Object.assign(window.HERO_I18N.ar,{"Nereye gidiyoruz?": "إلى أين؟"});
