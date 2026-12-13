@@ -594,6 +594,58 @@ nav svg{width:22px!important;height:22px!important}
 main{padding-bottom:24px!important}
 @media(min-width:600px){#app{max-width:560px;margin:0 auto}}
 </style>
+
+<style id="hero-driver-map-first">
+:root{--ink:#172B63;--lime:#FFC928;--bg:#F7F9FD;--surf:#FFFFFF;--surf2:#F2F5FB;--line:#E5EAF3;--text:#17233F;--muted:#77839A}
+html,body{background:var(--bg)}
+#app{position:relative;min-height:100dvh}
+header{position:relative;z-index:45;display:flex;align-items:center;gap:8px;padding:10px 12px;background:#fff;color:var(--ink);border:0;border-radius:0 0 20px 20px;box-shadow:0 3px 16px rgba(24,43,91,.06)}
+.brand{gap:6px}
+.brand .word{color:var(--ink);font-size:19px}
+.brand .word b{color:#E6AD00}
+.brand .sub{font-size:9px;letter-spacing:1px;color:#8A94A8}
+.online{padding:6px 8px 6px 10px;background:#F0F8F1;border:1px solid #DCEFE0;gap:6px}
+.online.on .dot{background:#21B66B;box-shadow:0 0 0 4px rgba(33,182,107,.12)}
+.online .lab{font-size:12px}
+.switch{width:34px;height:22px;background:#E5EAF1}
+.switch i{width:16px;height:16px;top:2px;left:2px}
+.online.on .switch{background:#CDEED9;border-color:#B7E4C7}
+.online.on .switch i{transform:translateX(12px);background:#21B66B}
+.menu-trigger{display:flex;align-items:center;gap:5px;flex:none;padding:9px 11px;border-radius:13px;background:var(--ink);color:#fff;font-size:12px;font-weight:800;box-shadow:0 4px 12px rgba(23,43,99,.15)}
+.menu-dots{font-size:18px;line-height:12px}
+.menu-chevron{font-size:16px;opacity:.8}
+.more-menu{position:absolute;z-index:80;top:68px;right:12px;width:190px;padding:7px;background:#fff;border:1px solid var(--line);border-radius:17px;box-shadow:0 12px 32px rgba(23,43,99,.18)}
+.more-menu[hidden]{display:none}
+.more-menu button{display:flex;align-items:center;gap:12px;width:100%;padding:13px 12px;border-radius:12px;text-align:left;font-size:14px;font-weight:800;color:var(--ink)}
+.more-menu button+button{border-top:1px solid #F0F2F7}
+.more-menu button span{width:24px;height:24px;display:grid;place-items:center;border-radius:8px;background:#FFF2C9;color:#7D5A00;font-size:17px}
+main{flex:1;min-height:0;overflow-y:auto;padding:8px 12px 112px!important;-webkit-overflow-scrolling:touch}
+.map{height:clamp(330px,calc(100dvh - 390px),640px);min-height:330px;margin:0 0 12px;border:0;border-radius:24px;background:#EAF0F8;box-shadow:0 8px 24px rgba(29,54,105,.10)}
+.map .badge{top:12px;left:12px;padding:8px 12px;border:0;box-shadow:0 3px 12px rgba(23,43,99,.10);font-size:12px;color:var(--ink)}
+.req{background:#fff;border:1px solid #E8EDF5;border-radius:24px;padding:15px;margin:0 0 12px;box-shadow:0 10px 26px rgba(23,43,99,.12)}
+.reqhead .pill.lime{background:#FFF1C2;color:#745300;font:800 14px "Nunito",sans-serif}
+.reqhead .pill.lime::before{display:none}
+.price{color:var(--ink);font-size:30px}
+.price small{color:var(--muted);font-size:11px}
+.req .route .txt div{color:var(--text)}
+.req .btn.lime{background:var(--lime);color:#17233F;box-shadow:0 5px 14px rgba(255,201,40,.28)}
+.req .btn.ghost{background:#F2F5FA;border:1px solid #E7ECF4}
+.wait{padding:12px 8px 6px}
+.wait .pulse{width:54px;height:54px;margin-bottom:8px}
+.wait .pulse:before,.wait .pulse:after{inset:8px}
+.wait .pulse b{font-size:17px}
+.wait .h1{font-size:18px;margin:0}
+.wait .muted{font-size:12px}
+nav{position:fixed;z-index:50;left:12px;right:12px;bottom:calc(9px + env(safe-area-inset-bottom));display:flex;gap:5px;padding:7px 8px;background:rgba(255,255,255,.97)!important;border:1px solid #E7ECF4;border-radius:22px;box-shadow:0 9px 28px rgba(23,43,99,.16);backdrop-filter:blur(16px)}
+nav button{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:7px 3px;border-radius:15px;color:#75819A;font-size:10px;font-weight:800;white-space:nowrap}
+nav button.on{background:#FFF1C2;color:#172B63}
+nav svg{width:21px;height:21px;fill:currentColor}
+.badge-n{position:absolute;top:1px;right:calc(50% - 24px);transform:none;background:#E8553B;color:#fff;border:2px solid #fff;border-radius:99px;font-size:9px;padding:1px 5px;font-weight:900}
+.toast{bottom:calc(88px + env(safe-area-inset-bottom))}
+@media(max-height:700px){.map{height:calc(100dvh - 330px);min-height:270px}.wait{padding:6px}}
+@media(min-width:600px){#app{max-width:560px;margin:0 auto}nav{max-width:536px;left:50%;right:auto;width:calc(100% - 24px);transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.reqhead .pill.lime::before{animation:none}}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" role="img" aria-label="HeroTaksi açılıyor">
@@ -662,9 +714,16 @@ main{padding-bottom:24px!important}
       <span class="dot"></span><span class="lab" id="onlineLab">Çevrimdışı</span>
       <span class="switch"><i></i></span>
     </button>
+    <button class="menu-trigger" type="button" data-act="menu-toggle" aria-expanded="false" aria-controls="moreMenu">
+      <span class="menu-dots" aria-hidden="true">⠿</span><span>Menü</span><span class="menu-chevron">⌄</span>
+    </button>
   </header>
-  <nav id="nav" aria-label="Sürücü bölümleri"></nav>
+  <div id="moreMenu" class="more-menu" hidden>
+    <button data-act="tab" data-v="hist"><span>◷</span> Geçmiş</button>
+    <button data-act="tab" data-v="acc"><span>♙</span> Hesap</button>
+  </div>
   <main id="view"></main>
+  <nav id="nav" aria-label="Ana işlemler"></nav>
 </div>
 
 <div id="reportOv"></div>
@@ -1531,7 +1590,20 @@ document.addEventListener('click', function(e){
     if(S.online) endDriverShift();
     else startDriverShift();
   }
-  else if(act === 'tab'){ S.tab = v; render(); if(S.tab==='earn'){ loadStats(); loadTrips(); } if(S.tab==='res') loadRes(true); }
+  else if(act === 'menu-toggle'){
+    var menu = el('moreMenu'), open = !!(menu && menu.hidden);
+    if(menu) menu.hidden = !open;
+    t.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  else if(act === 'tab'){
+    S.tab = v;
+    var menu = el('moreMenu'), menuBtn = document.querySelector('[data-act="menu-toggle"]');
+    if(menu) menu.hidden = true;
+    if(menuBtn) menuBtn.setAttribute('aria-expanded','false');
+    render();
+    if(S.tab==='earn'){ loadStats(); loadTrips(); }
+    if(S.tab==='res') loadRes(true);
+  }
   else if(act === 'resclaim'){ resAct('claim', t.getAttribute('data-id')); }
   else if(act === 'resdrop'){ resAct('release', t.getAttribute('data-id')); }
   else if(act === 'accept'){ acceptRide(); }
@@ -2034,7 +2106,8 @@ function viewIncoming(r){
   var pct = Math.max(0, Math.min(1, secs/total));
   var circ = 2 * Math.PI * 25;
   var fare = r.fare || 0;
-  return '<div class="req">'
+  return mapHtml(r.pickup, r.dest_label, 'Yeni çağrı · ' + km(r.dist))
+    + '<div class="req">'
     + '<div class="reqhead"><span class="pill lime">Yeni çağrı!</span>'
     + '<div class="ring"><svg width="58" height="58">'
     + '<circle cx="29" cy="29" r="25" fill="none" stroke="#E7E2D8" stroke-width="4"/>'
@@ -2048,8 +2121,7 @@ function viewIncoming(r){
     + '<div class="krow"><span>Yolcu</span><span class="v">' + esc(r.client || 'Yolcu') + (r.pax_rated ? ' · ★ ' + Number(r.pax_rating).toFixed(1) : '') + '</span></div>'
     + '<div class="row" style="margin-top:12px"><button class="btn ghost" data-act="reject">Geç</button>'
     + '<button class="btn lime" data-act="accept" style="flex:2"' + (S.busy ? ' disabled' : '') + '>Kabul et</button></div>'
-    + '</div>'
-    + mapHtml(r.pickup, r.dest_label, 'Çağrı · ' + km(r.dist));
+    + '</div>';
 }
 
 function payLabel(v){
@@ -2369,16 +2441,17 @@ function render(){
   if(el('lmap')) initMap(); else if(LMAP){ try{ LMAP.remove(); }catch(e){} LMAP = null; LME = null; }
   el('nav').innerHTML = [
     {id:'req', label:'Çağrılar', ico:'req'},
-    {id:'res', label:'Rezerv.', ico:'cal'},
-    {id:'earn', label:'Kazanç', ico:'earn'},
-    {id:'hist', label:'Geçmiş', ico:'hist'},
-    {id:'acc', label:'Hesap', ico:'acc'}
+    {id:'res', label:'Rezervasyon', ico:'cal'},
+    {id:'earn', label:'Kazanç', ico:'earn'}
   ].map(function(t){
     var badge = (t.id==='req' && S.online && S.ride) ? '<span class="badge-n">1</span>'
       : (t.id==='res' && RES.mine.length) ? '<span class="badge-n">' + RES.mine.length + '</span>' : '';
     return '<button class="' + (S.tab===t.id?'on':'') + '" data-act="tab" data-v="' + t.id + '">'
       + ic(t.ico) + '<span style="position:relative">' + t.label + badge + '</span></button>';
   }).join('');
+  var menu = el('moreMenu'), menuBtn = document.querySelector('[data-act="menu-toggle"]');
+  if(menu) menu.hidden = true;
+  if(menuBtn) menuBtn.setAttribute('aria-expanded','false');
   tickCountdown();
 }
 
