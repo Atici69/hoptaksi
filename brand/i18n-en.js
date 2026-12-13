@@ -1679,3 +1679,41 @@ Object.assign(window.HERO_I18N.en,{
 Object.assign(window.HERO_I18N.en,{"Nereye gidiyoruz?": "Where to?"});
 /* sürücü üst şerit durumu */
 Object.assign(window.HERO_I18N.en,{"Çevrimiçi": "Online", "Çevrimdışı": "Offline"});
+/* sürücü: kahraman kokpiti */
+Object.assign(window.HERO_I18N.en,{
+"Kahraman Merkezi": "Hero Center",
+"Göreve çık": "Go on duty",
+"Göreve çık: çağrı almaya başla": "Go on duty: start receiving requests",
+"Dokun, çağrılar başlasın": "Tap to start receiving requests",
+"Görevdesin": "You're on duty",
+"Çağrı gelince telefon çalar": "Your phone rings when a request comes in",
+"Ses kapalı, çağrı titreşimle gelir": "Sound off, requests arrive with vibration",
+"Bırakmak için düğmeyi basılı tut": "Press and hold the button to go off duty",
+"Görevi bırakmak için basılı tut": "Press and hold to go off duty",
+"Görevi bırak (basılı tut)": "Go off duty (press and hold)",
+"Görevi bırakıp çevrimdışı olunsun mu?": "Go off duty and offline?",
+"Kabul etmek için kaydır": "Slide to accept",
+"Kabul etmek için sağa kaydır": "Slide right to accept",
+"Kabul et (sağa kaydır)": "Accept (slide right)",
+"Elinde kalacak (tahmini)": "You'll keep (estimated)",
+"Taksimetre tahmini": "Estimated meter fare",
+"Günlük hedef koy": "Set a daily goal",
+"Profil halkan hedefe göre dolsun": "Your profile ring fills toward your goal",
+"Bugünkü hedef": "Today's goal",
+"Günlük hedef": "Daily goal",
+"Günlük hedefi değiştir": "Change daily goal",
+"Koy": "Set",
+"Ses": "Sound",
+"Açık": "On",
+"Kapalı": "Off",
+"Çıkış": "Sign out",
+"Kapat": "Close",
+"Seviyem": "My level",
+"yolculuk": "rides",
+"yolculuk bugün": "rides today",
+"üstlendiğin": "taken",
+"bekleyen": "pending",
+"Bugünkü kazanç hedefin (₺)": "Your earnings goal for today (₺)",
+"Hedef kaydedildi": "Goal saved",
+"Hedef 100 ₺ ile 100.000 ₺ arasında olmalı": "The goal must be between ₺100 and ₺100,000"
+});

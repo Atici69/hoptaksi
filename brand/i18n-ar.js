@@ -1679,3 +1679,41 @@ Object.assign(window.HERO_I18N.ar,{
 Object.assign(window.HERO_I18N.ar,{"Nereye gidiyoruz?": "إلى أين؟"});
 /* sürücü üst şerit durumu */
 Object.assign(window.HERO_I18N.ar,{"Çevrimiçi": "متصل", "Çevrimdışı": "غير متصل"});
+/* sürücü: kahraman kokpiti */
+Object.assign(window.HERO_I18N.ar,{
+"Kahraman Merkezi": "مركز البطل",
+"Göreve çık": "ابدأ المهمة",
+"Göreve çık: çağrı almaya başla": "ابدأ المهمة: ابدأ في تلقي الطلبات",
+"Dokun, çağrılar başlasın": "اضغط لتبدأ الطلبات",
+"Görevdesin": "أنت في المهمة",
+"Çağrı gelince telefon çalar": "يرن هاتفك عند وصول طلب",
+"Ses kapalı, çağrı titreşimle gelir": "الصوت مغلق، تصل الطلبات بالاهتزاز",
+"Bırakmak için düğmeyi basılı tut": "اضغط مطولاً على الزر لإنهاء المهمة",
+"Görevi bırakmak için basılı tut": "اضغط مطولاً لإنهاء المهمة",
+"Görevi bırak (basılı tut)": "إنهاء المهمة (اضغط مطولاً)",
+"Görevi bırakıp çevrimdışı olunsun mu?": "هل تريد إنهاء المهمة والخروج من الاتصال؟",
+"Kabul etmek için kaydır": "اسحب للقبول",
+"Kabul etmek için sağa kaydır": "اسحب لليمين للقبول",
+"Kabul et (sağa kaydır)": "قبول (اسحب لليمين)",
+"Elinde kalacak (tahmini)": "سيبقى لك (تقديري)",
+"Taksimetre tahmini": "تقدير العداد",
+"Günlük hedef koy": "حدد هدفاً يومياً",
+"Profil halkan hedefe göre dolsun": "تمتلئ حلقة ملفك نحو هدفك",
+"Bugünkü hedef": "هدف اليوم",
+"Günlük hedef": "الهدف اليومي",
+"Günlük hedefi değiştir": "تغيير الهدف اليومي",
+"Koy": "حدد",
+"Ses": "الصوت",
+"Açık": "مفعل",
+"Kapalı": "مغلق",
+"Çıkış": "خروج",
+"Kapat": "إغلاق",
+"Seviyem": "مستواي",
+"yolculuk": "رحلات",
+"yolculuk bugün": "رحلات اليوم",
+"üstlendiğin": "محجوزة لك",
+"bekleyen": "معلقة",
+"Bugünkü kazanç hedefin (₺)": "هدف أرباحك اليوم (₺)",
+"Hedef kaydedildi": "تم حفظ الهدف",
+"Hedef 100 ₺ ile 100.000 ₺ arasında olmalı": "يجب أن يكون الهدف بين 100 و100000 ₺"
+});
