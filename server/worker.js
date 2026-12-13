@@ -344,7 +344,7 @@ async function ensure(env) {
   for (const col of ['face_ref TEXT', 'face_ref_at INTEGER', 'face_consent_at INTEGER']) {
     try { await env.DB.prepare('ALTER TABLE drivers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
-  for (const col of ['face_dist REAL', 'face_live INTEGER DEFAULT 0', 'face_desc TEXT', "face_flag TEXT DEFAULT ''", 'auto INTEGER DEFAULT 0', 'motion_speed REAL', 'motion_m REAL']) {
+  for (const col of ['face_dist REAL', 'face_live INTEGER DEFAULT 0', 'face_desc TEXT', "face_flag TEXT DEFAULT ''", 'auto INTEGER DEFAULT 0', 'motion_speed REAL', 'motion_m REAL', 'renewed_at INTEGER']) {
     try { await env.DB.prepare('ALTER TABLE driver_identity_checks ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
   for (const col of ['face_auto INTEGER DEFAULT 1', 'face_threshold REAL DEFAULT 0.5', 'face_reject REAL DEFAULT 0.65']) {
@@ -785,6 +785,24 @@ async function makeDriverToken(env, driverId, ver) {
   return 'd.' + driverId + '.' + exp + '.' + (await signDrv(env, verMsg('driver|' + driverId + '|' + exp, ver)));
 }
 // Geçerli anahtar → etkin sürücü kaydı; değilse null
+// Selfie onayı 7 gün geçerlidir; bu sürede sürücüden yeniden selfie istenmez.
+// Sistem 12 saatte bir arka planda onayı yeniden denetler (sürücü aktif mi, onay geri alınmış mı,
+// profil fotoğrafı onaydan sonra değişmiş mi) ve geçerliyse kendiliğinden yeniler.
+const IDENT_VALID_MS = 7 * 86400000, IDENT_RENEW_MS = 12 * 3600000;
+async function validIdentity(env, d, now) {
+  const c = await env.DB.prepare("SELECT id,status,created,reviewed_at,review_note,auto,renewed_at FROM driver_identity_checks WHERE driver_id=? AND status IN ('approved','consumed') AND reviewed_at>=? ORDER BY reviewed_at DESC LIMIT 1")
+    .bind(d.id, now - IDENT_VALID_MS).first();
+  if (!c || !c.reviewed_at) return null;
+  // Otomatik onay eski profil fotoğrafına göre verildiyse ve fotoğraf sonradan değiştiyse onay düşer.
+  if (c.auto && num(d.photo_at) > num(c.reviewed_at)) return null;
+  const last = Math.max(num(c.renewed_at), num(c.reviewed_at));
+  let renewed = last;
+  if (now - last >= IDENT_RENEW_MS) {
+    renewed = now;
+    try { await env.DB.prepare('UPDATE driver_identity_checks SET renewed_at=? WHERE id=?').bind(now, c.id).run(); } catch (e) { renewed = last; }
+  }
+  return Object.assign({}, c, { valid_until: num(c.reviewed_at) + IDENT_VALID_MS, renewed_at: renewed, next_renew_at: renewed + IDENT_RENEW_MS });
+}
 async function checkDriver(env, token) {
   const p = String(token || '').split('.');
   if (p.length !== 4 || p[0] !== 'd') return null;
@@ -3917,8 +3935,7 @@ async function api(request, env, url, ctx) {
     const d=await checkDriver(env,driverTokenOf(request,{}));
     if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
     const now=Date.now();
-    const validCheck=await env.DB.prepare("SELECT id,status,created,reviewed_at,review_note,auto FROM driver_identity_checks WHERE driver_id=? AND status IN ('approved','consumed') AND reviewed_at>=? ORDER BY reviewed_at DESC LIMIT 1")
-      .bind(d.id,now-7*86400000).first();
+    const validCheck=await validIdentity(env,d,now);
     const latestCheck=await env.DB.prepare("SELECT id,status,created,reviewed_at,review_note,auto FROM driver_identity_checks WHERE driver_id=? ORDER BY created DESC LIMIT 1").bind(d.id).first();
     const check=validCheck ? Object.assign({},validCheck,{status:'approved',reused:true}) : latestCheck;
     const fcfg=await faceConfig(env);
@@ -3943,8 +3960,7 @@ async function api(request, env, url, ctx) {
     const existing=await activeShift(env,d.id);
     if(existing) return json({ok:true,shift_id:existing.id,already:true});
     const now=Date.now();
-    const ident=await env.DB.prepare("SELECT id,status,reviewed_at FROM driver_identity_checks WHERE driver_id=? AND status IN ('approved','consumed') AND reviewed_at>=? ORDER BY reviewed_at DESC LIMIT 1")
-      .bind(d.id,now-7*86400000).first();
+    const ident=await validIdentity(env,d,now);
     if(!ident || !ident.reviewed_at)
       return json({ok:false,error:'7 günlük kimlik doğrulama süresi doldu. Yeni canlı selfie doğrulaması gerekli.',code:'identity_required'},409);
     const veh=await activeVehicle(env,d.id);

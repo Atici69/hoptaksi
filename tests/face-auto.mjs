@@ -88,6 +88,10 @@ check('otomatik onaylı selfie sunucu durumunda 7 gün geçerli onay olarak kal�
 await endShift();
 const reusedShift = await post('/api/driver/shift/start', {}, H);
 check('aynı 7 günlük otomatik selfie onayı tekrar vardiyada kullanılır', reusedShift.ok, JSON.stringify(reusedShift));
+st = await get('/api/driver/identity/status', H);
+const I = st.identity || {};
+check('onay 7 gün geçerli: bitiş zamanı onaydan 7 gün sonra', I.reused === true && I.valid_until === I.reviewed_at + 7 * 86400000, JSON.stringify(I));
+check('sistem onayı 12 saatte bir kendiliğinden yeniler', I.renewed_at >= I.reviewed_at && I.next_renew_at === I.renewed_at + 12 * 3600000, JSON.stringify(I));
 
 console.log('— Panel ve denetim');
 const list = await get('/api/admin/driver/identity-checks', A);
@@ -123,6 +127,8 @@ console.log('— Fotoğraf değişimi ve silme');
 const ph2 = await post('/api/admin/driver/photo', { id: d.id, data: 'data:image/jpeg;base64,' + JPEG }, A);
 st = await get('/api/driver/identity/status', H);
 check('fotoğraf değişince referans sıfırlanır', ph2.ok && st.face.auto === false, JSON.stringify(st.face));
+check('profil fotoğrafı değişince eski fotoğrafa verilen otomatik onay kullanılmaz', !(st.identity && st.identity.reused), JSON.stringify(st.identity));
+check('fotoğraf değişince vardiya yeni selfie ister', (await post('/api/driver/shift/start', {}, H)).code === 'identity_required');
 const none = await post('/api/admin/driver/face-ref', { id: d.id, none: true, photo_at: ph2.photo_at }, A);
 const miss2 = await get('/api/admin/driver/face-missing', A);
 check('yüz bulunamayan fotoğraf tekrar tekrar listelenmez', none.ok && !(miss2.drivers || []).some(x => x.id === d.id), JSON.stringify(none));

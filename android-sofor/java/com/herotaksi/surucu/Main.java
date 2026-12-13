@@ -146,6 +146,7 @@ public class Main extends Activity {
         @JavascriptInterface
         public void setOnline(boolean b){
             p().edit().putBoolean("online", b).apply();
+            if (!b) Bubble.hide(ctx);
             updateService(ctx);
         }
         @JavascriptInterface
@@ -197,6 +198,21 @@ public class Main extends Activity {
         public void clearToken(){ SecurePrefs.removeString(ctx, CallWatcherService.PREFS, "token"); p().edit().putBoolean("online", false).apply(); updateService(ctx); }
         @JavascriptInterface
         public void setPlate(String v){ p().edit().putString("plate", v==null?"":v).apply(); }
+        /* Yüzen logo: uygulama arka plandayken (ör. navigasyonda) HeroTaksi logosu ekranda yüzer */
+        @JavascriptInterface
+        public boolean bubbleAllowed(){ return Bubble.allowed(ctx); }
+        @JavascriptInterface
+        public boolean bubbleEnabled(){ return Bubble.enabled(ctx); }
+        @JavascriptInterface
+        public void setBubble(boolean b){ p().edit().putBoolean("bubble", b).apply(); if (!b) Bubble.hide(ctx); }
+        @JavascriptInterface
+        public void openBubbleSettings(){
+            try {
+                Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+            } catch (Exception ignored) {}
+        }
         @JavascriptInterface
         public void openBatterySettings(){
             try {
@@ -541,7 +557,24 @@ public class Main extends Activity {
             web.goBack();
             return true;
         }
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            // Ana sayfada geri: uygulamayı kapatma, arka plana al (çevrimiçiyse yüzen logo görünür)
+            moveTaskToBack(true);
+            return true;
+        }
         return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        Bubble.hide(this);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!isFinishing()) Bubble.showIfNeeded(this);
     }
 
     @Override

@@ -1717,3 +1717,11 @@ Object.assign(window.HERO_I18N.en,{
 "Hedef kaydedildi": "Goal saved",
 "Hedef 100 ₺ ile 100.000 ₺ arasında olmalı": "The goal must be between ₺100 and ₺100,000"
 });
+
+Object.assign(window.HERO_I18N.en,{
+"Yüzen logo": "Floating logo",
+"Kimlik onayı": "ID check",
+"Yüzen logo açık · uygulamadan çıkınca görünür": "Floating logo on · shows when you leave the app",
+"Yüzen logo kapalı": "Floating logo off",
+"Yüzen logo için uygulamanın yeni sürümünü yükle": "Install the new app version for the floating logo"
+});

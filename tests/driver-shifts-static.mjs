@@ -36,7 +36,9 @@ check('Selfie onayı yedi gün geçerlidir ve vardiyalar arasında tüketilmez',
   !/UPDATE driver_identity_checks SET status='consumed'/.test(worker) &&
   worker.includes('idx_driver_shifts_one_active_driver') && worker.includes('idx_driver_shifts_one_active_plate'));
 check('Vardiya başlangıcı son yedi gün içinde onaylı kimlik doğrulaması gerektirir',
-  /path === '\/api\/driver\/shift\/start'[\s\S]{0,900}reviewed_at>=\?/.test(worker) &&
+  /path === '\/api\/driver\/shift\/start'[\s\S]{0,900}validIdentity\(env,d,now\)/.test(worker) &&
+  /async function validIdentity[\s\S]{0,400}reviewed_at>=\?[\s\S]{0,200}IDENT_VALID_MS/.test(worker) &&
+  /IDENT_VALID_MS = 7 \* 86400000, IDENT_RENEW_MS = 12 \* 3600000/.test(worker) &&
   /if\(!ident \|\| !ident\.reviewed_at\)/.test(worker));
 check('Aynı plakada eş zamanlı ikinci vardiya engellenir',
   /driver_shifts WHERE status='active'[\s\S]{0,250}plate/.test(worker));
