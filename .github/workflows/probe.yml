@@ -1,0 +1,16 @@
+name: probe
+on:
+  push:
+    branches: [probe-api]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in https://app.herotaksi.com.tr/api/auth/options https://app.herotaksi.com.tr/api/tolls https://app.herotaksi.com.tr/api/wallet/campaigns https://app.herotaksi.com.tr/ https://herotaksi.com.tr/; do
+            echo "== $u"
+            curl -sS -m 25 -o /tmp/b -w 'code=%{http_code} time=%{time_total}\n' "$u" || echo "curl failed"
+            head -c 300 /tmp/b 2>/dev/null; echo
+          done
