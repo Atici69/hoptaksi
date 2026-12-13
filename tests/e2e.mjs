@@ -144,7 +144,8 @@ try {
   ok('onay ekranında tarife ve tahmini ücret görünür', conf.includes('Açılış') && /₺/.test(conf));
   await P.shot('/tmp/e2e-2-yolcu-onay.png');
   // Ödeme yöntemi çağrı verilirken seçilir; sürücü kabul ettikten sonra değiştirilemez (ödeme kilidi)
-  await P.ev(`setPay('nakit')`);
+  for (let i = 0; i < 3 && !(await P.ev(`/nakit/i.test((document.querySelector('[data-act="pay"]')||{}).textContent||'')`)); i++) { await P.click('[data-act="pay"]'); await sleep(200); }
+  ok('çağrıdan önce ödeme yöntemi nakit seçilir', !!(await P.ev(`/nakit/i.test((document.querySelector('[data-act="pay"]')||{}).textContent||'')`)));
   await P.click('[data-act="order"]'); await sleep(1500);
   ok('çağrı sunucuya düşer', /aranıyor|SÜRÜCÜ ARANIYOR/i.test(await P.text()), (await P.text()).slice(0, 200));
   await P.shot('/tmp/e2e-3-yolcu-araniyor.png');
