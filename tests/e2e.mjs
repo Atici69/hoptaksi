@@ -217,7 +217,7 @@ try {
   await P.send('Page.bringToFront'); await sleep(3000);
   ok('yolcu tutarı görür', (await P.text()).includes('Taksimetre tutarı'));
   await P.shot('/tmp/e2e-6-yolcu-odeme.png');
-  await P.click('[data-act="tip"][data-v="20"]'); await P.click('[data-act="star"][data-v="5"]');
+  await P.click('[data-act="tip"][data-v="50"]'); await P.click('[data-act="star"][data-v="5"]');
   await P.click('[data-act="paym"][data-v="nakit"]');
   await P.click('[data-act="finish"]'); await sleep(1500);
   await sleep(3000);
@@ -232,7 +232,7 @@ try {
   await P.click('[data-act="lostsend"]'); await sleep(1200);
   const det = await (await fetch(B + '/api/admin/driver?id=' + d.id, { headers: A })).json();
   ok('kayıp eşya bildirimi yöneticiye ve sürücüye bağlanır', det.lost.length === 1 && det.lost[0].contact.includes('ayse@test.com'));
-  ok('yönetici yolculuğu, bahşişi ve puanı görür', det.trips[0].status === 'done' && det.trips[0].tip === 20 && det.trips[0].stars === 5);
+  ok('yönetici yolculuğu, bahşişi ve puanı görür', det.trips[0].status === 'done' && det.trips[0].tip === 50 && det.trips[0].stars === 5);
   await D.click('[data-act="tab"][data-v="earn"]'); await sleep(1500);
   ok('sürücü kazanç ekranında komisyon oranını görür', /Komisyon sabit %8/.test(await D.text()));
   await D.shot('/tmp/e2e-8-surucu-kazanc.png');
