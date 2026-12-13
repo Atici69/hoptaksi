@@ -662,17 +662,18 @@ main{padding:6px 12px 28px!important}
 header{position:relative;z-index:45;display:flex;align-items:center;gap:8px;padding:10px 12px 6px;background:var(--bg)!important;border:0!important;border-radius:0!important;box-shadow:none!important}
 .brand .word{color:var(--ink)}
 .brand .word b{color:#C99400}
-.kp-me{position:relative;flex:none;width:60px;height:60px;border:0;border-radius:50%;background:#fff;padding:4px;box-shadow:0 4px 16px rgba(38,42,51,.12);cursor:pointer}
-.kp-ring{position:relative;display:block;width:52px;height:52px}
-.kp-ring-l{width:88px;height:88px;flex:none}
+.kp-me{position:relative;flex:none;width:68px;height:68px;border:0;border-radius:50%;background:#fff;padding:3px;box-shadow:0 4px 16px rgba(38,42,51,.12);cursor:pointer}
+.kp-ring{position:relative;display:block;width:62px;height:62px}
+.kp-ring-l{width:96px;height:96px;flex:none}
 .kp-ringsvg{position:absolute;inset:0}
-.kp-ph{position:absolute;inset:5px;border-radius:50%;overflow:hidden;background:var(--surf2);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--ink)}
-.kp-ring-l .kp-ph{inset:9px;font-size:28px}
+.kp-ph{position:absolute;inset:4px;border-radius:50%;overflow:hidden;background:var(--surf2);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--ink)}
+.kp-ring-l .kp-ph{inset:6px;font-size:30px}
 .kp-ph img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%;image-rendering:auto}
 .kp-badge{position:absolute;top:-3px;right:-3px;min-width:20px;height:20px;border-radius:10px;background:#E8553B;color:#fff;border:2px solid #fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px;box-sizing:border-box}
 .kp-badge[hidden]{display:none}
-.kp-pull{display:flex;flex-direction:column;align-items:center;gap:4px;margin:0 auto 6px;border:0;background:none;cursor:pointer;padding:2px 10px 4px;position:relative;z-index:44}
-.kp-grip{width:40px;height:4px;border-radius:4px;background:#CFC8BB}
+.kp-pull{display:flex;align-items:center;justify-content:center;width:120px;height:22px;margin:0 auto 2px;border:0;background:none;cursor:pointer;padding:0;position:relative;z-index:44;touch-action:none}
+.kp-grip{width:44px;height:5px;border-radius:5px;background:#CFC8BB;transition:width .2s,background .2s}
+.kp-pull:active .kp-grip,.kp-pull:focus-visible .kp-grip{width:56px;background:#B8AF9F}
 .kp-pull-t{display:flex;align-items:center;gap:6px;background:#fff;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:800;color:var(--ink);box-shadow:0 4px 14px rgba(38,42,51,.10)}
 /* Kahraman Merkezi: üstten iner */
 .merkez{position:fixed;inset:0;z-index:90}
@@ -808,7 +809,7 @@ header{position:relative;z-index:45;display:flex;align-items:center;gap:8px;padd
     </button>
     <button class="kp-me" type="button" data-act="merkez" aria-label="Kahraman Merkezi" aria-expanded="false" aria-controls="merkez"><span id="kpRing" class="kp-ring"></span><span id="kpBadge" class="kp-badge" hidden></span></button>
   </header>
-  <button class="kp-pull" type="button" data-act="merkez" aria-expanded="false" aria-controls="merkez"><span aria-hidden="true" class="kp-grip"></span><span class="kp-pull-t"><span>Kahraman Merkezi</span><svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span></button>
+  <button class="kp-pull" type="button" data-act="merkez" aria-expanded="false" aria-controls="merkez" aria-label="Kahraman Merkezi"><span aria-hidden="true" class="kp-grip"></span></button>
   <div id="merkez" class="merkez" hidden></div>
   <main id="view"></main>
   <nav id="nav" aria-label="Ana işlemler"></nav>
@@ -2049,10 +2050,10 @@ function sendLoc(force){
 function kpGoal(){ var g = parseInt(store.get('goal', 0), 10); return g >= 100 ? g : 0; }
 function kpEarned(){ return (S.stats && S.stats.todayEarnings) || 0; }
 function kpRing(size, pct, inner){
-  var r = 29, c = +(2 * Math.PI * r).toFixed(1), d = +(c * Math.max(0, Math.min(1, pct))).toFixed(1);
+  var r = 30, c = +(2 * Math.PI * r).toFixed(1), d = +(c * Math.max(0, Math.min(1, pct))).toFixed(1);
   return '<svg class="kp-ringsvg" aria-hidden="true" width="' + size + '" height="' + size + '" viewBox="0 0 64 64">'
-    + '<circle cx="32" cy="32" r="' + r + '" fill="none" stroke="#EFEADF" stroke-width="5"/>'
-    + '<circle cx="32" cy="32" r="' + r + '" fill="none" stroke="#FFC928" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + d + ' ' + c + '" transform="rotate(-90 32 32)"/></svg>'
+    + '<circle cx="32" cy="32" r="' + r + '" fill="none" stroke="#EFEADF" stroke-width="3.5"/>'
+    + '<circle cx="32" cy="32" r="' + r + '" fill="none" stroke="#FFC928" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="' + d + ' ' + c + '" transform="rotate(-90 32 32)"/></svg>'
     + '<span class="kp-ph">' + inner + '</span>';
 }
 function kpAvatar(){
@@ -2074,7 +2075,7 @@ function headerBlock(){
   el('onlineLab').textContent = on ? 'Çevrimiçi' : 'Çevrimdışı';
   el('onlineBox').setAttribute('aria-pressed', on ? 'true' : 'false');
   var g = kpGoal();
-  el('kpRing').innerHTML = kpRing(52, g ? kpEarned() / g : 0, kpAvatar());
+  el('kpRing').innerHTML = kpRing(62, g ? kpEarned() / g : 0, kpAvatar());
   var n = RES.mine.length, b = el('kpBadge');
   b.hidden = !n; b.textContent = n ? String(n) : '';
   if(el('merkez') && !el('merkez').hidden) el('merkez').innerHTML = merkezHtml();
@@ -2107,7 +2108,7 @@ function merkezHtml(){
   };
   return '<div class="mk-back" data-act="merkez" aria-hidden="true"></div>'
     + '<div class="mk-panel" role="dialog" aria-modal="true" aria-label="Kahraman Merkezi">'
-    + '<div class="mk-hero"><span class="kp-ring kp-ring-l">' + kpRing(88, g ? kpEarned() / g : 0, kpAvatar()) + '</span>'
+    + '<div class="mk-hero"><span class="kp-ring kp-ring-l">' + kpRing(96, g ? kpEarned() / g : 0, kpAvatar()) + '</span>'
     + '<div class="mk-who"><b>' + esc(ME.name || '') + '</b>'
     + (lv ? '<small class="mk-lv"><span translate="no">' + esc(lv.icon) + '</span> <span>' + esc(lv.name) + '</span>'
         + (lv.next ? ' · <span>' + esc(lv.next.name) + '</span>: <span>' + (lv.next.tripsLeft || 0) + '</span> <span>yolculuk</span>' : '') + '</small>' : '')
@@ -2129,6 +2130,13 @@ function merkezOpen(open){
   document.querySelectorAll('[data-act="merkez"][aria-controls]').forEach(function(b){ b.setAttribute('aria-expanded', open ? 'true' : 'false'); });
   navSync();
 }
+/* Üst banttan aşağı çekince Kahraman Merkezi açılır */
+(function(){
+  var y0 = null;
+  document.addEventListener('touchstart', function(e){ var h = e.target.closest && e.target.closest('header,.kp-pull'); y0 = h && el('merkez').hidden ? e.touches[0].clientY : null; }, { passive:true });
+  document.addEventListener('touchmove', function(e){ if(y0 != null && e.touches[0].clientY - y0 > 40){ y0 = null; merkezOpen(true); } }, { passive:true });
+  document.addEventListener('touchend', function(){ y0 = null; }, { passive:true });
+})();
 /* Geri tuşu: Kahraman Merkezi veya ana sayfa dışındaki bir sekme açıkken telefonun geri tuşu
    uygulamayı kapatmaz; önce merkezi kapatır, sonra ana sayfaya (Çağrılar) döner. */
 var NAV_IGNORE = 0;
