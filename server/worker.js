@@ -997,7 +997,7 @@ async function sendMail(env, to, subject, text, html) {
   if (!r.ok) console.warn('E-posta gönderilemedi: HTTP ' + r.status);
   return r.ok;
 }
-const MAIL_LOGO = '<p style="margin:0 0 18px"><img src="https://app.herotaksi.com.tr/brand/herotaksi-logo.png" width="240" height="71" alt="HeroTaksi" style="display:block;border-radius:12px"></p>';
+const MAIL_LOGO = '<p style="margin:0 0 18px"><img src="https://app.herotaksi.com.tr/brand/herotaksi-logo.png" width="240" height="58" alt="Herotaksi" style="display:block"></p>';
 function appUrl(env) { return String(env.APP_URL || 'https://app.herotaksi.com.tr').replace(/\/+$/, ''); }
 const RESET_MIN = 30;
 const KIND_LABEL = { p: 'HeroTaksi', d: 'HeroTaksi Sürücü', a: 'HeroTaksi Yönetim Paneli' };

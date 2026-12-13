@@ -73,20 +73,19 @@ final class Bubble {
         final int size = dp(c, 60);
 
         FrameLayout box = new FrameLayout(c);
+        // Kare yüzen logo (herkesinki yuvarlak; bizimki kare): koyu zemin, sarı H + "ero"
         GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(Color.WHITE);
-        bg.setStroke(dp(c, 3), Color.parseColor("#FFC928"));
+        bg.setShape(GradientDrawable.RECTANGLE);
+        bg.setCornerRadius(dp(c, 15));
+        bg.setColor(Color.parseColor("#1F1B2E"));
         box.setBackground(bg);
         if (Build.VERSION.SDK_INT >= 21) box.setElevation(dp(c, 8));
         box.setContentDescription("HeroTaksi");
 
         ImageView logo = new ImageView(c);
-        logo.setImageResource(R.mipmap.ic_launcher);
+        logo.setImageResource(R.drawable.bubble_logo);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        int pad = dp(c, 7);
-        FrameLayout.LayoutParams lpLogo = new FrameLayout.LayoutParams(size - 2 * pad, size - 2 * pad, Gravity.CENTER);
-        box.addView(logo, lpLogo);
+        box.addView(logo, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
 
         View red = new View(c);
         GradientDrawable rb = new GradientDrawable();
@@ -95,7 +94,8 @@ final class Bubble {
         rb.setStroke(dp(c, 2), Color.WHITE);
         red.setBackground(rb);
         red.setVisibility(View.GONE);
-        box.addView(red, new FrameLayout.LayoutParams(dp(c, 16), dp(c, 16), Gravity.TOP | Gravity.END));
+        FrameLayout.LayoutParams lpRed = new FrameLayout.LayoutParams(dp(c, 16), dp(c, 16), Gravity.TOP | Gravity.END);
+        box.addView(red, lpRed);
 
         int type = Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
