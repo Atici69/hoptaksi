@@ -97,7 +97,7 @@
   document.documentElement.lang = lang;
   if (lang === 'ar') document.documentElement.dir = 'rtl';
   if (!(window.HERO_I18N && window.HERO_I18N[lang])) {
-    document.write('<script src="' + base + 'i18n-' + lang + '.js?v=4"><\/script>');
+    document.write('<script src="' + base + 'i18n-' + lang + '.js?v=5"><\/script>');
   }
 
   var D = null, RX = null, PAT = [], memo = new Map();
