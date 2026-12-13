@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8"/>
-<script src="brand/i18n.js?v=2"></script>
+<script src="brand/i18n.js?v=3"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"/>
 <meta name="theme-color" content="#FBF8F2"/>
 <title>HeroTaksi</title>
@@ -453,6 +453,93 @@ body.riding #sheet{bottom:0}
 #brand{display:flex;align-items:center;background:#1F1B2E;border-radius:16px;padding:9px 14px;box-shadow:0 8px 22px rgba(31,27,46,.22)}
 #brand .wm{display:block;height:30px;width:auto}
 </style>
+<style id="hero-yolcu-kokpit">
+/* ================= YOLCU KOKPİTİ (sürücü kokpitiyle aynı dil) =================
+   Alt menü yok. Koyu üst bantta logo + acil durum + profil; her şey profilden açılan
+   "Kahraman Merkezi" listesinde. Ana ekranda tek bir "Nereye?" kutusu. */
+#brand,#tabbar{display:none!important}
+#kpHead{position:absolute;left:0;right:0;top:0;z-index:620;display:flex;align-items:center;gap:8px;
+  padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:#1F1B2E;border-radius:0 0 24px 24px;box-shadow:0 8px 24px rgba(31,27,46,.18)}
+#kpHead .wm{display:block;height:32px;width:auto;max-width:60%;margin-right:auto}
+.kp-sos{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#FF8A70;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.kp-sos svg,.kp-me svg{width:22px;height:22px;fill:none}
+.kp-me{position:relative;flex:none;width:46px;height:46px;border-radius:50%;border:2px solid #FFC928;background:#2A2540;color:#fff;font:inherit;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.kp-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#E8553B;color:#fff;border:2px solid #1F1B2E;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px;box-sizing:border-box}
+.kp-badge[hidden]{display:none}
+#sheet,body.riding #sheet{bottom:0!important;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+body.tabpage #sheet{max-height:calc(100dvh - 78px - env(safe-area-inset-top))}
+.kp-home{display:inline-flex;align-items:center;gap:6px;margin:0 0 10px;padding:8px 14px 8px 10px;border:0;border-radius:999px;background:var(--surf2,#F5F2EC);color:var(--ink);font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+/* Kahraman Merkezi: üstten iner */
+.merkez{position:fixed;inset:0;z-index:900}
+.merkez[hidden]{display:none}
+.mk-back{position:absolute;inset:0;background:rgba(38,42,51,.38)}
+.mk-panel{position:absolute;left:0;right:0;top:0;max-height:92dvh;overflow-y:auto;background:#FBF8F2;border-radius:0 0 28px 28px;padding:calc(14px + env(safe-area-inset-top)) 14px 8px;box-shadow:0 20px 50px rgba(38,42,51,.25);animation:mkIn .25s ease}
+@keyframes mkIn{from{transform:translateY(-100%)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.mk-panel{animation:none}}
+.mk-hero{display:flex;align-items:center;gap:12px;background:#fff;border-radius:22px;padding:12px;box-shadow:0 6px 24px rgba(38,42,51,.06)}
+.mk-ava{width:54px;height:54px;border-radius:50%;background:#FFF4D1;border:2px solid #FFC928;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;color:#262A33;flex:none}
+.mk-who{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mk-who b{font-size:17px;font-weight:800;color:#262A33;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk-who small{font-size:13px;font-weight:700;color:#6B7080;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk-x{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#F5F2EC;font-size:16px;font-weight:800;color:#262A33;cursor:pointer}
+.mk-grp{background:#fff;border-radius:20px;margin-top:10px;overflow:hidden;box-shadow:0 4px 14px rgba(38,42,51,.05)}
+.mk-row{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 14px;border:0;background:none;font:inherit;color:#262A33;text-align:left;cursor:pointer;text-decoration:none;box-sizing:border-box}
+.mk-row+.mk-row{border-top:1px solid #F1ECE2}
+.mk-row:active{background:#FAF6EE}
+.mk-ri{width:34px;height:34px;border-radius:11px;background:#FFF4D1;color:#5C4300;display:flex;align-items:center;justify-content:center;flex:none}
+.mk-ri svg{width:20px;height:20px;fill:none}
+.mk-rl{font-size:15px;font-weight:800}
+.mk-rv{margin-left:auto;font-size:13px;font-weight:700;color:#6B7080;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}
+.mk-rv.warn{color:#C23A22}
+.mk-rc{font-size:20px;color:#C9C1B2;margin-left:6px}
+.mk-rv+.mk-rc{margin-left:2px}
+.mk-rl+.mk-rc{margin-left:auto}
+.mk-red .mk-ri{background:#FDECE8;color:#C23A22}
+.mk-red .mk-rl{color:#B23A26}
+.mk-close{display:flex;flex-direction:column;align-items:center;gap:2px;margin:10px auto 0;border:0;background:none;color:#6B7080;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;padding:6px 16px}
+/* Alt sayfa (acil durum) */
+.kp-sheetw{position:fixed;inset:0;z-index:950}
+.kp-sheetw[hidden]{display:none}
+.kp-sh-back{position:absolute;inset:0;background:rgba(38,42,51,.42)}
+.kp-sh{position:absolute;left:0;right:0;bottom:0;background:#FBF8F2;border-radius:28px 28px 0 0;padding:18px 16px calc(14px + env(safe-area-inset-bottom));max-height:90dvh;overflow-y:auto}
+.sh-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.sh-head b{display:block;font-size:19px;font-weight:900}
+.sh-head small{display:block;font-size:13px;font-weight:700;color:#6B7080;margin-top:2px}
+.sh-ic{width:46px;height:46px;border-radius:16px;display:flex;align-items:center;justify-content:center;flex:none;background:#FDECE8;color:#C23A22}
+.sh-ic svg{width:24px;height:24px;fill:none}
+.sh-btn{display:flex;align-items:center;gap:12px;width:100%;margin-top:8px;padding:12px 14px;border:0;border-radius:18px;background:#fff;font:inherit;color:#262A33;text-align:left;text-decoration:none;cursor:pointer;box-shadow:0 4px 14px rgba(38,42,51,.05);box-sizing:border-box}
+.sh-btn b{display:block;font-size:15px;font-weight:800}
+.sh-btn small{display:block;font-size:12.5px;font-weight:700;color:#6B7080;margin-top:1px}
+.sh-n{width:42px;height:42px;border-radius:14px;background:#FFF4D1;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;flex:none}
+.sh-btn.red{background:#C23A22;color:#fff}
+.sh-btn.red small{color:#FFDCD3}
+.sh-btn.red .sh-n{background:rgba(255,255,255,.18);color:#fff}
+.sh-close{display:block;width:100%;margin-top:10px;min-height:46px;border:0;background:none;font:inherit;font-size:15px;font-weight:800;color:#6B7080;cursor:pointer}
+/* Sade ana ekran */
+.kp-from{display:flex;align-items:center;gap:8px;width:100%;min-width:0;border:0;background:none;padding:0;font:inherit;color:#6B7080;font-size:13.5px;font-weight:700;text-align:left;cursor:pointer}
+.kp-from .pulse{flex:none}
+.kp-from span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.kp-from-row{display:flex;align-items:center;gap:8px;margin:2px 0 8px}
+.kp-where{margin:0 0 12px;font-size:24px;font-weight:800;line-height:1.15;letter-spacing:-.4px;color:var(--ink)}
+.kp-quick{display:flex;gap:8px;overflow-x:auto;margin:10px -2px 0;padding:0 2px 2px;scrollbar-width:none}
+.kp-quick::-webkit-scrollbar{display:none}
+.kp-chip{flex:none;display:flex;align-items:center;gap:6px;max-width:70%;padding:10px 14px;border:0;border-radius:999px;background:var(--surf2,#F5F2EC);font:inherit;font-size:14px;font-weight:800;color:var(--ink);cursor:pointer;white-space:nowrap}
+.kp-chip span{overflow:hidden;text-overflow:ellipsis}
+.kp-chip svg{width:16px;height:16px;flex:none}
+/* Onay: önce fiyat aralığı */
+.kp-price{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:0 0 12px}
+.kp-price small{display:block;font-size:13px;font-weight:700;color:var(--muted)}
+.kp-price b{display:block;font-size:30px;font-weight:900;letter-spacing:-.6px;line-height:1.1;color:var(--ink)}
+.kp-price .kp-pm{font-size:13px;font-weight:700;color:var(--muted);text-align:right;white-space:nowrap}
+details.kp-how{margin:0 0 12px;background:var(--surf2,#F5F2EC);border-radius:16px;padding:10px 14px}
+details.kp-how summary{cursor:pointer;font-size:14px;font-weight:800;color:var(--ink)}
+details.kp-how .card{margin:10px 0 0;box-shadow:none}
+.kp-call{min-height:58px;font-size:18px!important}
+/* Yolculuk: üç küçük eylem yan yana */
+.kp-acts{display:flex;gap:8px;margin-top:12px}
+.kp-acts .btn{flex:1;padding:12px 6px;font-size:14px}
+.kp-cancel{display:block;width:auto!important;margin:10px auto 0!important;background:none!important;border:0!important;box-shadow:none!important;color:#B23A26!important;font-size:15px!important;font-weight:800;padding:8px 18px!important;cursor:pointer}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" role="img" aria-label="Herotaksi açılıyor">
@@ -486,6 +573,12 @@ body.riding #sheet{bottom:0}
 <div id="map"></div>
 <div id="mappin">📍</div>
 <div id="brand"><img class="wm" src="brand/herotaksi-logo-koyu.svg" alt="Herotaksi" width="140" height="36"></div>
+<header id="kpHead">
+  <img class="wm" src="brand/herotaksi-logo-koyu.svg" alt="Herotaksi" width="140" height="36">
+  <button class="kp-sos" type="button" data-act="sos" aria-label="Acil durum"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M12 8v5M12 16.5v.01"/></svg></button>
+  <button class="kp-me" type="button" data-act="merkez" aria-label="Kahraman Merkezi" aria-expanded="false" aria-controls="merkez"><span id="kpAva">🙂</span><span id="kpBadge" class="kp-badge" hidden></span></button>
+</header>
+<div id="merkez" class="merkez" hidden></div>
 <main id="sheet"></main>
 <nav id="tabbar"></nav>
 <div id="toast"></div>
@@ -1175,35 +1268,24 @@ var HERO_TAXI = '<svg class="herotaxi" viewBox="0 0 150 100" role="img" aria-lab
   + '<circle cx="112" cy="76" r="11" fill="#1F1B2E"/><circle cx="112" cy="76" r="4.5" fill="#FFF6E3"/>'
   + '<circle cx="128" cy="52" r="4" fill="#FFF6E3"/></svg>';
 function viewIdle(){
-  var recent = S.trips.slice(0,3);
-  var h = '<div class="grab"></div>'
-    + '<div class="hello"><button data-act="setpickup" style="all:unset;cursor:pointer;flex:1;min-width:0"><div class="muted sm">Alınış noktası · değiştir</div>'
-    + '<div class="loc" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="pulse"></span>'+esc(PICKUP.label)+'</div></button>'
-    + '<button class="iconbtn" data-act="locate" title="Konumumu bul" style="margin-right:8px">◎</button>'
-    + '<div class="avatar">'+esc(initials(S.me.name))+'</div></div>'
-    + '<div class="herohead"><div><p class="hi">'+(S.me && S.me.name ? '<span>Merhaba</span> <span translate="no">'+esc(String(S.me.name).split(' ')[0])+'</span>' : 'Merhaba!')+'</p>'
-    + '<h2>Nereye gidiyoruz?</h2></div></div>'
+  /* sade ana ekran: alınış satırı, tek "Nereye?" kutusu, son gidilen yerler çip olarak */
+  var seen = {}, quick = [];
+  S.trips.forEach(function(t){
+    if(quick.length >= 3 || !t.destName || seen[t.destName]) return;
+    seen[t.destName] = 1;
+    if(t.dest && t.dest.lat!=null){ PH['t-'+t.destId] = t.dest; }
+    quick.push('<button class="kp-chip" data-act="again" data-id="'+esc(t.dest && t.dest.lat!=null ? 't-'+t.destId : t.destId)+'">'+ic('clock')+'<span>'+esc(t.destName)+'</span></button>');
+  });
+  return '<div class="grab"></div>'
+    + '<div class="kp-from-row"><button class="kp-from" data-act="setpickup" aria-label="Alınış noktası · değiştir"><span class="pulse"></span><span class="t">'+esc(PICKUP.label)+'</span><span aria-hidden="true">›</span></button>'
+    + '<button class="iconbtn" data-act="locate" title="Konumumu bul" aria-label="Konumumu bul">◎</button></div>'
+    + '<h2 class="kp-where">Nereye gidiyoruz?</h2>'
     + locHelpHtml()
     + noshowCard()
     + '<button class="searchbox" data-act="search">'+ic('search')+'<span>Nereye gitmek istersin?</span></button>'
+    + (quick.length ? '<div class="kp-quick">'+quick.join('')+'</div>' : '')
     + resBanner()
-    + walletBanner()
-    ;
-
-  if(recent.length){
-    h += '<div class="section-title">Son yolculuklar</div><div class="list">';
-    recent.forEach(function(t){
-      if(t.dest && t.dest.lat!=null){ PH['t-'+t.destId] = t.dest; }
-      h += '<button class="row" data-act="again" data-id="'+esc(t.dest && t.dest.lat!=null ? 't-'+t.destId : t.destId)+'">'
-        + '<span class="ricon">'+ic('clock')+'</span>'
-        + '<span class="rmain"><b>'+esc(t.destName)+'</b><small>'+t.when+' · '+tl(t.fare)+'</small></span>'
-        + '<span class="rchev">›</span></button>';
-    });
-    h += '</div>';
-  }
-
-  h += '<div class="sheetnote">Çağrın yakındaki HeroTaksi sürücülerine iletilir · ücret yolculuk sonunda taksimetreye göre ödenir</div>';
-  return h;
+    + walletBanner();
 }
 
 function noshowCard(){
@@ -1340,22 +1422,23 @@ function viewConfirm(){
   });
   rail += '<span class="bar"></span><span class="dot b"></span>';
   rows += '<span><b>'+esc(d.name)+'</b><small>'+(S.stops.length?'Varış · ':'')+esc(d.addr)+'</small></span>';
+  var rng0 = fareRange(S.dist,S.dur,S.vehicle);
   var h = '<div class="grab"></div>'
+    + '<div class="kp-price"><div><small>Tahmini ücret</small><b>'+tlr(rng0)+'</b></div>'
+    + '<div class="kp-pm"><span>'+S.dist.toFixed(1)+' km</span> · <span>~'+Math.round(S.dur)+' dk</span></div></div>'
     + '<div class="route"><div class="rail">'+rail+'</div><div class="txt">'+rows+'</div></div>'
-    + (S.stops.length < MAX_STOPS ? '<button class="btn ghost" data-act="addstop" style="margin:-6px 0 12px;padding:10px">+ Durak ekle</button>' : '')
-    + '<div class="meta"><span class="tag">'+ic('road')+S.dist.toFixed(1)+' km</span>'
-    + '<span class="tag">'+ic('clock')+'~'+Math.round(S.dur)+' dk</span>'
-    + '<span class="tag">'+ic('shield')+'Sigortalı yolculuk</span></div>';
+    + (S.stops.length < MAX_STOPS ? '<button class="btn ghost" data-act="addstop" style="margin:-6px 0 12px;padding:10px">+ Durak ekle</button>' : '');
 
   h += whenHtml();   /* önce ne zaman: şimdi ya da rezervasyon */
   var est = fareEstimate(S.dist,S.dur,S.vehicle), rng = fareRange(S.dist,S.dur,S.vehicle);
-  h += '<div class="card" style="text-align:left;padding:12px 14px">'
+  var how = '<details class="kp-how"><summary>Ücret nasıl hesaplanır?</summary><div class="card" style="text-align:left;padding:12px 14px">'
     + '<div class="krow"><span>Açılış ücreti</span><span>'+tl(est.open)+'</span></div>'
     + '<div class="krow"><span>Mesafe ('+S.dist.toFixed(1)+' km × '+tl(est.t.km)+')</span><span>'+tl(est.kmCost)+'</span></div>'
     + '<div class="krow"><span>Trafikte bekleme (~'+rng.waitLo+'–'+rng.waitHi+' dk × '+tl(est.t.perMin)+')</span><span>'+tl(Math.round(rng.waitLo*est.t.perMin))+' – '+tl(Math.round(rng.waitHi*est.t.perMin))+'</span></div>'
     + '<div class="krow"><span>Minimum tutar</span><span>'+tl(est.t.min)+'</span></div>'
     + '<div class="krow total"><span>Tahmini tutar</span><span>'+tlr(rng)+'</span></div>'
-    + '<div class="muted sm" style="margin-top:6px">'+est.t.name+' · İBB tarifesi '+TARIFF.updated+'</div></div>';
+    + '<div class="muted sm" style="margin-top:6px">'+est.t.name+' · İBB tarifesi '+TARIFF.updated+'</div></div>'
+    + '<div class="muted sm" style="margin-top:8px;line-height:1.5">Fiyat aralığı İBB taksimetre tarifesine göre hesaplanır; alt sınır akıcı, üst sınır yoğun trafik içindir. Ödeyeceğin tutar taksimetrede yazan tutardır.</div></details>';
 
   VEHICLES.forEach(function(v){
     var f = fareRange(S.dist,S.dur,v.id);
@@ -1375,10 +1458,10 @@ function viewConfirm(){
     + '<span class="pi">'+ic(pay.ico)+'</span>'
     + '<span style="flex:1"><b>'+pay.name+'</b><small>'+sub+'</small></span>'
     + '<span class="ch">Değiştir</span></button>'
+    + how
     + (S.whenMode==='later' && resCfg().enabled
-        ? '<button class="btn" data-act="order">Rezervasyon yap · ~'+tl(fareFor(S.dist,S.dur,S.vehicle)+resCfg().fee)+'</button>'
-        : '<button class="btn" data-act="order">Kahramanı çağır · ~'+tl(fareFor(S.dist,S.dur,S.vehicle))+'</button>')
-    + '<div class="sheetnote">Fiyat aralığı İBB taksimetre tarifesine göre hesaplanır; alt sınır akıcı, üst sınır yoğun trafik içindir. Ödeyeceğin tutar taksimetrede yazan tutardır.</div>';
+        ? '<button class="btn kp-call" data-act="order">Rezervasyon yap · ~'+tl(fareFor(S.dist,S.dur,S.vehicle)+resCfg().fee)+'</button>'
+        : '<button class="btn kp-call" data-act="order">Kahramanı çağır</button>');
   return h;
 }
 
@@ -1437,10 +1520,10 @@ function viewPickup(){
     + '<div style="text-align:right"><div class="muted sm">Plaka</div><b style="font-size:17px">'+d.plate+'</b></div></div>'
     + '<div class="progress"><i id="prog" style="width:4%"></i></div>'
     + driverCard(d)
-    + '<div class="btnrow"><button class="btn ghost" data-act="msg">Mesaj'+chatBadge()+'</button>'
-    + '<button class="btn ghost" data-act="call">Ara</button></div>'
-    + '<button class="btn ghost" style="margin-top:9px" data-act="midstop">+ Durak ekle</button>'
-    + '<button class="btn red" style="margin-top:9px" data-act="cancel">'+cancelLabel('Yolculuğu iptal et')+'</button>'
+    + '<div class="kp-acts"><button class="btn ghost" data-act="msg">Mesaj'+chatBadge()+'</button>'
+    + '<button class="btn ghost" data-act="call">Ara</button>'
+    + '<button class="btn ghost" data-act="midstop">+ Durak</button></div>'
+    + '<button class="kp-cancel" data-act="cancel">'+cancelLabel('Yolculuğu iptal et')+'</button>'
     + cancelFeeNote()
     + '<div class="sheetnote">Araca binmeden önce plakayı kontrol et.</div>';
 }
@@ -1453,7 +1536,7 @@ function viewArrived(){
     + '<button class="btn ghost" data-act="msg" style="margin-bottom:9px">Kahramanına mesaj yaz'+chatBadge()+'</button>'
     + noshowNote()
     + '<button class="btn" data-act="start">Yolculuğa başla</button>'
-    + '<button class="btn ghost" style="margin-top:9px" data-act="cancel">'+cancelLabel('İptal et')+'</button>';
+    + '<button class="kp-cancel" data-act="cancel">'+cancelLabel('İptal et')+'</button>';
 }
 /* yolcu iptali: sürücü geldiyse ya da yolun büyük kısmını gittiyse iptal ücreti yansır */
 function cancelFeeNote(){
@@ -1525,11 +1608,9 @@ function viewTrip(){
     + '<div class="meta" style="margin-top:12px"><span class="tag">'+ic('pin')+S.dest.name+'</span>'
     + '<span class="tag">'+ic('road')+'<span id="tripKm">'+(S.trip ? tripText(S.trip) : S.dist.toFixed(1)+' km')+'</span></span></div>'
     + driverMini(S.driver)
-    + '<div class="btnrow" style="margin-top:12px"><button class="btn ghost" data-act="midstop">+ Durak ekle</button>'
-    + (S.endReq ? '<button class="btn ghost" disabled>İnme isteğin iletildi</button>' : '<button class="btn ghost" data-act="endreq">Burada ineceğim</button>') + '</div>'
-    + '<div class="btnrow" style="margin-top:8px"><button class="btn ghost" data-act="share">Yolculuğu paylaş</button>'
-    + '<button class="btn red" data-act="sos">Acil durum</button></div>'
-    + '<div class="sheetnote">Yolculuk bilgilerini yakınlarınla paylaşabilir, acil durumda 112\'yi tek dokunuşla arayabilirsin.</div>';
+    + '<div class="kp-acts"><button class="btn ghost" data-act="midstop">+ Durak</button>'
+    + (S.endReq ? '<button class="btn ghost" disabled>İnme isteğin iletildi</button>' : '<button class="btn ghost" data-act="endreq">Burada ineceğim</button>')
+    + '<button class="btn ghost" data-act="share">Paylaş</button></div>';
 }
 
 /* uygulamadan (kart ya da bakiye) ödenen yolculuğun indirimi: ilk yolculuk indirimi ile bakiye kampanyası hakkının büyüğü (birleşmez) */
@@ -2436,6 +2517,7 @@ var TABS = [
 ];
 
 function renderTabs(){
+  kpHeader();
   var el = document.getElementById('tabbar');
   el.innerHTML = TABS.map(function(t){
     var nb = (t.id==='acc' && S.unread) ? '<i class="nb">'+(S.unread>9?'9+':S.unread)+'</i>' : (t.id==='pay' && S.debt > 0) ? '<i class="nb">!</i>' : '';
@@ -2446,6 +2528,7 @@ function renderTabs(){
 function render(){
   var riding = ['matching','pickup','arrived','trip','done','nodriver'].indexOf(S.phase)>-1 && S.tab==='home';
   document.body.classList.toggle('riding', riding);
+  document.body.classList.toggle('tabpage', S.tab!=='home' && !riding);
   var el = document.getElementById('sheet');
   var html = '';
   if(riding){
@@ -2456,7 +2539,8 @@ function render(){
     else if(S.phase==='nodriver') html = viewNoDriver();
     else html = viewDone();
   } else if(S.tab!=='home'){
-    html = S.tab==='trips'?viewTrips():S.tab==='pay'?viewPay():viewAcc();
+    html = '<button class="kp-home" data-act="tab" data-tab="home"><span aria-hidden="true">‹</span><span>Ana sayfa</span></button>'
+      + (S.tab==='trips'?viewTrips():S.tab==='pay'?viewPay():viewAcc()).replace(/^<div class="grab"><\/div>/, '');
   } else if(S.phase==='midconfirm'){
     html = viewMidConfirm();
   } else if(S.phase==='pickmap'){
@@ -3022,7 +3106,7 @@ document.addEventListener('click', function(e){
   else if(act==='msg'){ chatOpen(); }
   else if(act==='call'){ toast('Sürücüyle uygulama içi arama yakında'); }
   else if(act==='share'){ shareTrip(); }
-  else if(act==='sos'){ if(confirm('112 Acil Çağrı Merkezi aransın mı?')) location.href='tel:112'; }
+  else if(act==='sos'){ merkezOpen(false); sosSheet(); }
   else if(act==='dmode'){
     S.driverMode = !S.driverMode;
     store.set('driverMode', S.driverMode);
@@ -3067,6 +3151,173 @@ document.addEventListener('input', function(e){
     if(box) box.innerHTML = resultsHtml(e.target.value);
   }
 });
+
+/* ================= Yolcu kokpiti: üst bant, Kahraman Merkezi, acil durum ================= */
+function kpSV(d){ return '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; }
+var KPIC = {
+  route:'<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>',
+  cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  wallet:'<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 7l11-3v3M16 13.5h.01"/>',
+  card:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>',
+  gift:'<rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6-.5 6-1.5S14 5 12 9"/>',
+  bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+  sos:'<path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M12 8v5M12 16.5v.01"/>',
+  acc:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/>',
+  phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+  out:'<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>'
+};
+function kpName(){ return (S.user && S.user.name) || (S.me && S.me.name) || ''; }
+function kpHeader(){
+  var a = document.getElementById('kpAva'), b = document.getElementById('kpBadge');
+  if(a) a.textContent = initials(kpName() || (S.user && S.user.email) || '');
+  var n = (S.unread || 0) + (S.debt > 0 ? 1 : 0);
+  if(b){ b.hidden = !n; b.textContent = n ? (S.debt > 0 && !S.unread ? '!' : (n > 9 ? '9+' : String(n))) : ''; }
+  var m = document.getElementById('merkez');
+  if(m && !m.hidden) m.innerHTML = merkezHtml();
+}
+function merkezHtml(){
+  var row = function(attrs, label, icon, val, cls, vcls){
+    return '<button class="mk-row' + (cls ? ' ' + cls : '') + '" ' + attrs + '>'
+      + '<span class="mk-ri">' + kpSV(KPIC[icon]) + '</span><span class="mk-rl">' + label + '</span>'
+      + (val ? '<span class="mk-rv' + (vcls ? ' ' + vcls : '') + '">' + val + '</span>' : '') + '<span class="mk-rc" aria-hidden="true">›</span></button>';
+  };
+  var grp = function(rows){ return '<div class="mk-grp">' + rows.join('') + '</div>'; };
+  var nm = kpName(), w = S.ptok && S.wallet, c = sosContact(), up = resUpcoming().length, nt = S.trips.length;
+  var who = S.user ? (S.user.email || '') : 'Giriş yap ya da üye ol';
+  return '<div class="mk-back" data-act="merkez" aria-hidden="true"></div>'
+    + '<div class="mk-panel" role="dialog" aria-modal="true" aria-label="Kahraman Merkezi">'
+    + '<div class="mk-hero"><span class="mk-ava" aria-hidden="true">' + esc(initials(nm || (S.user && S.user.email) || '')) + '</span>'
+    + '<div class="mk-who"><b>' + (nm ? '<span translate="no">' + esc(nm) + '</span>' : 'Merhaba!') + '</b>'
+    + '<small>' + (w ? '<span>Hero Cüzdan</span> · <span>' + esc(tl(S.wallet.total || 0)) + '</span>' : esc(who)) + '</small></div>'
+    + '<button class="mk-x" data-act="merkez" aria-label="Kapat">✕</button></div>'
+    + grp([
+        row('data-act="mgo" data-tab="trips"', 'Yolculuklarım', 'route', nt ? '<span>' + nt + '</span> <span>yolculuk</span>' : ''),
+        row('data-act="mgo" data-tab="trips"', 'Rezervasyonlar', 'cal', up ? '<span>' + up + '</span> <span>yaklaşan</span>' : ''),
+        row('data-act="mgo" data-tab="pay"', 'Hero Cüzdan', 'wallet', w ? esc(tl(S.wallet.total || 0)) : 'Yükle'),
+        row('data-act="mgo" data-tab="pay"', 'Ödeme yöntemi', 'card', S.debt > 0 ? '<span>Borç</span> <span>' + esc(tl(S.debt)) + '</span>' : esc(PAYW[S.pay] || 'nakit'), '', S.debt > 0 ? 'warn' : ''),
+        row('data-act="mlink" data-v="kampanyalar.html"', 'Kampanyalar', 'gift', '')
+      ])
+    + grp([
+        row('data-act="mgo" data-tab="acc"', 'Bildirimler', 'bell', S.unread ? '<span>' + S.unread + '</span> <span>yeni</span>' : ''),
+        row('data-act="sos"', 'Acil durum', 'sos', '', 'mk-red'),
+        row('data-act="soscontact"', 'Acil durum kişisi', 'phone', c ? '<span translate="no">' + esc(c.name) + '</span>' : 'Ekle')
+      ])
+    + grp([
+        row('data-act="mgo" data-tab="acc"', S.user ? 'Hesap · Dil · Yardım' : 'Giriş yap / üye ol', 'acc', ''),
+        S.user ? row('data-act="mlogout"', 'Çıkış yap', 'out', '') : ''
+      ])
+    + '<button class="mk-close" data-act="merkez"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>Kapat</span></button>'
+    + '</div>';
+}
+function merkezOpen(open){
+  var m = document.getElementById('merkez'); if(!m) return;
+  if(open){ m.innerHTML = merkezHtml(); m.hidden = false; var x = m.querySelector('.mk-x'); if(x) x.focus(); }
+  else { m.hidden = true; m.innerHTML = ''; }
+  document.querySelectorAll('[data-act="merkez"][aria-controls]').forEach(function(b){ b.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+  kpNavSync();
+}
+/* Acil durum kişisi yalnızca bu telefonda saklanır */
+function sosContact(){ var c = store.get('sosContact', null); return c && c.phone ? c : null; }
+function kpSheet(html){
+  var m = document.getElementById('kpSheet');
+  if(!m){ m = document.createElement('div'); m.id = 'kpSheet'; m.className = 'kp-sheetw'; document.body.appendChild(m); }
+  m.innerHTML = '<div class="kp-sh-back" data-act="sheetx"></div><div class="kp-sh" role="dialog" aria-modal="true">' + html + '</div>';
+  m.hidden = false;
+  kpNavSync();
+}
+function kpSheetClose(){ var m = document.getElementById('kpSheet'); if(m){ m.hidden = true; m.innerHTML = ''; } kpNavSync(); }
+function kpRiding(){ return !!(S.rideId && S.driver && ['pickup','arrived','trip'].indexOf(S.phase) > -1); }
+function sosSheet(){
+  var c = sosContact();
+  kpSheet('<div class="sh-head"><span class="sh-ic">' + kpSV(KPIC.sos) + '</span>'
+    + '<div><b>Acil durum</b><small>' + (kpRiding() ? 'Konumun ve aracın plakası mesaja eklenir' : 'Konumun mesaja eklenir') + '</small></div></div>'
+    + '<a class="sh-btn red" href="tel:112"><span class="sh-n">112</span><span><b>112\'yi ara</b><small>Acil Çağrı Merkezi</small></span></a>'
+    + (c ? '<button class="sh-btn" data-act="sosmsg"><span class="sh-n">✉</span><span><b><span>Yakınıma haber ver</span> · <span translate="no">' + esc(c.name) + '</span></b><small>Konumunla birlikte mesaj gider</small></span></button>'
+         : '<button class="sh-btn" data-act="soscontact"><span class="sh-n">＋</span><span><b>Acil durum kişisi ekle</b><small>Tek dokunuşla haber verebilmen için</small></span></button>')
+    + (kpRiding() ? '<button class="sh-btn" data-act="sosshare"><span class="sh-n">↗</span><span><b>Yolculuğu paylaş</b><small>Sürücü, plaka ve varış noktası</small></span></button>' : '')
+    + '<button class="sh-close" data-act="sheetx">Vazgeç</button>');
+}
+function sosSetContact(){
+  var c = sosContact() || {name:'', phone:''};
+  var nm = prompt(chatT('Acil durum kişisinin adı'), c.name || ''); if(nm == null) return;
+  nm = String(nm).trim().slice(0, 40);
+  var ph = prompt(chatT('Telefon numarası'), c.phone || ''); if(ph == null) return;
+  ph = String(ph).replace(/[^\d+]/g, '').slice(0, 16);
+  if(!nm || ph.replace(/\D/g, '').length < 10){ toast('Ad ve geçerli bir telefon numarası gerekli'); return; }
+  store.set('sosContact', {name:nm, phone:ph}); toast('Acil durum kişisi kaydedildi');
+  if(document.getElementById('kpSheet') && !document.getElementById('kpSheet').hidden) sosSheet();
+  kpHeader();
+}
+function sosMsg(){
+  var c = sosContact(); if(!c) return;
+  var send = function(lat, lon){
+    var d = kpRiding() ? S.driver : null;
+    var body = 'Acil durumdayım.' + (lat != null ? ' Konumum: https://maps.google.com/?q=' + lat.toFixed(5) + ',' + lon.toFixed(5) : '')
+      + (d ? ' · Taksi: ' + (d.plate || '') + (d.name ? ' (' + d.name + ')' : '') : '') + ' · HeroTaksi';
+    location.href = 'sms:' + c.phone + '?body=' + encodeURIComponent(body);
+  };
+  if(PICKUP && PICKUP.real && !kpRiding()) return send(PICKUP.lat, PICKUP.lon);
+  if(navigator.geolocation){
+    var done = false, t = setTimeout(function(){ if(!done){ done = true; send(PICKUP && PICKUP.lat, PICKUP && PICKUP.lon); } }, 4000);
+    navigator.geolocation.getCurrentPosition(function(p){ if(done) return; done = true; clearTimeout(t); send(p.coords.latitude, p.coords.longitude); },
+      function(){ if(done) return; done = true; clearTimeout(t); send(PICKUP && PICKUP.lat, PICKUP && PICKUP.lon); }, {enableHighAccuracy:true, timeout:3500, maximumAge:30000});
+  } else send(PICKUP && PICKUP.lat, PICKUP && PICKUP.lon);
+}
+/* Geri tuşu: önce açık pencere (acil durum / Kahraman Merkezi), sonra ana sayfa; uygulama kapanmaz */
+var KPNAV_IGNORE = 0, KPNAV_T = 0;
+function kpLayers(){
+  var m = document.getElementById('merkez'), k = document.getElementById('kpSheet');
+  return (S.tab !== 'home' ? 1 : 0) + (m && !m.hidden ? 1 : 0) + (k && !k.hidden ? 1 : 0);
+}
+function kpNavSync(){ if(!KPNAV_T) KPNAV_T = setTimeout(kpNavDo, 0); }
+function kpNavDo(){
+  KPNAV_T = 0;
+  if(!window.history || !history.pushState || KPNAV_IGNORE) return;
+  var want = kpLayers(), cur = (history.state && history.state.kpDepth) || 0;
+  if(want > cur){ for(var i = cur + 1; i <= want; i++) history.pushState({ kpDepth:i }, ''); }
+  else if(want < cur){ KPNAV_IGNORE++; history.go(want - cur); }
+}
+window.addEventListener('popstate', function(e){
+  if(KPNAV_IGNORE){ KPNAV_IGNORE--; kpNavSync(); return; }
+  var depth = (e.state && e.state.kpDepth) || 0, changed = false, guard = 0;
+  while(kpLayers() > depth && guard++ < 5){
+    var k = document.getElementById('kpSheet'), m = document.getElementById('merkez');
+    if(k && !k.hidden){ k.hidden = true; k.innerHTML = ''; }
+    else if(m && !m.hidden){ m.hidden = true; m.innerHTML = ''; }
+    else if(S.tab !== 'home'){ S.tab = 'home'; S.payView = ''; changed = true; }
+  }
+  if(changed) render();
+});
+/* Üst banttan aşağı çekince Kahraman Merkezi açılır */
+(function(){
+  var y0 = null;
+  document.addEventListener('touchstart', function(e){ var h = e.target.closest && e.target.closest('#kpHead'); var m = document.getElementById('merkez'); y0 = h && m && m.hidden ? e.touches[0].clientY : null; }, { passive:true });
+  document.addEventListener('touchmove', function(e){ if(y0 != null && e.touches[0].clientY - y0 > 40){ y0 = null; merkezOpen(true); } }, { passive:true });
+  document.addEventListener('touchend', function(){ y0 = null; }, { passive:true });
+})();
+document.addEventListener('click', function(e){
+  var el = e.target.closest ? e.target.closest('[data-act]') : null;
+  if(!el) return;
+  var act = el.getAttribute('data-act');
+  if(act === 'merkez'){ var m = document.getElementById('merkez'); merkezOpen(!!(m && m.hidden)); }
+  else if(act === 'mgo'){
+    merkezOpen(false);
+    var t = document.createElement('button'); t.setAttribute('data-act', 'tab'); t.setAttribute('data-tab', el.getAttribute('data-tab'));
+    t.hidden = true; document.body.appendChild(t); t.click(); t.remove();
+  }
+  else if(act === 'mlink'){ location.href = el.getAttribute('data-v'); }
+  else if(act === 'mlogout'){
+    merkezOpen(false);
+    if(confirm(chatT('Çıkış yapılsın mı?'))){ S.tab = 'acc'; var t2 = document.createElement('button'); t2.setAttribute('data-act', 'logout'); t2.hidden = true; document.body.appendChild(t2); t2.click(); t2.remove(); }
+  }
+  else if(act === 'sheetx'){ kpSheetClose(); }
+  else if(act === 'soscontact'){ merkezOpen(false); sosSetContact(); }
+  else if(act === 'sosmsg'){ sosMsg(); }
+  else if(act === 'sosshare'){ kpSheetClose(); shareTrip(); }
+});
+/* sekme değişince geri tuşu geçmişi eşitlenir */
+var kpRender0 = render;
+render = function(){ kpRender0.apply(this, arguments); kpNavSync(); };
 
 /* ---------- başlat ---------- */
 /* sürücü tarafı artık ayrı bir uygulama: eski ?sofor bağlantısı yeni sayfaya aktarılır */

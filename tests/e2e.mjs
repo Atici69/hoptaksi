@@ -141,7 +141,7 @@ try {
   await P.click('[data-act="register"]'); await sleep(1000);
   ok('üye olunca onay ekranına geri dönülür', !!(await P.ev(`!!document.querySelector('[data-act="order"]')`)), (await P.text()).slice(0, 200));
   const conf = await P.text();
-  ok('onay ekranında tarife ve tahmini ücret görünür', conf.includes('Açılış') && /₺/.test(conf));
+  ok('onay ekranında tarife ve tahmini ücret görünür', conf.includes('Tahmini ücret') && /₺/.test(conf) && (await P.ev(`(document.querySelector('details.kp-how')||{}).textContent||''`)).includes('Açılış'));
   await P.shot('/tmp/e2e-2-yolcu-onay.png');
   // Ödeme yöntemi çağrı verilirken seçilir; sürücü kabul ettikten sonra değiştirilemez (ödeme kilidi)
   for (let i = 0; i < 3 && !(await P.ev(`/nakit/i.test((document.querySelector('[data-act="pay"]')||{}).textContent||'')`)); i++) { await P.click('[data-act="pay"]'); await sleep(200); }

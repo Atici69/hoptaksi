@@ -37,11 +37,11 @@ async function open(url) {
 }
 try {
   const tr = await open(B + '/?lang=tr');
-  ok('Türkçe: ekran değişmez', /Ana sayfa/.test(tr.text) && tr.dir !== 'rtl' && tr.lang === 'tr', tr.text.slice(0, 120));
+  ok('Türkçe: ekran değişmez', /Nereye gidiyoruz\?/.test(tr.text) && tr.dir !== 'rtl' && tr.lang === 'tr', tr.text.slice(0, 120));
   const e1 = await open(B + '/?lang=en');
-  ok('English: yolcu ekranı çevrilir', /Home/.test(e1.text) && !/Ana sayfa/.test(e1.text) && e1.lang === 'en', e1.text.slice(0, 160));
+  ok('English: yolcu ekranı çevrilir', /Where to\?/.test(e1.text) && !/Nereye gidiyoruz/.test(e1.text) && e1.lang === 'en', e1.text.slice(0, 160));
   const a1 = await open(B + '/?lang=ar');
-  ok('العربية: sağdan sola ve çevrilmiş', a1.dir === 'rtl' && /الرئيسية/.test(a1.text) && !/Ana sayfa/.test(a1.text), a1.dir + ' ' + a1.text.slice(0, 160));
+  ok('العربية: sağdan sola ve çevrilmiş', a1.dir === 'rtl' && !/Nereye gidiyoruz/.test(a1.text) && !/Acil durum/.test(a1.text), a1.dir + ' ' + a1.text.slice(0, 160));
   const d1 = await open(B + '/sofor?lang=en');
   ok('English: sürücü girişi çevrilir', /Driver login/.test(d1.text), d1.text.slice(0, 160));
   const d2 = await open(B + '/sofor?lang=ar');
