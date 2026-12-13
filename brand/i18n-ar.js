@@ -1717,3 +1717,11 @@ Object.assign(window.HERO_I18N.ar,{
 "Hedef kaydedildi": "تم حفظ الهدف",
 "Hedef 100 ₺ ile 100.000 ₺ arasında olmalı": "يجب أن يكون الهدف بين 100 و100000 ₺"
 });
+
+Object.assign(window.HERO_I18N.ar,{
+"Yüzen logo": "الشعار العائم",
+"Kimlik onayı": "التحقق من الهوية",
+"Yüzen logo açık · uygulamadan çıkınca görünür": "الشعار العائم مفعّل · يظهر عند الخروج من التطبيق",
+"Yüzen logo kapalı": "الشعار العائم متوقف",
+"Yüzen logo için uygulamanın yeni sürümünü yükle": "ثبّت الإصدار الجديد من التطبيق لاستخدام الشعار العائم"
+});
