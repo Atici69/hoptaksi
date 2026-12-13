@@ -1,7 +1,7 @@
 /* HeroTaksi · APK indirme kapısı
 
    Amaç: satış sürecinde uygulama dosyalarının herkese açık indirilmesini durdurmak.
-   Bu dosya ayrı bir Worker değildir; app.toml ve demo-app.toml içinde `main` olarak
+   Bu dosya ayrı bir Worker değildir; app.toml içinde `main` olarak
    gösterilir ve gerçek sunucuyu (server/worker.js) sarar. Kod tabanına dokunmaz.
 
    Kural: yol ".apk" ile bitiyorsa ve APK_ACIK değeri "1" değilse istek sunucuya
@@ -47,12 +47,6 @@ function apkKapali(request) {
 
 export default {
   async fetch(request, env, ctx) {
-    if (String(env.DEMO || '') === '1') {
-      return new Response('HeroTaksi demo API kapatildi.', {
-        status: 410,
-        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'x-content-type-options': 'nosniff' }
-      });
-    }
     let path = '';
     try { path = new URL(request.url).pathname; } catch (e) { path = ''; }
     if (/\.apk$/i.test(path) && String(env.APK_ACIK || '') !== '1') return apkKapali(request);
@@ -61,7 +55,6 @@ export default {
 
   // Zamanlayıcı (cron) görevleri aynen gerçek sunucuya devredilir.
   async scheduled(event, env, ctx) {
-    if (String(env.DEMO || '') === '1') return undefined;
     if (typeof worker.scheduled === 'function') return worker.scheduled(event, env, ctx);
     return undefined;
   }

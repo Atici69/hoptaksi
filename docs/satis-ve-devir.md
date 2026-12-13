@@ -18,8 +18,8 @@ Bu belge teknik durum tespiti (due diligence) ve devir hazırlığı içindir. "
 
 | Alan | Mevcut denetim notu | Devirden önce kanıt |
 |---|---|---|
-| Üretim web sitesi | `cloudflare/site.toml` içinde `SITE_MODE = "yakinda"` | Alıcıya gösterilecek canlı sayfa ve istenen lansman modu |
-| Cloudflare dağıtımı | 9 Aralık 2026 denetiminde `CLOUDFLARE_API_TOKEN` doğrulandı; dağıtım `GATE_HASH` Actions Secret eksikliği ve app/site Worker'da mevcut sır bulunamaması nedeniyle ilk kontrol adımında durdu. Demo hash'leri yoksa iş akışı tümden durmaz ancak demo sunucusu/alan adı dağıtımını atlar. | Üç parola özetinin güvenli tanımlanması, başarılı dağıtım ve dört alan adı için sağlık kontrolü |
+| Üretim web sitesi | `cloudflare/site.toml` içinde `SITE_MODE = "acik"` (13 Aralık 2026) | Alıcıya gösterilecek canlı sayfa ve istenen lansman modu |
+| Cloudflare dağıtımı | 9 Aralık 2026 denetiminde `CLOUDFLARE_API_TOKEN` doğrulandı; dağıtım `GATE_HASH` Actions Secret eksikliği ve app/site Worker'da mevcut sır bulunamaması nedeniyle ilk kontrol adımında durdu. | `GATE_HASH` özetinin güvenli tanımlanması, başarılı dağıtım ve alan adları için sağlık kontrolü |
 | Yönetici hesabı | Parola hash'i D1'de tutuluyor; canlı D1 satırı bu incelemede okunmadı | Alıcıyla birlikte parola sıfırlama ve yeni yönetici hesabı doğrulaması |
 | Sürücü GPS | WebView konumu uygulama açıkken alır; sürücü manifestinde `ACCESS_BACKGROUND_LOCATION` ve `FOREGROUND_SERVICE_LOCATION` yok. Arka plan çağrı servisi GPS değil yalnızca çağrı feed'i izler. | Farklı Android cihazlarda izin, uygulama arka planı, ekran kapalı ve üretici pil kısıtları testi; gerekirse politika uyumlu konum servisi |
 | Arka plan çağrı bildirimi | Android sürücü uygulaması `CallWatcherService` ile 5 saniyede bir `/api/driver/feed` sorguluyor; `dataSync` foreground service kullanımı Android 15'te günlük 6 saat sınırına tabi. Kaynakta FCM/Firebase Messaging entegrasyonu bulunmadı. | FCM tabanlı bildirim mimarisi, Firebase yapılandırması ve gerçek cihaz/Android sürüm testleri |
@@ -53,7 +53,6 @@ Bu belge teknik durum tespiti (due diligence) ve devir hazırlığı içindir. "
 ## 5. Alıcıya açıkça bildirilecek sınırlar
 
 - Otomatik testlerin başarılı olması, gerçek telefonlarda ve canlı sağlayıcı hesaplarında bütün akışların çalıştığını tek başına kanıtlamaz.
-- Demo ortamı, canlı üretim ortamı değildir.
-- `SITE_MODE = "yakinda"` iken ana alan adı tam lansman sitesi olarak sunulmaz.
+- Demo ortamı yoktur (13 Aralık 2026'da kaldırıldı).
 - Arka plan çağrı takibi, FCM mimarisi ve Android 15 uyumluluğu kanıtlanmadan "kesintisiz arka plan çağrısı" olarak pazarlanmamalıdır.
 - Canlı iyzico, Sipay, SMS, e-posta, Apple App Store ve Google Play durumları yalnızca ilgili hesap/işlem kanıtıyla tamamlandı sayılır.

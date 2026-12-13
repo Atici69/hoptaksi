@@ -1,9 +1,8 @@
-/* HeroTaksi · herotaksi.com.tr ve demo.herotaksi.com.tr (statik dosyalar + demo kapısı)
+/* HeroTaksi · herotaksi.com.tr (statik dosyalar + kapı)
 
-   herotaksi.com.tr / www  → herkese "Yakında" sayfası (_yakinda/). Yasal sayfalar açık kalır.
+   herotaksi.com.tr / www  → SITE_MODE = "acik" ise tam site, "yakinda" ise "Yakında" sayfası (_yakinda/). Yasal sayfalar açık kalır.
                              /admin.html gerçek yönetim panelinin kendi güvenli girişini açar; ikinci bir kapı yoktur.
-   demo.herotaksi.com.tr   → herkese açık tanıtım sayfası (marketing/demo) ve DEMO yönetim paneli (_demo/admin.html).
-                             Demo panel örnek verili ayrı sunucuya (demo-app.herotaksi.com.tr) bağlıdır; şifresiz kapı yok.
+   Başka herotaksi.com.tr alt alan adları bu Worker'a gelirse ana adrese yönlendirilir.
 
    Şifre: GATE_HASH (pbkdf2$iter$salt$hash, Cloudflare Worker Secret; GitHub Actions Secret adı GATE_HASH). Doğru girişte imzalı çerez (30 gün)
    .herotaksi.com.tr alan adına yazılır; app.herotaksi.com.tr de aynı çerezi tanır (bkz. server/worker.js webGate). */
@@ -133,20 +132,13 @@ export default {
     const url = new URL(request.url);
     const host = url.hostname.toLowerCase();
     const path = url.pathname;
-    const demo = host.startsWith('demo.');
 
-    // Demo alan adi ve tum alt yollar kalici olarak kapali.
-    if (host === 'demo.herotaksi.com.tr') {
-      return new Response('HeroTaksi demo hizmeti kapatildi.', {
-        status: 410,
-        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'x-content-type-options': 'nosniff' }
-      });
+    // Ana adres dışındaki herotaksi.com.tr alt alan adları (ör. eski tanıtım adresleri) ana siteye yönlenir.
+    if (host.endsWith('.herotaksi.com.tr') && host !== 'www.herotaksi.com.tr') {
+      return Response.redirect('https://herotaksi.com.tr/', 301);
     }
 
-    // Demo alan adi kapali; ana alan adindaki gercek yonetici girisi ve oturum cikisi
-    // asagidaki guvenli GATE_HASH/cerez akisi uzerinden calismaya devam eder.
-
-    // --- giriş / çıkış (her iki adreste) ---
+    // --- giriş / çıkış ---
     if (path === '/_giris') {
       if (request.method === 'POST') {
         let form;
@@ -169,32 +161,8 @@ export default {
     }
     if (path.startsWith('/brand/')) return asset(request, env, path);
 
-    // --- demo.herotaksi.com.tr: herkese açık tanıtım sayfası + örnek verili demo paneli (indirme yok) ---
-    // Demo panelinin kendi girişi vardır ve ayrı demo veritabanını kullanır; gerçek veriye dokunmaz.
-    if (demo) {
-      if (path === '/' || path === '/index.html') return asset(request, env, '/_demo/index.html', { noindex: true });
-      if (path === '/admin' || path === '/admin.html') {
-        if (env.DEMO_BACKEND_ENABLED !== '1') {
-          return new Response('Demo yönetim paneli şu anda kapalı. Tanıtım sayfası kullanılabilir.', {
-            status: 503,
-            headers: {
-              'content-type': 'text/plain; charset=utf-8',
-              'cache-control': 'no-store',
-              'x-content-type-options': 'nosniff',
-              'x-robots-tag': 'noindex, nofollow'
-            }
-          });
-        }
-        return asset(request, env, '/_demo/admin.html', { noindex: true });
-      }
-      // panel stili (admin.html → styles.css); yoksa ana sayfaya yönlenip panel stilsiz açılıyordu
-      if (path === '/styles.css') return asset(request, env, '/_demo/styles.css');
-      if ((path.startsWith('/assets/') || path.startsWith('/akis/')) && !path.includes('..')) return asset(request, env, '/_demo' + path, { noindex: true });
-      return redirect('/');
-    }
-
-    // --- lansman: SITE_MODE = "acik" ise ana adreste tam site (admin.html yine demo şifresiyle) ---
-    if (env.SITE_MODE === 'acik' && path !== '/admin' && path !== '/admin.html' && !path.startsWith('/_demo/') && !path.startsWith('/_yakinda/')) {
+    // --- lansman: SITE_MODE = "acik" ise ana adreste tam site ---
+    if (env.SITE_MODE === 'acik' && path !== '/admin' && path !== '/admin.html' && !path.startsWith('/_yakinda/')) {
       const res = await asset(request, env, path);
       return res.status === 404 ? redirect('/') : res;
     }

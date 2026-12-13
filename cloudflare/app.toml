@@ -7,7 +7,7 @@ workers_dev = true
 
 # "Yakında" dönemi: tarayıcıdan açılan yolcu/sürücü ekranları herotaksi.com.tr'ye yönlenir.
 # Android/iOS uygulamaları, yasal sayfalar, şifre yenileme, hesap silme ve API etkilenmez.
-# Demo şifresiyle giriş yapan tarayıcı (herotaksi.com.tr/_giris) ekranları görür. Kapatmak için WEB_GATE = "0"
+# Kapı şifresiyle giriş yapan tarayıcı (herotaksi.com.tr/_giris) ekranları görür. Kapatmak için WEB_GATE = "0"
 # Test süresince dinlenme zorunluluğu pasif; testler bitince "1" yapılarak geri açılır.
 [vars]
 WEB_GATE = "0"

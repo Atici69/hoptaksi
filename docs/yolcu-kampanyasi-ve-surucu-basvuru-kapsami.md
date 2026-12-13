@@ -52,7 +52,7 @@ Sunucu tarafı doğrulama zorunlulukları ekranla aynı olmalıdır. Şoför kar
 - Yönetici paneli: yüklenen/yüklenmeyen isteğe bağlı belgeler, kart numarası, İBB belgesi ve başvuru onayı görünürlüğü.
 - Yolcu kampanyası: %15 hesaplama, 30 TL üst sınır, 5 hak, iptal/iade, eşzamanlı istek, 100.000 TL bütçe sınırı, mükerrer kullanım ve mevcut kampanyalarla çakışma.
 - Otomatik testler geçmeden, gerçek cihaz/sağlayıcı testleri yapılmadan veya gerekli gizli dağıtım değişkenleri eksikken üretim yayını yapılmış sayılmaz.
-- Demo veritabanı, demo hesapları, canlı ödeme ayarları, `SITE_MODE` ve mevcut Android imza anahtarları bu çalışma sırasında değiştirilmemelidir.
+- Canlı ödeme ayarları, `SITE_MODE` ve mevcut Android imza anahtarları bu çalışma sırasında değiştirilmemelidir.
 
 ## 4. Mevcut teknik engel
 

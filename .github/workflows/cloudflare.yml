@@ -2,8 +2,6 @@ name: Cloudflare'e yayınla
 
 # app.herotaksi.com.tr       → yolcu + şoför uygulaması ve API (Worker + D1)
 # herotaksi.com.tr           → herkese açık ana site + yasal sayfalar; yönetici girişi ayrı kapıda
-# demo.herotaksi.com.tr      → kapalı (410 Gone)
-# demo-app.herotaksi.com.tr  → kapalı (410 Gone)
 # Gerekli: CLOUDFLARE_API_TOKEN. ADMIN_PASSWORD yalnızca D1'de yönetici parolası yoksa ilk kurulum için zorunludur.
 on:
   # Lansman hazırlıkları sürerken main testleri otomatik canlı dağıtım başlatmaz.
@@ -43,8 +41,6 @@ jobs:
       - name: Anahtar var mı
         env:
           GATE_HASH: ${{ secrets.GATE_HASH }}
-          DEMO_ADMIN_HASH: ${{ secrets.DEMO_ADMIN_HASH }}
-          DEMO_USER_HASH: ${{ secrets.DEMO_USER_HASH }}
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           SELFIE_ENCRYPTION_KEY: ${{ secrets.SELFIE_ENCRYPTION_KEY }}
@@ -77,23 +73,6 @@ jobs:
           elif ! printf '%s' "$GATE_HASH" | grep -Eq '^pbkdf2\$[0-9]+\$[0-9a-f]{32}\$[0-9a-f]{64}$'; then
             echo "::error::GATE_HASH geçersiz PBKDF2 biçiminde."
             exit 1
-          fi
-          # Demo parola özetlerini Node ile doğrula; kopyalama sırasında gelen CR/LF/boşlukları temizle.
-          # Secret değerleri yalnızca doğrulama için kullanılır; hiçbir kısmı loglanmaz.
-          DEMO_ENABLED=$(node <<'NODE'
-          const re = /^pbkdf2\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$/;
-          const values = [process.env.DEMO_ADMIN_HASH, process.env.DEMO_USER_HASH]
-            .map(v => String(v || '').trim());
-          const valid = values.every(v => re.test(v));
-          for (const [i, v] of values.entries()) {
-            console.error(`Demo secret ${i + 1}: ${v.length} karakter, biçim ${re.test(v) ? 'geçerli' : 'geçersiz'}`);
-          }
-          process.stdout.write(valid ? '1' : '0');
-          NODE
-          )
-          echo "DEMO_ENABLED=0" >> "$GITHUB_ENV"
-          if [ "$DEMO_ENABLED" = "0" ]; then
-            echo "::warning::Demo parola özetleri eksik veya hatalı biçimde; demo API/paneli güvenlik için kapalı tutuldu."
           fi
           # Cloudflare API tokenını doğrula.
           V=$(curl -sS https://api.cloudflare.com/client/v4/user/tokens/verify -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
@@ -158,8 +137,6 @@ jobs:
           # "Yakında" sayfası (herotaksi.com.tr ana sayfası)
           mkdir -p _cf/site/_yakinda
           cp marketing/yakinda/index.html _cf/site/_yakinda/
-          # Demo API kapali Worker icin bos statik dizin.
-          mkdir -p _cf/demoapp
 
       - name: Veritabanı (D1)
         run: |
@@ -171,18 +148,6 @@ jobs:
           fi
           echo "D1: $ID"
           sed -i "s/D1_ID_PLACEHOLDER/$ID/" cloudflare/app.toml
-          # Demo veritabanı (ayrı)
-          if [ "$DEMO_ENABLED" = "1" ]; then
-            DID=$(wrangler d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const l=JSON.parse(s.slice(s.indexOf('[')));const d=l.find(x=>x.name==='herotaksi-demo-db');console.log(d?d.uuid:'')})")
-            if [ -z "$DID" ]; then
-              wrangler d1 create herotaksi-demo-db --location=eeur
-              DID=$(wrangler d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{console.log(JSON.parse(s.slice(s.indexOf('['))).find(x=>x.name==='herotaksi-demo-db').uuid)})")
-            fi
-            echo "Demo D1: $DID"
-            sed -i "s/DEMO_D1_ID_PLACEHOLDER/$DID/" cloudflare/demo-app.toml
-          else
-            echo "Demo D1 atlandı; demo kimlik bilgileri tanımlı değil."
-          fi
 
       - name: Yönetici ilk kurulum parolasını doğrula
         env:
@@ -232,10 +197,8 @@ jobs:
         run: |
           # routes tablolardan ([assets] vb.) önce, en üst düzeyde olmalı
           sed -i "/^workers_dev/a routes = [ { pattern = \"app.$ZONE\", custom_domain = true } ]" cloudflare/app.toml
-          # Tanitim alt alani demo sunucusundan bagimsizdir; her yayinda site Worker'a baglanir.
-          sed -i "/^workers_dev/a routes = [ { pattern = \"$ZONE\", custom_domain = true }, { pattern = \"www.$ZONE\", custom_domain = true }, { pattern = \"demo.$ZONE\", custom_domain = true } ]" cloudflare/site.toml
-          # Demo API rotasi demo-app.toml icinde tanimli ve kapali Worker'a baglidir.
-          head -8 cloudflare/app.toml cloudflare/site.toml cloudflare/demo-app.toml
+          sed -i "/^workers_dev/a routes = [ { pattern = \"$ZONE\", custom_domain = true }, { pattern = \"www.$ZONE\", custom_domain = true } ]" cloudflare/site.toml
+          head -8 cloudflare/app.toml cloudflare/site.toml
 
       - name: Uygulama + API
         env:
@@ -279,13 +242,6 @@ jobs:
             fi
           fi
 
-      - name: Demo sunucusunu kalici kapat
-        run: |
-          set -e
-          cd cloudflare
-          wrangler deploy -c demo-app.toml
-          echo "Demo API 410 Gone modunda kapatildi." >> "$GITHUB_STEP_SUMMARY"
-
       - name: Tanıtım sitesi + yönetim paneli
         run: |
           cd cloudflare
@@ -296,7 +252,7 @@ jobs:
         run: |
           echo "Alan adı durumu: ${{ steps.zone.outputs.status }}" >> "$GITHUB_STEP_SUMMARY"
           echo "Uygulama: https://herotaksi-app.$WORKERS_SUB.workers.dev · Site: https://herotaksi-site.$WORKERS_SUB.workers.dev" >> "$GITHUB_STEP_SUMMARY"
-          echo "Demo site ve API kapali (410 Gone). Ana sayfa acik: https://$ZONE" >> "$GITHUB_STEP_SUMMARY"
+          echo "Ana sayfa: https://$ZONE" >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ steps.zone.outputs.status }}" != "active" ]; then
             echo "Alan adı henüz Cloudflare'de etkin değil; şimdilik *.workers.dev adreslerinde yayında. Etkin olunca bu iş yeniden çalıştırılmalı." >> "$GITHUB_STEP_SUMMARY"
           fi

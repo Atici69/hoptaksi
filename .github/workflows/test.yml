@@ -22,7 +22,7 @@ jobs:
       - name: Cloudflare kapı hash güvenlik kontrolü
         run: |
           set -e
-          node -e 'const fs=require("fs"); const w=fs.readFileSync(".github/workflows/cloudflare.yml","utf8"); for (const n of ["GATE_HASH","DEMO_ADMIN_HASH","DEMO_USER_HASH"]) { const marker=n+": "+"$"+"{{ secrets."+n+" }}"; if (!w.includes(marker)) { console.error("Eksik secret referansı:",n); process.exit(1); } }'
+          node -e 'const fs=require("fs"); const w=fs.readFileSync(".github/workflows/cloudflare.yml","utf8"); for (const n of ["GATE_HASH"]) { const marker=n+": "+"$"+"{{ secrets."+n+" }}"; if (!w.includes(marker)) { console.error("Eksik secret referansı:",n); process.exit(1); } }'
           if grep -Fq 'git log --format=%H -- cloudflare/app.toml' .github/workflows/cloudflare.yml; then
             echo "::error::Dağıtım iş akışı eski kapı hash'ini git geçmişinden alamaz."
             exit 1
@@ -34,10 +34,8 @@ jobs:
         run: node tests/apns-migration.mjs
       - name: PBKDF2 secret üreticisi
         run: node tests/hash-password.mjs
-      - name: Yönetim workflow SQL ve demo yayın güvenliği
+      - name: Yönetim workflow SQL ve yayın güvenliği
         run: node tests/workflow-security-static.mjs
-      - name: Demo paneli parola sızıntısı regresyonu
-        run: node tests/demo-panel-security.mjs
       - name: Sunucuyu başlat
         run: |
           bash natro/build.sh "$RUNNER_TEMP/ht"
