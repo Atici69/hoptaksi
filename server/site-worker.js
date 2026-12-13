@@ -160,6 +160,8 @@ export default {
       return redirect('/', [['set-cookie', `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax${cookieDomain(host)}`]]);
     }
     if (path.startsWith('/brand/')) return asset(request, env, path);
+    // davet linki: herotaksi.com.tr/d/KOD → uygulamada davet koduyla üyelik
+    if (/^\/d\/[A-Za-z0-9-]{4,20}\/?$/.test(path)) return Response.redirect('https://app.herotaksi.com.tr' + path.replace(/\/$/, ''), 302);
 
     // --- lansman: SITE_MODE = "acik" ise ana adreste tam site ---
     if (env.SITE_MODE === 'acik' && path !== '/admin' && path !== '/admin.html' && !path.startsWith('/_yakinda/')) {
