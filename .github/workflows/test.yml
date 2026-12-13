@@ -123,6 +123,9 @@ jobs:
       - name: Yolcu bakiyesi ve yükleme kampanyaları
         if: ${{ !cancelled() }}
         run: node tests/wallet.mjs
+      - name: Davet kampanyası (sürücü ve yolcu davet kodları, ödüller, hakediş)
+        if: ${{ !cancelled() }}
+        run: node --check tests/referral.mjs && node tests/referral.mjs
       - name: Hesap silme (Google Play)
         if: ${{ !cancelled() }}
         run: node tests/accountdelete.mjs

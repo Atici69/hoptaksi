@@ -73,7 +73,7 @@ await post('/api/admin/driver/update', { id: loser.id, fields: { status: 'passiv
 check('pasif sürücünün anahtarı geçersiz olur', (await get('/api/driver/feed', loser.H)).status === 401);
 check('pasif sürücü giriş yapamaz', (await post('/api/driver/login', { email: 'surucu' + kaybedenNo + '@test.com', password: 'sifre1234' })).status === 403);
 const me = await get('/api/driver/me', winner.H);
-check('komisyonsuz hak 1 azalır', me.summary && me.summary.freeLeft === 9 && me.summary.rate === 8, JSON.stringify(me.summary));
+check('komisyon ilk yolculuktan itibaren %8 (komisyonsuz başlangıç kaldırıldı)', me.summary && me.summary.freeLeft === 0 && me.summary.rate === 8 && me.summary.commission > 0, JSON.stringify(me.summary));
 const det = await get('/api/admin/driver?id=' + winner.id, A);
 check('yönetici yolculuğu ve kayıp eşyayı görür', det.trips.length >= 1 && det.lost.length === 3);
 check('şifre özeti yöneticiye gönderilmez', !('pw' in det.driver));

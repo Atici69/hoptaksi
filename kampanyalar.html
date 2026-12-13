@@ -5,7 +5,7 @@
 <script src="brand/i18n.js?v=5"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kampanyalar · HeroTaksi</title>
-<meta name="description" content="HeroTaksi kampanyaları: yolculara ilk yolculukta %20 indirim (en fazla 100 ₺), sürücülere ilk 10 yolculuk komisyonsuz.">
+<meta name="description" content="HeroTaksi davet kampanyası: arkadaşını getir, ilk iki kartlı yolculukta ikinize de 50 + 50 ₺. Sürücü getiren sürücüye 250 ₺.">
 <meta name="theme-color" content="#0B0F14">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="brand/icon-192.png">
@@ -116,7 +116,7 @@ td b{color:var(--lime)}
   </div>
 
   <h1>Kampanyalar, <span class="grad">sade ve net</span></h1>
-  <p class="lead">Yolculara hoş geldin indirimi ve Hero Cüzdan hediyeleri, sürücülere komisyonsuz başlangıç. Gizli şart yok.</p>
+  <p class="lead">Davet et, birlikte kazanın. Yolcu ve sürücü her Hero üyesinin kendine ait, değişmeyen bir davet kodu var. Gizli şart yok.</p>
 
   <div class="tabs" role="tablist">
     <button class="tab on" data-t="yolcu" role="tab">🧍 Yolcu</button>
@@ -126,19 +126,20 @@ td b{color:var(--lime)}
   <section id="p-yolcu">
     <div class="coupon">
       <div>
-        <div class="lbl">Hoş geldin kuponu</div>
-        <h3>İlk yolculuğuna %20 indirim</h3>
-        <p>En fazla 100 ₺ · yeni hesaplarda, ilk tamamlanan yolculukta.</p>
+        <div class="lbl">Yolcu daveti</div>
+        <h3>Arkadaşını getir: ikinize de 100 ₺</h3>
+        <p>Arkadaşın kodunla üye olsun. İlk iki kartlı yolculuğunun her birinde ikinize de 50 ₺ Hero Cüzdan hediyesi.</p>
       </div>
-      <div class="code"><b>HERO20</b><button class="copy" data-code="HERO20">Kodu kopyala</button></div>
+      <div class="code"><b>50+50</b></div>
     </div>
     <div class="rules">
       <h4>Koşullar</h4>
       <ul>
-        <li>İndirim taksimetre tutarının %20'si kadardır, en fazla 100 ₺.</li>
-        <li>Yalnızca uygulamadan (kredi kartı ya da Hero Cüzdan) ödenen ilk yolculukta geçerlidir; kod girmene gerek yok, ödeme ekranında kendiliğinden düşülür.</li>
-        <li>Her yolcu bir kez kullanabilir. Köprü, otoyol ve bahşiş indirime dahil değildir.</li>
-        <li>İndirim farkını HeroTaksi karşılar; sürücünün kazancı azalmaz.</li>
+        <li>Davet kodunu uygulamada Kahraman Merkezi › Arkadaşını davet et ekranında bulursun; kod sana özeldir ve değişmez.</li>
+        <li>Arkadaşın kodu üye olurken ya da üyelikten sonraki 14 gün içinde, ilk yolculuğundan önce girer.</li>
+        <li>Yalnızca kredi kartıyla ödenen yolculuklar sayılır; hediye üyelikten sonraki 30 gün içindeki ilk iki kartlı yolculukta verilir.</li>
+        <li>Hediye Hero Cüzdan'a hediye bakiye olarak yüklenir; iade edilmez, nakde çevrilmez.</li>
+        <li>Kendi kodunu kullanamazsın. Ayda en fazla 100 yolcu davet edebilirsin. Kötüye kullanımda ödül iptal edilir.</li>
       </ul>
     </div>
     <div id="cuzdan" class="hide">
@@ -151,7 +152,7 @@ td b{color:var(--lime)}
           <li>Bakiye kredi kartıyla, lisanslı ödeme kuruluşunun (iyzico ya da Sipay) güvenli sayfasında yüklenir; yalnız HeroTaksi yolculuklarında kullanılır.</li>
           <li>Yükleme tutarını geçmeyen en yüksek eşikli kampanya uygulanır; kampanyalar birleşmez.</li>
           <li>Yolculuk sonunda “Cüzdan”ı seçince tutar anında düşülür; önce hediye bakiye kullanılır.</li>
-          <li>Kampanya yolculuk indirimi, uygulamadan (bakiye ya da kart) ödenen yolculuklarda geçerlidir; ilk yolculuk indirimiyle birleşmez, büyük olan uygulanır.</li>
+          <li>Kampanya yolculuk indirimi, uygulamadan (bakiye ya da kart) ödenen yolculuklarda geçerlidir.</li>
           <li>Kullanılmayan yüklenen bakiyenin iadesi istenebilir. Hediye bakiye ve indirim hakları iade edilmez, nakde çevrilmez.</li>
           <li>İndirim ve hediyeleri HeroTaksi karşılar; sürücünün kazancı azalmaz.</li>
         </ul>
@@ -162,19 +163,29 @@ td b{color:var(--lime)}
   <section id="p-surucu" class="hide">
     <div class="coupon">
       <div>
-        <div class="lbl">Yeni sürücü kampanyası</div>
-        <h3>İlk 10 yolculuk komisyonsuz</h3>
-        <p>Kazancının tamamı sende. Sonrasında sabit %8 komisyon.</p>
+        <div class="lbl">Görev 1 · Sürücü getir</div>
+        <h3>Sana 250 ₺, yeni sürücüye 100 ₺</h3>
+        <p>Davet ettiğin sürücü farklı yolcularla 5 kartlı yolculuk tamamlasın. Tutar hakedişine eklenir.</p>
       </div>
-      <div class="code"><b>%0</b></div>
+      <div class="code"><b>250 ₺</b></div>
+    </div>
+    <div class="coupon">
+      <div>
+        <div class="lbl">Görev 2 · Yolcu getir</div>
+        <h3>Her yeni yolcu için 50 + 50 ₺</h3>
+        <p>Kodunla üye olan yolcunun ilk iki kartlı yolculuğunun her birinde sana 50 ₺ (hakedişine), yolcuya 50 ₺ Hero Cüzdan hediyesi.</p>
+      </div>
+      <div class="code"><b>50+50</b></div>
     </div>
     <div class="rules">
       <h4>Koşullar</h4>
       <ul>
-        <li>HeroTaksi'ye kaydolan her sürücünün tamamlanan ilk 10 yolculuğundan komisyon alınmaz.</li>
-        <li>11. yolculuktan itibaren komisyon taksimetre tutarı üzerinden sabit %8'dir.</li>
-        <li>Bahşişten hiçbir zaman komisyon alınmaz.</li>
-        <li>Kalan komisyonsuz yolculuk sayını sürücü uygulamasındaki Kazanç ekranında görürsün.</li>
+        <li>Her sürücünün kendine ait, değişmeyen bir davet kodu ve linki vardır: sürücü uygulamasında Kahraman Merkezi › Kahraman ekibin.</li>
+        <li>Yeni sürücü kodu başvuru formunda ya da uygulamada ilk yolculuğundan önce girer; kimlik ve selfie doğrulamasından geçmiş olmalıdır.</li>
+        <li>5 kartlı yolculuk farklı yolcularla ve yeni sürücünün ilk sayılan yolculuğundan sonraki 30 gün içinde tamamlanmalıdır.</li>
+        <li>Yalnızca kredi kartıyla ödenen yolculuklar sayılır. Davet ettiğin yolcunun senin aracınla yaptığı yolculuklar sayılmaz.</li>
+        <li>Ayda en fazla 10 sürücü ve 100 yolcu davet edebilirsin. Ödüller hakedişe eklenir; kötüye kullanımda iptal edilir.</li>
+        <li>Komisyon taksimetre tutarı üzerinden sabit %8'dir; bahşişten komisyon alınmaz.</li>
       </ul>
     </div>
   </section>
@@ -184,7 +195,7 @@ td b{color:var(--lime)}
     <a class="btn" href="sofor.html">Sürücü girişi</a>
   </div>
 
-  <div class="foot">Kampanyalar 30 Kasım 2026 itibarıyla geçerlidir; koşullar değişirse bu sayfada duyurulur. Sorular için <a href="mailto:info@herotaksi.com.tr">info@herotaksi.com.tr</a> · <a href="gizlilik.html">Gizlilik ve KVKK</a></div>
+  <div class="foot">Davet kampanyası 13 Aralık 2026 itibarıyla geçerlidir; önceki kampanyalar (ilk yolculuk indirimi, ilk 10 yolculuk komisyonsuz) sona ermiştir. Koşullar değişirse bu sayfada duyurulur; koşullar değişirse bu sayfada duyurulur. Sorular için <a href="mailto:info@herotaksi.com.tr">info@herotaksi.com.tr</a> · <a href="gizlilik.html">Gizlilik ve KVKK</a></div>
 </div>
 <script>
 /* tarih ve saat seçilen dilde yazılır */

@@ -38,6 +38,10 @@ const wallet = async P => (await get('/api/p/wallet', H(P)));
 
 await post('/api/admin/payment', { provider: 'sipay' }, A);
 await post('/api/admin/wallet/config', { enabled: true, min_topup: 100, max_topup: 5000, max_balance: 10000, presets: [250, 500, 1000] }, A);
+// 2026-12 davet kampanyasıyla örnek yükleme kampanyaları kapatıldı; yönetici yeniden açabilir (burada test için açılır)
+const adminCamps = (await get('/api/admin/wallet', A)).campaigns || [];
+check('örnek kampanyalar varsayılan olarak kapalı', adminCamps.filter(c => /yükle, \d+ ₺ hediye/.test(c.title)).every(c => !c.active), JSON.stringify(adminCamps.map(c => [c.title, c.active])));
+for (const c of adminCamps) if (/yükle, \d+ ₺ hediye/.test(c.title)) await post('/api/admin/wallet/campaign', { id: c.id, active: true }, A);
 
 console.log('— Kampanyalar');
 const pub = await get('/api/wallet/campaigns');
@@ -96,7 +100,7 @@ await post('/api/admin/wallet/config', { max_topup: 5000, max_balance: 10000 }, 
 
 console.log('— Yolculuğu bakiyeyle ödeme');
 const r1 = await doneRide(P2);
-const promo = Math.min(100, Math.round(r1.fare * 0.2));
+const promo = 0; // ilk yolculuk indirimi kaldırıldı (2026-12)
 const perk = Math.min(50, Math.round(r1.fare * 0.1));
 const disc1 = Math.max(promo, perk);
 const p1 = await post('/api/ride/pay', { id: r1.id, tip: 10, stars: 5, payment: 'bakiye' }, H(P2));

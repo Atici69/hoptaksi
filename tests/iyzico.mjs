@@ -49,7 +49,7 @@ console.log('— iyzico ile ödeme');
 const P1 = await member(1);
 const r1 = await doneRide(P1, 1);
 const k1 = await post('/api/ride/pay', { id: r1.id, tip: 20, stars: 5, payment: 'kart' }, P1);
-const disc = Math.min(100, Math.round(r1.fare * 0.2));
+const disc = 0; // ilk yolculuk indirimi kaldırıldı (2026-12, yerine davet kampanyası)
 check('iyzico ödeme sayfası açılır, indirim ve tutar doğru', k1.ok && k1.provider === 'iyzico' && /iyzipay\.com/.test(k1.url) && k1.discount === disc && k1.charged === r1.fare - disc + 20, JSON.stringify(k1));
 let g = (await get('/api/ride?id=' + r1.id)).ride;
 check('iyzico onayı gelmeden ödendi sayılmaz', g.paid === 0 && g.pay_status === 'pending');

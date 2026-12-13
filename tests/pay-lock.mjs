@@ -1,4 +1,4 @@
-// Ödeme kilidi: yolcu ödeme yöntemini sürücü kabul edene kadar değiştirebilir; kabulden sonra değiştiremez.
+// Ödeme yöntemi: kilit şimdilik kapalı (server/worker.js PAY_LOCK = false). Yolcu yöntemi sürücü kabul ettikten sonra da değiştirebilir.
 import { get, post, check, summary, ride, admin } from './lib.mjs';
 const T = Date.now();
 const A = await admin();
@@ -20,19 +20,20 @@ check('sürücü kabul etmeden yöntem değiştirilebilir', ch.ok && ch.pay_pref
 check('başkası yöntemi değiştiremez', (await post('/api/ride/pay-pref', { id: r.id, payment: 'kart' })).ok !== true);
 check('geçersiz yöntem reddedilir', (await post('/api/ride/pay-pref', { id: r.id, payment: 'kripto' }, P)).status === 400);
 
-console.log('— Kabulden sonra');
+console.log('— Kabulden sonra (kilit kapalı)');
 await post('/api/ride/accept', { id: r.id }, D);
 const lk = await post('/api/ride/pay-pref', { id: r.id, payment: 'kart' }, P);
-check('kabulden sonra yöntem değiştirilemez', lk.status === 409 && lk.code === 'pay_locked' && lk.pay_pref === 'nakit', JSON.stringify(lk));
-cur = (await get('/api/ride?id=' + r.id, P)).ride;
-check('sürücü kabulden sonra yöntem nakit kalır', cur.pay_pref === 'nakit');
+check('kabulden sonra da yöntem değiştirilebilir', lk.ok && lk.pay_pref === 'kart', JSON.stringify(lk));
 for (const s of ['arriving', 'arrived', 'riding']) await post('/api/ride/status', { id: r.id, status: s }, D);
+const mid = await post('/api/ride/pay-pref', { id: r.id, payment: 'nakit' }, P);
+check('yolculuk sürerken yöntem değiştirilebilir', mid.ok && mid.pay_pref === 'nakit', JSON.stringify(mid));
 cur = (await get('/api/ride?id=' + r.id, P)).ride;
+check('son seçilen yöntem kayıtlı', cur.pay_pref === 'nakit');
 await post('/api/ride/status', { id: r.id, status: 'done', fare: cur.est }, D);
-const bad = await post('/api/ride/pay', { id: r.id, tip: 0, stars: 5, payment: 'kart' }, P);
-check('yolculuk sonunda başka yöntemle ödeme engellenir', bad.status === 409 && bad.code === 'pay_locked', JSON.stringify(bad));
 const good = await post('/api/ride/pay', { id: r.id, tip: 0, stars: 5, payment: 'nakit' }, P);
-check('seçilen yöntemle ödeme yapılır', good.ok && good.payment === 'nakit', JSON.stringify(good));
+check('yolculuk sonunda ödeme yapılır', good.ok && good.payment === 'nakit', JSON.stringify(good));
+const after = await post('/api/ride/pay-pref', { id: r.id, payment: 'kart' }, P);
+check('ödenmiş yolculukta yöntem değişmez', after.ok !== true, JSON.stringify(after));
 
 console.log('— Eski uygulama');
 const old = await post('/api/ride', ride(901), P);
