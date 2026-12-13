@@ -298,6 +298,22 @@ async function ensure(env) {
   for (const col of ['call_id TEXT', "call_from TEXT DEFAULT ''", "call_status TEXT DEFAULT ''", 'call_at INTEGER DEFAULT 0']) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
+  // Hero Destek: yolcu ve sürücünün destek talepleri (konu + yazışma) ve destek hattı bilgileri
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS support_tickets (id TEXT PRIMARY KEY, code TEXT, role TEXT NOT NULL, uid TEXT NOT NULL, name TEXT DEFAULT '',
+      contact TEXT DEFAULT '', topic TEXT NOT NULL, ride_id TEXT DEFAULT '', status TEXT DEFAULT 'acik', urgent INTEGER DEFAULT 0,
+      user_unread INTEGER DEFAULT 0, admin_unread INTEGER DEFAULT 1, last_body TEXT DEFAULT '', last_at INTEGER, created INTEGER, updated INTEGER)`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_support_user ON support_tickets(uid, role, last_at)').run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_support_status ON support_tickets(status, last_at)').run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS support_msgs (id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL, created INTEGER)`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_support_msgs ON support_msgs(ticket_id, created)').run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS support_config (id INTEGER PRIMARY KEY, phone TEXT DEFAULT '', hours TEXT DEFAULT '', email TEXT DEFAULT '',
+      whatsapp TEXT DEFAULT '', updated INTEGER)`
+  ).run();
   // ---- sürücü fotoğrafı, sürücü başvuruları ----
   for (const col of ['photo TEXT', 'photo_at INTEGER']) {
     try { await env.DB.prepare('ALTER TABLE drivers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
@@ -2046,6 +2062,47 @@ function publicApplication(a) {
 }
 
 // ---- sürücünün yolcu hakkındaki şikâyeti ve yolcuya bildirimi ----
+// ---- Hero Destek: konular, destek hattı, talepler ----
+// Konu listesi rakiplerin (Uber, Bolt, BiTaksi) yardım bölümleri örnek alınarak hazırlandı.
+// "guvenlik" konusu öncelikli: yönetim panelinde en üstte ve kırmızı görünür.
+const SUPPORT_TOPICS = {
+  p: [
+    ['odeme', '💳', 'Ödeme ve ücret', 'Fazla ücret, kart çekimi, makbuz'],
+    ['iptal', '↩️', 'İptal ve iptal ücreti', 'Yolculuk iptali, haksız iptal ücreti'],
+    ['surucu', '🚕', 'Sürücü ve araç', 'Sürücü davranışı, araç, rota'],
+    ['guvenlik', '🛡️', 'Yol güvenliği', 'Kaza, tehlikeli sürüş, kendini güvende hissetmeme'],
+    ['kayip', '🎒', 'Kayıp eşya', 'Araçta bir şey unuttum'],
+    ['cuzdan', '👛', 'Hero Cüzdan ve kampanyalar', 'Bakiye, indirim, kampanya'],
+    ['hesap', '👤', 'Hesap ve giriş', 'Giriş, şifre, hesap silme'],
+    ['uygulama', '📱', 'Uygulama sorunu', 'Hata, harita, bildirim'],
+    ['oneri', '💡', 'Öneri ve görüş', 'Bize fikrini yaz'],
+    ['diger', '💬', 'Diğer', 'Başka bir konu']
+  ],
+  d: [
+    ['hakedis', '💰', 'Hakediş ve ödemeler', 'Kazanç, kesinti, banka ödemesi'],
+    ['yolcu', '🙋', 'Yolcuyla ilgili sorun', 'Yolcu davranışı, gelmeyen yolcu, ödeme'],
+    ['guvenlik', '🛡️', 'Yol güvenliği', 'Kaza, tehdit, kendini güvende hissetmeme'],
+    ['belge', '📄', 'Belgeler ve araç', 'Ehliyet, ruhsat, plaka, araç değişikliği'],
+    ['vardiya', '🪪', 'Vardiya ve kimlik doğrulama', 'Selfie, çevrimiçi olamama'],
+    ['seviye', '⭐', 'Seviye ve puan', 'Kahraman seviyesi, yıldızlar'],
+    ['hesap', '👤', 'Hesap ve giriş', 'Giriş, şifre, bilgilerim'],
+    ['uygulama', '📱', 'Uygulama sorunu', 'Hata, harita, bildirim, navigasyon'],
+    ['oneri', '💡', 'Öneri ve görüş', 'Bize fikrini yaz'],
+    ['diger', '💬', 'Diğer', 'Başka bir konu']
+  ]
+};
+const SUPPORT_STATUS = ['acik', 'yanitlandi', 'kapandi'];
+function supportTopic(role, key) { const t = (SUPPORT_TOPICS[role] || []).find(x => x[0] === key); return t ? t[2] : ''; }
+async function supportConfig(env) {
+  const c = await env.DB.prepare('SELECT phone, hours, email, whatsapp FROM support_config WHERE id = 1').first().catch(() => null);
+  return {
+    phone: (c && c.phone) || '',
+    hours: (c && c.hours) || '',
+    email: (c && c.email) || 'info@herotaksi.com.tr',
+    whatsapp: (c && c.whatsapp) || ''
+  };
+}
+function supportBody(v) { return String(v || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 1500); }
 const COMPLAINT_REASONS = {
   gelmedi: 'Yolcu gelmedi / çok bekletti',
   iptal: 'Son anda iptal etti',
@@ -4456,6 +4513,77 @@ async function api(request, env, url, ctx) {
     return json({ ok: false, error: 'Bulunamadı' }, 404);
   }
 
+  // --- Hero Destek: yolcu ve sürücü destek talepleri ---
+  // /api/support/info     (GET)  : destek hattı (telefon, saatler, e-posta) + konular — giriş gerekmez
+  // /api/support/tickets  (GET)  : taleplerim
+  // /api/support/ticket   (GET)  : bir talep ve yazışması · (POST) yeni talep
+  // /api/support/msg      (POST) : talebe yeni mesaj (kapalı talep yeniden açılır)
+  // Pasif / engelli yolcu da yazabilir (itiraz için); silinmiş hesap yazamaz.
+  if (path === '/api/support/info' && method === 'GET') {
+    const role = url.searchParams.get('as') === 'd' ? 'd' : 'p';
+    return json({ ok: true, line: await supportConfig(env), topics: SUPPORT_TOPICS[role].map(t => ({ key: t[0], icon: t[1], label: t[2], hint: t[3] })) });
+  }
+  if (path === '/api/support/tickets' || path === '/api/support/ticket' || path === '/api/support/msg') {
+    const as = String((method === 'GET' ? url.searchParams.get('as') : body.as) || '');
+    let who = null;
+    const dtok = request.headers.get('x-driver-token') || '';
+    if (as !== 'p' && dtok) { const dd = await checkDriver(env, dtok); if (dd) who = { role: 'd', uid: dd.id, name: dd.name || '', contact: [dd.phone, dd.email].filter(Boolean).join(' · ') }; }
+    if (!who && as !== 'd') { const pu = await passengerOfToken(env, passengerTokenOf(request, body)); if (pu) who = { role: 'p', uid: pu.id, name: pu.name || '', contact: [pu.phone, pu.email].filter(Boolean).join(' · ') }; }
+    if (!who) return json({ ok: false, login: true, error: 'Destek talebi için giriş yapman gerekiyor' }, 401);
+    const view = t => ({ id: t.id, code: t.code, topic: t.topic, topic_label: supportTopic(t.role, t.topic), ride_id: t.ride_id || '', status: t.status,
+      urgent: !!t.urgent, unread: num(t.user_unread), last_body: t.last_body || '', last_at: t.last_at, created: t.created });
+    const mine = async id => {
+      const t = await env.DB.prepare('SELECT * FROM support_tickets WHERE id = ?').bind(str(id, 60)).first();
+      return t && t.uid === who.uid && t.role === who.role ? t : null;
+    };
+    if (path === '/api/support/tickets' && method === 'GET') {
+      const rows = (await env.DB.prepare('SELECT * FROM support_tickets WHERE uid = ? AND role = ? ORDER BY last_at DESC LIMIT 50').bind(who.uid, who.role).all()).results || [];
+      return json({ ok: true, tickets: rows.map(view), unread: rows.reduce((a, t) => a + num(t.user_unread), 0) });
+    }
+    if (path === '/api/support/ticket' && method === 'GET') {
+      const t = await mine(url.searchParams.get('id'));
+      if (!t) return json({ ok: false, error: 'Talep bulunamadı' }, 404);
+      const msgs = (await env.DB.prepare('SELECT id, sender, body, created FROM support_msgs WHERE ticket_id = ? ORDER BY created ASC LIMIT 300').bind(t.id).all()).results || [];
+      if (num(t.user_unread)) await env.DB.prepare('UPDATE support_tickets SET user_unread = 0 WHERE id = ?').bind(t.id).run();
+      return json({ ok: true, ticket: Object.assign(view(t), { unread: 0 }), msgs });
+    }
+    const text = supportBody(body.body);
+    if (path === '/api/support/ticket' && method === 'POST') {
+      const topic = String(body.topic || '');
+      if (!supportTopic(who.role, topic)) return json({ ok: false, error: 'Konu seç' }, 400);
+      if (text.length < 5) return json({ ok: false, error: 'Sorununu birkaç kelimeyle yaz' }, 400);
+      if (await limited(env, 'support:' + who.role + ':' + who.uid, 6, 3600000)) return json({ ok: false, error: 'Çok fazla talep açıldı, biraz sonra yeniden dene' }, 429);
+      // yolculuk ancak bu kullanıcıya aitse bağlanır
+      let rideId = str(body.ride_id, 60);
+      if (rideId) {
+        const r = await env.DB.prepare('SELECT passenger_id, driver_id FROM rides WHERE id = ?').bind(rideId).first();
+        if (!r || (who.role === 'p' ? r.passenger_id : r.driver_id) !== who.uid) rideId = '';
+      }
+      const now = Date.now(), id = crypto.randomUUID();
+      const code = 'D' + String(now).slice(-6) + Math.floor(Math.random() * 90 + 10);
+      const urgent = topic === 'guvenlik' ? 1 : 0;
+      await env.DB.prepare(
+        `INSERT INTO support_tickets (id, code, role, uid, name, contact, topic, ride_id, status, urgent, user_unread, admin_unread, last_body, last_at, created, updated)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'acik', ?, 0, 1, ?, ?, ?, ?)`
+      ).bind(id, code, who.role, who.uid, str(who.name, 80), str(who.contact, 160), topic, rideId, urgent, text.slice(0, 160), now, now, now).run();
+      await env.DB.prepare("INSERT INTO support_msgs (id, ticket_id, sender, body, created) VALUES (?, ?, 'u', ?, ?)").bind(crypto.randomUUID(), id, text, now).run();
+      const t = await env.DB.prepare('SELECT * FROM support_tickets WHERE id = ?').bind(id).first();
+      return json({ ok: true, ticket: view(t) });
+    }
+    if (path === '/api/support/msg' && method === 'POST') {
+      const t = await mine(body.id);
+      if (!t) return json({ ok: false, error: 'Talep bulunamadı' }, 404);
+      if (!text) return json({ ok: false, error: 'Mesaj boş' }, 400);
+      if (await limited(env, 'supmsg:' + t.id, 20, 600000)) return json({ ok: false, error: 'Çok hızlı yazıyorsun, biraz bekle' }, 429);
+      const now = Date.now(), mid = crypto.randomUUID();
+      await env.DB.prepare("INSERT INTO support_msgs (id, ticket_id, sender, body, created) VALUES (?, ?, 'u', ?, ?)").bind(mid, t.id, text, now).run();
+      await env.DB.prepare("UPDATE support_tickets SET status = 'acik', admin_unread = admin_unread + 1, last_body = ?, last_at = ?, updated = ? WHERE id = ?")
+        .bind(text.slice(0, 160), now, now, t.id).run();
+      return json({ ok: true, msg: { id: mid, sender: 'u', body: text, created: now }, status: 'acik' });
+    }
+    return json({ ok: false, error: 'Bulunamadı' }, 404);
+  }
+
   // --- yolcu: kayıp eşya bildirimi ---
   if (path === '/api/lost' && method === 'POST') {
     const rideId = str(body.ride_id, 60);
@@ -4576,6 +4704,61 @@ async function api(request, env, url, ctx) {
     // Varsayılan: buraya ulaşan her yönetim ucu tam yetkili oturum ister (giriş/şifre uçları yukarıda ayrıca ele alınır)
     if (!['/api/admin/login', '/api/admin/password'].includes(path) && !(await checkToken(env, atoken))) {
       return jsonC({ ok: false, error: 'Oturum geçersiz' }, 401, origin);
+    }
+
+    // ---- Hero Destek: talepler ve destek hattı ayarları ----
+    if (path === '/api/admin/support' && method === 'GET') {
+      const st = SUPPORT_STATUS.includes(url.searchParams.get('status')) ? url.searchParams.get('status') : '';
+      const rows = (await env.DB.prepare(
+        `SELECT t.*, r.code AS ride_code FROM support_tickets t LEFT JOIN rides r ON r.id = t.ride_id
+         ${st ? 'WHERE t.status = ?' : ''} ORDER BY CASE WHEN t.status = 'kapandi' THEN 1 ELSE 0 END, t.urgent DESC, t.last_at DESC LIMIT 300`
+      ).bind(...(st ? [st] : [])).all()).results || [];
+      const cnt = (await env.DB.prepare("SELECT status, COUNT(*) AS n, SUM(admin_unread > 0) AS u FROM support_tickets GROUP BY status").all()).results || [];
+      return jsonC({ ok: true, tickets: rows.map(t => Object.assign(t, { topic_label: supportTopic(t.role, t.topic) })), counts: cnt,
+        topics: { p: SUPPORT_TOPICS.p.map(x => [x[0], x[2]]), d: SUPPORT_TOPICS.d.map(x => [x[0], x[2]]) }, line: await supportConfig(env) }, 200, origin);
+    }
+    if (path === '/api/admin/support/ticket' && method === 'GET') {
+      const t = await env.DB.prepare('SELECT * FROM support_tickets WHERE id = ?').bind(str(url.searchParams.get('id'), 60)).first();
+      if (!t) return jsonC({ ok: false, error: 'Talep bulunamadı' }, 404, origin);
+      const msgs = (await env.DB.prepare('SELECT id, sender, body, created FROM support_msgs WHERE ticket_id = ? ORDER BY created ASC LIMIT 500').bind(t.id).all()).results || [];
+      const ride = t.ride_id ? await env.DB.prepare('SELECT id, code, status, pickup, dest_label, fare, created FROM rides WHERE id = ?').bind(t.ride_id).first() : null;
+      if (num(t.admin_unread)) await env.DB.prepare('UPDATE support_tickets SET admin_unread = 0 WHERE id = ?').bind(t.id).run();
+      return jsonC({ ok: true, ticket: Object.assign(t, { topic_label: supportTopic(t.role, t.topic), admin_unread: 0 }), msgs, ride }, 200, origin);
+    }
+    if (path === '/api/admin/support/reply' && method === 'POST') {
+      const t = await env.DB.prepare('SELECT * FROM support_tickets WHERE id = ?').bind(str(body.id, 60)).first();
+      if (!t) return jsonC({ ok: false, error: 'Talep bulunamadı' }, 404, origin);
+      const text = supportBody(body.body);
+      if (text.length < 2) return jsonC({ ok: false, error: 'Yanıtı yaz' }, 400, origin);
+      const now = Date.now(), st = body.close ? 'kapandi' : 'yanitlandi';
+      await env.DB.prepare("INSERT INTO support_msgs (id, ticket_id, sender, body, created) VALUES (?, ?, 'a', ?, ?)").bind(crypto.randomUUID(), t.id, text, now).run();
+      await env.DB.prepare('UPDATE support_tickets SET status = ?, user_unread = user_unread + 1, admin_unread = 0, last_body = ?, last_at = ?, updated = ? WHERE id = ?')
+        .bind(st, text.slice(0, 160), now, now, t.id).run();
+      // yolcuya uygulama içi bildirim (zil); sürücü uygulaması destek rozetinden görür
+      if (t.role === 'p') {
+        await env.DB.prepare(
+          `INSERT INTO notifications (id, uid, sender, sender_id, sender_name, ride_id, reason, title, body, created)
+           VALUES (?, ?, 'admin', '', 'Hero Destek', ?, 'destek', ?, ?, ?)`
+        ).bind(crypto.randomUUID(), t.uid, t.ride_id || '', 'Hero Destek yanıtladı · ' + (t.code || ''), text.slice(0, 600), now).run();
+      }
+      return jsonC({ ok: true, status: st }, 200, origin);
+    }
+    if (path === '/api/admin/support/status' && method === 'POST') {
+      const st = SUPPORT_STATUS.includes(body.status) ? body.status : null;
+      if (!st) return jsonC({ ok: false, error: 'Durum geçersiz' }, 400, origin);
+      const r = await env.DB.prepare('UPDATE support_tickets SET status = ?, updated = ? WHERE id = ?').bind(st, Date.now(), str(body.id, 60)).run();
+      if (!r.meta || !r.meta.changes) return jsonC({ ok: false, error: 'Talep bulunamadı' }, 404, origin);
+      return jsonC({ ok: true }, 200, origin);
+    }
+    if (path === '/api/admin/support/config' && method === 'POST') {
+      const phone = String(body.phone || '').replace(/[^\d+ ]/g, '').trim().slice(0, 20);
+      const wa = String(body.whatsapp || '').replace(/[^\d+]/g, '').slice(0, 16);
+      const email = str(body.email, 120).trim();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonC({ ok: false, error: 'E-posta geçersiz' }, 400, origin);
+      await env.DB.prepare(`INSERT INTO support_config (id, phone, hours, email, whatsapp, updated) VALUES (1, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET phone = excluded.phone, hours = excluded.hours, email = excluded.email, whatsapp = excluded.whatsapp, updated = excluded.updated`)
+        .bind(phone, str(body.hours, 80), email, wa, Date.now()).run();
+      return jsonC({ ok: true, line: await supportConfig(env) }, 200, origin);
     }
 
 

@@ -145,6 +145,7 @@
       <a href="#vardiya" data-sec="vardiya">⏱ Vardiya ve kimlik</a>
       <a href="#odemeler" data-sec="odemeler">💸 Sürücü ödemeleri <span id="payBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px" title="Onay bekleyen taslak"></span></a>
       <a href="#basvurular" data-sec="basvurular">📝 Başvurular <span id="appBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px"></span></a>
+      <a href="#destek" data-sec="destek">🎧 Hero Destek <span id="supBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px" title="Yanıt bekleyen talep"></span></a>
       <a href="#bakiye" data-sec="bakiye">👛 Hero Cüzdan</a>
       <a href="#yolculuklar" data-sec="yolculuklar">🚕 Yolculuklar</a>
       <a href="#ziyaret" data-sec="ziyaret">📈 Site ve indirme</a>
@@ -728,6 +729,62 @@
           <p style="color:var(--muted);font-size:13px;margin:14px 0 0">Onaylayınca başvurudaki ad, telefon, e-posta, fotoğraf, araç ve belgelerle sürücü hesabı açılır ve adaya e-posta gider.</p>
         </div>
         <div class="panel hidden" id="aApproved"></div>
+      </div>
+    </section>
+
+    <section id="sec-destek" class="hidden">
+      <div id="supList">
+        <div class="kpis">
+          <div class="kpi"><div class="lbl">Yanıt bekleyen</div><div class="val" id="sk-open">—</div><div class="delta" id="sk-open-d"></div></div>
+          <div class="kpi"><div class="lbl">Yanıtlandı</div><div class="val" id="sk-ans">—</div><div class="delta">kullanıcının dönüşü bekleniyor</div></div>
+          <div class="kpi"><div class="lbl">Kapandı</div><div class="val" id="sk-closed">—</div><div class="delta">çözülen talepler</div></div>
+        </div>
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+            <h3 style="margin:0">Destek talepleri</h3>
+            <div id="supFilter" style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="btn primary" data-sf="acik" type="button" style="padding:7px 12px;font-size:13px">Yanıt bekleyen</button>
+              <button class="btn ghost" data-sf="yanitlandi" type="button" style="padding:7px 12px;font-size:13px">Yanıtlandı</button>
+              <button class="btn ghost" data-sf="kapandi" type="button" style="padding:7px 12px;font-size:13px">Kapandı</button>
+              <button class="btn ghost" data-sf="" type="button" style="padding:7px 12px;font-size:13px">Tümü</button>
+            </div>
+          </div>
+          <p class="hint" style="margin:0 0 12px">Yolcu ve sürücüler uygulamadaki <b>Hero Destek</b> ekranından konu seçip yazar. 🛡️ Yol güvenliği talepleri her zaman en üstte ve kırmızıdır. Yanıtın kullanıcının uygulamasına düşer (yolcuya ayrıca bildirim gider).</p>
+          <div class="hscroll"><table class="table" id="tblSup">
+            <thead><tr><th>Talep</th><th>Kim</th><th>Konu</th><th>Son mesaj</th><th>Zaman</th><th>Durum</th></tr></thead>
+            <tbody></tbody>
+          </table></div>
+        </div>
+        <div class="panel">
+          <h3>Destek hattı (uygulamada görünen)</h3>
+          <p class="hint" style="margin:0 0 12px">Telefon boşken uygulamada “Telefon hattımız çok yakında” yazar ve kullanıcılar yalnız mesajla ulaşır. 0850 hattı alınınca buraya yazman yeterli; uygulamaları güncellemeye gerek yok.</p>
+          <form id="fSupCfg" class="fgrid" autocomplete="off">
+            <label>Destek telefonu<input name="phone" maxlength="20" placeholder="0850 xxx xx xx"></label>
+            <label>Çalışma saatleri<input name="hours" maxlength="80" placeholder="Her gün 08:00 – 24:00"></label>
+            <label>WhatsApp (isteğe bağlı)<input name="whatsapp" maxlength="20" placeholder="+90 5xx xxx xx xx"></label>
+            <label>Destek e-postası<input name="email" maxlength="120" type="email" placeholder="info@herotaksi.com.tr"></label>
+            <div class="factions"><button class="btn primary" type="submit">Kaydet</button><span class="fmsg"></span></div>
+          </form>
+        </div>
+      </div>
+      <div id="supDetail" class="hidden">
+        <div class="panel">
+          <button class="linkbtn" type="button" id="supBack">← Taleplere dön</button>
+          <div id="supHead" style="margin-top:10px"></div>
+        </div>
+        <div class="panel">
+          <div id="supMsgs" style="display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto;padding:4px"></div>
+          <form id="fSupReply" style="margin-top:14px" autocomplete="off">
+            <textarea name="body" maxlength="1500" rows="4" required placeholder="Yanıtını yaz…" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;background:var(--bg);color:inherit"></textarea>
+            <div class="factions" style="margin-top:8px">
+              <button class="btn primary" type="submit">Yanıtla</button>
+              <button class="btn ghost" type="button" id="supReplyClose">Yanıtla ve kapat</button>
+              <button class="linkbtn" type="button" id="supClose">Yanıtsız kapat</button>
+              <button class="linkbtn" type="button" id="supReopen">Yeniden aç</button>
+              <span class="fmsg"></span>
+            </div>
+          </form>
+        </div>
       </div>
     </section>
 
@@ -2513,7 +2570,7 @@ document.querySelectorAll('.sidebar nav a').forEach(function(a){
     e.preventDefault();
     document.querySelectorAll('.sidebar nav a').forEach(function(x){ x.classList.remove('active'); });
     a.classList.add('active');
-    ['genel','yolcular','soforler','vardiya','odemeler','basvurular','bakiye','yolculuklar','ziyaret','ayarlar'].forEach(function(s){
+    ['genel','yolcular','soforler','vardiya','odemeler','basvurular','destek','bakiye','yolculuklar','ziyaret','ayarlar'].forEach(function(s){
       $('sec-' + s).classList.toggle('hidden', s !== a.dataset.sec);
     });
     if(a.dataset.sec === 'ayarlar') loadCfg();
@@ -2524,8 +2581,97 @@ document.querySelectorAll('.sidebar nav a').forEach(function(a){
     if(a.dataset.sec === 'yolcular'){ $('paxDetail').classList.add('hidden'); paxTab(PAX.tab); }
     if(a.dataset.sec === 'basvurular'){ $('appDetail').classList.add('hidden'); $('appList').classList.remove('hidden'); loadApps(); }
     if(a.dataset.sec === 'bakiye') loadWallet();
+    if(a.dataset.sec === 'destek'){ $('supDetail').classList.add('hidden'); $('supList').classList.remove('hidden'); loadSupport(); }
   });
 });
+
+/* ===================== Hero Destek ===================== */
+var SUP = { filter: 'acik', list: [], cur: null };
+var SUPST = { acik: ['Yanıt bekliyor', 'warn'], yanitlandi: ['Yanıtlandı', 'ok'], kapandi: ['Kapandı', ''] };
+function supBadge(counts){
+  var open = 0, unread = 0;
+  (counts || []).forEach(function(c){ if(c.status === 'acik') open = c.n; unread += Number(c.u || 0); });
+  $('supBadge').textContent = open; $('supBadge').classList.toggle('hidden', !open);
+  return { open: open, unread: unread };
+}
+async function loadSupport(){
+  try{
+    var d = await aget('/api/admin/support' + (SUP.filter ? '?status=' + SUP.filter : ''));
+    SUP.list = d.tickets || [];
+    var by = {}; (d.counts || []).forEach(function(c){ by[c.status] = c.n; });
+    var b = supBadge(d.counts);
+    $('sk-open').textContent = num(by.acik || 0); $('sk-open-d').textContent = b.unread ? b.unread + ' okunmamış mesaj' : 'okunmamış yok';
+    $('sk-ans').textContent = num(by.yanitlandi || 0); $('sk-closed').textContent = num(by.kapandi || 0);
+    var f = $('fSupCfg'), l = d.line || {};
+    if(!f.dataset.loaded){ f.phone.value = l.phone || ''; f.hours.value = l.hours || ''; f.whatsapp.value = l.whatsapp || ''; f.email.value = l.email || ''; f.dataset.loaded = '1'; }
+    var tb = document.querySelector('#tblSup tbody');
+    tb.innerHTML = SUP.list.length ? SUP.list.map(function(t){
+      var st = SUPST[t.status] || SUPST.acik;
+      return '<tr data-sup="' + esc(t.id) + '" style="cursor:pointer' + (t.urgent && t.status !== 'kapandi' ? ';background:rgba(229,72,77,.08)' : '') + '">'
+        + '<td>' + (t.admin_unread ? '<b style="color:var(--danger)">● </b>' : '') + '#' + esc(t.code) + '</td>'
+        + '<td>' + (t.role === 'd' ? '🚕 Sürücü' : '👤 Yolcu') + '<br><small>' + esc(t.name || '—') + '</small></td>'
+        + '<td>' + (t.urgent ? '<b style="color:var(--danger)">🛡️ ' + esc(t.topic_label) + '</b>' : esc(t.topic_label)) + (t.ride_code ? '<br><small>Yolculuk ' + esc(t.ride_code) + '</small>' : '') + '</td>'
+        + '<td style="max-width:320px"><small>' + esc(t.last_body) + '</small></td>'
+        + '<td style="white-space:nowrap">' + fdate(t.last_at) + '</td>'
+        + '<td><span class="pill ' + st[1] + '">' + st[0] + '</span></td></tr>';
+    }).join('') : '<tr><td colspan="6" style="color:var(--muted)">Bu listede talep yok.</td></tr>';
+  }catch(e){}
+}
+async function openSupport(id){
+  try{
+    var d = await aget('/api/admin/support/ticket?id=' + encodeURIComponent(id));
+    SUP.cur = d.ticket;
+    var t = d.ticket, r = d.ride, st = SUPST[t.status] || SUPST.acik;
+    $('supHead').innerHTML = '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:18px">' + (t.urgent ? '🛡️ ' : '') + esc(t.topic_label) + '</b>'
+      + '<span class="pill ' + st[1] + '">' + st[0] + '</span><small style="color:var(--muted)">#' + esc(t.code) + ' · ' + fdate(t.created) + '</small></div>'
+      + '<p style="margin:8px 0 0">' + (t.role === 'd' ? '🚕 Sürücü' : '👤 Yolcu') + ': <b>' + esc(t.name || '—') + '</b>' + (t.contact ? ' · ' + esc(t.contact) : '') + '</p>'
+      + (r ? '<p style="margin:4px 0 0;color:var(--muted)">Yolculuk ' + esc(r.code || '') + ' · ' + esc(r.pickup || '') + ' → ' + esc(r.dest_label || '') + ' · ' + fdate(r.created) + (r.fare ? ' · ' + money(r.fare) : '') + '</p>' : '');
+    $('supMsgs').innerHTML = (d.msgs || []).map(function(m){
+      var a = m.sender === 'a';
+      return '<div style="align-self:' + (a ? 'flex-end' : 'flex-start') + ';max-width:80%;background:' + (a ? 'rgba(255,207,51,.22)' : 'var(--bg)') + ';border:1px solid var(--line);border-radius:14px;padding:9px 12px;white-space:pre-wrap">'
+        + '<small style="display:block;font-weight:700;color:var(--muted)">' + (a ? 'Hero Destek' : esc(t.name || (t.role === 'd' ? 'Sürücü' : 'Yolcu'))) + ' · ' + fdate(m.created) + '</small>' + esc(m.body) + '</div>';
+    }).join('');
+    $('supMsgs').scrollTop = $('supMsgs').scrollHeight;
+    $('supClose').classList.toggle('hidden', t.status === 'kapandi'); $('supReopen').classList.toggle('hidden', t.status !== 'kapandi');
+    fmsg($('fSupReply'), '', true);
+    $('supList').classList.add('hidden'); $('supDetail').classList.remove('hidden');
+  }catch(e){ alert(e.message); }
+}
+async function supReply(close){
+  var f = $('fSupReply'), body = f.body.value.trim();
+  if(!SUP.cur) return;
+  if(body.length < 2){ fmsg(f, 'Yanıtı yaz', false); return; }
+  try{ await apost('/api/admin/support/reply', { id: SUP.cur.id, body: body, close: !!close }); f.body.value = ''; openSupport(SUP.cur.id); }
+  catch(e){ fmsg(f, e.message, false); }
+}
+async function supStatus(st){
+  if(!SUP.cur) return;
+  try{ await apost('/api/admin/support/status', { id: SUP.cur.id, status: st }); openSupport(SUP.cur.id); }catch(e){ alert(e.message); }
+}
+document.querySelector('#tblSup tbody').addEventListener('click', function(e){ var tr = e.target.closest('[data-sup]'); if(tr) openSupport(tr.getAttribute('data-sup')); });
+document.querySelectorAll('#supFilter [data-sf]').forEach(function(b){
+  b.addEventListener('click', function(){
+    SUP.filter = b.getAttribute('data-sf');
+    document.querySelectorAll('#supFilter [data-sf]').forEach(function(x){ x.className = 'btn ' + (x === b ? 'primary' : 'ghost'); });
+    loadSupport();
+  });
+});
+$('supBack').addEventListener('click', function(){ $('supDetail').classList.add('hidden'); $('supList').classList.remove('hidden'); loadSupport(); });
+$('fSupReply').addEventListener('submit', function(e){ e.preventDefault(); supReply(false); });
+$('supReplyClose').addEventListener('click', function(){ supReply(true); });
+$('supClose').addEventListener('click', function(){ supStatus('kapandi'); });
+$('supReopen').addEventListener('click', function(){ supStatus('acik'); });
+$('fSupCfg').addEventListener('submit', async function(e){
+  e.preventDefault(); var f = e.target;
+  try{
+    var d = await apost('/api/admin/support/config', { phone: f.phone.value, hours: f.hours.value, whatsapp: f.whatsapp.value, email: f.email.value });
+    f.phone.value = d.line.phone; f.whatsapp.value = d.line.whatsapp; f.email.value = d.line.email;
+    fmsg(f, 'Kaydedildi · uygulamalarda hemen görünür', true);
+  }catch(err){ fmsg(f, err.message, false); }
+});
+/* yan menüdeki rozet: açılışta ve dakikada bir */
+async function supBadgeTick(){ if(!tok()) return; try{ var d = await aget('/api/admin/support?status=acik'); supBadge(d.counts); }catch(e){} }
+setTimeout(supBadgeTick, 1500); setInterval(supBadgeTick, 60000);
 
 async function loadCfg(){
   var token = TOKS.get();
