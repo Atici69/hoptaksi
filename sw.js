@@ -10,7 +10,8 @@ var SHELL = [
   './brand/i18n-ar.js?v=4',
   './brand/icon-192.png',
   './brand/icon-512.png',
-  './brand/sofor-192.png'
+  './brand/sofor-192.png',
+  './brand/hero-zil.mp3'
 ];
 
 self.addEventListener('install', function (e) {

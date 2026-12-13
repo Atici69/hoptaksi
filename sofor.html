@@ -953,14 +953,27 @@ function toast(msg, raw){
   t.textContent = msg; document.body.appendChild(t);
   setTimeout(function(){ t.remove(); }, 2600);
 }
-/* Çağrı sesi: yüksek, dolgun ve çağrı bekledikçe tekrarlanan zil.
-   Uygulamada alarm ses kanalı kullanılır (HopNative.ring); tarayıcıda Web Audio. */
+/* Çağrı sesi: Hero'ya özel, yüksek ve dolgun zil (yükselen arpej + çift vuruş + akor), çağrı bekledikçe tekrarlar.
+   Android uygulamasında alarm ses kanalından çalar (HopNative.ring); iPhone ve tarayıcıda brand/hero-zil.mp3. */
 var RING = { timer: 0, ctx: null };
 function ringOnce(){
   try{
     navigator.vibrate && navigator.vibrate([300,150,300,150,300]);
     if(!S.sound) return;
     if(window.HopNative && HopNative.ring){ HopNative.ring(); return; }
+    /* Hero zili (brand/hero-zil.mp3); çalınamazsa aşağıdaki sentez zil */
+    try{
+      var au = RING.au || (RING.au = new Audio('brand/hero-zil.mp3'));
+      au.volume = 1; au.currentTime = 0;
+      var pr = au.play();
+      if(pr && pr.catch) pr.catch(function(){ synthRing(); });
+      return;
+    }catch(e){}
+    synthRing();
+  }catch(e){}
+}
+function synthRing(){
+  try{
     var C = window.AudioContext || window.webkitAudioContext;
     if(!C) return;
     var ctx = RING.ctx || (RING.ctx = new C());
@@ -995,6 +1008,7 @@ function beep(){
 }
 function stopRing(){
   if(RING.timer){ clearInterval(RING.timer); RING.timer = 0; }
+  try{ if(RING.au){ RING.au.pause(); RING.au.currentTime = 0; } }catch(e){}
   try{ if(window.HopNative && HopNative.stopRing) HopNative.stopRing(); }catch(e){}
   try{ navigator.vibrate && navigator.vibrate(0); }catch(e){}
 }

@@ -27,7 +27,8 @@ public class CallWatcherService extends Service {
 
     public static final String PREFS = "hoptaksi";
     public static final String CH_FOREGROUND = "sofor_fg";
-    public static final String CH_CALLS = "sofor_calls";
+    /* Kanal sesi oluşturulunca değişmez; yeni Hero zili için kanal yenilendi (eski "sofor_calls" silinir) */
+    public static final String CH_CALLS = "sofor_calls_hero";
     private static final String FEED_URL = "https://app.herotaksi.com.tr/api/driver/feed";
 
     private ScheduledExecutorService exec;
@@ -100,7 +101,12 @@ public class CallWatcherService extends Service {
             NotificationChannel calls = new NotificationChannel(CH_CALLS, Lang.t(CallWatcherService.this, "Yeni çağrılar", "New requests", "طلبات جديدة"), NotificationManager.IMPORTANCE_HIGH);
             calls.setDescription(Lang.t(CallWatcherService.this, "Gelen taksi çağrıları", "Incoming taxi requests", "طلبات التاكسي الواردة"));
             calls.enableVibration(true);
+            calls.setSound(android.net.Uri.parse("android.resource://" + getPackageName() + "/raw/hero_zil"),
+                new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
             nm.createNotificationChannel(calls);
+            try { nm.deleteNotificationChannel("sofor_calls"); } catch (Exception ignored) {}
         }
     }
 
@@ -318,7 +324,7 @@ public class CallWatcherService extends Service {
         // Çağrı kısa sürede düşer; bildirim de en geç 2 dakikada kendiliğinden kalkar
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setTimeoutAfter(120000);
         if (!muted) {
-            b.setDefaults(Notification.DEFAULT_SOUND);
+            b.setSound(android.net.Uri.parse("android.resource://" + getPackageName() + "/raw/hero_zil"));   // Android 8 öncesi; sonrası kanal sesi
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             b.setChannelId(CH_CALLS);

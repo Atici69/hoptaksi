@@ -167,32 +167,41 @@ public class Main extends Activity {
         }
         @JavascriptInterface
         public boolean isBgListen(){ return p().getBoolean("bgListen", true); }
-        /* Çağrı sesi: alarm ses kanalından çalar; medya sesi kısık olsa da duyulur. */
+        /* Çağrı sesi: Hero'ya özel zil (res/raw/hero_zil.ogg) alarm ses kanalından, tam seviyede çalar;
+           medya ya da bildirim sesi kısık olsa da duyulur. Dosya açılamazsa yedek bip sesi çalar. */
         @JavascriptInterface
         public void ring(){
             try {
                 if (p().getBoolean("muted", false)) return;
                 synchronized (NativeBridge.class) {
-                    if (ringer != null && ringer.isPlaying()) return;
-                    android.net.Uri u = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION);
-                    ringer = u == null ? null : android.media.RingtoneManager.getRingtone(ctx, u);
-                    if (ringer != null) {
-                        ringer.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                    if (player != null && player.isPlaying()) return;
+                    if (player == null) {
+                        player = new android.media.MediaPlayer();
+                        player.setAudioAttributes(new android.media.AudioAttributes.Builder()
                             .setUsage(android.media.AudioAttributes.USAGE_ALARM)
                             .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
-                        ringer.play();
-                    } else {
+                        player.setDataSource(ctx, android.net.Uri.parse("android.resource://" + ctx.getPackageName() + "/raw/hero_zil"));
+                        player.prepare();
+                        player.setVolume(1f, 1f);
+                    }
+                    player.seekTo(0);
+                    player.start();
+                }
+            } catch (Exception e) {
+                try {
+                    synchronized (NativeBridge.class) {
+                        if (player != null) { try { player.release(); } catch (Exception ignored) {} player = null; }
                         if (tone == null) tone = new android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100);
                         tone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 900);
                     }
-                }
-            } catch (Exception ignored) {}
+                } catch (Exception ignored) {}
+            }
         }
         @JavascriptInterface
         public void stopRing(){
-            try { synchronized (NativeBridge.class) { if (ringer != null) ringer.stop(); if (tone != null) tone.stopTone(); } } catch (Exception ignored) {}
+            try { synchronized (NativeBridge.class) { if (player != null && player.isPlaying()) { player.pause(); player.seekTo(0); } if (tone != null) tone.stopTone(); } } catch (Exception ignored) {}
         }
-        private static android.media.Ringtone ringer;
+        private static android.media.MediaPlayer player;
         private static android.media.ToneGenerator tone;
         /* Arka plan çağrı izleyicisi /api/driver/feed'e bu anahtarla bağlanır (yoksa sunucu 401 döner) */
         @JavascriptInterface
