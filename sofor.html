@@ -1320,8 +1320,9 @@ function syncRide(){
       return;
     }
     /* ölçüm her yoklamada güncellenir; yazılan tutar ve odak bozulmasın diye yalnız bu kutu yenilenir */
-    ['meterMin','meterMax','meterFloor','trip','est'].forEach(function(k){ S.ride[k] = rd[k]; });
+    ['meterMin','meterMax','meterFloor','trip','est','tolls','toll_list'].forEach(function(k){ S.ride[k] = rd[k]; });
     var tl0 = el('tripLive'); if(tl0) tl0.innerHTML = tripLiveHtml(S.ride);
+    var tl1 = el('tollLive'); if(tl1) tl1.innerHTML = tollLiveHtml(S.ride);
   }).catch(function(){});
 }
 
@@ -1331,7 +1332,7 @@ function finishLocal(rd){
   S.summary = { id: rd.id, base: base, tip: tip, fare: base + tip, paid: rd.paid||0,
                 payment: rd.payment||'', code: rd.code, pickup: rd.pickup,
                 dest: rd.dest_label, stars: rd.stars };
-  S.ride = null; S.verify = null; S.meter = ''; S.early = false;
+  S.ride = null; S.verify = null; S.meter = ''; S.hgs = ''; S.early = false;
   render();
   setTimeout(function(){ loadStats(); loadTrips(); loadMe(); loadRes(); }, 1200);
 }
@@ -1428,7 +1429,9 @@ function advance(){
       return;
     }
     S.busy = true;
-    var fin = { id:id, status:'done', fare: amt, early: early ? 1 : 0 };
+    var hgs = Math.round(parseFloat(String(S.hgs || '0').replace(',', '.'))) || 0;
+    if(hgs < 0 || hgs > 5000){ toast('Otoyol (HGS) ücreti 0–5.000 ₺ arasında olmalı'); return; }
+    var fin = { id:id, status:'done', fare: amt, early: early ? 1 : 0, hgs: hgs };
     /* iniş noktası: taze konum yoksa önce konumu al (en çok 8 sn) */
     var send = function(){
       if(LAST && Date.now() - lastFix < 60000 && !(LAST.acc > 80)){ fin.lat = LAST.lat; fin.lon = LAST.lon; }
@@ -2523,6 +2526,10 @@ function viewRide(){
           + '<div class="muted sm" style="margin-bottom:10px">Taksimetrede yazan tutarı yaz. Yolcu bu tutarı görüp ödemeyi onaylar.</div>'
           + (r.end_req ? '<div class="card" style="border-color:var(--lime-ink);padding:10px 12px;margin-bottom:10px;font-weight:700">🙋 Yolcu burada inmek istiyor. Taksimetre tutarını yazıp yolculuğu bitir.</div>' : '')
           + '<div id="tripLive">' + tripLiveHtml(r) + '</div>'
+          + '<div id="tollLive">' + tollLiveHtml(r) + '</div>'
+          + '<label class="muted sm" style="display:block;margin:0 0 4px">Otoyol (HGS) ücreti · varsa (₺)</label>'
+          + '<input id="hgsIn" type="number" inputmode="decimal" min="0" step="1" placeholder="0" value="' + esc(S.hgs || '') + '"'
+          + ' style="width:100%;padding:12px;margin:0 0 10px;border-radius:16px;background:var(--bg);border:1px solid var(--line);color:var(--fg);font-size:18px;font-weight:700;text-align:center">'
           + (r.end_req ? '' : '<label class="muted sm" style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" data-act="early"' + (early ? ' checked' : '') + '> Yolcu yolda indi · erken bitir (alt sınır ' + tl(r.meterFloor || 0) + ')</label>')
         : '<div class="krow"><span>Yolculuk tutarı</span><span class="v">' + tl(fare) + '</span></div>'
           + '<div class="krow"><span>Elinde kalacak · ' + netNote() + '</span><span class="v" style="color:var(--lime-ink)">' + tl(net) + '</span></div>')
@@ -2980,6 +2987,7 @@ el('forgotEmail').addEventListener('keydown', function(e){ if(e.key==='Enter') s
 el('gatePw').addEventListener('keydown', function(e){ if(e.key === 'Enter') doLogin(); });
 
 document.addEventListener('input', function(e){
+  if(e.target && e.target.id === 'hgsIn'){ S.hgs = e.target.value; return; }
   if(!e.target || e.target.id !== 'meterIn') return;
   S.meter = e.target.value;
   var b = document.querySelector('[data-act="next"]');
@@ -2991,6 +2999,14 @@ document.addEventListener('input', function(e){
   if(w) w.textContent = !(n > 0) || ok ? '' : (n < lo ? 'En az ' + tl(lo) + ' girebilirsin' + (S.early || (S.ride && S.ride.end_req) ? ' (tarifenin minimum tutarı)' : ' · yolcu erken indiyse aşağıdaki kutucuğu işaretle') : 'En fazla ' + tl(hi) + ' girebilirsin');
 });
 /* Sistemin ölçtüğü yolculuk ve girilebilecek en yüksek tutar */
+/* köprü / tünel geçişleri: sistem kendiliğinden ekler; komisyon alınmaz, tamamı sürücüye */
+function tollLiveHtml(r){
+  var list = (r && r.toll_list) || [];
+  if(!list.length) return '<div class="muted sm" style="margin-bottom:8px">🌉 <span>Köprü ve tünel geçişleri otomatik eklenir.</span></div>';
+  return '<div class="card" style="padding:10px 12px;margin-bottom:10px">'
+    + list.map(function(x){ return '<div class="krow"><span>🌉 <span>' + esc(x.name) + '</span></span><span class="v">+' + tl(x.amount) + '</span></div>'; }).join('')
+    + '<div class="muted sm" style="margin-top:4px">Geçiş ücretleri taksimetreye eklenir, yolcu öder; komisyon alınmaz.</div></div>';
+}
 function tripLiveHtml(r){
   var rg = meterRange(r), t = r.trip;
   var h = '';

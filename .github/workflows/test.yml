@@ -108,6 +108,9 @@ jobs:
       - name: Sistem taksimetresi (yolculuk ölçümü)
         if: ${{ !cancelled() }}
         run: node tests/meter.mjs
+      - name: Köprü, tünel ve otoyol geçiş ücretleri
+        if: ${{ !cancelled() }}
+        run: node --check tests/tolls.mjs && node tests/tolls.mjs
       - name: Yolcu yönetimi, şikâyet ve bildirim
         if: ${{ !cancelled() }}
         run: node tests/members.mjs

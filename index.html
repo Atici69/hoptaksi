@@ -1080,11 +1080,15 @@ function applyRide(ride){
     return;
   }
   if(ride.status==='riding'){
+    var tc = (ride.toll_list || []).length !== (S.tollList || []).length;
+    S.tolls = ride.tolls || 0; S.tollList = ride.toll_list || [];
     if(S.phase!=='trip'){ S.phase='trip'; render(); startTripAnim(); }
+    else if(tc){ render(); toast(chatT('Geçiş ücreti eklendi')); }
     return;
   }
   if(ride.status==='done'){
-    S.fare = ride.fare || 0;   /* sürücünün taksimetre tutarı */
+    S.fare = ride.fare || 0;   /* sürücünün taksimetre tutarı + geçiş ücretleri */
+    S.tolls = ride.tolls || 0; S.tollList = ride.toll_list || [];
     if(ride.tip) S.tip = ride.tip;
     if(S.phase!=='done'){ stopAnim(); S.phase='done'; S.star=0; S.tip=0; render(); refreshDebt(); loadWallet(); }
     return;
@@ -1462,7 +1466,7 @@ function viewConfirm(){
     + '<div class="krow"><span>Minimum tutar</span><span>'+tl(est.t.min)+'</span></div>'
     + '<div class="krow total"><span>Tahmini tutar</span><span>'+tlr(rng)+'</span></div>'
     + '<div class="muted sm" style="margin-top:6px">'+est.t.name+' · İBB tarifesi '+TARIFF.updated+'</div></div>'
-    + '<div class="muted sm" style="margin-top:8px;line-height:1.5">Fiyat aralığı İBB taksimetre tarifesine göre hesaplanır; alt sınır akıcı, üst sınır yoğun trafik içindir. Ödeyeceğin tutar taksimetrede yazan tutardır.</div></details>';
+    + '<div class="muted sm" style="margin-top:8px;line-height:1.5">Fiyat aralığı İBB taksimetre tarifesine göre hesaplanır; alt sınır akıcı, üst sınır yoğun trafik içindir. Ödeyeceğin tutar taksimetrede yazan tutardır.</div><div class="muted sm" style="margin-top:6px;line-height:1.5">🌉 <span>Köprü, tünel ve otoyol geçişleri tahmine dahil değildir; geçiş olursa sistem resmî tarifeyle kendiliğinden ekler ve fişte ayrı satır olarak gösterir.</span></div></details>';
 
   VEHICLES.forEach(function(v){
     var f = fareRange(S.dist,S.dur,v.id);
@@ -1629,6 +1633,7 @@ function viewTrip(){
     + '<div class="eta"><div><div class="muted sm">Kalan süre</div><b id="etaVal">'+Math.round(S.dur)+' dk</b></div>'
     + '<div style="text-align:right"><div class="muted sm">Ücret</div><b style="color:var(--lime-ink)">taksimetrede</b></div></div>'
     + '<div class="progress"><i id="prog" style="width:2%"></i></div>'
+    + (S.tolls ? '<div class="sheetnote" style="margin:8px 0 0">🌉 <span>Geçiş ücretleri eklendi</span>: '+(S.tollList||[]).map(function(x){ return '<span>'+esc(x.name)+'</span> +'+tl(x.amount); }).join(' · ')+'</div>' : '')
     + tripStopsHtml()
     + '<div class="meta" style="margin-top:12px"><span class="tag">'+ic('pin')+S.dest.name+'</span>'
     + '<span class="tag">'+ic('road')+'<span id="tripKm">'+(S.trip ? tripText(S.trip) : S.dist.toFixed(1)+' km')+'</span></span></div>'
@@ -1657,8 +1662,8 @@ function appDisc(base){
   return promo ? {amt:promo, label:'İlk yolculuk indirimi (%'+S.promo.pct+')'} : {amt:0, label:''};
 }
 function viewDone(){
-  var base = S.fare || 0;
-  var d = appDisc(base), disc = d.amt;
+  var base = S.fare || 0, tolls = Math.min(S.tolls || 0, base);
+  var d = appDisc(base - tolls), disc = d.amt;
   var debt = S.debt || 0;
   var total = Math.max(1, base - disc) + S.tip + debt;
   if(!base){
@@ -1675,7 +1680,8 @@ function viewDone(){
     + '<div class="receipt" style="margin-top:14px">'
     + (S.trip ? '<div class="krow"><span>Ölçülen yolculuk</span><span>'+tripText(S.trip)+'</span></div>'
         + '<div class="krow"><span>Tarifeye göre hesaplanan</span><span>~'+tl(S.trip.fare)+'</span></div>' : '')
-    + '<div class="krow"><span>Taksimetre tutarı</span><span>'+tl(base)+'</span></div>'
+    + '<div class="krow"><span>Taksimetre tutarı</span><span>'+tl(base - tolls)+'</span></div>'
+    + (S.tollList || []).map(function(x){ return '<div class="krow"><span>🌉 <span>'+esc(x.name)+'</span></span><span>+'+tl(x.amount)+'</span></div>'; }).join('')
     + (disc?'<div class="krow" style="color:var(--lime-ink)"><span>'+d.label+'</span><span>−'+tl(disc)+'</span></div>':'')
     + (S.tip?'<div class="krow"><span>Bahşiş</span><span>'+tl(S.tip)+'</span></div>':'')
     + (debt?'<div class="krow" style="color:var(--red)"><span>Önceki iptal ücreti (cari hesap)</span><span>+'+tl(debt)+'</span></div>':'')
@@ -3067,7 +3073,7 @@ function reset(){
   stopRidePoll();
   nativeStop();
   stopCountdown();
-  S.phase='idle'; S.dest=null; S.driver=null; S.tip=0; S.star=0; S.paying=false; S.payErr=''; S.cancelInfo=null; S.cancelling=false;
+  S.phase='idle'; S.dest=null; S.driver=null; S.tip=0; S.star=0; S.paying=false; S.payErr=''; S.cancelInfo=null; S.cancelling=false; S.tolls=0; S.tollList=[];
   S.rideId=null; S.rideCode=null; S.rideStatus=null; S.rideExpiresIn=null; S.drvPos=null; S.routePts=null;
   S.trip=null; S.stops=[]; S.stopIdx=0; S.rideStops=null; S.estPts=null; S.rideStopsKey=null; S.endReq=false; S.midStop=null; S.midPick=null;
   clearRoute();
