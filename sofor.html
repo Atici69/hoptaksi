@@ -484,6 +484,89 @@ function heroBaseLayer(map){
 }
 </script>
 <style>.map .lmap{position:absolute;inset:0;z-index:0}.map .badge{z-index:500}.leaflet-container{background:#EEF0EA;font-family:inherit}</style>
+<style id="driver-soft-refresh">
+/* HERO TAKSI DRIVER — soft UI refresh based on the supplied driver screens */
+:root{
+  --bg:#FBF8F1; --surf:#FFFFFF; --surf2:#F5F1E8; --line:#EEE7D9;
+  --lime:#FFD65A; --lime-dim:#F3C64C; --yellow:#FFD65A; --lime-ink:#806018;
+  --coral:#D95C46; --coral-ink:#B94B39; --text:#252936; --muted:#777B86;
+  --ink:#252936; --red:#D95C46; --pastel-y:#FFF0C4; --pastel-b:#E5F1F7; --pastel-g:#EAF4E5;
+}
+html,body{background:var(--bg);color:var(--text)}
+#app{background:var(--bg)}
+header{
+  background:rgba(251,248,241,.98)!important;color:var(--text)!important;
+  border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;
+  padding:12px 18px!important;min-height:66px;box-shadow:0 2px 12px rgba(45,40,28,.035)
+}
+.brand .word{color:var(--text)!important;font-size:21px!important}
+.brand .word b{color:#B88922!important}
+.sub{color:var(--muted)!important;letter-spacing:1.3px!important;font-size:11px!important}
+header .muted,header small{color:var(--muted)!important}
+.online{background:#F0EEE8!important;border:0!important;padding:8px 12px!important;gap:8px}
+.online .dot{background:#A3A5AA}
+.online.on{background:#EAF4E5!important}
+.online.on .dot{background:#4C9B58!important;box-shadow:0 0 0 4px rgba(76,155,88,.12)}
+.online.on .lab{color:#397746!important}
+.switch{display:none!important}
+main{padding:16px 18px 112px!important;scrollbar-width:none}
+main::-webkit-scrollbar{display:none}
+.h1{color:var(--text);font-size:25px!important;line-height:1.12}
+.card,.stat{
+  background:#fff!important;border:1px solid var(--line)!important;border-radius:26px!important;
+  box-shadow:0 7px 22px rgba(61,51,28,.045)!important;padding:17px!important
+}
+.krow{font-size:14px;padding:9px 0}
+.btn{font-size:17px!important;padding:15px 18px!important;border-radius:18px!important}
+.btn.lime{background:var(--lime)!important;color:#272A32!important;box-shadow:0 7px 18px rgba(239,190,55,.20)!important}
+.btn.ghost{background:var(--surf2)!important;border:1px solid var(--line)!important;color:var(--text)!important}
+.btn.red{background:#FCEAE5!important;border:1px solid #F4D2C9!important;color:var(--coral-ink)!important}
+.pill.lime{background:#FFF2C9!important;color:#806018!important;border:0!important}
+.map{
+  height:clamp(270px,42vh,430px)!important;border:0!important;border-radius:26px!important;
+  margin:0 -4px 14px!important;background-color:#F0EDE4!important;
+  box-shadow:inset 0 0 0 1px rgba(220,213,197,.35)
+}
+.map .badge{background:rgba(255,255,255,.94)!important;border:0!important;box-shadow:0 3px 12px rgba(0,0,0,.06)}
+.map .car{background:var(--lime)!important;color:#252936!important;box-shadow:0 5px 18px rgba(232,187,54,.25)!important}
+.wait{
+  margin-top:-2px!important;padding:23px 18px!important;background:#fff!important;
+  border:1px solid var(--line)!important;border-radius:26px!important;
+  box-shadow:0 7px 22px rgba(61,51,28,.045)!important;text-align:left!important
+}
+.wait .pulse{width:46px!important;height:46px!important;margin:0 0 12px!important;background:#EAF4E5!important;color:#397746!important}
+.wait .h1{font-size:23px!important}
+.req{
+  background:#fff!important;border:1px solid #F0D98D!important;border-radius:28px!important;
+  box-shadow:0 12px 28px rgba(61,51,28,.09)!important;padding:20px!important
+}
+.req .price{color:var(--text)!important;font-size:38px!important}
+.req .route{background:var(--surf2)!important;border-radius:20px!important;padding:14px!important}
+.req .route .txt div{font-size:15px!important;letter-spacing:0!important}
+.req .route .txt span{font-size:11px!important;letter-spacing:.2px!important;text-transform:none!important}
+.req .btn.lime{min-height:58px!important}
+nav{
+  left:10px!important;right:10px!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;
+  background:rgba(255,255,255,.97)!important;border:1px solid var(--line)!important;
+  border-radius:23px!important;padding:7px 5px!important;
+  box-shadow:0 8px 28px rgba(42,37,25,.10)!important;backdrop-filter:blur(16px)!important
+}
+nav button{color:#858894!important;font-size:10.5px!important;border-radius:16px!important;padding:7px 2px!important}
+nav button.on{background:#FFF0C4!important;color:#554319!important}
+nav svg{width:22px!important;height:22px!important}
+.badge-n{background:var(--coral)!important;color:#fff!important}
+.toast{background:#252936!important}
+.gate{background:rgba(251,248,241,.97)!important}
+.gate .box{background:#fff!important;border:1px solid var(--line)!important;border-radius:26px!important;box-shadow:0 12px 34px rgba(45,40,28,.10)!important}
+.gate input{background:var(--surf2)!important;border:1px solid var(--line)!important}
+.ov .sh{border-radius:28px 28px 0 0!important}
+#chatOv .cpanel{background:var(--bg)!important;border-radius:28px 28px 0 0!important}
+@media(min-width:600px){
+  #app{max-width:560px;margin:0 auto;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+  nav{max-width:540px;left:50%!important;right:auto!important;width:calc(100% - 20px);transform:translateX(-50%)}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" role="img" aria-label="HeroTaksi açılıyor">
