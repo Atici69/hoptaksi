@@ -623,6 +623,9 @@ main{flex:1;min-height:0;overflow-y:auto;padding:8px 12px 112px!important;-webki
 .map{height:clamp(330px,calc(100dvh - 390px),640px);min-height:330px;margin:0 0 12px;border:0;border-radius:24px;background:#EAF0F8;box-shadow:0 8px 24px rgba(29,54,105,.10)}
 .map .badge{top:12px;left:12px;padding:8px 12px;border:0;box-shadow:0 3px 12px rgba(23,43,99,.10);font-size:12px;color:var(--ink)}
 .req{background:#fff;border:1px solid #E8EDF5;border-radius:24px;padding:15px;margin:0 0 12px;box-shadow:0 10px 26px rgba(23,43,99,.12)}
+.has-incoming main{padding-bottom:calc(46vh + 112px)!important}
+.has-incoming .req{position:fixed;z-index:42;left:12px;right:12px;bottom:calc(82px + env(safe-area-inset-bottom));max-height:44vh;overflow-y:auto;margin:0;box-shadow:0 14px 36px rgba(23,43,99,.22)}
+.has-incoming .map{height:calc(100dvh - 390px);min-height:300px}
 .reqhead .pill.lime{background:#FFF1C2;color:#745300;font:800 14px "Nunito",sans-serif}
 .reqhead .pill.lime::before{display:none}
 .price{color:var(--ink);font-size:30px}
@@ -2438,6 +2441,7 @@ function render(){
   else if(S.tab === 'res') v = viewRes();
   else v = viewAcc();
   el('view').innerHTML = v;
+  el('app').classList.toggle('has-incoming', !!(S.ride && S.ride.status === 'searching'));
   if(el('lmap')) initMap(); else if(LMAP){ try{ LMAP.remove(); }catch(e){} LMAP = null; LME = null; }
   el('nav').innerHTML = [
     {id:'req', label:'Çağrılar', ico:'req'},
