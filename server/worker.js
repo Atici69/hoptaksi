@@ -218,7 +218,7 @@ async function ensure(env) {
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_lost_driver ON lost_items(driver_id)').run();
   for (const col of ['driver_id TEXT', 'pickup_lat REAL', 'pickup_lon REAL', 'dest_lat REAL', 'dest_lon REAL',
-    'drv_lat REAL', 'drv_lon REAL', 'drv_at INTEGER', 'client_phone TEXT', 'client_ip TEXT', 'pay_ref TEXT', 'pay_status TEXT', 'stops TEXT', 'stop_idx INTEGER DEFAULT 0', 'end_req INTEGER DEFAULT 0', 'early INTEGER DEFAULT 0',
+    'pay_pref TEXT', 'drv_lat REAL', 'drv_lon REAL', 'drv_at INTEGER', 'client_phone TEXT', 'client_ip TEXT', 'pay_ref TEXT', 'pay_status TEXT', 'stops TEXT', 'stop_idx INTEGER DEFAULT 0', 'end_req INTEGER DEFAULT 0', 'early INTEGER DEFAULT 0',
     'board_lat REAL', 'board_lon REAL', 'board_at INTEGER', 'drop_lat REAL', 'drop_lon REAL', 'drop_at INTEGER',
     'trip_lat REAL', 'trip_lon REAL', 'trip_at INTEGER', 'trip_km REAL DEFAULT 0', 'trip_wait INTEGER DEFAULT 0',
     'trip_pts INTEGER DEFAULT 0', 'trip_gps INTEGER DEFAULT 0', 'trip_gap REAL DEFAULT 0', 'meter_max INTEGER DEFAULT 0']) {
@@ -1031,6 +1031,17 @@ async function sendSms(env, phone, text) {
 // Gerekli gizli değişkenler: SIPAY_APP_ID, SIPAY_APP_SECRET, SIPAY_MERCHANT_KEY.
 // SIPAY_BASE_URL: test için https://provisioning.sipay.com.tr (varsayılan), canlı için https://app.sipay.com.tr
 const PAYMENTS = ['nakit', 'kart', 'bakiye'];
+const PAY_NAMES = { nakit: 'Nakit', kart: 'Kredi kartı', bakiye: 'Hero Cüzdan' };
+// Ödeme yöntemi sürücü çağrıyı kabul edene kadar değiştirilebilir; kabulden sonra kilitlenir.
+function payLocked(r) { return !(r.status === 'searching' || (r.status === 'scheduled' && !r.driver_id)); }
+// Kilitli yöntemden yalnız şu durumda çıkılabilir: seçilen yöntemle ödeme denendi ve başarısız oldu / yöntem kapalı
+// (sürücü parasız kalmasın) ya da cüzdandan karta geçiliyor (iki yöntemi de HeroTaksi tahsil eder; kayıp yok).
+function payAllowed(r, payment) {
+  if (!r.pay_pref || payment === r.pay_pref) return true;
+  if (r.pay_status === 'failed') return true;
+  if (r.pay_pref === 'bakiye' && payment === 'kart') return true;
+  return false;
+}
 const PROMO_PCT = 20, PROMO_MAX = 100; // ilk yolculuk kampanyası (yalnız kartla ödemede, farkı HeroTaksi karşılar)
 function sipayReady(env) { return !!(typeof env.SIPAY_HOOK === 'function' || (env.SIPAY_APP_ID && env.SIPAY_APP_SECRET && env.SIPAY_MERCHANT_KEY)); }
 function sipayBase(env) { return String(env.SIPAY_BASE_URL || 'https://provisioning.sipay.com.tr').replace(/\/+$/, ''); }
@@ -2779,6 +2790,7 @@ function publicRide(r, forDriver, windowMs) {
     tip: r.tip,
     stars: r.stars,
     payment: r.payment || '',
+    pay_pref: r.pay_pref || '',
     paid: r.paid || 0,
     pay_status: r.pay_status || '',
     discount: r.discount || 0,
@@ -5591,8 +5603,8 @@ async function api(request, env, url, ctx) {
     const now = Date.now();
     await env.DB.prepare(
       `INSERT INTO rides (id, code, status, pickup, dest_label, vehicle, fare, dist, dur, client, client_phone,
-         pickup_lat, pickup_lon, dest_lat, dest_lon, client_ip, passenger_id, stops, stop_idx, created, updated, sched_at, res_fee)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
+         pickup_lat, pickup_lon, dest_lat, dest_lon, client_ip, passenger_id, stops, stop_idx, created, updated, sched_at, res_fee, pay_pref)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`
     ).bind(
       id,
       code,
@@ -5612,7 +5624,8 @@ async function api(request, env, url, ctx) {
       now,
       now,
       schedAt || null,
-      resFee
+      resFee,
+      PAYMENTS.includes(body.pay) ? body.pay : ''
     ).run();
     if (!schedAt && ctx && typeof ctx.waitUntil === 'function') {
       ctx.waitUntil(notifyDriversOfNewRide(env, { id, vehicle: body.vehicle }).catch(error => console.error('APNs call push failed', error && error.message ? error.message : 'unknown')));
@@ -6115,6 +6128,19 @@ async function api(request, env, url, ctx) {
   // --- yolcu: ödeme + puan ---
   // Nakit: yolcu onaylar, ödeme sürücüye elden yapılır.
   // Kart: Sipay ödeme sayfası açılır; yolculuk ancak Sipay ödemeyi doğrulayınca ödendi sayılır.
+  // --- yolcu: ödeme yöntemini değiştir (yalnız sürücü kabul etmeden önce) ---
+  if (path === '/api/ride/pay-pref' && method === 'POST') {
+    const id = str(body.id, 60), payment = str(body.payment, 10);
+    const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
+    const gatePref = await rideOwnerGate(env, request, body, row, 'pay');
+    if (gatePref) return gatePref;
+    if (!PAYMENTS.includes(payment)) return json({ ok: false, error: 'Ödeme yöntemi geçersiz' }, 400);
+    if (payLocked(row)) return json({ ok: false, code: 'pay_locked', pay_pref: row.pay_pref || '', error: 'Sürücü çağrını kabul etti; ödeme yöntemi artık değiştirilemez. Yolculuk ' + (PAY_NAMES[row.pay_pref] || 'seçtiğin yöntem') + ' ile tamamlanır.' }, 409);
+    const up = await env.DB.prepare("UPDATE rides SET pay_pref = ?, updated = ? WHERE id = ? AND (status = 'searching' OR (status = 'scheduled' AND (driver_id IS NULL OR driver_id = '')))")
+      .bind(payment, Date.now(), id).run();
+    if (!up.meta || !up.meta.changes) return json({ ok: false, code: 'pay_locked', error: 'Sürücü çağrını az önce kabul etti; ödeme yöntemi değiştirilemez.' }, 409);
+    return json({ ok: true, pay_pref: payment });
+  }
   if (path === '/api/ride/pay' && method === 'POST') {
     const id = str(body.id, 60);
     const payment = str(body.payment, 10);
@@ -6125,6 +6151,11 @@ async function api(request, env, url, ctx) {
     if (!PAYMENTS.includes(payment)) return json({ ok: false, error: 'Ödeme yöntemi seçilmedi (nakit, kredi kartı ya da bakiye)' }, 400);
     if (row.status !== 'done') return json({ ok: false, error: 'Tutar henüz girilmedi' }, 409);
     if (row.paid) return json({ ok: true, already: true, payment: row.payment });
+    // Sürücü kabul ettikten sonra yöntem değiştirilemez (HeroTaksi'nin gelir kaybını önler)
+    if (!payAllowed(row, payment)) {
+      return json({ ok: false, code: 'pay_locked', pay_pref: row.pay_pref,
+        error: 'Bu yolculuk ' + PAY_NAMES[row.pay_pref] + ' ile ödenmeli. Ödeme yöntemi sürücü çağrıyı kabul ettikten sonra değiştirilemez.' }, 409);
+    }
     const tip = Math.round(num(body.tip));
     const stars = Math.round(num(body.stars));
     if (!(tip >= 0 && tip <= 1000)) return json({ ok: false, error: 'Bahşiş 0–1000 ₺ arasında olmalı' }, 400);
@@ -6149,7 +6180,10 @@ async function api(request, env, url, ctx) {
       if (pgW.res) return pgW.res;
       const paxW = pgW.u;
       if (row.passenger_id !== paxW.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
-      if (!(await walletCfg(env)).enabled) return json({ ok: false, error: 'Hero Cüzdan şu an kapalı. Nakit ya da kart seçebilirsin.' }, 503);
+      if (!(await walletCfg(env)).enabled) {
+        await env.DB.prepare("UPDATE rides SET pay_status = 'failed', pay_error = 'cüzdan kapalı', updated = ? WHERE id = ? AND paid = 0").bind(Date.now(), row.id).run();
+        return json({ ok: false, error: 'Hero Cüzdan şu an kapalı. Nakit ya da kart seçebilirsin.' }, 503);
+      }
       const rd = await rideDiscount(env, paxW.id, row.id, row.fare);
       const fareW = num(row.fare);
       const ride = r2(Math.max(1, fareW - rd.discount));
@@ -6242,7 +6276,10 @@ async function api(request, env, url, ctx) {
     const pax = pg.u;
     if (row.passenger_id !== pax.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
     const pcfg = await payCfg(env);
-    if (!pcfg.provider) return json({ ok: false, card: false, error: 'Kartla ödeme şu an kapalı. Nakit seçebilirsin.' }, 503);
+    if (!pcfg.provider) {
+      await env.DB.prepare("UPDATE rides SET pay_status = 'failed', pay_error = 'kart kapalı', updated = ? WHERE id = ? AND paid = 0").bind(Date.now(), row.id).run();
+      return json({ ok: false, card: false, error: 'Kartla ödeme şu an kapalı. Nakit seçebilirsin.' }, 503);
+    }
     // Sipay fatura adı/soyadı alanları için yolcu adını ayır.
     const nameParts = String(pax.name || '').trim().split(/\s+/).filter(Boolean);
     const first = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : (nameParts[0] || 'HeroTaksi');

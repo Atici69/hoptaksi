@@ -923,6 +923,11 @@ function applyRide(ride){
   if(CHAT.open && ['accepted','arriving','arrived'].indexOf(ride.status) < 0){ chatClose(); toast('Yolculuk başladı · mesajlaşma kapandı'); }
   S.rideStatus = ride.status;
   S.endReq = !!ride.end_req;
+  /* Ödeme kilidi: sürücü kabul ettikten sonra seçilen yöntem değişmez */
+  S.payPref = ride.pay_pref || '';
+  S.payFailed = ride.pay_status === 'failed';
+  S.payLocked = !!S.payPref && ['searching','scheduled'].indexOf(ride.status) < 0;
+  if(S.payLocked && !S.payFailed && S.pay !== S.payPref && !(S.payPref === 'bakiye' && S.pay === 'kart')){ S.pay = S.payPref; }
   if(ride.trip){
     S.trip = ride.trip;
     var tk = document.getElementById('tripKm');
@@ -1595,10 +1600,11 @@ function viewDone(){
     + '<div class="krow total"><span>'+(S.pay==='kart'?'Karttan çekilecek':S.pay==='bakiye'?'Hero Cüzdan\'dan düşülecek':'Toplam')+'</span><span>'+tl(total)+'</span></div></div>'
     + (S.payErr ? '<div class="card" style="border-color:var(--red);color:var(--red);font-size:13px;font-weight:700;margin-bottom:10px">'+(S.pay==='bakiye'?'Hero Cüzdan ile ödenemedi: ':'Kart ödemesi tamamlanmadı: ')+esc(S.payErr)+'<br><span class="muted" style="font-weight:600">Tekrar deneyebilir ya da başka yöntem seçebilirsin.</span></div>' : '')
     + '<div class="center muted sm" style="margin:2px 0 6px">Ödeme yöntemi</div>'
+    + (S.payLocked && !S.payFailed ? '<div class="center muted sm" style="margin:-2px 0 8px">🔒 <span>Çağrıyı verirken seçtiğin yöntemle ödenir</span></div>' : '')
     + '<div style="display:flex;gap:6px;margin-bottom:10px">'
-    + '<span class="chip '+(S.pay==='nakit'?'on':'')+'" style="flex:1;justify-content:center;margin:0" data-act="paym" data-v="nakit">💵 Nakit</span>'
-    + '<span class="chip '+(S.pay==='kart'?'on':'')+'" style="flex:1;justify-content:center;margin:0'+(S.cardOn?'':';opacity:.45')+'" data-act="paym" data-v="kart">💳 Kart</span>'
-    + (walletOn ? '<span class="chip '+(S.pay==='bakiye'?'on':'')+'" style="flex:1;justify-content:center;flex-direction:column;gap:0;margin:0" data-act="paym" data-v="bakiye"><span>👛 Cüzdan</span><small style="font-weight:600;opacity:.8">'+tl(bal)+'</small></span>' : '')
+    + '<span class="chip '+(S.pay==='nakit'?'on':'')+'" style="flex:1;justify-content:center;margin:0'+(payOk('nakit')?'':';opacity:.4')+'" data-act="paym" data-v="nakit">💵 Nakit</span>'
+    + '<span class="chip '+(S.pay==='kart'?'on':'')+'" style="flex:1;justify-content:center;margin:0'+(S.cardOn&&payOk('kart')?'':';opacity:.45')+'" data-act="paym" data-v="kart">💳 Kart</span>'
+    + (walletOn ? '<span class="chip '+(S.pay==='bakiye'?'on':'')+'" style="flex:1;justify-content:center;flex-direction:column;gap:0;margin:0'+(payOk('bakiye')?'':';opacity:.4')+'" data-act="paym" data-v="bakiye"><span>👛 Cüzdan</span><small style="font-weight:600;opacity:.8">'+tl(bal)+'</small></span>' : '')
     + '</div>'
     + (S.pay==='bakiye' && short > 0 ? '<div class="card" style="border-color:var(--red);font-size:13px;margin-bottom:10px"><b style="color:var(--red)">Cüzdan bakiyen yetmiyor · '+tl(short)+' eksik</b>'
         + '<div class="muted" style="margin:4px 0 10px;font-weight:600">Hero Cüzdan\'a yükleyip bu ekrana dönebilir ya da nakit / kart seçebilirsin.</div>'
@@ -1621,11 +1627,20 @@ function viewDone(){
        : 'Onayladığında sürücüye “nakit” bilgisi düşer; ücreti sürücüye elden ödersin.'+(debt ? ' Önceki iptal ücreti de sürücüye elden ödenir ve cari hesabın kapanır.' : '')) + '</div>';
 }
 function payWord(){ return S.pay==='nakit' ? 'nakit öde' : S.pay==='bakiye' ? 'cüzdanla öde' : 'kartla öde'; }
+function payOk(p){ return !S.rideId || !S.payLocked || S.payFailed || p === S.payPref || (S.payPref === 'bakiye' && p === 'kart'); }
 function setPay(p){
+  if(!payOk(p)){ toast('Sürücü çağrını kabul etti; ödeme yöntemi değiştirilemez. Yolculuk ' + (PAYW[S.payPref] || S.payPref) + ' ile tamamlanır.'); return; }
   if(p==='kart' && !S.cardOn){ toast('Kartla ödeme yakında açılıyor · şimdilik nakit'); p = 'nakit'; }
   if(p==='bakiye' && !S.ptok){ toast('Hero Cüzdan için üye girişi yap'); p = 'nakit'; }
   else if(p==='bakiye' && !S.wallet){ toast('Hero Cüzdan şu an kapalı'); p = 'nakit'; }
+  var prev = S.pay;
   S.pay = p; store.set('pay', p); S.payErr = ''; render();
+  /* çağrı sürerken (sürücü henüz kabul etmeden) değişiklik sunucuya da yazılır */
+  if(S.rideId && !S.payLocked && p !== prev){
+    api('/ride/pay-pref',{method:'POST', body:{id:S.rideId, payment:p}}).then(function(r){
+      if(r && r.code === 'pay_locked'){ S.payLocked = true; if(r.pay_pref){ S.payPref = r.pay_pref; S.pay = r.pay_pref; } toast(r.error); render(); }
+    }).catch(function(){});
+  }
 }
 function nextPay(){
   var ok = PAYS.map(function(x){ return x.id; }).filter(function(id){ return id==='nakit' || (id==='kart' && S.cardOn) || (id==='bakiye' && S.ptok && S.wallet); });
@@ -2775,7 +2790,7 @@ function orderRide(){
     pickup: PICKUP.label, dest_label: S.dest.name, vehicle: S.vehicle,
     fare: fare, dist: S.dist, dur: S.dur, client: S.me.name, client_phone: S.me.phone,
     pickup_lat: PICKUP.lat, pickup_lon: PICKUP.lon, dest_lat: S.dest.lat, dest_lon: S.dest.lon,
-    stops: S.stops.map(function(st){ return {label: st.name, lat: st.lat, lon: st.lon}; })
+    stops: S.stops.map(function(st){ return {label: st.name, lat: st.lat, lon: st.lon}; }), pay: S.pay
   }}).then(function(r){
     if(r && r.__status===401){ S.phase='confirm'; S.afterAuth=true; sessionEnded(); return; }
     if(!r || !r.ok){ toast((r && r.error) || 'Çağrı oluşturulamadı'); S.phase='confirm'; render(); return; }
@@ -2798,7 +2813,7 @@ function orderReservation(fare){
     pickup: PICKUP.label, dest_label: S.dest.name, vehicle: S.vehicle,
     fare: fare, dist: S.dist, dur: S.dur, sched_at: at,
     pickup_lat: PICKUP.lat, pickup_lon: PICKUP.lon, dest_lat: S.dest.lat, dest_lon: S.dest.lon,
-    stops: S.stops.map(function(st){ return {label: st.name, lat: st.lat, lon: st.lon}; })
+    stops: S.stops.map(function(st){ return {label: st.name, lat: st.lat, lon: st.lon}; }), pay: S.pay
   }}).then(function(r){
     S.resBusy = false;
     if(r && r.__status===401){ S.afterAuth=true; sessionEnded(); return; }
