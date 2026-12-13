@@ -10,9 +10,8 @@ jobs:
     steps:
       - run: |
           set +e
-          for u in https://app.herotaksi.com.tr/d/TEST-123 https://app.herotaksi.com.tr/kampanyalar.html https://app.herotaksi.com.tr/api/tolls https://app.herotaksi.com.tr/api/ref/info?code=XXXX-1 https://herotaksi.com.tr/d/TEST-123 https://herotaksi.com.tr/; do
-            echo "== $u"
-            curl -sS -m 25 -o /tmp/b -D /tmp/h -w 'code=%{http_code} time=%{time_total}\n' "$u"
-            grep -i "^location\|^cf-ray\|^server" /tmp/h; head -c 200 /tmp/b; echo
-          done
+          for i in 1 2 3; do
+          for u in https://app.herotaksi.com.tr/api/auth/options https://app.herotaksi.com.tr/api/tolls https://herotaksi.com.tr/d/TEST-123; do
+            echo "== $u"; curl -sS -m 40 -o /tmp/b -D /tmp/h -w 'code=%{http_code} time=%{time_total}\n' "$u"; grep -i "^location" /tmp/h; head -c 120 /tmp/b; echo
+          done; sleep 5; done
           exit 0
