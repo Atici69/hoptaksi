@@ -1042,8 +1042,9 @@ function netNote(){ return ME.freeLeft > 0 ? 'komisyonsuz (' + ME.freeLeft + ' h
 
 var S = {
   online: store.get('online', false),
-  sound: store.get('sound', true),
-  bgListen: store.get('bgListen', true),
+  // Çağrı sesi ve arka plan dinleme her zaman açık (ekranda ayar yok, arka planda çalışır)
+  sound: true,
+  bgListen: true,
   tab: 'req',
   ride: null,          // aktif / gelen çağrı
   verify: null,
@@ -1258,6 +1259,11 @@ function chatSend(text){
     } else toast((r && r.error) || 'Mesaj gönderilemedi');
   }).catch(function(){ CHAT.sending = false; toast('Mesaj gönderilemedi'); });
 }
+
+/* Çağrı sesi ve arka plan dinleme ekranda ayar olarak görünmez; her açılışta açık tutulur
+   (önceden kapatılmışsa da yeniden açılır). */
+try{ store.set('sound', true); store.set('bgListen', true); }catch(e){}
+if(window.HopNative){ try{ HopNative.setMuted(false); }catch(e){} try{ HopNative.setBgListen(true); }catch(e){} }
 
 /* ================= Uygulama içi sesli arama (WhatsApp tarzı, internet üzerinden) ================= */
 if(window.HeroCall) HeroCall.init({
@@ -1704,7 +1710,7 @@ async function startDriverShift(){
     }
     S.online=true;S.shiftWarned=false;S.shiftRemainingMs=null;lastShiftStatusAt=0;store.set('online',true);
     if(window.HopNative){try{HopNative.setOnline(true);}catch(e){}}
-    startPoll();startGeo();render();
+    startPoll();startGeo();render();batteryAskOnce();
     toast(S.ident&&identText(S.ident)?'Kimlik onayın geçerli ('+identText(S.ident)+') · selfie gerekmedi':'Vardiyan başladı · güvenli sürüşler');
   }catch(e){alert(e.message||'Vardiya başlatılamadı. Lütfen tekrar dene.');}
 }
@@ -1728,6 +1734,7 @@ document.addEventListener('click', function(e){
     if(S.online) endDriverShift();
     else startDriverShift();
   }
+  else if(act === 'batteryok'){ kpSheetClose(); try{ HopNative.openBatterySettings(); }catch(e){} }
   else if(act === 'merkez'){ merkezOpen(el('merkez').hidden); }
   else if(act === 'sos'){ merkezOpen(false); sosSheet(); }
   else if(act === 'destek'){ merkezOpen(false); if(window.HeroDestek) HeroDestek.open(); }
@@ -2185,6 +2192,21 @@ function kpSheet(html){
   m.innerHTML = '<div class="kp-sh-back" data-act="sheetx"></div><div class="kp-sh" role="dialog" aria-modal="true">' + html + '</div>';
   m.hidden = false;
 }
+/* Pil optimizasyonu: ilk "Göreve çık"ta yalnız bir kez sorulur (Android uygulaması, izin henüz yoksa).
+   Ayarlarda ayrı bir buton yok; izin verilirse uygulama kapalıyken de çağrılar gecikmeden gelir. */
+function batteryAskOnce(){
+  try{
+    if(!window.HopNative || !HopNative.openBatterySettings || store.get('batteryAsked', false)) return;
+    if(HopNative.batteryOk && HopNative.batteryOk()){ store.set('batteryAsked', true); return; }
+    store.set('batteryAsked', true);
+    setTimeout(function(){
+      kpSheet('<b style="display:block;font-size:20px;font-weight:800;margin-bottom:4px">Çağrıları kaçırma</b>'
+        + '<div class="muted sm">Telefonun pil tasarrufu uygulamayı arka planda durdurabilir. İzin verirsen uygulama kapalıyken de çağrılar gecikmeden gelir.</div>'
+        + '<button class="sh-btn" data-act="batteryok" style="background:var(--lime,#FFC928)"><span><b>İzin ver</b><small>Tek seferlik, sonra sorulmaz</small></span></button>'
+        + '<button class="sh-close" data-act="sheetx">Şimdi değil</button>');
+    }, 900);
+  }catch(e){}
+}
 function kpSheetClose(){ var m = el('kpSheet'); if(m){ m.hidden = true; m.innerHTML = ''; } }
 function sosSheet(){
   var c = sosContact();
@@ -2278,7 +2300,6 @@ function merkezHtml(){
     + grp([
         row('tab','hist','Geçmiş','hist',''),
         row('tab','acc','Hesap','acc','<span translate="no">' + esc(ME.plate || '') + '</span>'),
-        row('sound','','Ses','sound', S.sound ? 'Açık' : 'Kapalı'),
         bubbleSupported() ? row('bubble','','Yüzen logo','bubble', bubbleOn() ? 'Açık' : 'Kapalı') : '',
         row('logout','','Çıkış','out','')
       ])
@@ -2820,19 +2841,11 @@ function viewAcc(){
     + '<div class="muted sm" id="pfMsg" style="min-height:18px;margin-top:8px"></div>'
     + '<button class="btn lime" data-act="saveprofile" style="margin-top:4px">Kaydet</button>'
     + '<div class="muted sm" style="margin-top:8px">Fotoğrafın, araç bilgilerin ve belgelerin yöneticin tarafından güncellenir.</div></div>'
-    + '<div class="card"><div class="krow"><span>Çağrı sesi</span><span class="v" style="color:' + (S.sound ? 'var(--lime)' : 'var(--muted)') + '">' + (S.sound ? 'Açık' : 'Sessiz') + '</span></div>'
-    + '<div class="muted sm">Kapalıyken çağrı sessiz gelir, telefon yine titrer.</div>'
-    + '<button class="btn ' + (S.sound ? 'ghost' : 'lime') + '" data-act="sound" style="margin-top:10px">' + (S.sound ? 'Sesi kapat' : 'Sesi aç') + '</button></div>'
-    + '<div class="card"><div class="krow"><span>Arka plan dinleme</span><span class="v" style="color:' + (S.bgListen ? 'var(--lime)' : 'var(--muted)') + '">' + (S.bgListen ? 'Açık' : 'Kapalı') + '</span></div>'
-    + '<div class="muted sm">Açıkken uygulama kapalıyken de çağrılar bildirim olarak gelir. Pil optimizasyonunu kapatırsan daha güvenilir çalışır.</div>'
-    + '<button class="btn ' + (S.bgListen ? 'ghost' : 'lime') + '" data-act="bglisten" style="margin-top:10px">' + (S.bgListen ? 'Arka planı kapat' : 'Arka planı aç') + '</button>'
-    + '<button class="btn ghost" data-act="battery" style="margin-top:8px">Pil optimizasyonunu kapat</button></div>'
-    + '<div class="card"><a class="btn lime" style="text-decoration:none;text-align:center;margin-bottom:8px" href="kampanyalar.html#surucu">Sürücü kampanyası</a>'
-    + '<a class="btn ghost" style="text-decoration:none;text-align:center" href="gizlilik.html">Gizlilik politikası · KVKK</a></div>'
     + '<div class="card"><div class="krow"><span>Dil · Language · اللغة</span></div><div data-hero-lang></div></div>'
     + '<button class="btn ghost" data-act="logout">Çıkış yap</button>'
     + '<button class="btn ghost" data-act="delacc" style="margin-top:8px;color:var(--danger)">Hesabımı sil</button>'
-    + '<div class="center muted sm" style="padding:10px 0">HeroTaksi Sürücü · sürüm 3.0</div>';
+    + '<div class="center muted sm" style="padding:12px 0 4px;font-size:11px;opacity:.75">Herotaksi Sürücü · sürüm 3.1.1</div>'
+    + '<div class="center" style="padding:0 0 10px;font-size:11px"><a href="gizlilik.html" style="color:var(--muted)">Gizlilik · KVKK</a></div>';
 }
 
 /* ================= Rezervasyonlar =================

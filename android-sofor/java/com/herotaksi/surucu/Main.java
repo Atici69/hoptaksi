@@ -227,6 +227,15 @@ public class Main extends Activity {
                 ctx.startActivity(i);
             } catch (Exception ignored) {}
         }
+        /* Pil optimizasyonu kapalı mı (uygulama arka planda serbestçe çalışabilir mi) */
+        @JavascriptInterface
+        public boolean batteryOk(){
+            try {
+                if (Build.VERSION.SDK_INT < 23) return true;
+                android.os.PowerManager pm = (android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+                return pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
+            } catch (Exception e) { return true; }
+        }
         @JavascriptInterface
         public void openBatterySettings(){
             try {
