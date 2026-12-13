@@ -1,5 +1,6 @@
 /* HeroTaksi · dil sözlüğü. Anahtar: ekrandaki Türkçe metin; değer: çevirisi. rx: sayı içeren kalıplar ($1, $2 = yakalanan değer). */
-(window.HERO_I18N=window.HERO_I18N||{}).ar={"İzle":"شاهد",
+(window.HERO_I18N=window.HERO_I18N||{}).ar={"uzakta":"بعيدًا",
+"İzle":"شاهد",
 "Destek":"الدعم",
 "İndir ↓":"تنزيل ↓",
 "Şehrin":"بطل",
