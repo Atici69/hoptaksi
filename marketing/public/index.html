@@ -5,137 +5,219 @@
 <script src="brand/i18n.js?v=5"></script>
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="brand/icon-192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Herotaksi · Şehrin kahramanı her yerde!</title>
 <meta name="description" content="Herotaksi ile sarı taksini saniyeler içinde çağır, ücret aralığını baştan gör, sürücünü canlı izle. Şehrin kahramanı her yerde!">
 <meta property="og:title" content="Herotaksi · Şehrin kahramanı her yerde!">
 <meta property="og:image" content="https://herotaksi.com.tr/brand/icon-512.png">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Herotaksi · Şehrin kahramanı her yerde!</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
 <style>
-body{margin:0;background:#FFC928}
-a{color:inherit;text-decoration:none}
-h1,h2,h3{font-family:"Baloo 2",sans-serif;margin:0;line-height:.9}
-p{margin:0}
-.wrap{max-width:1320px;margin:0 auto;padding:0 40px;box-sizing:border-box}
-.stk{border:4px solid #1F1B2E;box-shadow:8px 8px 0 #1F1B2E}
-html[dir=rtl] #hPhone{right:auto!important;left:50px;transform:rotate(-8deg)!important}html[dir=rtl] #hSticker{right:auto!important;left:270px}
-@media (max-width:900px){.wrap{padding:0 18px}.split{grid-template-columns:minmax(0,1fr)!important}.mega{font-size:76px!important}.hphone{display:none!important}.mega{max-width:none!important}}
+/* ---- kahraman sahnesi: pelerinli kahraman taksisiyle "vın" diye geçer ---- */
+.khero{padding:56px 0 30px}
+.khero .grid{display:grid;grid-template-columns:1fr 1.1fr;gap:44px;align-items:center}
+.khero h1{font-size:56px;line-height:1.05;margin:16px 0 16px;font-weight:900;letter-spacing:-.02em}
+.khero h1 .yel{color:var(--coral)}
+.khero .lead{font-size:18px;color:var(--muted);margin:0 0 26px;max-width:520px;line-height:1.55}
+.khero .actions{display:flex;gap:12px;flex-wrap:wrap}
+.khero .stats{display:flex;gap:30px;margin-top:32px;flex-wrap:wrap}
+.khero .stats b{display:block;font-size:24px;font-weight:800;font-family:"Baloo 2",sans-serif}
+.khero .stats span{font-size:13px;color:var(--muted)}
+.vscene{position:relative;height:440px;border-radius:30px;overflow:hidden;background:linear-gradient(180deg,#BFE6F2 0%,#E6F5F2 58%,#FFF6E3 100%);border:2px solid var(--ink);box-shadow:0 10px 0 rgba(31,27,46,.9)}
+.vscene .sun{position:absolute;right:52px;top:40px;width:64px;height:64px;border-radius:50%;background:#FFC928;box-shadow:0 0 0 14px rgba(255,201,40,.25),0 0 60px rgba(255,201,40,.6)}
+.vscene .cloud{position:absolute;height:22px;border-radius:20px;background:#fff;opacity:.9;animation:cloud 26s linear infinite}
+.vscene .cloud.c1{top:60px;left:10%;width:90px}.vscene .cloud.c2{top:110px;left:55%;width:120px;animation-duration:34s}
+@keyframes cloud{from{transform:translateX(0)}to{transform:translateX(-160px)}}
+.vscene .city{position:absolute;left:0;right:0;bottom:78px;width:100%;height:170px}
+.vscene .road{position:absolute;left:0;right:0;bottom:0;height:80px;background:#3A3550;border-top:3px solid var(--ink);overflow:hidden}
+.vscene .road i{position:absolute;left:0;top:36px;width:200%;height:5px;background:repeating-linear-gradient(90deg,#FFF6E3 0 44px,transparent 44px 88px);animation:lane 6s linear infinite}
+@keyframes lane{0%,20%{transform:translateX(0)}60%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+.vcar{position:absolute;bottom:22px;left:16%;width:68%;animation:vin 6s cubic-bezier(.45,.05,.3,1) infinite}
+.vcar svg{width:100%;display:block;overflow:visible}
+.vcar .body{animation:bob .45s ease-in-out infinite}
+.vcar .wheel{transform-box:fill-box;transform-origin:center;animation:spin .35s linear infinite}
+.vcar .cape{transform-box:fill-box;transform-origin:100% 0;animation:flap .32s ease-in-out infinite}
+@keyframes vin{0%{transform:translateX(-160%)}18%{transform:translateX(6%)}24%{transform:translateX(0)}62%{transform:translateX(0)}70%{transform:translateX(-6%)}84%{transform:translateX(190%)}100%{transform:translateX(190%)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes flap{0%,100%{transform:skewY(0) scaleX(1)}50%{transform:skewY(-6deg) scaleX(1.08)}}
+.vscene .speed{position:absolute;left:8%;bottom:110px;display:flex;flex-direction:column;gap:14px;opacity:0;animation:speed 6s linear infinite}
+.vscene .speed i{display:block;height:6px;border-radius:4px;background:var(--ink);width:110px}
+.vscene .speed i:nth-child(2){width:70px;margin-left:30px}.vscene .speed i:nth-child(3){width:90px;margin-left:10px}
+@keyframes speed{0%,66%{opacity:0;transform:translateX(0)}72%{opacity:.8}86%{opacity:0;transform:translateX(-80px)}100%{opacity:0}}
+.vscene .boom{position:absolute;right:9%;top:24%;background:#FFC928;border:3px solid var(--ink);border-radius:18px;padding:8px 18px;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:40px;line-height:1;transform:rotate(-8deg) scale(0);box-shadow:6px 6px 0 rgba(31,27,46,.9);animation:boom 6s ease infinite}
+@keyframes boom{0%,68%{transform:rotate(-8deg) scale(0)}74%{transform:rotate(-8deg) scale(1.15)}78%,90%{transform:rotate(-8deg) scale(1)}96%,100%{transform:rotate(-8deg) scale(0)}}
+.vscene .dust{position:absolute;left:18%;bottom:30px;display:flex;gap:10px;opacity:0;animation:dust 6s ease-out infinite}
+.vscene .dust i{width:30px;height:18px;border-radius:50%;background:#fff}
+@keyframes dust{0%,70%{opacity:0;transform:scale(.4)}76%{opacity:.9;transform:scale(1)}92%,100%{opacity:0;transform:scale(1.6) translateY(-12px)}}
+/* biz kimiz */
+.about{display:grid;grid-template-columns:1fr 1.2fr;gap:44px;align-items:center}
+.about .big{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:34px;line-height:1.2}
+.values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.val{background:#fff;border:2px solid var(--ink);border-radius:22px;padding:20px;box-shadow:5px 5px 0 rgba(31,27,46,.9)}
+.val b{display:block;font-family:"Baloo 2",sans-serif;font-size:21px;margin-bottom:4px}
+.val p{margin:0;color:var(--muted);font-size:15px;line-height:1.5}
+.val .ic{width:42px;height:42px;border-radius:12px;background:#FFC928;display:grid;place-items:center;font-size:21px;margin-bottom:10px;border:2px solid var(--ink)}
+/* ekran galerisi */
+.shots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;align-items:start}
+.shot{display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center}
+.shot .pf{width:240px;height:528px;border-radius:38px;background:#1F1B2E;padding:8px;box-sizing:border-box;box-shadow:6px 6px 0 rgba(31,27,46,.25);max-width:100%}
+.shot .ps{width:300px;height:660px;transform:scale(.7467);transform-origin:0 0;border-radius:40px;overflow:hidden;position:relative;background:#FFF6E3}
+#ekranlar .shot .ps .sc{position:absolute;inset:0;display:flex;flex-direction:column;font-size:14px}
+.shot b{font-family:"Baloo 2",sans-serif;font-size:19px}.shot small{color:var(--muted);font-size:14px;margin-top:-8px}
+.shotsw{overflow-x:auto;padding-bottom:8px}
+/* güvenlik / sürücü bandı */
+.shield{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.drvband{background:var(--ink);color:#fff;border-radius:32px;padding:44px;display:grid;grid-template-columns:1.2fr 1fr;gap:30px;align-items:center}
+.drvband h2{color:#fff;margin:10px 0}.drvband h2 .y{color:#FFC928}
+.drvband .kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.drvband .kp div{background:rgba(255,255,255,.07);border-radius:18px;padding:16px}
+.drvband .kp b{display:block;font-family:"Baloo 2",sans-serif;font-size:30px;color:#FFC928;line-height:1}
+.drvband .kp span{font-weight:700;font-size:14px}
+@media (max-width:900px){
+  .khero{padding:28px 0 20px}.khero .grid,.about,.drvband{grid-template-columns:1fr}
+  .khero h1{font-size:38px}.vscene{height:300px}.vscene .boom{font-size:28px}
+  .about .big{font-size:24px}.values,.shield{grid-template-columns:1fr}
+  .shots{grid-template-columns:repeat(4,240px)}
+  .drvband{padding:26px}
+  nav.top .cta .btn{display:none}footer .links{flex-wrap:wrap;gap:10px 14px}footer .row{flex-wrap:wrap}
+}
+@media (prefers-reduced-motion:reduce){.vscene *,.vcar{animation:none!important}.vcar{transform:none}}
 </style>
 </head>
 <body>
-<div style="font-family:'Nunito',sans-serif;color:#1F1B2E;background:#FFC928;width:100%;overflow:hidden">
-  <nav class="wrap" style="display:flex;align-items:center;gap:20px;padding-top:24px;padding-bottom:24px;flex-wrap:wrap">
-    <svg style="height:48px;width:auto" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 708 170" width="708" height="170" role="img" aria-label="Herotaksi"><g transform="translate(104 100) scale(0.78)" fill="#1F1B2E"><path d="M-62 -78 L-30 -84 L-44 84 L-78 78Z"/><path d="M44 -84 L78 -78 L62 84 L30 78Z"/><path d="M-96 6 C-40 -14 40 -16 104 -4 L96 22 C40 10 -36 12 -100 32Z"/></g><path d="M256.45799999999997 118.848V122.86H209.73Q209.73 129.586 212.73899999999998 133.008Q215.748 136.43 222.238 136.43Q228.138 136.43 230.911 133.952Q233.684 131.474 233.684 127.344H256.45799999999997Q256.45799999999997 138.672 247.844 145.04399999999998Q239.23 151.416 222.71 151.416Q205.364 151.416 195.80599999999998 143.333Q186.248 135.25 186.248 118.848Q186.248 102.80000000000001 195.57 94.54Q204.892 86.28 221.29399999999998 86.28Q238.404 86.28 247.43099999999998 94.304Q256.45799999999997 102.328 256.45799999999997 118.848ZM209.848 111.768H232.74Q232.74 106.93 229.96699999999998 104.09800000000001Q227.194 101.266 222.238 101.266Q211.146 101.266 209.848 111.768Z M310.62600000000003 87.578V107.28399999999999H303.074Q295.75800000000004 107.28399999999999 292.51300000000003 111.06Q289.26800000000003 114.836 289.26800000000003 122.27000000000001V150.0H265.786V87.696H285.02000000000004L286.55400000000003 97.136Q288.678 91.708 293.28 88.935Q297.882 86.162 303.664 86.162Q306.37800000000004 86.162 308.50200000000007 86.811Q310.62600000000003 87.46000000000001 310.62600000000003 87.578Z M383.55600000000004 118.848Q383.55600000000004 134.778 374.175 143.09699999999998Q364.794 151.416 348.392 151.416Q331.99 151.416 322.668 143.156Q313.346 134.89600000000002 313.346 118.848Q313.346 102.80000000000001 322.668 94.54Q331.99 86.28 348.392 86.28Q364.794 86.28 374.175 94.599Q383.55600000000004 102.918 383.55600000000004 118.848ZM336.82800000000003 115.54400000000001V122.27000000000001Q336.82800000000003 135.486 348.392 135.486Q360.074 135.486 360.074 122.27000000000001V115.54400000000001Q360.074 102.21000000000001 348.392 102.21000000000001Q336.82800000000003 102.21000000000001 336.82800000000003 115.54400000000001Z" fill="#1F1B2E"/><path d="M434.41999999999996 87.696V103.626H421.20399999999995V127.344Q421.20399999999995 131.592 422.61999999999995 133.539Q424.03599999999994 135.486 427.81199999999995 135.486H434.41999999999996V149.292Q431.58799999999997 150.236 427.1039999999999 150.826Q422.61999999999995 151.416 419.316 151.416Q408.93199999999996 151.416 403.327 147.64Q397.722 143.864 397.722 134.778V103.626H388.98999999999995V87.696H398.666L403.73999999999995 68.816H421.20399999999995V87.696Z M506.28799999999995 106.576V130.88400000000001Q506.28799999999995 132.89 507.23199999999997 134.188Q508.17599999999993 135.486 510.06399999999996 135.486H514.312V149.056Q513.958 149.292 512.483 149.823Q511.008 150.354 508.294 150.885Q505.58 151.416 502.03999999999996 151.416Q495.19599999999997 151.416 490.77099999999996 149.351Q486.34599999999995 147.286 484.69399999999996 143.628Q480.21 147.168 474.664 149.292Q469.11799999999994 151.416 461.68399999999997 151.416Q439.736 151.416 439.736 133.952Q439.736 124.866 444.633 120.08699999999999Q449.53 115.30799999999999 458.734 113.538Q467.938 111.768 482.806 111.768V108.7Q482.806 105.042 480.269 103.154Q477.73199999999997 101.266 473.71999999999997 101.266Q470.06199999999995 101.266 467.4069999999999 102.564Q464.75199999999995 103.862 464.75199999999995 106.694V107.166H441.62399999999997Q441.506 106.576 441.506 105.51400000000001Q441.506 96.664 449.943 91.47200000000001Q458.38 86.28 474.07399999999996 86.28Q488.352 86.28 497.31999999999994 91.059Q506.28799999999995 95.838 506.28799999999995 106.576ZM463.21799999999996 130.88400000000001Q463.21799999999996 136.784 471.24199999999996 136.784Q475.84399999999994 136.784 479.32499999999993 134.30599999999998Q482.806 131.828 482.806 128.17000000000002V122.86Q472.77599999999995 122.86 467.99699999999996 125.043Q463.21799999999996 127.226 463.21799999999996 130.88400000000001Z M563.406 87.696H590.7819999999999L567.7719999999999 112.83000000000001L591.372 150.0H564.704L551.6059999999999 128.642L543.4639999999999 136.548V150.0H519.982V64.33200000000001H543.4639999999999V111.53200000000001Z M656.16 106.34H634.3299999999999Q634.3299999999999 102.918 631.262 101.50200000000001Q629.1379999999999 100.322 625.952 100.322Q617.4559999999999 100.322 617.4559999999999 104.334Q617.4559999999999 106.576 620.406 107.52Q623.356 108.464 630.082 109.52600000000001Q638.342 110.706 643.8879999999999 112.299Q649.434 113.892 653.564 117.963Q657.694 122.034 657.694 129.35Q657.694 141.268 648.785 146.34199999999998Q639.876 151.416 625.4799999999999 151.416Q617.2199999999999 151.416 609.904 149.115Q602.588 146.814 597.9859999999999 141.976Q593.3839999999999 137.138 593.3839999999999 129.704H615.2139999999999V130.176Q615.332 134.188 618.577 135.781Q621.8219999999999 137.374 625.4799999999999 137.374Q635.2739999999999 137.374 635.2739999999999 132.772Q635.2739999999999 130.412 632.2059999999999 129.35000000000002Q629.1379999999999 128.288 622.1759999999999 127.108Q613.798 125.69200000000001 608.429 124.04Q603.06 122.388 599.048 118.435Q595.036 114.482 595.036 107.402Q595.036 95.956 603.709 91.118Q612.382 86.28 626.3059999999999 86.28Q638.814 86.28 647.487 91.177Q656.16 96.07400000000001 656.16 106.34Z M667.6119999999999 80.38000000000001V64.45H691.0939999999999V80.38000000000001ZM667.6119999999999 150.0V87.696H691.0939999999999V150.0Z" fill="#FFFFFF"/></svg>
-    <div style="flex:1"></div>
-    <a href="#izle" style="font-weight:900;font-size:16px">İzle</a><a href="#yolcu" style="font-weight:900;font-size:16px">Yolcu</a><a href="/surucu-ol" style="font-weight:900;font-size:16px">Sürücü ol</a><a href="#destek" style="font-weight:900;font-size:16px">Destek</a>
-    <div data-hero-lang="compact"></div>
-    <a href="#indir" class="stk" style="background:#fff;border-radius:999px;padding:12px 22px;font-weight:900;font-size:16px">İndir ↓</a>
-  </nav>
-
-  <header class="wrap" style="position:relative;padding-top:30px;padding-bottom:90px;min-height:640px">
-    <h1 class="mega" style="font-size:clamp(76px,10.5vw,152px);font-weight:800;letter-spacing:-.04em;text-transform:uppercase;position:relative;z-index:1;max-width:calc(100% - 360px)">Şehrin<br>kahramanı<br><span style="-webkit-text-stroke:4px #1F1B2E;color:transparent">her yerde!</span></h1>
-    <div class="hphone" id="hPhone" dir="ltr" style="position:absolute;right:50px;top:40px;width:274px;height:591px;border-radius:46px;background:#1F1B2E;padding:10px;box-sizing:border-box;transform:rotate(8deg);box-shadow:18px 18px 0 #1F1B2E;z-index:2">
-      <div style="width:390px;height:844px;transform:scale(.651);transform-origin:0 0;border-radius:52px;overflow:hidden"><div style="width:390px;height:844px;position:relative;overflow:hidden;background:#EFEBE3;font-family:'Nunito',sans-serif;color:#1F1B2E">
-  <svg aria-hidden="true" viewBox="0 0 390 844" style="position:absolute;inset:0;width:390px;height:844px">
-    <rect width="390" height="844" fill="#EFEBE3"/>
-    <path d="M-20 180 L420 120 M-20 330 L420 300 M60 -10 L110 520 M250 -10 L300 520 M-20 450 L420 470 M170 -10 L150 520" stroke="#fff" stroke-width="14" fill="none"/>
-    <path d="M-20 250 C120 230 260 260 420 210" stroke="#fff" stroke-width="22" fill="none"/>
-    <rect x="300" y="330" width="80" height="110" rx="14" fill="#DDEBD5"/><rect x="10" y="190" width="40" height="120" rx="10" fill="#DDEBD5"/>
-    <path d="M96 420 L84 300 C82 270 120 262 160 258 L262 248 L252 150" stroke="#1F1B2E" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="96" cy="420" r="11" fill="#1F1B2E"/><circle cx="96" cy="420" r="5" fill="#FFC928"/>
-    <circle cx="252" cy="150" r="13" fill="#E8553B"/><circle cx="252" cy="150" r="5" fill="#fff"/>
-    <g transform="translate(150 246) rotate(-6)"><rect x="-18" y="-11" width="36" height="22" rx="7" fill="#FFC928" stroke="#1F1B2E" stroke-width="3"/><rect x="-6" y="-16" width="12" height="6" rx="2" fill="#1F1B2E"/></g>
-  </svg>
-  <div style="position:absolute;left:0;right:0;top:0;height:86px;background:#1F1B2E;border-radius:0 0 24px 24px;display:flex;align-items:center;padding:0 18px;gap:10px;box-sizing:border-box">
-    <div style="flex:1;display:flex"><svg style="height:32px;width:auto" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 708 170" width="708" height="170" role="img" aria-label="Herotaksi"><g transform="translate(104 100) scale(0.78)" fill="#FFC928"><path d="M-62 -78 L-30 -84 L-44 84 L-78 78Z"/><path d="M44 -84 L78 -78 L62 84 L30 78Z"/><path d="M-96 6 C-40 -14 40 -16 104 -4 L96 22 C40 10 -36 12 -100 32Z"/></g><path d="M256.45799999999997 118.848V122.86H209.73Q209.73 129.586 212.73899999999998 133.008Q215.748 136.43 222.238 136.43Q228.138 136.43 230.911 133.952Q233.684 131.474 233.684 127.344H256.45799999999997Q256.45799999999997 138.672 247.844 145.04399999999998Q239.23 151.416 222.71 151.416Q205.364 151.416 195.80599999999998 143.333Q186.248 135.25 186.248 118.848Q186.248 102.80000000000001 195.57 94.54Q204.892 86.28 221.29399999999998 86.28Q238.404 86.28 247.43099999999998 94.304Q256.45799999999997 102.328 256.45799999999997 118.848ZM209.848 111.768H232.74Q232.74 106.93 229.96699999999998 104.09800000000001Q227.194 101.266 222.238 101.266Q211.146 101.266 209.848 111.768Z M310.62600000000003 87.578V107.28399999999999H303.074Q295.75800000000004 107.28399999999999 292.51300000000003 111.06Q289.26800000000003 114.836 289.26800000000003 122.27000000000001V150.0H265.786V87.696H285.02000000000004L286.55400000000003 97.136Q288.678 91.708 293.28 88.935Q297.882 86.162 303.664 86.162Q306.37800000000004 86.162 308.50200000000007 86.811Q310.62600000000003 87.46000000000001 310.62600000000003 87.578Z M383.55600000000004 118.848Q383.55600000000004 134.778 374.175 143.09699999999998Q364.794 151.416 348.392 151.416Q331.99 151.416 322.668 143.156Q313.346 134.89600000000002 313.346 118.848Q313.346 102.80000000000001 322.668 94.54Q331.99 86.28 348.392 86.28Q364.794 86.28 374.175 94.599Q383.55600000000004 102.918 383.55600000000004 118.848ZM336.82800000000003 115.54400000000001V122.27000000000001Q336.82800000000003 135.486 348.392 135.486Q360.074 135.486 360.074 122.27000000000001V115.54400000000001Q360.074 102.21000000000001 348.392 102.21000000000001Q336.82800000000003 102.21000000000001 336.82800000000003 115.54400000000001Z" fill="#FFFFFF"/><path d="M434.41999999999996 87.696V103.626H421.20399999999995V127.344Q421.20399999999995 131.592 422.61999999999995 133.539Q424.03599999999994 135.486 427.81199999999995 135.486H434.41999999999996V149.292Q431.58799999999997 150.236 427.1039999999999 150.826Q422.61999999999995 151.416 419.316 151.416Q408.93199999999996 151.416 403.327 147.64Q397.722 143.864 397.722 134.778V103.626H388.98999999999995V87.696H398.666L403.73999999999995 68.816H421.20399999999995V87.696Z M506.28799999999995 106.576V130.88400000000001Q506.28799999999995 132.89 507.23199999999997 134.188Q508.17599999999993 135.486 510.06399999999996 135.486H514.312V149.056Q513.958 149.292 512.483 149.823Q511.008 150.354 508.294 150.885Q505.58 151.416 502.03999999999996 151.416Q495.19599999999997 151.416 490.77099999999996 149.351Q486.34599999999995 147.286 484.69399999999996 143.628Q480.21 147.168 474.664 149.292Q469.11799999999994 151.416 461.68399999999997 151.416Q439.736 151.416 439.736 133.952Q439.736 124.866 444.633 120.08699999999999Q449.53 115.30799999999999 458.734 113.538Q467.938 111.768 482.806 111.768V108.7Q482.806 105.042 480.269 103.154Q477.73199999999997 101.266 473.71999999999997 101.266Q470.06199999999995 101.266 467.4069999999999 102.564Q464.75199999999995 103.862 464.75199999999995 106.694V107.166H441.62399999999997Q441.506 106.576 441.506 105.51400000000001Q441.506 96.664 449.943 91.47200000000001Q458.38 86.28 474.07399999999996 86.28Q488.352 86.28 497.31999999999994 91.059Q506.28799999999995 95.838 506.28799999999995 106.576ZM463.21799999999996 130.88400000000001Q463.21799999999996 136.784 471.24199999999996 136.784Q475.84399999999994 136.784 479.32499999999993 134.30599999999998Q482.806 131.828 482.806 128.17000000000002V122.86Q472.77599999999995 122.86 467.99699999999996 125.043Q463.21799999999996 127.226 463.21799999999996 130.88400000000001Z M563.406 87.696H590.7819999999999L567.7719999999999 112.83000000000001L591.372 150.0H564.704L551.6059999999999 128.642L543.4639999999999 136.548V150.0H519.982V64.33200000000001H543.4639999999999V111.53200000000001Z M656.16 106.34H634.3299999999999Q634.3299999999999 102.918 631.262 101.50200000000001Q629.1379999999999 100.322 625.952 100.322Q617.4559999999999 100.322 617.4559999999999 104.334Q617.4559999999999 106.576 620.406 107.52Q623.356 108.464 630.082 109.52600000000001Q638.342 110.706 643.8879999999999 112.299Q649.434 113.892 653.564 117.963Q657.694 122.034 657.694 129.35Q657.694 141.268 648.785 146.34199999999998Q639.876 151.416 625.4799999999999 151.416Q617.2199999999999 151.416 609.904 149.115Q602.588 146.814 597.9859999999999 141.976Q593.3839999999999 137.138 593.3839999999999 129.704H615.2139999999999V130.176Q615.332 134.188 618.577 135.781Q621.8219999999999 137.374 625.4799999999999 137.374Q635.2739999999999 137.374 635.2739999999999 132.772Q635.2739999999999 130.412 632.2059999999999 129.35000000000002Q629.1379999999999 128.288 622.1759999999999 127.108Q613.798 125.69200000000001 608.429 124.04Q603.06 122.388 599.048 118.435Q595.036 114.482 595.036 107.402Q595.036 95.956 603.709 91.118Q612.382 86.28 626.3059999999999 86.28Q638.814 86.28 647.487 91.177Q656.16 96.07400000000001 656.16 106.34Z M667.6119999999999 80.38000000000001V64.45H691.0939999999999V80.38000000000001ZM667.6119999999999 150.0V87.696H691.0939999999999V150.0Z" fill="#FFC928"/></svg></div>
-    <button aria-label="Acil durum" style="width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#E8553B;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M12 8v5M12 16.5v.01"/></svg></button>
-    <button aria-label="Kahraman Merkezi" style="width:44px;height:44px;border-radius:50%;border:2px solid #FFC928;background:transparent;color:#FFC928;font-weight:900;font-size:16px">Y</button>
+<nav class="top">
+  <div class="container row">
+    <a class="brand" href="/"><img class="wm" src="brand/herotaksi-logo.svg" alt="Herotaksi" height="34" style="height:34px;width:auto;display:block"></a>
+    <div class="links">
+      <a href="#biz">Biz kimiz</a>
+      <a href="#izle">Nasıl çalışır</a>
+      <a href="#ekranlar">Uygulama</a>
+      <a href="#guvenlik">Güvenlik</a>
+      <a href="/surucu-ol">Sürücü ol</a>
+    </div>
+    <div class="cta"><div data-hero-lang="compact"></div>
+      <a class="btn primary" href="#indir">Uygulamayı indir</a>
+    </div>
   </div>
-  <div style="position:absolute;top:104px;left:16px;background:#fff;border-radius:999px;padding:8px 14px;font-weight:900;font-size:13px;box-shadow:0 6px 18px rgba(31,27,46,.12)">Kahramanın <span style="color:#E8553B">3 dk</span> uzakta</div>
-  <div style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:30px 30px 0 0;padding:12px 18px 26px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;box-shadow:0 -10px 30px rgba(31,27,46,.1)">
-    <div style="width:44px;height:5px;border-radius:9px;background:#E7E2D8;align-self:center"></div>
-    <div style="display:flex;align-items:center;gap:12px">
-      <div style="width:58px;height:58px;border-radius:50%;background:#FFC928;display:flex;align-items:center;justify-content:center;font-family:'Baloo 2';font-weight:800;font-size:24px;flex:none">AK</div>
-      <div style="flex:1;min-width:0">
-        <div style="font-family:'Baloo 2';font-weight:800;font-size:22px;line-height:1.1">Ahmet K.</div>
-        <div style="font-size:13px;font-weight:700;color:#6B6276">★ 4,9 · Süper Kahraman</div>
+</nav>
+
+<section class="khero">
+  <div class="container grid">
+    <div>
+      <span class="badge"><span class="dot"></span> İstanbul'un yeni taksi uygulaması</span>
+      <h1>Şehrin kahramanı <span class="yel">her yerde!</span></h1>
+      <p class="lead">Sarı taksin birkaç dokunuşla kapında. Ücret aralığını baştan gör, sürücünün adını, fotoğrafını ve plakasını bil, yolculuğunu sevdiklerinle paylaş.</p>
+      <div class="actions">
+        <a class="btn primary" href="#indir">Taksi çağır</a>
+        <a class="btn ghost" href="/surucu-ol">🚕 Sürücü ol</a>
       </div>
-      <div style="text-align:right"><div style="background:#1F1B2E;color:#fff;font-weight:900;border-radius:8px;padding:4px 8px;font-size:14px;letter-spacing:.04em">34 HR 555</div><div style="font-size:12px;color:#6B6276;margin-top:4px;font-weight:700">Sarı taksi</div></div>
+      <div class="stats">
+        <div><b>İBB</b><span>Resmî taksimetre tarifesi</span></div>
+        <div><b>Gizli</b><span>Numaran paylaşılmaz</span></div>
+        <div><b>%20</b><span>İlk yolculuk indirimi</span></div>
+      </div>
     </div>
-    <div style="display:flex;gap:10px">
-      <button style="flex:1;min-height:48px;border-radius:16px;border:1px solid #F2E3BF;background:#FFF6E3;font:inherit;font-weight:900;font-size:15px;color:#1F1B2E">Mesaj</button>
-      <button style="flex:1;min-height:48px;border-radius:16px;border:1px solid #F2E3BF;background:#FFF6E3;font:inherit;font-weight:900;font-size:15px;color:#1F1B2E">Ara</button>
-      <button style="flex:1;min-height:48px;border-radius:16px;border:1px solid #F2E3BF;background:#FFF6E3;font:inherit;font-weight:900;font-size:15px;color:#1F1B2E">+ Durak</button>
+    <div class="vscene" role="img" aria-label="Pelerinli kahraman sürücü sarı taksisiyle hızla geçiyor">
+      <div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div>
+      <svg class="city" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 200 L0 120 L40 120 L40 90 L70 90 L70 130 L110 130 L110 70 L150 70 L150 110 L190 110 L190 40 L205 30 L220 40 L220 120 L260 120 L260 80 L300 80 L300 130 L340 130 L340 60 L352 50 L364 60 L364 100 L400 100 L400 140 L440 140 L440 90 L480 90 L480 120 L520 120 L520 70 L560 70 L560 130 L600 130 L600 200 Z" fill="#F3D9A0"/>
+        <g fill="#FFFFFF" opacity=".75"><rect x="120" y="85" width="6" height="8"/><rect x="134" y="100" width="6" height="8"/><rect x="198" y="60" width="6" height="8"/><rect x="270" y="95" width="6" height="8"/><rect x="350" y="80" width="6" height="8"/><rect x="452" y="105" width="6" height="8"/><rect x="530" y="85" width="6" height="8"/></g>
+      </svg>
+      <div class="road"><i></i></div>
+      <div class="speed" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="dust" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="vcar" aria-hidden="true">
+        <svg viewBox="0 0 420 240">
+          <ellipse cx="236" cy="226" rx="150" ry="9" fill="#000" opacity=".3"/>
+          <g class="body">
+            <path class="cape" d="M206 100 C 170 88, 112 84, 40 94 C 62 104, 52 116, 22 126 C 70 130, 46 142, 18 152 C 96 154, 150 142, 196 136 Z" fill="#E8553B" stroke="#1F1B2E" stroke-width="5" stroke-linejoin="round"/>
+            <path d="M92 206 L94 166 Q97 148 118 145 L160 140 L192 100 Q199 92 210 92 L300 92 Q313 92 322 103 L350 140 L378 146 Q398 151 398 172 L398 206 Z" fill="#FFC928" stroke="#1F1B2E" stroke-width="6" stroke-linejoin="round"/>
+            <path d="M200 104 L248 104 L248 138 L176 138 Z" fill="#2c3d52"/>
+            <path d="M260 104 L304 104 Q311 104 315 110 L333 138 L260 138 Z" fill="#BFE6F2"/>
+            <circle cx="288" cy="124" r="14" fill="#F2C9A0"/>
+            <path d="M274 120 Q288 114 302 120 L301 127 Q288 123 275 127 Z" fill="#1F1B2E"/>
+            <path d="M273 117 C 273 101, 303 101, 303 117 Z" fill="#1F1B2E"/>
+            <rect x="273" y="111" width="30" height="5" fill="#FFC928"/>
+            <path d="M280 133 Q288 138 296 133" stroke="#1F1B2E" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <rect x="226" y="70" width="70" height="22" rx="6" fill="#1F1B2E"/>
+            <text x="261" y="87" text-anchor="middle" font-family="Baloo 2, Nunito, sans-serif" font-weight="900" font-size="16" fill="#FFC928">HERO</text>
+            <g fill="#1F1B2E"><rect x="110" y="160" width="12" height="9"/><rect x="134" y="160" width="12" height="9"/><rect x="158" y="160" width="12" height="9"/><rect x="182" y="160" width="12" height="9"/><rect x="206" y="160" width="12" height="9"/><rect x="230" y="160" width="12" height="9"/><rect x="254" y="160" width="12" height="9"/><rect x="278" y="160" width="12" height="9"/><rect x="302" y="160" width="12" height="9"/><rect x="326" y="160" width="12" height="9"/><rect x="350" y="160" width="12" height="9"/><rect x="374" y="160" width="12" height="9"/><rect x="122" y="169" width="12" height="9"/><rect x="146" y="169" width="12" height="9"/><rect x="170" y="169" width="12" height="9"/><rect x="194" y="169" width="12" height="9"/><rect x="218" y="169" width="12" height="9"/><rect x="242" y="169" width="12" height="9"/><rect x="266" y="169" width="12" height="9"/><rect x="290" y="169" width="12" height="9"/><rect x="314" y="169" width="12" height="9"/><rect x="338" y="169" width="12" height="9"/><rect x="362" y="169" width="12" height="9"/></g>
+            <rect x="384" y="150" width="14" height="9" rx="3" fill="#FFF6E3" stroke="#1F1B2E" stroke-width="3"/>
+          </g>
+          <g class="wheel"><circle cx="148" cy="208" r="26" fill="#1F1B2E"/><circle cx="148" cy="208" r="10" fill="#FFC928"/><rect x="146" y="184" width="4" height="12" fill="#FFC928"/></g>
+          <g class="wheel"><circle cx="338" cy="208" r="26" fill="#1F1B2E"/><circle cx="338" cy="208" r="10" fill="#FFC928"/><rect x="336" y="184" width="4" height="12" fill="#FFC928"/></g>
+        </svg>
+      </div>
+      <div class="boom" aria-hidden="true">VIIIN!</div>
     </div>
-    <div style="border-radius:18px;background:#FFF6E3;padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-size:14px;font-weight:800">
-      <div style="display:flex;gap:10px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:#1F1B2E;flex:none"></span>Beylikdüzü Meydan</div>
-      <div style="display:flex;gap:10px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:#E8553B;flex:none"></span>Atatürk Havalimanı</div>
-    </div>
-    <div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:12px;font-weight:800;color:#6B6276">Tahmini ücret · Nakit</div><div style="font-family:'Baloo 2';font-weight:800;font-size:26px;line-height:1">410 – 480 ₺</div></div><span style="background:#FFC928;border-radius:999px;padding:8px 12px;font-weight:900;font-size:13px">İlk yolculuk %20</span></div>
   </div>
-</div>
-</div>
-    </div>
-    <div class="stk hphone" id="hSticker" style="position:absolute;right:270px;top:500px;background:#E8553B;color:#fff;border-radius:50%;width:170px;height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-12deg);z-index:3;text-align:center">
-      <span style="font-family:'Baloo 2';font-size:56px;font-weight:800;line-height:.9">%20</span><span style="font-weight:900;font-size:14px;line-height:1.2">ilk yolculuk<br>indirimi</span>
-    </div>
-    <div style="display:flex;gap:16px;margin-top:40px;flex-wrap:wrap;position:relative;z-index:1">
-      <a href="#indir" class="stk" style="background:#1F1B2E;color:#FFC928;border-radius:999px;padding:20px 34px;font-family:'Baloo 2';font-weight:800;font-size:28px">Kahraman çağır →</a>
-      <a href="/surucu-ol" class="stk" style="background:#fff;border-radius:999px;padding:20px 34px;font-family:'Baloo 2';font-weight:800;font-size:28px">Kahraman ol</a>
-    </div>
-  </header>
+</section>
 
-  <div style="background:#1F1B2E;color:#FFC928;transform:rotate(-2deg);margin:0 -40px;padding:22px 0;white-space:nowrap;font-family:'Baloo 2';font-weight:800;font-size:48px;letter-spacing:.02em">
-    ★ KAHRAMAN ÇAĞIR ★ İBB TARİFESİ ★ NUMARAN GİZLİ ★ NAKİT YA DA KART ★ KAHRAMAN OL ★ ŞEHRİN KAHRAMANI HER YERDE ★ KAHRAMAN ÇAĞIR ★
+<section id="biz" class="alt">
+  <div class="container about">
+    <div>
+      <span class="badge"><span class="dot"></span> Biz kimiz?</span>
+      <h2 style="margin-top:14px">Sarı taksinin <span class="grad">kahramanları</span></h2>
+      <p class="big" style="margin:18px 0 0">Herotaksi, İstanbul'un sarı taksilerini yolcuyla tek dokunuşta buluşturan yerli bir taksi uygulaması.</p>
+      <p class="section-lead" style="margin:14px 0 0;text-align:left">Beylikdüzü'nde doğdu. Derdimiz basit: yolcu için güvenli ve adil, sürücü için kazançlı ve saygın bir yolculuk. Her taksici aslında şehrin kahramanı; biz de ona yakışan bir uygulama yapıyoruz.</p>
+    </div>
+    <div class="values">
+      <div class="val"><div class="ic">⚖️</div><b>Adil ücret</b><p>İBB'nin resmî tarifesi. Sistem yolculuğu kendisi ölçer, fazla ücreti engeller.</p></div>
+      <div class="val"><div class="ic">🤝</div><b>Sürücünün yanında</b><p>İlk 10 yolculuk komisyonsuz, sonra sabit %8. Kazanç her gün, ertesi gün hesapta.</p></div>
+      <div class="val"><div class="ic">🛡️</div><b>Önce güvenlik</b><p>Doğrulanmış sürücü, selfie kontrolü, acil durum düğmesi, canlı konum paylaşımı.</p></div>
+      <div class="val"><div class="ic">🌍</div><b>Herkes için</b><p>Türkçe, English, العربية. Yolcu ve sürücü mesajları karşı tarafın diline çevrilir.</p></div>
+    </div>
   </div>
-
+</section>
   <!-- ================= İZLE: yolcu / sürücü simülasyonu ================= -->
   <style>
-  #izle .ph{width:320px;height:680px;border-radius:48px;background:#1F1B2E;padding:10px;box-sizing:border-box;box-shadow:14px 14px 0 #1F1B2E;flex:none;position:relative}
-  #izle .scr{width:300px;height:660px;border-radius:38px;overflow:hidden;position:relative;background:#FFF6E3}
-  #izle .sc{position:absolute;inset:0;display:none;flex-direction:column;font-size:14px}
-  #izle .sc.on{display:flex;animation:scIn .45s ease}
+  :is(#izle,#ekranlar) .ph{width:320px;height:680px;border-radius:48px;background:#1F1B2E;padding:10px;box-sizing:border-box;box-shadow:10px 10px 0 rgba(31,27,46,.85);flex:none;position:relative}
+  :is(#izle,#ekranlar) .scr{width:300px;height:660px;border-radius:38px;overflow:hidden;position:relative;background:#FFF6E3}
+  :is(#izle,#ekranlar) .sc{position:absolute;inset:0;display:none;flex-direction:column;font-size:14px}
+  :is(#izle,#ekranlar) .sc.on{display:flex;animation:scIn .45s ease}
   @keyframes scIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
-  #izle .top{background:#1F1B2E;color:#fff;padding:16px 16px 14px;border-radius:0 0 22px 22px;display:flex;align-items:center;gap:8px}
-  #izle .top svg.lg{height:24px;width:auto;flex:1}
-  #izle .pad{padding:16px;display:flex;flex-direction:column;gap:10px;flex:1}
-  #izle .in{background:#fff;border:2px solid #F2E3BF;border-radius:14px;padding:11px 12px;font-weight:800;min-height:20px}
-  #izle .in small{display:block;font-size:10px;color:#6B6276;letter-spacing:.04em;text-transform:uppercase}
-  #izle .b{background:#FFC928;border-radius:16px;min-height:50px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;color:#1F1B2E}
-  #izle .b.dk{background:#1F1B2E;color:#FFC928}#izle .b.rd{background:#E8553B;color:#fff}
-  #izle .tap{animation:tap 1.2s ease 1.4s both}
+  :is(#izle,#ekranlar) .top{background:#1F1B2E;color:#fff;padding:16px 16px 14px;border-radius:0 0 22px 22px;display:flex;align-items:center;gap:8px}
+  :is(#izle,#ekranlar) .top svg.lg{height:24px;width:auto;flex:1}
+  :is(#izle,#ekranlar) .pad{padding:16px;display:flex;flex-direction:column;gap:10px;flex:1}
+  :is(#izle,#ekranlar) .in{background:#fff;border:2px solid #F2E3BF;border-radius:14px;padding:11px 12px;font-weight:800;min-height:20px}
+  :is(#izle,#ekranlar) .in small{display:block;font-size:10px;color:#6B6276;letter-spacing:.04em;text-transform:uppercase}
+  :is(#izle,#ekranlar) .b{background:#FFC928;border-radius:16px;min-height:50px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;color:#1F1B2E}
+  :is(#izle,#ekranlar) .b.dk{background:#1F1B2E;color:#FFC928}:is(#izle,#ekranlar) .b.rd{background:#E8553B;color:#fff}
+  :is(#izle,#ekranlar) .tap{animation:tap 1.2s ease 1.4s both}
   @keyframes tap{0%,100%{transform:none}50%{transform:scale(.94);box-shadow:0 0 0 10px rgba(255,201,40,.35)}}
-  #izle .chip{display:inline-flex;background:#FFC928;border-radius:999px;padding:5px 10px;font-weight:900;font-size:11px}
-  #izle .card{background:#fff;border:1px solid #F2E3BF;border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:6px}
-  #izle .bar{height:8px;border-radius:9px;background:#F2E3BF;overflow:hidden}#izle .bar i{display:block;height:100%;background:#FFC928;width:0}
-  #izle .sc.on .bar i{animation:fill 2.4s ease .3s forwards}@keyframes fill{to{width:100%}}
-  #izle .radar{width:150px;height:150px;border-radius:50%;margin:30px auto 10px;position:relative;display:flex;align-items:center;justify-content:center}
-  #izle .radar::before,#izle .radar::after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid #FFC928;animation:rad 1.8s ease-out infinite}
-  #izle .radar::after{animation-delay:.9s}@keyframes rad{from{transform:scale(.3);opacity:1}to{transform:scale(1.25);opacity:0}}
-  #izle .ring{animation:shake .5s ease-in-out infinite}@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-2deg)}75%{transform:rotate(2deg)}}
-  #izle .slide i{animation:sl 1.4s ease 1s forwards}@keyframes sl{to{left:calc(100% - 49px)}}
-  #izle .stars span{opacity:.25;transition:opacity .2s}#izle .sc.on .stars span{animation:st .3s ease forwards}
-  #izle .sc.on .stars span:nth-child(1){animation-delay:.8s}#izle .sc.on .stars span:nth-child(2){animation-delay:1s}#izle .sc.on .stars span:nth-child(3){animation-delay:1.2s}#izle .sc.on .stars span:nth-child(4){animation-delay:1.4s}#izle .sc.on .stars span:nth-child(5){animation-delay:1.6s}
+  :is(#izle,#ekranlar) .chip{display:inline-flex;background:#FFC928;border-radius:999px;padding:5px 10px;font-weight:900;font-size:11px}
+  :is(#izle,#ekranlar) .card{background:#fff;border:1px solid #F2E3BF;border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:6px}
+  :is(#izle,#ekranlar) .bar{height:8px;border-radius:9px;background:#F2E3BF;overflow:hidden}:is(#izle,#ekranlar) .bar i{display:block;height:100%;background:#FFC928;width:0}
+  :is(#izle,#ekranlar) .sc.on .bar i{animation:fill 2.4s ease .3s forwards}@keyframes fill{to{width:100%}}
+  :is(#izle,#ekranlar) .radar{width:150px;height:150px;border-radius:50%;margin:30px auto 10px;position:relative;display:flex;align-items:center;justify-content:center}
+  :is(#izle,#ekranlar) .radar::before,:is(#izle,#ekranlar) .radar::after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid #FFC928;animation:rad 1.8s ease-out infinite}
+  :is(#izle,#ekranlar) .radar::after{animation-delay:.9s}@keyframes rad{from{transform:scale(.3);opacity:1}to{transform:scale(1.25);opacity:0}}
+  :is(#izle,#ekranlar) .ring{animation:shake .5s ease-in-out infinite}@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-2deg)}75%{transform:rotate(2deg)}}
+  :is(#izle,#ekranlar) .slide i{animation:sl 1.4s ease 1s forwards}@keyframes sl{to{left:calc(100% - 49px)}}
+  :is(#izle,#ekranlar) .stars span{opacity:.25;transition:opacity .2s}:is(#izle,#ekranlar) .sc.on .stars span{animation:st .3s ease forwards}
+  :is(#izle,#ekranlar) .sc.on .stars span:nth-child(1){animation-delay:.8s}:is(#izle,#ekranlar) .sc.on .stars span:nth-child(2){animation-delay:1s}:is(#izle,#ekranlar) .sc.on .stars span:nth-child(3){animation-delay:1.2s}:is(#izle,#ekranlar) .sc.on .stars span:nth-child(4){animation-delay:1.4s}:is(#izle,#ekranlar) .sc.on .stars span:nth-child(5){animation-delay:1.6s}
   @keyframes st{to{opacity:1;transform:scale(1.15)}}
-  #izle .steps{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
-  #izle .st{display:flex;gap:14px;align-items:center;border:3px solid transparent;border-radius:18px;padding:10px 14px;background:none;font:inherit;color:#1F1B2E;text-align:left;cursor:pointer;position:relative;overflow:hidden}
-  #izle .st b{font-family:"Baloo 2",sans-serif;font-size:24px;width:38px;flex:none;opacity:.35}
-  #izle .st span{font-weight:800;font-size:17px;opacity:.55}
-  #izle .st.on{border-color:#1F1B2E;background:#fff;box-shadow:6px 6px 0 #1F1B2E}
-  #izle .st.on b,#izle .st.on span{opacity:1}#izle .st.done span{opacity:.85}
-  #izle .st em{position:absolute;left:0;bottom:0;height:4px;background:#E8553B;width:0}
-  #izle .tg{display:flex;gap:6px;background:#1F1B2E;border-radius:999px;padding:6px;align-self:flex-start}
-  #izle .tg button{border:0;border-radius:999px;padding:12px 22px;font:inherit;font-weight:900;font-size:17px;background:none;color:#fff;cursor:pointer;min-height:48px}
-  #izle .tg button.on{background:#FFC928;color:#1F1B2E}
-  #izle .cap{position:absolute;left:-8px;right:-8px;bottom:-26px;background:#E8553B;color:#fff;border:3px solid #1F1B2E;border-radius:16px;padding:9px 12px;font-weight:900;font-size:14px;text-align:center;transform:rotate(-2deg)}
-  @media (max-width:900px){#izle .simrow{flex-direction:column;align-items:center}#izle .steps{width:100%}#izle h2{font-size:64px!important}#izle .st{padding:8px 12px}}
+  :is(#izle,#ekranlar) .steps{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
+  :is(#izle,#ekranlar) .st{display:flex;gap:14px;align-items:center;border:3px solid transparent;border-radius:18px;padding:10px 14px;background:none;font:inherit;color:#1F1B2E;text-align:left;cursor:pointer;position:relative;overflow:hidden}
+  :is(#izle,#ekranlar) .st b{font-family:"Baloo 2",sans-serif;font-size:24px;width:38px;flex:none;opacity:.35}
+  :is(#izle,#ekranlar) .st span{font-weight:800;font-size:17px;opacity:.55}
+  :is(#izle,#ekranlar) .st.on{border-color:#1F1B2E;background:#fff;box-shadow:4px 4px 0 rgba(31,27,46,.85)}
+  :is(#izle,#ekranlar) .st.on b,:is(#izle,#ekranlar) .st.on span{opacity:1}:is(#izle,#ekranlar) .st.done span{opacity:.85}
+  :is(#izle,#ekranlar) .st em{position:absolute;left:0;bottom:0;height:4px;background:#E8553B;width:0}
+  :is(#izle,#ekranlar) .tg{display:flex;gap:6px;background:#1F1B2E;border-radius:999px;padding:6px;align-self:flex-start}
+  :is(#izle,#ekranlar) .tg button{border:0;border-radius:999px;padding:12px 22px;font:inherit;font-weight:900;font-size:17px;background:none;color:#fff;cursor:pointer;min-height:48px}
+  :is(#izle,#ekranlar) .tg button.on{background:#FFC928;color:#1F1B2E}
+  :is(#izle,#ekranlar) .cap{position:absolute;left:-8px;right:-8px;bottom:-26px;background:#E8553B;color:#fff;border:3px solid #1F1B2E;border-radius:16px;padding:9px 12px;font-weight:900;font-size:14px;text-align:center;transform:rotate(-2deg)}
+  @media (max-width:900px){:is(#izle,#ekranlar) .simrow{flex-direction:column;align-items:center}:is(#izle,#ekranlar) .steps{width:100%}#izle h2{font-size:clamp(44px,12vw,60px)!important}:is(#izle,#ekranlar) .st{padding:8px 12px}}
   </style>
-  <section id="izle" class="wrap" style="padding-top:110px;padding-bottom:40px;display:flex;flex-direction:column;gap:30px">
+  <section id="izle"><div class="container" style="display:flex;flex-direction:column;gap:30px">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap">
-      <h2 style="font-size:110px;text-transform:uppercase;letter-spacing:-.03em">İzle,<br>dene, bin.</h2>
+      <div><span class="badge"><span class="dot"></span> Nasıl çalışır?</span><h2 style="margin-top:14px">İzle, dene, <span class="grad">bin.</span></h2></div>
       <div style="display:flex;flex-direction:column;gap:14px;max-width:440px">
-        <p style="font-size:19px;line-height:1.5;font-weight:700">Uygulamayı yüklemekten yolculuğu bitirmeye kadar her adım. Yolcu ya da sürücü tarafını seç, izle.</p>
+        <p class="section-lead" style="margin:0">Uygulamayı yüklemekten yolculuğu bitirmeye kadar her adım. Yolcu ya da sürücü tarafını seç, izle.</p>
         <div class="tg" role="tablist" aria-label="Simülasyon">
           <button type="button" class="on" data-mode="p" role="tab" aria-selected="true">Yolcu</button>
           <button type="button" data-mode="d" role="tab" aria-selected="false">Sürücü</button>
@@ -147,7 +229,7 @@ html[dir=rtl] #hPhone{right:auto!important;left:50px;transform:rotate(-8deg)!imp
       <div class="ph"><div class="scr" id="simScr" aria-live="polite"></div><div class="cap" id="simCap"></div></div>
       <div class="steps" id="simSteps"></div>
     </div>
-  </section>
+  </div></section>
 
   <template id="simP">
     <!-- 1 indir -->
@@ -380,70 +462,116 @@ html[dir=rtl] #hPhone{right:auto!important;left:50px;transform:rotate(-8deg)!imp
     root.querySelectorAll('.tg [data-mode]').forEach(function(b){b.addEventListener('click',function(){load(b.getAttribute('data-mode'))})});
     playBtn.addEventListener('click',function(){setPlay(!S.playing)});
     if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) setPlay(false);
+    window.HeroSimFill=fill;
     load('p'); requestAnimationFrame(tick);
   })();
   </script>
+<section id="ekranlar" class="alt">
+  <div class="container">
+    <span class="badge"><span class="dot"></span> Uygulamadan kareler</span>
+    <h2 style="margin-top:14px">Yolcu da sürücü de <span class="grad">tek dokunuşta</span></h2>
+    <p class="section-lead">Sade ekranlar, büyük düğmeler. Yolcu “Nereye?” yazar, sürücü kaydırıp kabul eder.</p>
+    <div class="shotsw"><div class="shots" id="shots">
+      <div class="shot" data-m="p" data-i="3"><div class="pf"><div class="ps"></div></div><b>Nereye?</b><small>Yolcu · varış noktanı yaz</small></div>
+      <div class="shot" data-m="p" data-i="6"><div class="pf"><div class="ps"></div></div><b>Kahramanın yolda</b><small>Yolcu · sürücü, plaka, mesaj</small></div>
+      <div class="shot" data-m="d" data-i="4"><div class="pf"><div class="ps"></div></div><b>Yeni çağrı</b><small>Sürücü · kaydır, kabul et</small></div>
+      <div class="shot" data-m="d" data-i="8"><div class="pf"><div class="ps"></div></div><b>Günlük kazanç</b><small>Sürücü · ertesi gün hesabında</small></div>
+    </div></div>
+  </div>
+</section>
 
-  <section class="wrap split" style="padding-top:110px;padding-bottom:60px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px">
-    <div id="yolcu" class="stk" style="background:#fff;border-radius:40px;padding:44px;display:flex;flex-direction:column;gap:18px">
-      <span style="font-weight:900;letter-spacing:.1em;font-size:14px">01 · YOLCU</span>
-      <h2 style="font-size:88px">Bir dokunuş,<br>bir pelerin.</h2>
-      <p style="font-size:19px;line-height:1.5;font-weight:700">“Nereye?” yaz, ücret aralığını gör, sarı taksin gelsin. Sürücünün adı, fotoğrafı, plakası ekranında.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;font-weight:900;font-size:14px"><span style="background:#FFF6E3;border:2px solid #1F1B2E;border-radius:999px;padding:7px 12px">Ara durak</span><span style="background:#FFF6E3;border:2px solid #1F1B2E;border-radius:999px;padding:7px 12px">İleri tarihli</span><span style="background:#FFF6E3;border:2px solid #1F1B2E;border-radius:999px;padding:7px 12px">Hero Cüzdan</span><span style="background:#FFF6E3;border:2px solid #1F1B2E;border-radius:999px;padding:7px 12px">TR · EN · AR</span></div>
+<section id="guvenlik">
+  <div class="container">
+    <span class="badge"><span class="dot"></span> Kahraman kalkanı</span>
+    <h2 style="margin-top:14px">Her yolculukta <span class="grad">yanındayız</span></h2>
+    <p class="section-lead">Yolcu ve sürücü için güvenlik özellikleri, her yolculukta açık.</p>
+    <div class="shield">
+      <div class="val"><div class="ic">🆘</div><b>Acil durum</b><p>Tek dokunuşla 112, yakınına haber ve konumun.</p></div>
+      <div class="val"><div class="ic">📍</div><b>Canlı konum</b><p>Yolculuğunu ailenle anlık paylaş.</p></div>
+      <div class="val"><div class="ic">📞</div><b>Gizli numara</b><p>Uygulama içinden internetle ara; numaralar görünmez.</p></div>
+      <div class="val"><div class="ic">🎧</div><b>Hero Destek</b><p>Konu seç, yaz. Yol güvenliği talepleri öncelikli.</p></div>
     </div>
-    <div id="surucu" class="stk" style="background:#1F1B2E;color:#fff;border-radius:40px;padding:44px;display:flex;flex-direction:column;gap:18px">
-      <span style="font-weight:900;letter-spacing:.1em;font-size:14px;color:#FFC928">02 · SÜRÜCÜ</span>
-      <h2 style="font-size:88px;color:#FFC928">Kahraman<br>sensin.</h2>
-      <p style="font-size:19px;line-height:1.5;font-weight:700">İlk 10 yolculuk komisyonsuz, sonra sabit %8. Kazancın her gün, ertesi gün hesabında.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;font-weight:900;font-size:14px"><span style="border:2px solid #FFC928;border-radius:999px;padding:7px 12px">Acemi</span><span style="border:2px solid #FFC928;border-radius:999px;padding:7px 12px">Kahraman</span><span style="border:2px solid #FFC928;border-radius:999px;padding:7px 12px">Süper</span><span style="border:2px solid #FFC928;border-radius:999px;padding:7px 12px">Ultra</span><span style="background:#FFC928;color:#1F1B2E;border-radius:999px;padding:7px 12px">Efsane</span></div>
-      <a href="/surucu-ol" style="align-self:flex-start;background:#FFC928;color:#1F1B2E;border-radius:999px;padding:16px 26px;font-weight:900;font-size:18px;margin-top:auto">Sürücü başvurusu yap →</a>
+  </div>
+</section>
+
+<section id="kampanyalar" class="alt">
+  <div class="container">
+    <span class="badge"><span class="dot"></span> Kampanyalar</span>
+    <h2 style="margin-top:14px">Kahramanlara özel <span class="grad">hediyeler</span></h2>
+    <div class="campaigns">
+      <div class="camp"><span class="tag">Hero Cüzdan</span><h3>Yükle, hediye kazan</h3><p id="walletCampText">Bakiyeni yükle, hediye bakiye ve yolculuk indirimi kazan. Tek dokunuşla öde.</p><p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><span id="wPill1" class="badge" style="background:#fff"><b>Hediye</b> bakiye yükleyene</span><span id="wPill2" class="badge" style="background:#fff"><b>İndirim</b> yolculuklarda</span></p></div>
+      <div class="camp"><span class="tag">Yolcu</span><h3>İlk yolculuğa %20</h3><p>Yeni üyelere ilk yolculukta %20 indirim, en fazla 100 ₺. İndirim kendiliğinden düşülür.</p><div class="price">%20</div></div>
+      <div class="camp"><span class="tag">Sürücü</span><h3>İlk 10 yolculuk komisyonsuz</h3><p>Kazancının tamamı sende. Sonrasında sabit %8 komisyon.</p><div class="price">%0</div></div>
     </div>
-  </section>
+    <p style="margin-top:16px"><a href="/kampanyalar.html" style="font-weight:800;text-decoration:underline">Tüm kampanyalar ve koşullar →</a></p>
+  </div>
+</section>
 
-  <section id="cuzdan" class="wrap" style="padding-top:40px;padding-bottom:40px">
-    <div class="stk" style="background:#FFF6E3;border-radius:40px;padding:40px 44px;display:flex;gap:30px;align-items:center;flex-wrap:wrap">
-      <div style="flex:1 1 460px;display:flex;flex-direction:column;gap:12px">
-        <span style="font-weight:900;letter-spacing:.1em;font-size:14px">03 · HERO CÜZDAN</span>
-        <h2 style="font-size:76px">Yükle,<br>hediye kazan.</h2>
-        <p id="walletCampText" style="font-size:19px;line-height:1.5;font-weight:700">Bakiyeni yükle, hediye bakiye ve yolculuk indirimi kazan. Tek dokunuşla öde.</p>
+<section>
+  <div class="container">
+    <div class="drvband">
+      <div>
+        <span class="badge" style="background:rgba(255,255,255,.08);color:#FFC928"><span class="dot"></span> Sürücüler için</span>
+        <h2>Direksiyonda <span class="y">kahraman</span> sensin.</h2>
+        <p style="color:rgba(255,255,255,.75);font-size:17px;line-height:1.55;margin:0 0 20px">Başvurunu yap, belgelerini yükle, onaylanınca “Göreve çık”. Çağrılar Hero ziliyle gelir, kaydır ve kabul et. Kahraman seviyeleri yükseldikçe gece çağrılarında öncelik kazanırsın.</p>
+        <a class="btn primary" href="/surucu-ol">Sürücü başvurusu yap</a>
       </div>
-      <div style="display:flex;flex-direction:column;gap:12px;flex:0 1 360px">
-        <div id="wPill1" style="background:#1F1B2E;color:#FFC928;border-radius:22px;padding:18px 22px;font-weight:800;font-size:18px"><b>Hediye</b> bakiye yükleyene</div>
-        <div id="wPill2" style="background:#FFC928;border:3px solid #1F1B2E;border-radius:22px;padding:16px 22px;font-weight:800;font-size:18px"><b>İndirim</b> yolculuklarda</div>
-        <a href="/kampanyalar.html" style="font-weight:900;font-size:16px;text-decoration:underline">Tüm kampanyalar →</a>
-      </div>
-    </div>
-  </section>
-
-  <section class="wrap" style="padding-top:60px;padding-bottom:110px;display:flex;flex-direction:column;gap:0">
-    <h2 style="font-size:120px;text-transform:uppercase;letter-spacing:-.03em;margin-bottom:30px">Kalkan<br>her zaman açık.</h2>
-    <div style="display:flex;align-items:baseline;gap:28px;border-top:4px solid #1F1B2E;padding:22px 0"><span style="font-family:'Baloo 2';font-size:64px;font-weight:800;width:220px;flex:none">112</span><span style="font-family:'Baloo 2';font-size:40px;font-weight:800;flex:1">Acil durumda tek dokunuş</span><span style="font-weight:800;font-size:17px;max-width:340px">Yakınına haber ve konumun gider.</span></div>
-    <div style="display:flex;align-items:baseline;gap:28px;border-top:4px solid #1F1B2E;padding:22px 0"><span style="font-family:'Baloo 2';font-size:64px;font-weight:800;width:220px;flex:none">CANLI</span><span style="font-family:'Baloo 2';font-size:40px;font-weight:800;flex:1">Konumunu ailenle paylaş</span><span style="font-weight:800;font-size:17px;max-width:340px">Yolculuk bitene kadar anlık.</span></div>
-    <div style="display:flex;align-items:baseline;gap:28px;border-top:4px solid #1F1B2E;padding:22px 0"><span style="font-family:'Baloo 2';font-size:64px;font-weight:800;width:220px;flex:none">***</span><span style="font-family:'Baloo 2';font-size:40px;font-weight:800;flex:1">Numaran hep gizli</span><span style="font-weight:800;font-size:17px;max-width:340px">Uygulama içinden internetle ara.</span></div>
-    <div style="display:flex;align-items:baseline;gap:28px;border-top:4px solid #1F1B2E;border-bottom:4px solid #1F1B2E;padding:22px 0"><span style="font-family:'Baloo 2';font-size:64px;font-weight:800;width:220px;flex:none">H</span><span style="font-family:'Baloo 2';font-size:40px;font-weight:800;flex:1">Hero Destek yanında</span><span style="font-weight:800;font-size:17px;max-width:340px">Yol güvenliği talepleri öncelikli.</span></div>
-  </section>
-
-  <footer id="indir" style="background:#1F1B2E;color:#fff;padding:70px 0 34px">
-    <div class="wrap" style="display:flex;flex-direction:column;gap:30px">
-      <p style="font-family:'Baloo 2';font-size:120px;font-weight:800;line-height:.9;color:#FFC928;letter-spacing:-.03em">Kahramanın<br>cebinde.</p>
-      <div style="display:flex;gap:14px;flex-wrap:wrap">
-        <a href="https://app.herotaksi.com.tr/herotaksi.apk?k=site" style="background:#FFC928;color:#1F1B2E;border-radius:999px;padding:16px 28px;font-weight:900;font-size:18px">Android · Yolcu</a>
-        <a href="https://app.herotaksi.com.tr/herotaksi-surucu.apk?k=site" style="background:#FFC928;color:#1F1B2E;border-radius:999px;padding:16px 28px;font-weight:900;font-size:18px">Android · Sürücü</a>
-        <span aria-disabled="true" style="border:2px solid rgba(255,201,40,.5);color:rgba(255,201,40,.7);border-radius:999px;padding:16px 28px;font-weight:900;font-size:18px">iPhone · yakında</span>
-      </div>
-      <div id="destek" style="display:flex;gap:20px;flex-wrap:wrap;align-items:center;background:rgba(255,255,255,.06);border-radius:24px;padding:20px 24px">
-        <span style="font-family:'Baloo 2';font-weight:800;font-size:26px;color:#FFC928">Hero Destek</span>
-        <span style="font-weight:700;font-size:16px;flex:1;min-width:240px;color:rgba(255,255,255,.8)">Uygulamada Kahraman Merkezi › Hero Destek'ten konu seçip yaz ya da e-posta gönder.</span>
-        <a href="mailto:info@herotaksi.com.tr" style="font-weight:900;font-size:17px;color:#FFC928">info@herotaksi.com.tr</a>
-      </div>
-      <div style="display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,.15);padding-top:24px;font-size:14px;font-weight:700;color:rgba(255,255,255,.65)">
-        <span>© 2026 Herotaksi · Beylikdüzü, İstanbul</span>
-        <span style="display:flex;gap:18px;flex-wrap:wrap"><a href="https://app.herotaksi.com.tr/gizlilik">Gizlilik ve KVKK</a><a href="https://app.herotaksi.com.tr/kullanim-kosullari">Kullanım koşulları</a><a href="https://app.herotaksi.com.tr/mesafeli-sozlesme">Mesafeli sözleşme</a><a href="https://app.herotaksi.com.tr/iptal-iade">İptal ve iade</a><a href="/taksi-ucreti-hesaplama">Taksi ücreti hesaplama</a></span>
+      <div class="kp">
+        <div><b>10</b><span>ilk yolculuk komisyonsuz</span></div>
+        <div><b>%8</b><span>sonrasında sabit komisyon</span></div>
+        <div><b>Her gün</b><span>ertesi gün ödeme</span></div>
+        <div><b>Efsane</b><span>seviyede gece önceliği</span></div>
       </div>
     </div>
-  </footer>
-</div>
+  </div>
+</section>
 
+<section id="indir" class="download">
+  <div class="container" style="text-align:center">
+    <h2>Kahramanın <span class="grad">cebinde</span></h2>
+    <p class="section-lead">Yolcu ve sürücü uygulamaları ücretsiz. Mağaza gerekmez, doğrudan indir.</p>
+    <div class="values" style="max-width:760px;margin:0 auto;width:100%">
+      <div class="val" style="text-align:center"><b>Yolcu uygulaması</b><p>Taksi çağır, yolculuğunu izle</p><p style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><a class="btn primary" href="https://app.herotaksi.com.tr/herotaksi.apk?k=site">Android</a><span class="btn ghost" aria-disabled="true" style="cursor:default;opacity:.6">iPhone (yakında)</span></p></div>
+      <div class="val" style="text-align:center"><b>Sürücü uygulaması</b><p>Çağrı al, kazancını takip et</p><p style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><a class="btn primary" href="https://app.herotaksi.com.tr/herotaksi-surucu.apk?k=site">Android</a><span class="btn ghost" aria-disabled="true" style="cursor:default;opacity:.6">iPhone (yakında)</span></p></div>
+    </div>
+    <p id="destek" style="text-align:center;margin-top:26px;color:var(--muted);font-weight:700">Hero Destek: uygulamada Kahraman Merkezi › Hero Destek ya da <a href="mailto:info@herotaksi.com.tr" style="color:var(--coral)">info@herotaksi.com.tr</a></p>
+  </div>
+</section>
+
+<footer>
+  <div class="container row">
+    <div>© 2026 Herotaksi · Beylikdüzü, İstanbul · Şehrin kahramanı her yerde!</div>
+    <div class="links">
+      <a href="https://app.herotaksi.com.tr/gizlilik">Gizlilik ve KVKK</a>
+      <a href="https://app.herotaksi.com.tr/kullanim-kosullari">Kullanım koşulları</a>
+      <a href="https://app.herotaksi.com.tr/mesafeli-sozlesme">Mesafeli sözleşme</a>
+      <a href="https://app.herotaksi.com.tr/iptal-iade">İptal ve iade</a>
+      <a href="/taksi-ucreti-hesaplama">Taksi ücreti hesaplama</a>
+      <a href="mailto:info@herotaksi.com.tr">İletişim</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* uygulama kareleri: simülasyondaki ekranlardan durağan kopya */
+(function(){
+  function draw(){
+    if(!window.HeroSimFill) return setTimeout(draw, 200);
+    document.querySelectorAll('#shots .shot').forEach(function(s){
+      var t = document.getElementById(s.getAttribute('data-m') === 'p' ? 'simP' : 'simD');
+      var box = document.createElement('div'); box.innerHTML = window.HeroSimFill(t.innerHTML);
+      var sc = box.querySelectorAll('.sc')[+s.getAttribute('data-i')]; if(!sc) return;
+      sc.classList.remove('on'); sc.querySelectorAll('[data-type]').forEach(function(e){ e.textContent = (window.HeroI18n && HeroI18n.lang !== 'tr') ? HeroI18n.t(e.getAttribute('data-type')) : e.getAttribute('data-type'); });
+      sc.querySelectorAll('.tap,.ring').forEach(function(e){ e.classList.remove('tap'); e.classList.remove('ring'); });
+      sc.querySelectorAll('.slide i').forEach(function(e){ e.style.left = 'calc(100% - 49px)'; });
+      sc.querySelectorAll('.stars span').forEach(function(e){ e.style.opacity = 1; });
+      sc.querySelectorAll('animateMotion').forEach(function(a){ a.parentNode.setAttribute('transform','translate(150 196)'); a.parentNode.removeChild(a); });
+      s.querySelector('.ps').appendChild(sc);
+    });
+  }
+  draw();
+})();
+</script>
 <script>/* Hero Cüzdan kampanyaları yönetim panelinden gelir; ulaşılamazsa sayfadaki varsayılan metin kalır */
 (function(){
   function tl(n){ return Number(n||0).toLocaleString('tr-TR') + ' ₺'; }
