@@ -200,6 +200,8 @@ public class Main extends Activity {
         public void setPlate(String v){ p().edit().putString("plate", v==null?"":v).apply(); }
         /* Yüzen logo: uygulama arka plandayken (ör. navigasyonda) HeroTaksi logosu ekranda yüzer */
         @JavascriptInterface
+        public void clearNotifications(){ CallWatcherService.clearCalls(ctx); }
+        @JavascriptInterface
         public boolean bubbleAllowed(){ return Bubble.allowed(ctx); }
         @JavascriptInterface
         public boolean bubbleEnabled(){ return Bubble.enabled(ctx); }
@@ -569,6 +571,23 @@ public class Main extends Activity {
     protected void onStart() {
         super.onStart();
         Bubble.hide(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        visible = true;
+        // Sürücü uygulamayı açtı: bildirim çubuğundaki eski çağrı bildirimleri okunmuş sayılır ve silinir
+        CallWatcherService.clearCalls(this);
+    }
+
+    /** Uygulama ekrandayken çağrı zaten uygulamanın içinde çalar; bildirim çubuğu doldurulmaz. */
+    static volatile boolean visible = false;
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        visible = false;
     }
 
     @Override

@@ -207,6 +207,10 @@ public class CallWatcherService extends Service {
             }
             p.edit().putBoolean("notificationPermissionMissing", false).apply();
             boolean muted = p.getBoolean("muted", false);
+            // Artık listede olmayan (başkası aldı, iptal oldu, süresi doldu) çağrıların bildirimi kendiliğinden silinir
+            java.util.HashSet<String> live = new java.util.HashSet<String>();
+            for (int i = 0; i < rides.length(); i++) live.add(rides.getJSONObject(i).optString("id"));
+            dropStaleCalls(this, live);
             for (int i = 0; i < rides.length(); i++) {
                 JSONObject rd = rides.getJSONObject(i);
                 String id = rd.optString("id");
@@ -214,7 +218,7 @@ public class CallWatcherService extends Service {
                 String pickup = rd.optString("pickup", "-");
                 String dest = rd.optString("dest_label", "-");
                 int fare = rd.optInt("fare", 0);
-                if (notifyCall(id, pickup, dest, fare, muted)) { rememberCall(id); Bubble.alert(this); }
+                if (notifyCall(id, pickup, dest, fare, muted)) { rememberCall(id); markShown(this, id); Bubble.alert(this); }
             }
         } catch (Exception ignored) {
         } finally {
@@ -222,8 +226,50 @@ public class CallWatcherService extends Service {
         }
     }
 
+    private static final String SHOWN_KEY = "shown_call_notifs";
+
+    private static synchronized void markShown(Context c, String id) {
+        SharedPreferences p = c.getSharedPreferences(PREFS, MODE_PRIVATE);
+        java.util.HashSet<String> s = new java.util.HashSet<String>(p.getStringSet(SHOWN_KEY, new java.util.HashSet<String>()));
+        s.add(id);
+        p.edit().putStringSet(SHOWN_KEY, s).apply();
+    }
+
+    private static synchronized void dropStaleCalls(Context c, java.util.Set<String> live) {
+        SharedPreferences p = c.getSharedPreferences(PREFS, MODE_PRIVATE);
+        java.util.Set<String> shown = p.getStringSet(SHOWN_KEY, null);
+        if (shown == null || shown.isEmpty()) return;
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        java.util.HashSet<String> keep = new java.util.HashSet<String>();
+        for (String id : shown) {
+            if (live.contains(id)) keep.add(id);
+            else if (nm != null) nm.cancel(id.hashCode());
+        }
+        p.edit().putStringSet(SHOWN_KEY, keep).apply();
+    }
+
+    /** Sürücü uygulamayı açınca (bildirimleri gördü/okudu) tüm çağrı ve bilgi bildirimleri silinir.
+     *  Çevrimiçi durumunu gösteren kalıcı hizmet bildirimi (id 1) silinmez. */
+    public static synchronized void clearCalls(Context c) {
+        SharedPreferences p = c.getSharedPreferences(PREFS, MODE_PRIVATE);
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        java.util.Set<String> shown = p.getStringSet(SHOWN_KEY, null);
+        if (shown != null) for (String id : shown) nm.cancel(id.hashCode());
+        nm.cancel(9);
+        p.edit().remove(SHOWN_KEY).apply();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                for (android.service.notification.StatusBarNotification sb : nm.getActiveNotifications()) {
+                    if (sb.getId() != 1) nm.cancel(sb.getTag(), sb.getId());
+                }
+            } catch (Exception ignored) {}
+        }
+    }
+
     private boolean notifyCall(String id, String pickup, String dest, int fare, boolean muted) {
         if (!canPostNotifications()) return false;
+        if (Main.visible) return true; // sürücü uygulamada: çağrıyı ekranda görüyor, bildirim bırakma
         try {
         Intent open = new Intent(this, Main.class);
         open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -243,6 +289,8 @@ public class CallWatcherService extends Service {
             .setContentIntent(pi)
             .setAutoCancel(true)
             .setPriority(Notification.PRIORITY_HIGH);
+        // Çağrı kısa sürede düşer; bildirim de en geç 2 dakikada kendiliğinden kalkar
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setTimeoutAfter(120000);
         if (!muted) {
             b.setDefaults(Notification.DEFAULT_SOUND);
         }

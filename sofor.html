@@ -2261,6 +2261,10 @@ function merkezOpen(open){
   document.querySelectorAll('[data-act="merkez"][aria-controls]').forEach(function(b){ b.setAttribute('aria-expanded', open ? 'true' : 'false'); });
   navSync();
 }
+/* Uygulama öne gelince telefonun bildirim çubuğundaki eski çağrı bildirimleri silinir */
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState === 'visible' && window.HopNative && typeof HopNative.clearNotifications === 'function'){ try{ HopNative.clearNotifications(); }catch(e){} }
+});
 /* Üst banttan aşağı çekince Kahraman Merkezi açılır */
 (function(){
   var y0 = null;

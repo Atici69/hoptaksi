@@ -51,3 +51,7 @@ check('Uygulama öne gelince yüzen logo kalkar, çevrimdışı olunca kapanır'
   driverMain.includes('Bubble.hide(this)') && driverMain.includes('Bubble.showIfNeeded(this)') && driverMain.includes('if (!b) Bubble.hide(ctx);'));
 check('Ana sayfada geri tuşu uygulamayı kapatmaz, arka plana alır',
   driverMain.includes('moveTaskToBack(true)'));
+check('Okunan çağrı bildirimleri silinir: uygulama açılınca, çağrı düşünce ve 2 dakika sonra',
+  driverMain.includes('CallWatcherService.clearCalls(this)') && service.includes('dropStaleCalls(this, live)') &&
+  service.includes('setTimeoutAfter(120000)') && service.includes('if (sb.getId() != 1)'));
+check('Uygulama ekrandayken bildirim çubuğu doldurulmaz', service.includes('if (Main.visible) return true;') && driverMain.includes('visible = false;'));
