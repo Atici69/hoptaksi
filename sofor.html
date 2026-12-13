@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <script src="brand/i18n.js?v=4"></script>
 <script src="brand/hero-call.js?v=1"></script>
+<script src="brand/hero-destek.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1F1B2E">
 <title>HeroTaksi Sürücü</title>
@@ -1715,6 +1716,8 @@ document.addEventListener('click', function(e){
   }
   else if(act === 'merkez'){ merkezOpen(el('merkez').hidden); }
   else if(act === 'sos'){ merkezOpen(false); sosSheet(); }
+  else if(act === 'destek'){ merkezOpen(false); if(window.HeroDestek) HeroDestek.open(); }
+  else if(act === 'destekguv'){ kpSheetClose(); if(window.HeroDestek) HeroDestek.open('guvenlik'); }
   else if(act === 'share'){ merkezOpen(false); shareSheet(); }
   else if(act === 'sheetx'){ kpSheetClose(); }
   else if(act === 'soscontact'){
@@ -2177,6 +2180,7 @@ function sosSheet(){
     + (c ? '<button class="sh-btn" data-act="sosmsg"><span class="sh-n">✉</span><span><b><span>Yakınıma haber ver</span> · <span translate="no">' + esc(c.name) + '</span></b><small>Konumunla birlikte mesaj gider</small></span></button>'
          : '<button class="sh-btn" data-act="soscontact"><span class="sh-n">＋</span><span><b>Acil durum kişisi ekle</b><small>Tek dokunuşla haber verebilmen için</small></span></button>')
     + '<button class="sh-btn" data-act="soshq"><span class="sh-n">H</span><span><b>HeroTaksi\'ye bildir</b><small>Ekibimiz konumunu görür ve seni arar</small></span></button>'
+    + '<button class="sh-btn" data-act="destekguv"><span class="sh-n">✉</span><span><b>Hero Destek\'e yaz</b><small>Yol güvenliği · öncelikli incelenir</small></span></button>'
     + '<button class="sh-close" data-act="sheetx">Vazgeç</button>');
 }
 function shareSheet(){
@@ -2209,7 +2213,7 @@ function headerBlock(){
   el('onlineBox').setAttribute('aria-pressed', on ? 'true' : 'false');
   var g = kpGoal();
   el('kpRing').innerHTML = kpRing(62, g ? kpEarned() / g : 0, kpAvatar());
-  var n = RES.mine.length, b = el('kpBadge');
+  var n = RES.mine.length + (S.supUnread || 0), b = el('kpBadge');
   b.hidden = !n; b.textContent = n ? String(n) : '';
   if(el('merkez') && !el('merkez').hidden) el('merkez').innerHTML = merkezHtml();
 }
@@ -2226,6 +2230,7 @@ function merkezHtml(){
     acc:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/>',
     share:'<circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/>',
     sos:'<path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M12 8v5M12 16.5v.01"/>',
+    help:'<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19a4 4 0 0 1-4 3h-2"/>',
     sound:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/>',
     bubble:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
     out:'<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>'
@@ -2251,6 +2256,7 @@ function merkezHtml(){
         row('tab','earn','Seviyem','star', lv && lv.next ? '<span>' + (lv.next.tripsLeft || 0) + '</span> <span>yolculuk kaldı</span>' : (lv ? esc(lv.name) : ''))
       ])
     + grp([
+        row('destek','','Hero Destek','help', S.supUnread ? '<span>' + S.supUnread + '</span> <span>yeni yanıt</span>' : 'Ara · Yaz'),
         row('share','','Konum paylaşımı','share', sh ? '<span class="mk-on">Açık</span>' : 'Kapalı'),
         row('sos','','Acil durum','sos', '', 'mk-red'),
         row('soscontact','','Acil durum kişisi','acc', c ? '<span translate="no">' + esc(c.name) + '</span>' : 'Ekle')
@@ -2286,7 +2292,19 @@ document.addEventListener('visibilitychange', function(){
 /* Geri tuşu: Kahraman Merkezi veya ana sayfa dışındaki bir sekme açıkken telefonun geri tuşu
    uygulamayı kapatmaz; önce merkezi kapatır, sonra ana sayfaya (Çağrılar) döner. */
 var NAV_IGNORE = 0;
-function navLayers(){ var m = el('merkez'); return (S.tab !== 'req' ? 1 : 0) + (m && !m.hidden ? 1 : 0); }
+function navLayers(){ var m = el('merkez'); return (S.tab !== 'req' ? 1 : 0) + (m && !m.hidden ? 1 : 0) + (window.HeroDestek && HeroDestek.isOpen() ? 1 : 0); }
+/* ================= Hero Destek: destek hattını ara, konu seçip yaz, yanıtları gör ================= */
+var NAV_D = 0;
+if(window.HeroDestek) HeroDestek.init({
+  side: 'd', api: function(p, o){ return api(p, o); }, toast: function(m){ toast(m); }, t: chatT,
+  loggedIn: function(){ return !!DTOKEN; },
+  lastRide: function(){ var r = S.ride; return r && r.id ? { id: r.id, label: (r.pickup || '') + (r.dest_label ? ' → ' + r.dest_label : '') } : null; },
+  onChange: function(){ if(!NAV_D) navSync(); },
+  onUnread: function(n){ S.supUnread = n; headerBlock(); }
+});
+/* yanıt rozeti: açılışta ve 2 dakikada bir (uygulama ekrandayken) */
+setTimeout(function(){ if(window.HeroDestek && DTOKEN) HeroDestek.refresh(); }, 3000);
+setInterval(function(){ if(window.HeroDestek && DTOKEN && !document.hidden && !HeroDestek.isOpen()) HeroDestek.refresh(); }, 120000);
 var NAV_T = 0;
 function navSync(){ if(!NAV_T) NAV_T = setTimeout(navDo, 0); }
 function navDo(){
@@ -2301,7 +2319,8 @@ window.addEventListener('popstate', function(e){
   var depth = (e.state && e.state.heroDepth) || 0, changed = false;
   while(navLayers() > depth){
     var m = el('merkez');
-    if(m && !m.hidden){ m.classList.remove('on'); m.hidden = true; m.innerHTML = ''; }
+    if(window.HeroDestek && HeroDestek.isOpen()){ NAV_D = 1; HeroDestek.close(); NAV_D = 0; }
+    else if(m && !m.hidden){ m.classList.remove('on'); m.hidden = true; m.innerHTML = ''; }
     else if(S.tab !== 'req'){ S.tab = 'req'; changed = true; }
     else break;
   }
