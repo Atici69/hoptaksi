@@ -1699,8 +1699,7 @@ function viewDone(){
         + '<div style="display:flex;gap:6px"><button class="btn" style="flex:1" data-act="topfromride" data-v="'+Math.ceil(short)+'">Bakiye yükle</button><button class="btn ghost" style="flex:1" data-act="walletrefresh">Bakiyeyi yenile</button></div></div>' : '')
     + '<div style="margin-bottom:10px">'
     + '<span class="chip '+(S.tip===0?'on':'')+'" data-act="tip" data-v="0">Bahşiş yok</span>'
-    + '<span class="chip '+(S.tip===10?'on':'')+'" data-act="tip" data-v="10">+10 ₺</span>'
-    + '<span class="chip '+(S.tip===20?'on':'')+'" data-act="tip" data-v="20">+20 ₺</span>'
+    + [50,100,150,200].map(function(n){ return '<span class="chip '+(S.tip===n?'on':'')+'" data-act="tip" data-v="'+n+'">+'+n+' ₺</span>'; }).join('')
     + '</div>'
     + '<div class="center muted sm" style="margin-bottom:4px">Sürücünü puanla</div>'
     + '<div class="stars">'
