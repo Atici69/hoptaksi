@@ -143,6 +143,8 @@ try {
   const conf = await P.text();
   ok('onay ekranında tarife ve tahmini ücret görünür', conf.includes('Açılış') && /₺/.test(conf));
   await P.shot('/tmp/e2e-2-yolcu-onay.png');
+  // Ödeme yöntemi çağrı verilirken seçilir; sürücü kabul ettikten sonra değiştirilemez (ödeme kilidi)
+  await P.ev(`setPay('nakit')`);
   await P.click('[data-act="order"]'); await sleep(1500);
   ok('çağrı sunucuya düşer', /aranıyor|SÜRÜCÜ ARANIYOR/i.test(await P.text()), (await P.text()).slice(0, 200));
   await P.shot('/tmp/e2e-3-yolcu-araniyor.png');
@@ -214,7 +216,8 @@ try {
   await P.send('Page.bringToFront'); await sleep(3000);
   ok('yolcu tutarı görür', (await P.text()).includes('Taksimetre tutarı'));
   await P.shot('/tmp/e2e-6-yolcu-odeme.png');
-  await P.click('[data-act="tip"][data-v="20"]'); await P.click('[data-act="star"][data-v="5"]'); await P.click('[data-act="paym"][data-v="nakit"]');
+  await P.click('[data-act="tip"][data-v="20"]'); await P.click('[data-act="star"][data-v="5"]');
+  await P.click('[data-act="paym"][data-v="nakit"]');
   await P.click('[data-act="finish"]'); await sleep(1500);
   await sleep(3000);
   ok('sürücü ödeme onayını görür', (await D.text()).includes('onaylandı'));
