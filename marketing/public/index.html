@@ -55,7 +55,7 @@
 /* biz kimiz */
 .about{display:grid;grid-template-columns:1fr 1.2fr;gap:44px;align-items:center}
 .about .big{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:34px;line-height:1.2}
-.values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.values .val:last-child:nth-child(odd){grid-column:1/-1}
 .val{background:#fff;border:2px solid var(--ink);border-radius:22px;padding:20px;box-shadow:5px 5px 0 rgba(31,27,46,.9)}
 .val b{display:block;font-family:"Baloo 2",sans-serif;font-size:21px;margin-bottom:4px}
 .val p{margin:0;color:var(--muted);font-size:15px;line-height:1.5}
@@ -166,6 +166,7 @@
     </div>
     <div class="values">
       <div class="val"><div class="ic">⚖️</div><b>Adil ücret</b><p>İBB'nin resmî tarifesi. Sistem yolculuğu kendisi ölçer, fazla ücreti engeller.</p></div>
+      <div class="val"><div class="ic">🌉</div><b>Köprü ve tünel otomatik</b><p>15 Temmuz, FSM, Yavuz Sultan Selim, Avrasya Tüneli, Osmangazi, 1915 Çanakkale: geçişi sistem algılar, resmî tarifeyle fişe ayrı satır ekler. Pazarlık yok, sürpriz yok.</p></div>
       <div class="val"><div class="ic">🤝</div><b>Sürücünün yanında</b><p>Sabit %8 komisyon, bahşiş tamamen senin. Sürücü getir, 250 ₺ kazan. Kazanç her gün, ertesi gün hesapta.</p></div>
       <div class="val"><div class="ic">🛡️</div><b>Önce güvenlik</b><p>Doğrulanmış sürücü, selfie kontrolü, acil durum düğmesi, canlı konum paylaşımı.</p></div>
       <div class="val"><div class="ic">🌍</div><b>Herkes için</b><p>Türkçe, English, العربية. Yolcu ve sürücü mesajları karşı tarafın diline çevrilir.</p></div>

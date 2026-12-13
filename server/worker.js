@@ -221,6 +221,7 @@ async function ensure(env) {
     'pay_pref TEXT', 'drv_lat REAL', 'drv_lon REAL', 'drv_at INTEGER', 'client_phone TEXT', 'client_ip TEXT', 'pay_ref TEXT', 'pay_status TEXT', 'stops TEXT', 'stop_idx INTEGER DEFAULT 0', 'end_req INTEGER DEFAULT 0', 'early INTEGER DEFAULT 0',
     'board_lat REAL', 'board_lon REAL', 'board_at INTEGER', 'drop_lat REAL', 'drop_lon REAL', 'drop_at INTEGER',
     'trip_lat REAL', 'trip_lon REAL', 'trip_at INTEGER', 'trip_km REAL DEFAULT 0', 'trip_wait INTEGER DEFAULT 0',
+    'tolls REAL DEFAULT 0', "toll_json TEXT DEFAULT ''",
     'trip_pts INTEGER DEFAULT 0', 'trip_gps INTEGER DEFAULT 0', 'trip_gap REAL DEFAULT 0', 'meter_max INTEGER DEFAULT 0']) {
     try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
@@ -2431,7 +2432,7 @@ async function driverSummary(env, d) {
   const free = num(d.free_rides, FREE_RIDES);
   const paidRides = await env.DB.prepare(
     `SELECT COALESCE(SUM(fare), 0) AS f FROM (
-       SELECT fare FROM rides WHERE status = 'done' AND driver_id = ? ORDER BY updated ASC LIMIT -1 OFFSET ?)`
+       SELECT fare - COALESCE(tolls, 0) AS fare FROM rides WHERE status = 'done' AND driver_id = ? ORDER BY updated ASC LIMIT -1 OFFSET ?)`
   ).bind(d.id, free).first();
   const commission = Math.round(num(paidRides && paidRides.f) * COMMISSION_RATE / 100);
   // Hesap: kartla tahsil edilen HeroTaksi'de, nakit sürücüde. Bakiye > 0 → HeroTaksi sürücüye borçlu; < 0 → sürücü HeroTaksi'ye borçlu.
@@ -2624,7 +2625,7 @@ async function payoutRides(env, driverId, cutoff, payoutId) {
     ? 'payout_id = ?'
     : `(payout_id IS NULL OR payout_id = '') AND ${RIDE_TS} < ? AND NOT (payment = 'kart' AND paid = 0)`;
   const r = await env.DB.prepare(
-    `SELECT id, code, fare, tip, payment, paid, discount, charged, pickup, dest_label, ${RIDE_TS} AS ts
+    `SELECT id, code, fare, tip, payment, paid, discount, charged, pickup, dest_label, COALESCE(tolls, 0) AS tolls, ${RIDE_TS} AS ts
      FROM rides WHERE status = 'done' AND driver_id = ? AND ${where} ORDER BY ts ASC`
   ).bind(driverId, payoutId || cutoff).all();
   return r.results || [];
@@ -2669,7 +2670,7 @@ async function calcPayout(env, d, cfg, rides, carryIn, adjust, fees, refs) {
   for (const r of rides) {
     const f = num(r.fare), t = num(r.tip), isCard = (r.payment === 'kart' || r.payment === 'bakiye') && r.paid;
     const isFree = (idx.has(r.id) ? idx.get(r.id) : 0) < free;
-    const c = isFree ? 0 : f * COMMISSION_RATE / 100;
+    const c = isFree ? 0 : Math.max(0, f - num(r.tolls)) * COMMISSION_RATE / 100;   // geçiş ücretinden komisyon alınmaz
     fares += f; tips += t; commRaw += c;
     if (isFree) freeTrips++;
     if (isCard) { card += f + t; cardTrips++; discount += num(r.discount); } else cash += f + t;
@@ -3040,6 +3041,54 @@ function chatModerate(text, foreign) {
   }
   return null;
 }      // binme noktasına bu kadar yaklaşan sürücü "geldi" sayılır
+// ===================== Köprü, tünel ve otoyol geçiş ücretleri =====================
+// Yolculuk sırasında sürücünün konumları geçiş noktalarından geçip geçmediğine bakılır; geçilen her köprü / tünel
+// ücreti kendiliğinden yolculuğa eklenir (yolcu öder, sürücüye geçer, komisyon alınmaz). Otoyol (HGS) ücretini sürücü
+// bitirirken yazar. Her geçiş noktası köprünün / tünelin ortasından dik geçen kısa bir "kapı" çizgisidir:
+// iki ardışık konum arasındaki yol bu çizgiyi keserse geçiş sayılır. a = Avrupa / kuzey yakası, b = Anadolu / güney yakası.
+// Ücretler: 1. sınıf (otomobil/taksi), KGM ve işletmeci tarifeleri, 1 Temmuz 2026 itibarıyla (KDV dahil).
+//   15 Temmuz ve FSM yalnız Avrupa → Anadolu yönünde ücretlidir. Avrasya Tüneli gece (00.00–05.00) yarı fiyat.
+const TOLL_TARIFF_DATE = '2026-07-01';
+const TOLLS = [
+  { id: '15temmuz', name: '15 Temmuz Şehitler Köprüsü', a: [41.0478, 29.0262], b: [41.0437, 29.0425], half: 400, price: 59, oneway: true },
+  { id: 'fsm', name: 'Fatih Sultan Mehmet Köprüsü', a: [41.0925, 29.0555], b: [41.0886, 29.0710], half: 400, price: 59, oneway: true },
+  { id: 'yss', name: 'Yavuz Sultan Selim Köprüsü', a: [41.2032, 29.1040], b: [41.2022, 29.1190], half: 600, price: 110 },
+  // tünelde GPS yoktur: geçiş, tünel boyunca süren konum boşluğuyla (en az 45 sn) birlikte aranır; araba vapuru ile karışmaz
+  { id: 'avrasya', name: 'Avrasya Tüneli', a: [41.0003, 28.9850], b: [40.9963, 29.0140], half: 2000, price: 330, night: 165, tunnel: true },
+  { id: 'osmangazi', name: 'Osmangazi Köprüsü', a: [40.7690, 29.5215], b: [40.7414, 29.5099], half: 1500, price: 1170 },
+  { id: 'canakkale1915', name: '1915 Çanakkale Köprüsü', a: [40.3500, 26.6100], b: [40.3300, 26.6620], half: 1500, price: 1170 }
+];
+const TOLL_REPEAT_MS = 15 * 60000;   // aynı noktadan 15 dk içinde ikinci geçiş sayılmaz (GPS oynaması)
+const HGS_MAX = 5000;                // sürücünün yazabileceği otoyol (HGS) ücreti üst sınırı
+function tollPrice(t, now) {
+  if (t.night && new Date(now + IST).getUTCHours() < 5) return t.night;
+  return t.price;
+}
+// İki konum arasında geçilen ücretli noktalar
+function tollsCrossed(lat1, lon1, lat2, lon2, dtSec, now) {
+  const out = [];
+  if ([lat1, lon1, lat2, lon2].some(v => v == null || !Number.isFinite(Number(v)))) return out;
+  for (const t of TOLLS) {
+    const lat0 = (t.a[0] + t.b[0]) / 2, lon0 = (t.a[1] + t.b[1]) / 2;
+    const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+    const P = (la, lo) => [(lo - lon0) * kx, (la - lat0) * ky];
+    const A = P(t.a[0], t.a[1]), Bp = P(t.b[0], t.b[1]);
+    const L = Math.hypot(Bp[0] - A[0], Bp[1] - A[1]);
+    const u = [(Bp[0] - A[0]) / L, (Bp[1] - A[1]) / L], v = [-u[1], u[0]];
+    const p1 = P(lat1, lon1), p2 = P(lat2, lon2);
+    if (Math.hypot(p1[0], p1[1]) > 40000 && Math.hypot(p2[0], p2[1]) > 40000) continue;   // uzak: bakma
+    const s1 = p1[0] * u[0] + p1[1] * u[1], s2 = p2[0] * u[0] + p2[1] * u[1];
+    if ((s1 < 0) === (s2 < 0) || s1 === s2) continue;
+    const k = s1 / (s1 - s2), q = [p1[0] + k * (p2[0] - p1[0]), p1[1] + k * (p2[1] - p1[1])];
+    if (Math.abs(q[0] * v[0] + q[1] * v[1]) > t.half) continue;
+    const dir = s1 < 0 ? 'ab' : 'ba';
+    if (t.oneway && dir !== 'ab') continue;
+    if (t.tunnel && !(dtSec >= 45)) continue;
+    out.push({ id: t.id, name: t.name, amount: tollPrice(t, now), dir, at: now });
+  }
+  return out;
+}
+function parseTolls(v) { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 // Testlerde konum zamanı istekle verilir (yalnız yerel test sunucusunda TRIP_TEST=1)
 const clockOf = (env, body) => (env.TRIP_TEST === '1' && body && body.at ? num(body.at) : Date.now());
 const GAP_SEC = 90;        // bundan uzun konum boşluğu "kesinti" sayılır
@@ -3072,10 +3121,20 @@ function tripStep(row, lat, lon, now) {
 async function saveTripStep(env, row, lat, lon, now, extraGps) {
   const st = tripStep(row, lat, lon, now);
   if (!st) return row;
+  // köprü / tünel geçişi: araç gerçekten yer değiştirdiyse önceki konumdan bu konuma giden yolda arar
+  let list = parseTolls(row.toll_json), tolls = num(row.tolls);
+  if (row.trip_lat != null && st.trip_lat === lat && st.trip_lon === lon) {
+    const dt = row.trip_at ? (now - row.trip_at) / 1000 : 0;
+    for (const c of tollsCrossed(row.trip_lat, row.trip_lon, lat, lon, dt, now)) {
+      if (list.some(x => x.id === c.id && now - num(x.at) < TOLL_REPEAT_MS)) continue;
+      list.push(c); tolls = r2(tolls + c.amount);
+    }
+  }
+  const tj = list.length ? JSON.stringify(list) : '';
   await env.DB.prepare(
-    `UPDATE rides SET trip_lat = ?, trip_lon = ?, trip_at = ?, trip_km = ?, trip_wait = ?, trip_gap = ?, trip_pts = trip_pts + 1, trip_gps = trip_gps + ?, updated = ? WHERE id = ?`
-  ).bind(st.trip_lat, st.trip_lon, st.trip_at, st.trip_km, st.trip_wait, st.trip_gap, extraGps ? 1 : 0, now, row.id).run();
-  return Object.assign({}, row, st, { trip_pts: (row.trip_pts || 0) + 1, trip_gps: (row.trip_gps || 0) + (extraGps ? 1 : 0) });
+    `UPDATE rides SET trip_lat = ?, trip_lon = ?, trip_at = ?, trip_km = ?, trip_wait = ?, trip_gap = ?, trip_pts = trip_pts + 1, trip_gps = trip_gps + ?, tolls = ?, toll_json = ?, updated = ? WHERE id = ?`
+  ).bind(st.trip_lat, st.trip_lon, st.trip_at, st.trip_km, st.trip_wait, st.trip_gap, extraGps ? 1 : 0, tolls, tj, now, row.id).run();
+  return Object.assign({}, row, st, { tolls, toll_json: tj, trip_pts: (row.trip_pts || 0) + 1, trip_gps: (row.trip_gps || 0) + (extraGps ? 1 : 0) });
 }
 // Yolculuk başlarken biniş noktası: sürücünün son konumu (2 dk'dan yeni) yoksa alınış noktası
 async function startTrip(env, row, now) {
@@ -3086,7 +3145,7 @@ async function startTrip(env, row, now) {
   }
   await env.DB.prepare(
     `UPDATE rides SET status = 'riding', board_lat = ?, board_lon = ?, board_at = ?, trip_lat = ?, trip_lon = ?, trip_at = ?,
-       trip_km = 0, trip_wait = 0, trip_gap = 0, trip_pts = 0, trip_gps = ?, updated = ? WHERE id = ?`
+       trip_km = 0, trip_wait = 0, trip_gap = 0, trip_pts = 0, trip_gps = ?, tolls = 0, toll_json = '', updated = ? WHERE id = ?`
   ).bind(lat, lon, now, lat, lon, now, gps, now, row.id).run();
 }
 // Ölçülen yolculuk: km, bekleme dakikası ve bunlarla İBB tarifesinden hesaplanan taksimetre tutarı
@@ -3177,6 +3236,8 @@ function publicRide(r, forDriver, windowMs) {
     pay_status: r.pay_status || '',
     discount: r.discount || 0,
     charged: r.charged || 0,
+    tolls: r2(r.tolls || 0),
+    toll_list: parseTolls(r.toll_json).map(x => ({ id: x.id, name: x.name, amount: num(x.amount), at: x.at || null, manual: !!x.manual })),
     est: fb.est,
     meterMin: fb.min,
     meterMax: fb.max,
@@ -3873,6 +3934,11 @@ async function api(request, env, url, ctx) {
     return jsonC({ ok: true, email: true, sms: await smsEnabled(env), mail: mailReady(env), card: await cardReady(env) }, 200, origin);
   }
 
+  // Geçiş ücreti tarifesi (web sitesi ve uygulamalar gösterir)
+  if (path === '/api/tolls' && method === 'GET') {
+    return json({ ok: true, date: TOLL_TARIFF_DATE, hgsMax: HGS_MAX,
+      tolls: TOLLS.map(t => ({ id: t.id, name: t.name, price: t.price, night: t.night || null, oneway: !!t.oneway })) });
+  }
   // Davet linki açılınca: kodun sahibinin adı (yalnız ilk ad) ve türü
   if (path === '/api/ref/info' && method === 'GET') {
     if (await limited(env, 'refinfo:' + ipAddr, 60, 600000)) return json({ ok: false, error: 'Çok fazla deneme' }, 429);
@@ -6852,13 +6918,20 @@ async function api(request, env, url, ctx) {
       }
       const dropLat = hasFinal ? flat : (cur.trip_lat != null ? cur.trip_lat : null);
       const dropLon = hasFinal ? flon : (cur.trip_lon != null ? cur.trip_lon : null);
+      // geçiş ücretleri: sistemin kendiliğinden eklediği köprü / tünel geçişleri + sürücünün yazdığı otoyol (HGS) ücreti
+      const hgs = Math.round(num(body.hgs));
+      if (!(hgs >= 0 && hgs <= HGS_MAX)) return json({ ok: false, error: 'Otoyol (HGS) ücreti 0–' + HGS_MAX + ' ₺ arasında olmalı' }, 400);
+      const tollList = parseTolls(cur.toll_json);
+      if (hgs > 0) tollList.push({ id: 'hgs', name: 'Otoyol (HGS)', amount: hgs, at: now, manual: true });
+      const tolls = r2(tollList.reduce((a, x) => a + num(x.amount), 0));
+      const total = r2(meter + r2(row.res_fee) + tolls);
       await env.DB.prepare(
         `UPDATE rides SET status = 'done', fare = ?, tip = 0, paid = 0, payment = '', early = ?, meter_max = ?,
-           drop_lat = ?, drop_lon = ?, drop_at = ?, updated = ? WHERE id = ?`
-      ).bind(meter + r2(row.res_fee), early ? 1 : 0, fb.max, dropLat, dropLon, now, now, id).run();
+           drop_lat = ?, drop_lon = ?, drop_at = ?, tolls = ?, toll_json = ?, updated = ? WHERE id = ?`
+      ).bind(total, early ? 1 : 0, fb.max, dropLat, dropLon, now, tolls, tollList.length ? JSON.stringify(tollList) : '', now, id).run();
       queuePassengerPush(ctx, env, id, 'done');
-      // rezervasyon ücreti taksimetreye eklenir (sürücünün erken gelip beklemesinin karşılığı)
-      return json({ ok: true, status: 'done', fare: meter + r2(row.res_fee), meter, res_fee: r2(row.res_fee) });
+      // rezervasyon ücreti ve geçiş ücretleri taksimetreye eklenir; komisyon yalnız taksimetre + rezervasyon kısmından alınır
+      return json({ ok: true, status: 'done', fare: total, meter, res_fee: r2(row.res_fee), tolls, toll_list: tollList });
     }
 
     if (next === 'riding') {
@@ -6945,7 +7018,7 @@ async function api(request, env, url, ctx) {
       const paxW = pgW.u;
       if (row.passenger_id !== paxW.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
       // Cüzdandaki bakiye (yöneticinin yüklediği telafi dahil) her zaman harcanabilir; cüzdan ayarı yalnız yüklemeyi kapatır.
-      const rd = await rideDiscount(env, paxW.id, row.id, row.fare);
+      const rd = await rideDiscount(env, paxW.id, row.id, num(row.fare) - num(row.tolls));
       const fareW = num(row.fare);
       const ride = r2(Math.max(1, fareW - rd.discount));
       const totalW = r2(ride + tip + debt.total);
@@ -7045,7 +7118,7 @@ async function api(request, env, url, ctx) {
     const nameParts = String(pax.name || '').trim().split(/\s+/).filter(Boolean);
     const first = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : (nameParts[0] || 'HeroTaksi');
     const last = nameParts.length > 1 ? nameParts[nameParts.length - 1] : 'Yolcu';
-    const rdK = await rideDiscount(env, pax.id, row.id, row.fare);
+    const rdK = await rideDiscount(env, pax.id, row.id, num(row.fare) - num(row.tolls));
     const discount = rdK.discount;
     const fare = num(row.fare);
     if (pcfg.provider === 'iyzico') {
@@ -7160,7 +7233,7 @@ async function api(request, env, url, ctx) {
       `SELECT COUNT(*) AS n FROM rides WHERE status = 'done' AND driver_id = ? AND updated < ?`
     ).bind(drv.id, weekStart).first();
     const weekRows = await env.DB.prepare(
-      `SELECT fare, tip, payment, paid FROM rides WHERE status = 'done' AND driver_id = ? AND updated >= ? ORDER BY updated ASC`
+      `SELECT fare, tip, payment, paid, COALESCE(tolls, 0) AS tolls FROM rides WHERE status = 'done' AND driver_id = ? AND updated >= ? ORDER BY updated ASC`
     ).bind(drv.id, weekStart).all();
     const list = weekRows.results || [];
     const free = num(drv.free_rides, FREE_RIDES);
@@ -7170,7 +7243,7 @@ async function api(request, env, url, ctx) {
       if ((r.payment === 'kart' || r.payment === 'bakiye') && r.paid) card += num(r.fare) + num(r.tip);
       fares += num(r.fare); tips += num(r.tip);
       if (idx <= free) freeRides++;
-      else commission += num(r.fare) * COMMISSION_RATE / 100;
+      else commission += Math.max(0, num(r.fare) - num(r.tolls)) * COMMISSION_RATE / 100;
     }
     commission = Math.round(commission);
     const level = await driverLevel(env, drv.id);
