@@ -2529,6 +2529,7 @@ function viewIncoming(r){
     + '<div class="price kp-net"><small class="kp-netl">Elinde kalacak (tahmini)</small>' + tl(netOf(fare)) + '<small><span>Taksimetre tahmini</span> ' + tl(fare) + ' · ' + netNote() + '</small></div>'
     + routeHtml(r)
     + (r.pickupKm != null ? '<div class="krow"><span>Yolcuya uzaklığın</span><span class="v">' + km(r.pickupKm) + '</span></div>' : '')
+    + (r.pay_pref ? '<div class="krow"><span>Ödeme</span><span class="v">' + ({nakit:'💵 Nakit',kart:'💳 Kart',bakiye:'👛 Hero Cüzdan'}[r.pay_pref] || '') + '</span></div>' : '')
     + '<div class="krow"><span>Yolculuk mesafe / süre</span><span class="v">' + km(r.dist) + ' · ' + dk(r.dur) + '</span></div>'
     + '<div class="krow"><span>Yolcu</span><span class="v">' + esc(r.client || 'Yolcu') + (r.pax_rated ? ' · ★ ' + Number(r.pax_rating).toFixed(1) : '') + '</span></div>'
     + '<div class="kp-slide"><span class="kp-slide-t">Kabul etmek için kaydır</span>'
