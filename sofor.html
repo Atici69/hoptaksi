@@ -5,6 +5,7 @@
 <script src="brand/i18n.js?v=5"></script>
 <script src="brand/hero-call.js?v=1"></script>
 <script src="brand/hero-destek.js?v=1"></script>
+<script src="brand/hero-davet.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1F1B2E">
 <title>HeroTaksi Sürücü</title>
@@ -1738,6 +1739,7 @@ document.addEventListener('click', function(e){
   else if(act === 'merkez'){ merkezOpen(el('merkez').hidden); }
   else if(act === 'sos'){ merkezOpen(false); sosSheet(); }
   else if(act === 'destek'){ merkezOpen(false); if(window.HeroDestek) HeroDestek.open(); }
+  else if(act === 'davet'){ merkezOpen(false); if(window.HeroDavet) HeroDavet.open(); }
   else if(act === 'destekguv'){ kpSheetClose(); if(window.HeroDestek) HeroDestek.open('guvenlik'); }
   else if(act === 'share'){ merkezOpen(false); shareSheet(); }
   else if(act === 'sheetx'){ kpSheetClose(); }
@@ -2269,7 +2271,8 @@ function merkezHtml(){
     help:'<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19a4 4 0 0 1-4 3h-2"/>',
     sound:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/>',
     bubble:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
-    out:'<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>'
+    out:'<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
+    gift:'<rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6-.5 6-1.5S14 5 12 9"/>'
   };
   var row = function(act, v, label, icon, val, cls){
     return '<button class="mk-row' + (cls ? ' ' + cls : '') + '" data-act="' + act + '"' + (v ? ' data-v="' + v + '"' : '') + '>'
@@ -2292,6 +2295,7 @@ function merkezHtml(){
         row('tab','earn','Seviyem','star', lv && lv.next ? '<span>' + (lv.next.tripsLeft || 0) + '</span> <span>yolculuk kaldı</span>' : (lv ? esc(lv.name) : ''))
       ])
     + grp([
+        row('davet','','Kahraman ekibin · davet et','gift', '<span>250 ₺</span>'),
         row('destek','','Hero Destek','help', S.supUnread ? '<span>' + S.supUnread + '</span> <span>yeni yanıt</span>' : 'Ara · Yaz'),
         row('share','','Konum paylaşımı','share', sh ? '<span class="mk-on">Açık</span>' : 'Kapalı'),
         row('sos','','Acil durum','sos', '', 'mk-red'),
@@ -2327,7 +2331,7 @@ document.addEventListener('visibilitychange', function(){
 /* Geri tuşu: Kahraman Merkezi veya ana sayfa dışındaki bir sekme açıkken telefonun geri tuşu
    uygulamayı kapatmaz; önce merkezi kapatır, sonra ana sayfaya (Çağrılar) döner. */
 var NAV_IGNORE = 0;
-function navLayers(){ var m = el('merkez'); return (S.tab !== 'req' ? 1 : 0) + (m && !m.hidden ? 1 : 0) + (window.HeroDestek && HeroDestek.isOpen() ? 1 : 0); }
+function navLayers(){ var m = el('merkez'); return (S.tab !== 'req' ? 1 : 0) + (m && !m.hidden ? 1 : 0) + (window.HeroDestek && HeroDestek.isOpen() ? 1 : 0) + (window.HeroDavet && HeroDavet.isOpen() ? 1 : 0); }
 /* ================= Hero Destek: destek hattını ara, konu seçip yaz, yanıtları gör ================= */
 var NAV_D = 0;
 if(window.HeroDestek) HeroDestek.init({
@@ -2336,6 +2340,12 @@ if(window.HeroDestek) HeroDestek.init({
   lastRide: function(){ var r = S.ride; return r && r.id ? { id: r.id, label: (r.pickup || '') + (r.dest_label ? ' → ' + r.dest_label : '') } : null; },
   onChange: function(){ if(!NAV_D) navSync(); },
   onUnread: function(n){ S.supUnread = n; headerBlock(); }
+});
+/* ================= Davet: Kahraman ekibin (sürücü ve yolcu davet et) ================= */
+if(window.HeroDavet) HeroDavet.init({
+  side: 'd', api: function(p, o){ return api(p, o); }, toast: function(m){ toast(m); }, t: chatT,
+  loggedIn: function(){ return !!DTOKEN; },
+  onChange: function(){ if(!NAV_D) navSync(); }
 });
 /* yanıt rozeti: açılışta ve 2 dakikada bir (uygulama ekrandayken) */
 setTimeout(function(){ if(window.HeroDestek && DTOKEN) HeroDestek.refresh(); }, 3000);
@@ -2355,6 +2365,7 @@ window.addEventListener('popstate', function(e){
   while(navLayers() > depth){
     var m = el('merkez');
     if(window.HeroDestek && HeroDestek.isOpen()){ NAV_D = 1; HeroDestek.close(); NAV_D = 0; }
+    else if(window.HeroDavet && HeroDavet.isOpen()){ NAV_D = 1; HeroDavet.close(); NAV_D = 0; }
     else if(m && !m.hidden){ m.classList.remove('on'); m.hidden = true; m.innerHTML = ''; }
     else if(S.tab !== 'req'){ S.tab = 'req'; changed = true; }
     else break;
@@ -2693,7 +2704,7 @@ function viewEarn(){
       + '<div class="muted sm">' + w.rides + ' yolculuk · brüt ' + tl(w.gross) + '</div></div>'
       + '<div class="card"><div class="krow"><span>Taksimetre tutarı</span><span class="v">' + tl(w.fares) + '</span></div>'
       + '<div class="krow"><span>Bahşiş (komisyonsuz)</span><span class="v">+' + tl(w.tips || 0) + '</span></div>'
-      + '<div class="krow"><span>Komisyonsuz yolculuk</span><span class="v">' + (w.freeRides || 0) + '</span></div>'
+      + (w.freeRides ? '<div class="krow"><span>Komisyonsuz yolculuk</span><span class="v">' + w.freeRides + '</span></div>' : '')
       + (w.card ? '<div class="krow"><span>Kartla ödenen (hakedişine aktarılır)</span><span class="v">' + tl(w.card) + '</span></div>' : '')
       + '<div class="krow"><span>Komisyon (%' + w.rate + ' · ücret üzerinden)</span><span class="v" style="color:var(--danger)">−' + tl(w.commission) + '</span></div>'
       + '<div class="krow" style="border-top:1px solid var(--line);margin-top:8px;padding-top:9px"><span><b>Net kazanç</b></span><span class="v" style="color:var(--lime-ink);font-weight:700">' + tl(w.net) + '</span></div>'
@@ -2757,6 +2768,7 @@ function viewPayouts(P){
         + '<div class="muted sm">' + perLbl(p.period_start, p.period_end) + ' · ' + p.trips + ' yolculuk · stopaj ' + tl2(p.stopaj) + '</div>'
         + '<div class="sm" style="margin-top:2px;color:' + (p.status === 'odendi' ? 'var(--ok,#3DDC97)' : 'var(--muted)') + '">' + (ST[p.status] || p.status) + (info ? ' · ' + info : '') + '</div>'
         + (p.fees ? '<div class="muted sm">İptal ücreti +' + tl2(p.fees) + '</div>' : '')
+        + (p.ref_bonus ? '<div class="muted sm">Davet ödülleri +' + tl2(p.ref_bonus) + '</div>' : '')
         + (p.adjust ? '<div class="muted sm">Düzeltme ' + tl2(p.adjust) + ' · ' + esc(p.adjust_note || '') + '</div>' : '') + '</div>';
     }).join('') : '<div class="muted sm">Henüz kesilmiş hakediş yok.</div>')
     + '</div>';

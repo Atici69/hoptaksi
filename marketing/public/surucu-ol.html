@@ -7,7 +7,7 @@
 <link rel="apple-touch-icon" href="brand/icon-192.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sürücü ol — HeroTaksi</title>
-<meta name="description" content="HeroTaksi sürücüsü ol: ilk 10 yolculuk komisyonsuz, sonrası sabit %8. Başvuru formunu doldur, belgelerini yükle.">
+<meta name="description" content="HeroTaksi sürücüsü ol: sabit %8 komisyon, davetle gelene 100 ₺ hoş geldin ödülü. Başvuru formunu doldur, belgelerini yükle.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -88,8 +88,8 @@ form.af{display:flex;flex-direction:column;gap:18px}
     <p class="lead">Taksini HeroTaksi'ye bağla, çağrıları telefonundan al. Formu doldur, belgelerini yükle; inceleyip sana dönüş yapalım.</p>
 
     <div class="perks">
-      <div class="perk"><b>%0</b><span>İlk 10 yolculuk komisyonsuz</span></div>
-      <div class="perk"><b>%8</b><span>Sonrası sabit komisyon · bahşiş tamamen senin</span></div>
+      <div class="perk"><b>100 ₺</b><span>Davetle gelene ilk 5 kartlı yolculukta hoş geldin ödülü</span></div>
+      <div class="perk"><b>%8</b><span>Sabit komisyon · bahşiş tamamen senin</span></div>
       <div class="perk"><b>İBB</b><span>Resmi taksimetre tarifesi</span></div>
     </div>
 
@@ -184,6 +184,7 @@ form.af{display:flex;flex-direction:column;gap:18px}
 
       <div class="box">
         <h2>Eklemek istediklerin</h2>
+        <label class="f" style="margin-bottom:14px">Davet kodu (seni bir Hero sürücüsü davet ettiyse)<input type="text" name="ref" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" translate="no" placeholder="AHMET-7K2" style="text-transform:uppercase"></label>
         <label class="f" style="margin-bottom:14px">Not (isteğe bağlı)<textarea name="message" rows="3" maxlength="1000" placeholder="Çalışma saatlerin, bölgen…"></textarea></label>
         <div class="chks">
           <label class="chk"><input type="checkbox" name="kvkk"> <span><a href="https://app.herotaksi.com.tr/gizlilik" target="_blank" rel="noopener" style="color:var(--accent)">Aydınlatma metnini</a> okudum. Başvurumun değerlendirilmesi için gerekli kişisel verilerimin işlenmesi hakkında bilgilendirildim.</span></label>
@@ -318,7 +319,7 @@ F.addEventListener('submit', async function(e){
     name: E.name.value.trim(), phone: E.phone.value, email: E.email.value.trim(), birth_year: E.birth_year.value, city: E.city.value,
     license_year: E.license_year.value, experience: E.experience.value, driver_card: hasCardUpload || !!cardNumber, driver_card_number: cardNumber, src: E.src.checked, psycho: E.psycho.checked,
     vehicle_status: vstatus(), plate: E.plate.value, class: E['class'].value, brand: E.brand.value, model: E.model.value, year: E.year.value,
-    message: E.message.value, kvkk: E.kvkk.checked, truth: E.truth.checked
+    message: E.message.value, kvkk: E.kvkk.checked, truth: E.truth.checked, ref: E.ref.value.trim()
   };
   if(!body.vehicle_status) return msg('Araç durumunu seç.', true);
   if(!hasCardUpload && !cardNumber) return msg('Şoför kartını yükle veya şoför kartı numaranı yaz.', true);
@@ -347,5 +348,9 @@ F.addEventListener('submit', async function(e){
 syncVeh();
 </script>
 <script>/* site sayacı: çerezsiz, anonim sayfa görüntüleme */(function(){try{var q=new URLSearchParams(location.search),b=JSON.stringify({p:location.pathname,r:document.referrer,u:q.get('utm_source')||q.get('ref')||'',l:navigator.language||''}),e='https://app.herotaksi.com.tr/api/stat';if(navigator.sendBeacon)navigator.sendBeacon(e,new Blob([b],{type:'text/plain'}));else fetch(e,{method:'POST',body:b,keepalive:true,mode:'no-cors'});}catch(x){}})();</script>
+<script>
+/* davet linki: herotaksi.com.tr/d/KOD → yolcu uygulaması → "Sürücü olarak başvur" → surucu-ol.html?davet=KOD */
+(function(){ var m = location.search.match(/[?&]davet=([A-Za-z0-9-]{4,20})/); var f = document.querySelector('input[name="ref"]'); if(m && f) f.value = m[1].toUpperCase(); })();
+</script>
 </body>
 </html>

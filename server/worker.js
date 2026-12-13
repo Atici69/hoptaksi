@@ -171,7 +171,7 @@ async function ensure(env) {
       papara TEXT DEFAULT '',
       payout_note TEXT DEFAULT '',
       note TEXT DEFAULT '',
-      free_rides INTEGER DEFAULT 10,
+      free_rides INTEGER DEFAULT 0,
       last_lat REAL, last_lon REAL, last_at INTEGER,
       created INTEGER, updated INTEGER
     )`
@@ -448,7 +448,7 @@ async function ensure(env) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY, at INTEGER)').run();
   const mig = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('kampanya-2026-12', Date.now()).run();
   if (mig.meta && mig.meta.changes) {
-    // Yeni kampanya: ilk 10 yolculuk komisyonsuz. Eski varsayılan (50) hakkı olan sürücüler 10'a çekilir;
+    // (eski) ilk 10 yolculuk komisyonsuz kampanyası; 2026-12 davet kampanyasıyla kaldırıldı (bkz. ensureReferral). Eski varsayılan (50) hakkı olan sürücüler 10'a çekilir;
     // yöneticinin elle verdiği farklı haklar korunur.
     await env.DB.prepare('UPDATE drivers SET free_rides = 10 WHERE free_rides = 50').run();
   }
@@ -593,6 +593,7 @@ async function ensure(env) {
   try { await env.DB.prepare('ALTER TABLE drivers ADD COLUMN level_idx INTEGER DEFAULT 0').run(); } catch (e) { /* var */ }
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_pax_stars ON rides(passenger_id, pax_stars)').run();
   await ensureWallet(env);
+  await ensureReferral(env);
   schemaReady = true;
 }
 
@@ -1066,11 +1067,15 @@ async function sendSms(env, phone, text) {
 // SIPAY_BASE_URL: test için https://provisioning.sipay.com.tr (varsayılan), canlı için https://app.sipay.com.tr
 const PAYMENTS = ['nakit', 'kart', 'bakiye'];
 const PAY_NAMES = { nakit: 'Nakit', kart: 'Kredi kartı', bakiye: 'Hero Cüzdan' };
-// Ödeme yöntemi sürücü çağrıyı kabul edene kadar değiştirilebilir; kabulden sonra kilitlenir.
-function payLocked(r) { return !(r.status === 'searching' || (r.status === 'scheduled' && !r.driver_id)); }
+// Ödeme kilidi: açıkken ödeme yöntemi sürücü çağrıyı kabul edene kadar değiştirilebilir, kabulden sonra kilitlenir.
+// 2026-12-13: yönetici kararıyla şimdilik KAPALI; yolcu yöntemi yolculuk sırasında ve sonunda değiştirebilir.
+// Yeniden açmak için PAY_LOCK = true yap (yolcu uygulamasında index.html PAY_LOCK de true olmalı).
+const PAY_LOCK = false;
+function payLocked(r) { return PAY_LOCK && !(r.status === 'searching' || (r.status === 'scheduled' && !r.driver_id)); }
 // Kilitli yöntemden yalnız şu durumda çıkılabilir: seçilen yöntemle ödeme denendi ve başarısız oldu / yöntem kapalı
 // (sürücü parasız kalmasın) ya da cüzdandan karta geçiliyor (iki yöntemi de HeroTaksi tahsil eder; kayıp yok).
 function payAllowed(r, payment) {
+  if (!PAY_LOCK) return true;
   if (!r.pay_pref || payment === r.pay_pref) return true;
   if (r.pay_status === 'failed') return true;
   if (r.pay_pref === 'bakiye' && payment === 'kart') return true;
@@ -1246,6 +1251,8 @@ async function iyzicoCallback(request, env, url) {
     const latest = await env.DB.prepare('SELECT paid FROM rides WHERE id = ?').bind(row.id).first();
     if (!latest || !latest.paid) return back(false, row.id, 'Ödeme kaydı tamamlanamadı; lütfen destekle iletişime geç');
   }
+  // Davet kampanyası: ödül hatası tahsilatı geri çevirmez
+  try { await refOnCardRide(env, row.id); } catch (e) { console.error('davet', e && e.message); }
   // Kartı saklamak isteğe bağlıdır; kayıt hatası başarılı tahsilatı geri çevirmemeli.
   try { await rememberCard(env, row.passenger_id, d); } catch (e) { /* tahsilat tamamlandı; kart saklama başarısız olabilir */ }
   return back(true, row.id);
@@ -1260,12 +1267,200 @@ async function iyzicoTest(env, iyz) {
 }
 const money2 = n => (Math.round(Number(n) * 100) / 100).toFixed(2);
 // Yolcunun daha önce ödenmiş yolculuğu yoksa ilk yolculuk indirimi uygulanır
+// 2026-12: ilk yolculuk indirimi kaldırıldı; yerine davet kampanyası geldi (refOnCardRide). Kod yolu kapalı kalır.
+const PROMO_ENABLED = false;
 async function promoFor(env, passengerId, rideId) {
-  if (!passengerId) return false;
+  if (!PROMO_ENABLED || !passengerId) return false;
   const r = await env.DB.prepare('SELECT COUNT(*) AS n FROM rides WHERE passenger_id = ? AND paid = 1 AND id != ?').bind(passengerId, rideId || '').first();
   return !(r && r.n);
 }
 function promoAmount(fare) { return Math.min(PROMO_MAX, Math.round(num(fare) * PROMO_PCT / 100)); }
+
+// ===================== Davet kampanyası (sürücü ve yolcu davet kodları) =====================
+// Her sürücü ve yolcunun kendine ait, değişmeyen bir davet kodu vardır (ör. AHMET-7K2); link: herotaksi.com.tr/d/KOD.
+// Sürücü daveti: davet edilen sürücü ilk sayılan yolculuğundan sonraki 30 gün içinde 5 farklı yolcuyla 5 kartlı yolculuk
+//   tamamlarsa davet eden sürücüye 250 ₺, yeni sürücüye 100 ₺ hakedişine eklenir (settlements dir = 'ref').
+// Yolcu daveti: yeni yolcunun üyelikten sonraki 30 gün içindeki 1. ve 2. kartlı yolculuğunda iki tarafa da 50'şer ₺
+//   (toplam 100 + 100). Yolcuya Hero Cüzdan hediye bakiyesi; davet eden sürücüyse hakedişine eklenir.
+// Kurallar: yalnız kredi kartıyla ödenen yolculuk sayılır; davet eden sürücünün kendi yolculukları sayılmaz; kendi kodunu
+//   kullanmak yok; davet kodu üyelikten sonra en geç 14 gün içinde ve ilk yolculuktan önce girilir; aylık kontenjan:
+//   bir kişi ayda en fazla 10 sürücü ve 100 yolcu davet edebilir; davet ödülü diğer kampanyalarla birleşmez.
+const REF = { D_INVITER: 250, D_INVITEE: 100, D_RIDES: 5, D_DAYS: 30, P_STEP: 50, P_RIDES: 2, P_DAYS: 30, CAP_D: 10, CAP_P: 100, APPLY_DAYS: 14 };
+const REF_ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const DAY_MS = 86400000;
+function refRules() {
+  return { driver: { inviter: REF.D_INVITER, invitee: REF.D_INVITEE, rides: REF.D_RIDES, days: REF.D_DAYS },
+    passenger: { step: REF.P_STEP, rides: REF.P_RIDES, days: REF.P_DAYS, total: REF.P_STEP * REF.P_RIDES },
+    caps: { drivers: REF.CAP_D, passengers: REF.CAP_P }, applyDays: REF.APPLY_DAYS };
+}
+function refPrefix(name) {
+  const map = { 'Ç': 'C', 'Ğ': 'G', 'İ': 'I', 'Ö': 'O', 'Ş': 'S', 'Ü': 'U', 'ç': 'C', 'ğ': 'G', 'ı': 'I', 'i': 'I', 'ö': 'O', 'ş': 'S', 'ü': 'U' };
+  const first = String(name || '').trim().split(/\s+/)[0] || '';
+  const s = first.replace(/[ÇĞİÖŞÜçğıiöşü]/g, c => map[c]).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6);
+  return s.length >= 2 ? s : 'HERO';
+}
+function refNorm(v) {
+  return String(v == null ? '' : v).replace(/ı/g, 'I').replace(/i/g, 'I').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 14);
+}
+// Kişinin davet kodu (yoksa bir kez üretilir, sonra hiç değişmez)
+async function refCodeOf(env, uid, role, name) {
+  const has = await env.DB.prepare('SELECT code FROM ref_codes WHERE uid = ?').bind(uid).first();
+  if (has) return has.code;
+  for (let i = 0; i < 12; i++) {
+    const rnd = crypto.getRandomValues(new Uint8Array(i < 6 ? 3 : 4));
+    const code = refPrefix(name) + '-' + Array.from(rnd).map(b => REF_ALPHA[b % REF_ALPHA.length]).join('');
+    const r = await env.DB.prepare('INSERT OR IGNORE INTO ref_codes (code, uid, role, created) VALUES (?, ?, ?, ?)').bind(code, uid, role, Date.now()).run();
+    if (r.meta && r.meta.changes) return code;
+    const again = await env.DB.prepare('SELECT code FROM ref_codes WHERE uid = ?').bind(uid).first();
+    if (again) return again.code;
+  }
+  throw new Error('Davet kodu üretilemedi');
+}
+async function refLookup(env, raw) {
+  const k = refNorm(raw);
+  if (k.length < 4) return null;
+  return await env.DB.prepare("SELECT * FROM ref_codes WHERE REPLACE(code, '-', '') = ?").bind(k).first();
+}
+function istMonthStart(now) { const d = new Date(now + IST); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - IST; }
+// Davet kodunu doğrular; dry değilse davet kaydını yazar. invitee: { id, role: 'p'|'d', phone, email }
+async function refAttach(env, raw, invitee, dry) {
+  const c = await refLookup(env, raw);
+  if (!c) return { ok: false, error: 'Davet kodu bulunamadı. Kodu kontrol edip tekrar yaz.' };
+  if (invitee.id && c.uid === invitee.id) return { ok: false, error: 'Kendi davet kodunu kullanamazsın' };
+  if (invitee.role === 'd' && c.role !== 'd') return { ok: false, error: 'Sürücü daveti yalnızca bir Hero sürücüsünün koduyla yapılır' };
+  const inv = await env.DB.prepare('SELECT id, name, phone, email, status FROM ' + (c.role === 'd' ? 'drivers' : 'passengers') + ' WHERE id = ?').bind(c.uid).first();
+  if (!inv || inv.status !== 'active') return { ok: false, error: 'Bu davet kodu artık geçerli değil' };
+  const same = (a, b) => a && b && String(a).toLowerCase() === String(b).toLowerCase();
+  if (same(inv.phone, invitee.phone) || same(inv.email, invitee.email)) return { ok: false, error: 'Kendi davet kodunu kullanamazsın' };
+  if (invitee.id && await env.DB.prepare('SELECT id FROM referrals WHERE invitee_id = ?').bind(invitee.id).first()) {
+    return { ok: false, error: 'Zaten bir davet kodu kullandın' };
+  }
+  const kind = invitee.role === 'd' ? 'surucu' : 'yolcu';
+  const now = Date.now();
+  const used = await env.DB.prepare('SELECT COUNT(*) AS n FROM referrals WHERE inviter_id = ? AND kind = ? AND created >= ?')
+    .bind(c.uid, kind, istMonthStart(now)).first();
+  if (num(used && used.n) >= (kind === 'surucu' ? REF.CAP_D : REF.CAP_P)) {
+    return { ok: false, error: 'Bu davet kodunun bu ayki kontenjanı doldu' };
+  }
+  const first = String(inv.name || '').trim().split(/\s+/)[0] || '';
+  if (dry) return { ok: true, code: c.code, inviter: first, inviterRole: c.role };
+  const id = crypto.randomUUID();
+  const r = await env.DB.prepare(
+    `INSERT OR IGNORE INTO referrals (id, code, inviter_id, inviter_role, invitee_id, invitee_role, kind, status, progress, created)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'bekliyor', 0, ?)`
+  ).bind(id, c.code, c.uid, c.role, invitee.id, invitee.role, kind, now).run();
+  if (!r.meta || !r.meta.changes) return { ok: false, error: 'Zaten bir davet kodu kullandın' };
+  return { ok: true, id, code: c.code, inviter: first, inviterRole: c.role };
+}
+// Ödülü bir kez yazar: yolcuya Hero Cüzdan hediye bakiyesi, sürücüye hakediş alacağı
+async function refGrant(env, ref, uid, role, step, amount, rideId, title, body) {
+  const id = crypto.randomUUID(), now = Date.now();
+  const ins = env.DB.prepare('INSERT OR IGNORE INTO ref_rewards (id, referral_id, uid, role, step, amount, ride_id, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, ref.id, uid, role, step, amount, rideId || '', now);
+  let res;
+  if (role === 'p') {
+    res = await env.DB.batch([ins,
+      env.DB.prepare("UPDATE passengers SET wallet_bonus = ROUND(COALESCE(wallet_bonus, 0) + ?, 2) WHERE id = ? AND status = 'active' AND changes() > 0").bind(amount, uid),
+      env.DB.prepare(`INSERT INTO wallet_tx (id, passenger_id, kind, cash, bonus, ride_id, ride_code, ref, campaign_id, title, note, by, created)
+        SELECT ?, ?, 'hediye', 0, ?, ?, '', ?, 'davet', ?, '', '', ? WHERE changes() > 0`).bind(crypto.randomUUID(), uid, amount, rideId || '', ref.id, title, now)]);
+  } else {
+    res = await env.DB.batch([ins,
+      env.DB.prepare("INSERT INTO settlements (id, driver_id, dir, amount, method, note, created, payout_id) SELECT ?, ?, 'ref', ?, 'davet', ?, ?, '' WHERE changes() > 0")
+        .bind(crypto.randomUUID(), uid, amount, title, now)]);
+  }
+  const done = !!(res[0] && res[0].meta && res[0].meta.changes);
+  if (done) {
+    await env.DB.prepare('UPDATE referrals SET earned = ROUND(COALESCE(earned, 0) + ?, 2) WHERE id = ? AND inviter_id = ?').bind(amount, ref.id, uid).run();
+    try {
+      await env.DB.prepare(`INSERT INTO notifications (id, uid, sender, sender_name, ride_id, reason, title, body, created) VALUES (?, ?, 'system', 'HeroTaksi', ?, 'davet', ?, ?, ?)`)
+        .bind(crypto.randomUUID(), uid, rideId || '', title, body, now).run();
+    } catch (e) { /* bildirim isteğe bağlı */ }
+  }
+  return done;
+}
+// Kartla ödenen yolculuk tamamlandı: davet ilerlemesini ve ödülleri işler (tekrar çağrılması güvenlidir)
+async function refOnCardRide(env, rideId) {
+  const r = await env.DB.prepare('SELECT id, passenger_id, driver_id, payment, paid, status, pay_at FROM rides WHERE id = ?').bind(rideId).first();
+  if (!r || r.payment !== 'kart' || !r.paid || r.status !== 'done') return;
+  const now = Date.now();
+  if (r.passenger_id) {
+    const ref = await env.DB.prepare("SELECT * FROM referrals WHERE invitee_id = ? AND kind = 'yolcu' AND status = 'bekliyor'").bind(r.passenger_id).first();
+    if (ref && !(r.driver_id && r.driver_id === ref.inviter_id)) {
+      const until = num(ref.created) + REF.P_DAYS * DAY_MS;
+      const rows = (await env.DB.prepare(
+        `SELECT id FROM rides WHERE passenger_id = ? AND payment = 'kart' AND paid = 1 AND status = 'done' AND COALESCE(driver_id, '') != ?
+           AND pay_at >= ? AND pay_at <= ? ORDER BY pay_at ASC, id ASC LIMIT ?`
+      ).bind(r.passenger_id, ref.inviter_id, num(ref.created), until, REF.P_RIDES).all()).results || [];
+      const step = rows.findIndex(x => x.id === r.id) + 1;
+      if (step > 0) {
+        const pax = await env.DB.prepare('SELECT name FROM passengers WHERE id = ?').bind(r.passenger_id).first();
+        const nm = String(pax && pax.name || '').trim().split(/\s+/)[0] || 'Davet ettiğin yolcu';
+        await refGrant(env, ref, r.passenger_id, 'p', step, REF.P_STEP, r.id, 'Davet hediyesi · ' + step + '. yolculuk',
+          step + '. kartlı yolculuğun için Hero Cüzdan\'ına ' + REF.P_STEP + ' ₺ hediye eklendi.');
+        await refGrant(env, ref, ref.inviter_id, ref.inviter_role, step, REF.P_STEP, r.id, 'Davet ödülü · ' + nm + ' ' + step + '. yolculuk',
+          nm + ' ' + step + '. kartlı yolculuğunu yaptı, sana ' + REF.P_STEP + ' ₺ ' + (ref.inviter_role === 'd' ? 'hakedişine' : 'Hero Cüzdan\'ına') + ' eklendi.');
+        await env.DB.prepare("UPDATE referrals SET progress = MAX(progress, ?), started = COALESCE(started, ?), status = CASE WHEN ? >= ? THEN 'tamam' ELSE status END, done_at = CASE WHEN ? >= ? THEN ? ELSE done_at END WHERE id = ?")
+          .bind(step, now, step, REF.P_RIDES, step, REF.P_RIDES, now, ref.id).run();
+      }
+    }
+  }
+  if (r.driver_id) {
+    const ref = await env.DB.prepare("SELECT * FROM referrals WHERE invitee_id = ? AND kind = 'surucu' AND status = 'bekliyor'").bind(r.driver_id).first();
+    if (ref) {
+      const rows = (await env.DB.prepare(
+        `SELECT passenger_id, pay_at FROM rides WHERE driver_id = ? AND payment = 'kart' AND paid = 1 AND status = 'done' AND pay_at >= ?
+         ORDER BY pay_at ASC LIMIT 500`
+      ).bind(r.driver_id, num(ref.created)).all()).results || [];
+      const start = num(ref.started) || (rows[0] && num(rows[0].pay_at)) || now;
+      const end = start + REF.D_DAYS * DAY_MS;
+      const pax = new Set(rows.filter(x => x.passenger_id && num(x.pay_at) <= end).map(x => x.passenger_id));
+      pax.delete(ref.inviter_id);
+      const n = Math.min(REF.D_RIDES, pax.size);
+      await env.DB.prepare('UPDATE referrals SET progress = ?, started = COALESCE(started, ?) WHERE id = ?').bind(n, start, ref.id).run();
+      if (n >= REF.D_RIDES) {
+        const me = await env.DB.prepare('SELECT name FROM drivers WHERE id = ?').bind(r.driver_id).first();
+        const nm = String(me && me.name || '').trim().split(/\s+/)[0] || 'Davet ettiğin sürücü';
+        await refGrant(env, ref, ref.inviter_id, 'd', 1, REF.D_INVITER, r.id, 'Davet ödülü · ' + nm + ' görevi tamamladı',
+          nm + ' ' + REF.D_RIDES + ' kartlı yolculuğu tamamladı. ' + REF.D_INVITER + ' ₺ hakedişine eklendi.');
+        await refGrant(env, ref, r.driver_id, 'd', 1, REF.D_INVITEE, r.id, 'Hoş geldin ödülü',
+          'İlk ' + REF.D_RIDES + ' kartlı yolculuğunu tamamladın. ' + REF.D_INVITEE + ' ₺ hakedişine eklendi.');
+        await env.DB.prepare("UPDATE referrals SET status = 'tamam', done_at = ? WHERE id = ? AND status = 'bekliyor'").bind(now, ref.id).run();
+      } else if (now > end && rows.length) {
+        await env.DB.prepare("UPDATE referrals SET status = 'suresi_doldu' WHERE id = ? AND status = 'bekliyor'").bind(ref.id).run();
+      }
+    }
+  }
+}
+// Davet ekranı verisi (sürücü ya da yolcu uygulaması)
+async function refSummary(env, uid, role, name, created, hasRide) {
+  const code = await refCodeOf(env, uid, role, name);
+  const now = Date.now();
+  // süresi dolan yolcu davetlerini kapat (ekranda doğru durum görünsün)
+  await env.DB.prepare("UPDATE referrals SET status = 'suresi_doldu' WHERE inviter_id = ? AND kind = 'yolcu' AND status = 'bekliyor' AND created < ?")
+    .bind(uid, now - REF.P_DAYS * DAY_MS).run();
+  const list = (await env.DB.prepare(
+    `SELECT r.id, r.kind, r.status, r.progress, r.earned, r.created, r.started, r.invitee_id,
+            COALESCE(d.name, p.name, '') AS name
+     FROM referrals r LEFT JOIN drivers d ON r.invitee_role = 'd' AND d.id = r.invitee_id
+       LEFT JOIN passengers p ON r.invitee_role = 'p' AND p.id = r.invitee_id
+     WHERE r.inviter_id = ? ORDER BY r.created DESC LIMIT 200`
+  ).bind(uid).all()).results || [];
+  const short = n => { const w = String(n || '').trim().split(/\s+/).filter(Boolean); return w.length ? w[0] + (w[1] ? ' ' + w[1][0] + '.' : '') : 'Yeni üye'; };
+  const ms = istMonthStart(now);
+  const earned = (await env.DB.prepare('SELECT COALESCE(SUM(amount), 0) AS s FROM ref_rewards WHERE uid = ?').bind(uid).first()) || {};
+  const mine = await env.DB.prepare('SELECT r.status, r.progress, r.kind, r.code, r.created, r.started FROM referrals r WHERE r.invitee_id = ?').bind(uid).first();
+  return {
+    code, link: 'https://herotaksi.com.tr/d/' + code, rules: refRules(),
+    invited: list.map(x => ({ id: x.id, kind: x.kind, name: x.name === 'Silinmiş üye' ? 'Silinmiş üye' : short(x.name), status: x.status,
+      progress: num(x.progress), goal: x.kind === 'surucu' ? REF.D_RIDES : REF.P_RIDES, earned: r2(x.earned), created: x.created,
+      until: x.kind === 'surucu' ? (x.started ? num(x.started) + REF.D_DAYS * DAY_MS : null) : num(x.created) + REF.P_DAYS * DAY_MS })),
+    month: { drivers: list.filter(x => x.kind === 'surucu' && x.created >= ms).length, passengers: list.filter(x => x.kind === 'yolcu' && x.created >= ms).length },
+    earned: r2(earned.s),
+    mine: mine ? { status: mine.status, progress: num(mine.progress), kind: mine.kind, goal: mine.kind === 'surucu' ? REF.D_RIDES : REF.P_RIDES,
+      until: mine.kind === 'surucu' ? (mine.started ? num(mine.started) + REF.D_DAYS * DAY_MS : null) : num(mine.created) + REF.P_DAYS * DAY_MS } : null,
+    canApply: !mine && !hasRide && (now - num(created)) <= REF.APPLY_DAYS * DAY_MS
+  };
+}
 
 // ===================== yolcu bakiyesi (cüzdan) ve yükleme kampanyaları =====================
 // Yolcu uygulamadan kartla bakiye yükler (iyzico / Sipay ödeme sayfası ya da iyzico'da kayıtlı kart).
@@ -1427,6 +1622,34 @@ function grantFor(list, amount) {
   return { campaign_id: best.id, title: best.title, bonus: bonusOf(best, amount),
     disc_pct: disc ? num(best.disc_pct) : 0, disc_rides: disc ? Math.round(num(best.disc_rides)) : 0,
     disc_max: disc ? num(best.disc_max) : 0, disc_days: disc ? clampInt(best.disc_days, 1, 365, 30) : 0 };
+}
+async function ensureReferral(env) {
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS ref_codes (code TEXT PRIMARY KEY, uid TEXT NOT NULL UNIQUE, role TEXT NOT NULL, created INTEGER)').run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS referrals (
+      id TEXT PRIMARY KEY, code TEXT NOT NULL, inviter_id TEXT NOT NULL, inviter_role TEXT NOT NULL,
+      invitee_id TEXT NOT NULL UNIQUE, invitee_role TEXT NOT NULL, kind TEXT NOT NULL, status TEXT DEFAULT 'bekliyor',
+      progress INTEGER DEFAULT 0, earned REAL DEFAULT 0, started INTEGER, done_at INTEGER, note TEXT DEFAULT '', created INTEGER
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_ref_inviter ON referrals(inviter_id, kind, created)').run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS ref_rewards (
+      id TEXT PRIMARY KEY, referral_id TEXT NOT NULL, uid TEXT NOT NULL, role TEXT NOT NULL, step INTEGER NOT NULL,
+      amount REAL NOT NULL, ride_id TEXT DEFAULT '', created INTEGER, UNIQUE (referral_id, uid, step)
+    )`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_refrw_uid ON ref_rewards(uid)').run();
+  try { await env.DB.prepare("ALTER TABLE applications ADD COLUMN ref_code TEXT DEFAULT ''").run(); } catch (e) { /* var */ }
+  try { await env.DB.prepare('ALTER TABLE payouts ADD COLUMN ref_bonus REAL DEFAULT 0').run(); } catch (e) { /* var */ }
+  // Eski kampanyalar kaldırıldı: yolcuya ilk yolculuk indirimi (kodda kapalı), sürücüye ilk 10 yolculuk komisyonsuz,
+  // Hero Cüzdan yükleme kampanyaları. Sürücünün zaten kullandığı komisyonsuz yolculuklar geriye dönük değişmez;
+  // kullanılmamış haklar kalkar. Daha önce verilmiş bakiye ve indirim hakları korunur.
+  const mig = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('davet-kampanyasi-2026-12', Date.now()).run();
+  if (mig.meta && mig.meta.changes) {
+    await env.DB.prepare("UPDATE drivers SET free_rides = MIN(COALESCE(free_rides, 0), (SELECT COUNT(*) FROM rides WHERE rides.status = 'done' AND rides.driver_id = drivers.id))").run();
+    await env.DB.prepare('UPDATE wallet_campaigns SET active = 0, updated = ? WHERE active = 1').bind(Date.now()).run();
+  }
 }
 function bonusOf(c, amount) {
   let pct = r2(amount * num(c.bonus_pct) / 100);
@@ -1812,6 +2035,8 @@ async function sipayReturn(request, env, url) {
     const latest = await env.DB.prepare('SELECT paid FROM rides WHERE id = ?').bind(row.id).first();
     if (!latest || !latest.paid) return back(false, row.id, 'Ödeme kaydı tamamlanamadı; lütfen destekle iletişime geç');
   }
+  // Davet kampanyası: ödül hatası tahsilatı geri çevirmez
+  try { await refOnCardRide(env, row.id); } catch (e) { console.error('davet', e && e.message); }
   return back(true, row.id);
 }
 
@@ -2118,9 +2343,10 @@ const COMPLAINT_WINDOW = 7 * 86400000;  // şikâyet: yolculuktan sonra 7 gün
 const NOTIFY_WINDOW = 24 * 3600000;     // yolcuya bildirim: yolculuktan sonra 24 saat
 const NOTIFY_PER_RIDE = 3;
 
-// Komisyon: her sürücünün ilk free_rides (10) yolculuğu komisyonsuz, sonrası sabit %8
+// Komisyon: sabit %8. (Eski "ilk 10 yolculuk komisyonsuz" kampanyası 2026-12'de kaldırıldı; yönetici bir sürücüye
+// elle komisyonsuz yolculuk hakkı tanımlayabilir: drivers.free_rides.)
 const COMMISSION_RATE = 8;
-const FREE_RIDES = 10;
+const FREE_RIDES = 0;
 // ---- Kahraman seviyeleri: son 90 gündeki tamamlanan yolculuk sayısı ve yolcu puanı ortalamasına göre ----
 // Puan şartı en az LEVEL_MIN_RATED puanlı yolculuktan sonra aranır (yeni sürücü az puanla geri düşmesin).
 const LEVEL_DAYS = 90, LEVEL_MIN_RATED = 10;
@@ -2213,11 +2439,13 @@ async function driverSummary(env, d) {
     `SELECT COALESCE(SUM(CASE WHEN dir = 'out' THEN amount ELSE 0 END), 0) AS paidOut,
             COALESCE(SUM(CASE WHEN dir = 'in' THEN amount ELSE 0 END), 0) AS paidIn,
             COALESCE(SUM(CASE WHEN dir = 'tax' THEN amount ELSE 0 END), 0) AS taxes,
-            COALESCE(SUM(CASE WHEN dir = 'adj' THEN amount ELSE 0 END), 0) AS adjust
+            COALESCE(SUM(CASE WHEN dir = 'adj' THEN amount ELSE 0 END), 0) AS adjust,
+            COALESCE(SUM(CASE WHEN dir = 'ref' THEN amount ELSE 0 END), 0) AS refs
      FROM settlements WHERE driver_id = ?`
   ).bind(d.id).first();
   const card = all.card || 0, paidOut = num(st && st.paidOut), paidIn = num(st && st.paidIn), taxes = num(st && st.taxes);
   const adjust = num(st && st.adjust); // hakediş düzeltmeleri (+ sürücü lehine, − aleyhine)
+  const refs = num(st && st.refs); // davet kampanyası ödülleri (HeroTaksi öder)
   // iptal ücretleri: bekleyen sürücünün payı (+) · başka sürücü adına yolcudan nakit alınan (−, HeroTaksi'ye ait)
   const fe = await env.DB.prepare(
     `SELECT COALESCE(SUM(CASE WHEN driver_id = ? THEN driver_share ELSE 0 END), 0) AS earned,
@@ -2230,8 +2458,8 @@ async function driverSummary(env, d) {
     rating: Math.round((all.rating || 0) * 100) / 100,
     freeLeft: Math.max(0, free - (all.trips || 0)), rate: COMMISSION_RATE, commission, card,
     net: (all.fares || 0) + (all.tips || 0) - commission,
-    paidOut, paidIn, taxes, adjust, feesEarned, feesHeld,
-    balance: Math.round((card + feesEarned - feesHeld - commission - taxes + adjust - paidOut + paidIn) * 100) / 100
+    paidOut, paidIn, taxes, adjust, refs, feesEarned, feesHeld,
+    balance: Math.round((card + feesEarned - feesHeld - commission - taxes + adjust + refs - paidOut + paidIn) * 100) / 100
   };
 }
 function publicDriver(d) {
@@ -2417,9 +2645,17 @@ async function payoutFees(env, driverId, cutoff, payoutId) {
     ).bind(driverId, cutoff).all();
   return { earned: earned.results || [], held: held.results || [] };
 }
+// Hakedişe girecek davet ödülleri (settlements dir = 'ref', henüz bir hakedişe bağlanmamış)
+async function payoutRefs(env, driverId, cutoff) {
+  return (await env.DB.prepare(
+    "SELECT id, amount, note, created FROM settlements WHERE driver_id = ? AND dir = 'ref' AND (payout_id IS NULL OR payout_id = '') AND created < ? ORDER BY created ASC"
+  ).bind(driverId, cutoff).all()).results || [];
+}
 // Hakediş tutarlarını hesaplar (veritabanına yazmaz)
-async function calcPayout(env, d, cfg, rides, carryIn, adjust, fees) {
+async function calcPayout(env, d, cfg, rides, carryIn, adjust, fees, refs) {
   fees = fees || { earned: [], held: [] };
+  refs = refs || [];
+  const refAmt = r2(refs.reduce((a, x) => a + num(x.amount), 0));
   const feeAmt = r2(fees.earned.reduce((a, x) => a + num(x.driver_share), 0));
   const feeHeld = r2(fees.held.reduce((a, x) => a + num(x.amount), 0));
   // komisyonsuz hak: sürücünün tüm yolculukları içindeki sırası (driverSummary ile aynı sıralama)
@@ -2451,13 +2687,14 @@ async function calcPayout(env, d, cfg, rides, carryIn, adjust, fees) {
   const stopajBase = taxType === 'muaf' ? 0
     : (taxType === 'gercek' || taxType === 'sirket') ? r2(viaPlatform / (1 + cfg.fare_kdv / 100)) : r2(viaPlatform);
   const stopaj = r2(stopajBase * cfg.stopaj_rate / 100);
-  const net = r2(card + feeAmt - feeHeld - commDeduct - stopaj + num(carryIn) + num(adjust));
+  const net = r2(card + feeAmt - feeHeld - commDeduct - stopaj + num(carryIn) + num(adjust) + refAmt);
   return {
     trips: rides.length, card_trips: cardTrips, cash_trips: rides.length - cardTrips, free_trips: freeTrips,
     fares: r2(fares), tips: r2(tips), gross: r2(fares + tips), card: r2(card), cash: r2(cash), discount: r2(discount),
     commission, comm_rate: COMMISSION_RATE, comm_kdv: commKdv, comm_kdv_rate: cfg.comm_kdv, comm_kdv_mode: cfg.comm_kdv_mode,
     tax_type: taxType, stopaj_base: stopajBase, stopaj_rate: cfg.stopaj_rate, stopaj, fare_kdv: cfg.fare_kdv,
-    carry_in: r2(carryIn), adjust: r2(adjust), fees: feeAmt, fees_n: fees.earned.length, fees_held: feeHeld, net, lines,
+    carry_in: r2(carryIn), adjust: r2(adjust), fees: feeAmt, fees_n: fees.earned.length, fees_held: feeHeld, ref_bonus: refAmt, net, lines,
+    refLines: refs.map(x => ({ id: x.id, amount: num(x.amount), note: x.note, ts: x.created })),
     feeLines: fees.earned.map(x => ({ id: x.id, code: x.ride_code, amount: num(x.amount), share: num(x.driver_share), method: x.method, ts: x.paid_at })),
     heldLines: fees.held.map(x => ({ id: x.id, code: x.ride_code, amount: num(x.amount), ts: x.paid_at }))
   };
@@ -2481,25 +2718,27 @@ async function buildPayout(env, d, cfg, period, opts = {}) {
     await env.DB.prepare("UPDATE payouts SET carried_to = '' WHERE carried_to = ?").bind(id).run();
     await env.DB.prepare("UPDATE pax_charges SET payout_id = '' WHERE payout_id = ?").bind(id).run();
     await env.DB.prepare("UPDATE pax_charges SET collect_payout_id = '' WHERE collect_payout_id = ?").bind(id).run();
+    await env.DB.prepare("UPDATE settlements SET payout_id = '' WHERE payout_id = ? AND dir = 'ref'").bind(id).run();
   }
   const rides = await payoutRides(env, d.id, cutoff);
   const carries = (await env.DB.prepare(
     "SELECT id, net FROM payouts WHERE driver_id = ? AND status = 'devredildi' AND (carried_to IS NULL OR carried_to = '') AND id != ?"
   ).bind(d.id, id).all()).results || [];
   const fees = await payoutFees(env, d.id, cutoff);
-  if (!opts.id && !rides.length && !carries.length && !fees.earned.length && !fees.held.length) return null;
+  const refs = await payoutRefs(env, d.id, cutoff);
+  if (!opts.id && !rides.length && !carries.length && !fees.earned.length && !fees.held.length && !refs.length) return null;
   const carryIn = carries.reduce((a, c) => a + num(c.net), 0);
-  const c = await calcPayout(env, d, cfg, rides, carryIn, opts.adjust || 0, fees);
+  const c = await calcPayout(env, d, cfg, rides, carryIn, opts.adjust || 0, fees, refs);
   const to = payTo(d);
   if (opts.id) {
     await env.DB.prepare(
       `UPDATE payouts SET driver_name = ?, cutoff = ?, trips = ?, card_trips = ?, cash_trips = ?, free_trips = ?, fares = ?, tips = ?, gross = ?,
          card = ?, cash = ?, discount = ?, commission = ?, comm_rate = ?, comm_kdv = ?, comm_kdv_rate = ?, comm_kdv_mode = ?, tax_type = ?,
          tax_no = ?, tax_office = ?, tax_title = ?, stopaj_base = ?, stopaj_rate = ?, stopaj = ?, fare_kdv = ?, carry_in = ?, adjust = ?, net = ?,
-         pay_to_method = ?, pay_to_name = ?, pay_to_account = ?, fees = ?, fees_n = ?, fees_held = ?, updated = ? WHERE id = ?`
+         pay_to_method = ?, pay_to_name = ?, pay_to_account = ?, fees = ?, fees_n = ?, fees_held = ?, ref_bonus = ?, updated = ? WHERE id = ?`
     ).bind(d.name, cutoff, c.trips, c.card_trips, c.cash_trips, c.free_trips, c.fares, c.tips, c.gross, c.card, c.cash, c.discount,
       c.commission, c.comm_rate, c.comm_kdv, c.comm_kdv_rate, c.comm_kdv_mode, c.tax_type, d.tax_no || '', d.tax_office || '', d.tax_title || '',
-      c.stopaj_base, c.stopaj_rate, c.stopaj, c.fare_kdv, c.carry_in, c.adjust, c.net, to.method, to.name, to.account, c.fees, c.fees_n, c.fees_held, now, id).run();
+      c.stopaj_base, c.stopaj_rate, c.stopaj, c.fare_kdv, c.carry_in, c.adjust, c.net, to.method, to.name, to.account, c.fees, c.fees_n, c.fees_held, c.ref_bonus, now, id).run();
   } else {
     const seqRow = await env.DB.prepare('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM payouts').first();
     const seq = num(seqRow && seqRow.n, 1);
@@ -2508,17 +2747,18 @@ async function buildPayout(env, d, cfg, period, opts = {}) {
       `INSERT INTO payouts (id, seq, no, driver_id, driver_name, period, period_start, period_end, cutoff, due_date, trips, card_trips, cash_trips,
          free_trips, fares, tips, gross, card, cash, discount, commission, comm_rate, comm_kdv, comm_kdv_rate, comm_kdv_mode, tax_type, tax_no,
          tax_office, tax_title, stopaj_base, stopaj_rate, stopaj, fare_kdv, carry_in, adjust, adjust_note, net, status, pay_to_method, pay_to_name,
-         pay_to_account, fees, fees_n, fees_held, created, updated)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'taslak', ?, ?, ?, ?, ?, ?, ?, ?)`
+         pay_to_account, fees, fees_n, fees_held, ref_bonus, created, updated)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'taslak', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(id, seq, no, d.id, d.name, cfg.period, period.start, period.end, cutoff, dueDateOf(cfg, period), c.trips, c.card_trips, c.cash_trips,
       c.free_trips, c.fares, c.tips, c.gross, c.card, c.cash, c.discount, c.commission, c.comm_rate, c.comm_kdv, c.comm_kdv_rate, c.comm_kdv_mode,
       c.tax_type, d.tax_no || '', d.tax_office || '', d.tax_title || '', c.stopaj_base, c.stopaj_rate, c.stopaj, c.fare_kdv, c.carry_in, c.adjust,
-      str(opts.adjust_note, 200), c.net, to.method, to.name, to.account, c.fees, c.fees_n, c.fees_held, now, now).run();
+      str(opts.adjust_note, 200), c.net, to.method, to.name, to.account, c.fees, c.fees_n, c.fees_held, c.ref_bonus, now, now).run();
   }
   for (const r of rides) await env.DB.prepare('UPDATE rides SET payout_id = ? WHERE id = ?').bind(id, r.id).run();
   for (const x of fees.earned) await env.DB.prepare('UPDATE pax_charges SET payout_id = ? WHERE id = ?').bind(id, x.id).run();
   for (const x of fees.held) await env.DB.prepare('UPDATE pax_charges SET collect_payout_id = ? WHERE id = ?').bind(id, x.id).run();
   for (const k of carries) await env.DB.prepare('UPDATE payouts SET carried_to = ? WHERE id = ?').bind(id, k.id).run();
+  for (const x of refs) await env.DB.prepare("UPDATE settlements SET payout_id = ? WHERE id = ? AND dir = 'ref'").bind(id, x.id).run();
   return id;
 }
 // Sürücüye hakediş bildirimi: e-posta (Natro SMTP) ve SMS (Netgsm, panelde SMS açıksa).
@@ -2573,7 +2813,8 @@ async function releasePayout(env, id) {
   await env.DB.prepare("UPDATE pax_charges SET payout_id = '' WHERE payout_id = ?").bind(id).run();
   await env.DB.prepare("UPDATE pax_charges SET collect_payout_id = '' WHERE collect_payout_id = ?").bind(id).run();
   await env.DB.prepare("UPDATE payouts SET carried_to = '' WHERE carried_to = ?").bind(id).run();
-  await env.DB.prepare('DELETE FROM settlements WHERE payout_id = ?').bind(id).run();
+  await env.DB.prepare("UPDATE settlements SET payout_id = '' WHERE payout_id = ? AND dir = 'ref'").bind(id).run();
+  await env.DB.prepare("DELETE FROM settlements WHERE payout_id = ? AND dir != 'ref'").bind(id).run();
 }
 function csvCell(v) {
   const s = String(v == null ? '' : v);
@@ -3193,6 +3434,9 @@ export default {
         if (path === '/api/pay/iyzico/callback') return await iyzicoCallback(request, env, url);
         return await api(request, env, url, ctx);
       }
+      // davet linki: herotaksi.com.tr/d/KOD → app.herotaksi.com.tr/d/KOD → yolcu uygulaması (?davet=KOD)
+      const refPath = path.match(/^\/d\/([A-Za-z0-9-]{4,20})\/?$/);
+      if (refPath) return new Response(null, { status: 302, headers: { location: '/?davet=' + encodeURIComponent(refPath[1].toUpperCase()), 'cache-control': 'no-store' } });
       const apk = path.slice(1);
       if (Object.prototype.hasOwnProperty.call(APK_FILES, apk)) return await apkDownload(request, env, url, apk);
       if (env.WEB_GATE === '1' && (await webGateBlocks(request, env, path))) {
@@ -3629,6 +3873,15 @@ async function api(request, env, url, ctx) {
     return jsonC({ ok: true, email: true, sms: await smsEnabled(env), mail: mailReady(env), card: await cardReady(env) }, 200, origin);
   }
 
+  // Davet linki açılınca: kodun sahibinin adı (yalnız ilk ad) ve türü
+  if (path === '/api/ref/info' && method === 'GET') {
+    if (await limited(env, 'refinfo:' + ipAddr, 60, 600000)) return json({ ok: false, error: 'Çok fazla deneme' }, 429);
+    const c = await refLookup(env, url.searchParams.get('code'));
+    if (!c) return json({ ok: false, error: 'Davet kodu bulunamadı' }, 404);
+    const inv = await env.DB.prepare('SELECT name, status FROM ' + (c.role === 'd' ? 'drivers' : 'passengers') + ' WHERE id = ?').bind(c.uid).first();
+    if (!inv || inv.status !== 'active') return json({ ok: false, error: 'Bu davet kodu artık geçerli değil' }, 404);
+    return json({ ok: true, code: c.code, role: c.role, inviter: String(inv.name || '').trim().split(/\s+/)[0] || '', rules: refRules() });
+  }
   if (path === '/api/p/register' && method === 'POST') {
     if (await limited(env, 'reg:' + ipAddr, Number(env.REG_IP_LIMIT) || 10, 3600000)) return json({ ok: false, error: 'Çok fazla kayıt denemesi. Biraz sonra tekrar dene.' }, 429);
     // Üyelik yalnızca e-posta + şifreyle açılır; ad ve telefon isteğe bağlıdır (Hesap ekranından eklenebilir)
@@ -3646,12 +3899,19 @@ async function api(request, env, url, ctx) {
     if (phone && (await env.DB.prepare('SELECT id FROM passengers WHERE phone = ?').bind(phone).first())) {
       return json({ ok: false, error: 'Bu telefon numarasıyla zaten üyelik var' }, 409);
     }
+    const refRaw = str(body.ref, 20);
+    if (refRaw) {
+      const chk = await refAttach(env, refRaw, { id: '', role: 'p', phone, email }, true);
+      if (!chk.ok) return json({ ok: false, field: 'ref', error: chk.error }, 400);
+    }
     const id = crypto.randomUUID(), now = Date.now();
     await env.DB.prepare(
       `INSERT INTO passengers (id, name, email, phone, pw, status, tok_ver, kvkk_notice_version, kvkk_notice_at, terms_accepted_at, created, updated) VALUES (?, ?, ?, ?, ?, 'active', 0, ?, ?, ?, ?, ?)`
     ).bind(id, name, email, phone, await hashPassword(pw), '2026-12-09-v1', now, now, now, now).run();
     const u = await env.DB.prepare('SELECT * FROM passengers WHERE id = ?').bind(id).first();
-    return json({ ok: true, token: await makePassengerToken(env, id, 0), passenger: publicPassenger(u) });
+    let ref = null;
+    if (refRaw) { try { const a = await refAttach(env, refRaw, { id, role: 'p', phone, email }); if (a.ok) ref = { inviter: a.inviter }; } catch (e) { /* üyelik açıldı */ } }
+    return json({ ok: true, token: await makePassengerToken(env, id, 0), passenger: publicPassenger(u), ref });
   }
 
   if (path === '/api/p/login' && method === 'POST') {
@@ -3681,6 +3941,18 @@ async function api(request, env, url, ctx) {
         debt: debt.total, card: savedCard(u), wallet: wc.enabled ? await walletOf(env, u.id) : null });
     }
     // --- bakiye: tutar, hediye bakiye, yolculuk indirimi hakları, kampanyalar, hareketler ---
+    if ((path === '/api/p/ref' && method === 'GET') || (path === '/api/p/ref/apply' && method === 'POST')) {
+      const rides = await env.DB.prepare("SELECT COUNT(*) AS n FROM rides WHERE passenger_id = ? AND status = 'done' AND paid = 1").bind(u.id).first();
+      const hasRide = num(rides && rides.n) > 0;
+      if (path === '/api/p/ref/apply') {
+        if (await limited(env, 'refap:' + u.id, 10, 3600000)) return json({ ok: false, error: 'Çok fazla deneme. Biraz sonra tekrar dene.' }, 429);
+        const cur = await refSummary(env, u.id, 'p', u.name, u.created, hasRide);
+        if (!cur.canApply) return json({ ok: false, error: cur.mine ? 'Zaten bir davet kodu kullandın' : 'Davet kodu üyelikten sonraki ' + REF.APPLY_DAYS + ' gün içinde ve ilk yolculuktan önce girilir' }, 409);
+        const a = await refAttach(env, body.code, { id: u.id, role: 'p', phone: u.phone, email: u.email });
+        if (!a.ok) return json(a, 400);
+      }
+      return json({ ok: true, ref: await refSummary(env, u.id, 'p', u.name, u.created, hasRide) });
+    }
     if (path === '/api/p/wallet' && method === 'GET') {
       const wc = await walletCfg(env);
       const pc = await payCfg(env);
@@ -4210,6 +4482,21 @@ async function api(request, env, url, ctx) {
   }
 
   // --- sürücü: profil ---
+  // --- davet kampanyası: sürücünün kodu, davet ettikleri, kod girme ---
+  if ((path === '/api/driver/ref' && method === 'GET') || (path === '/api/driver/ref/apply' && method === 'POST')) {
+    const d = await checkDriver(env, driverTokenOf(request, body));
+    if (!d) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const rides = await env.DB.prepare("SELECT COUNT(*) AS n FROM rides WHERE driver_id = ? AND status = 'done'").bind(d.id).first();
+    const hasRide = num(rides && rides.n) > 0;
+    if (path === '/api/driver/ref/apply') {
+      if (await limited(env, 'refap:' + d.id, 10, 3600000)) return json({ ok: false, error: 'Çok fazla deneme. Biraz sonra tekrar dene.' }, 429);
+      const cur = await refSummary(env, d.id, 'd', d.name, d.created, hasRide);
+      if (!cur.canApply) return json({ ok: false, error: cur.mine ? 'Zaten bir davet kodu kullandın' : 'Davet kodu üyelikten sonraki ' + REF.APPLY_DAYS + ' gün içinde ve ilk yolculuktan önce girilir' }, 409);
+      const a = await refAttach(env, body.code, { id: d.id, role: 'd', phone: d.phone, email: d.email });
+      if (!a.ok) return json(a, 400);
+    }
+    return json({ ok: true, ref: await refSummary(env, d.id, 'd', d.name, d.created, hasRide) });
+  }
   if (path === '/api/driver/me' && method === 'GET') {
     const d = await checkDriver(env, driverTokenOf(request, {}));
     if (!d) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
@@ -4634,6 +4921,14 @@ async function api(request, env, url, ctx) {
     if (await env.DB.prepare('SELECT id FROM drivers WHERE email = ?').bind(a.email).first()) {
       return jsonC({ ok: false, error: 'Bu e-postayla zaten sürücü hesabı var. Sürücü uygulamasından giriş yap.' }, 409, origin);
     }
+    // Sürücü davet kodu (isteğe bağlı): başvuruda doğrulanır, başvuru onaylanınca davet kaydı yazılır
+    const refRaw = str(body.ref, 20);
+    let refCode = '';
+    if (refRaw) {
+      const chk = await refAttach(env, refRaw, { id: '', role: 'd', phone: a.phone, email: a.email }, true);
+      if (!chk.ok) return jsonC({ ok: false, field: 'ref', error: chk.error }, 400, origin);
+      refCode = chk.code;
+    }
     const id = crypto.randomUUID(), akey = randHex(24), now = Date.now();
     await env.DB.prepare(
       `INSERT INTO applications (id, akey, status, name, email, phone, birth_year, city, license_year, driver_card, driver_card_number, src, psycho,
@@ -4642,6 +4937,7 @@ async function api(request, env, url, ctx) {
     ).bind(id, akey, a.name, a.email, a.phone, a.birth_year, a.city, a.license_year, a.driver_card, a.driver_card_number, a.src, a.psycho,
       a.vehicle_status, a.vehicle_status === 'yok' ? '' : a.plate, a.class, a.brand, a.model, a.year, a.experience, a.message,
       ipAddr, now, now).run();
+    if (refCode) await env.DB.prepare('UPDATE applications SET ref_code = ? WHERE id = ?').bind(refCode, id).run();
     return jsonC({ ok: true, id, key: akey, required: APP_REQUIRED.concat(a.vehicle_status === 'yok' ? [] : ['ruhsat', 'ibb_taksi_ruhsati']), driver_card_alternative: true }, 200, origin);
   }
 
@@ -5197,7 +5493,8 @@ async function api(request, env, url, ctx) {
       const c = await calcPayout(env, d, await payoutCfg(env), rides, 0, 0, await payoutFees(env, p.driver_id, 0, p.id));
       const carried = await env.DB.prepare('SELECT id, no, net, period_start, period_end FROM payouts WHERE carried_to = ?').bind(p.id).all();
       const to = p.carried_to ? await env.DB.prepare('SELECT id, no FROM payouts WHERE id = ?').bind(p.carried_to).first() : null;
-      return jsonC({ ok: true, payout: p, lines: c.lines, feeLines: c.feeLines, heldLines: c.heldLines, carried: carried.results || [], carriedTo: to,
+      const refLines = (await env.DB.prepare("SELECT id, amount, note, created AS ts FROM settlements WHERE payout_id = ? AND dir = 'ref' ORDER BY created").bind(p.id).all()).results || [];
+      return jsonC({ ok: true, payout: p, lines: c.lines, feeLines: c.feeLines, heldLines: c.heldLines, refLines, carried: carried.results || [], carriedTo: to,
         driver: { id: d.id, name: d.name, email: d.email || '', phone: d.phone || '' } }, 200, origin);
     }
     // dönem için taslak hakedişler (tüm sürücüler ya da tek sürücü)
@@ -5562,6 +5859,9 @@ async function api(request, env, url, ctx) {
       if (!committed[0]?.meta?.changes || !committed[1]?.meta?.changes) {
         return jsonC({ ok: false, error: 'Başvuru başka bir işlemde değişti. Listeyi yenileyip tekrar kontrol et.' }, 409, origin);
       }
+      if (a.ref_code) {
+        try { await refAttach(env, a.ref_code, { id: did, role: 'd', phone: a.phone, email: a.email }); } catch (e) { /* onay tamamlandı */ }
+      }
       const first = a.name.split(' ')[0];
       const how = pw ? 'Yöneticinin sana ilettiği şifreyle' : 'Şifreni sürücü uygulamasındaki "Şifremi unuttum" ile belirleyip';
       try {
@@ -5637,6 +5937,32 @@ async function api(request, env, url, ctx) {
       const r = await env.DB.prepare('UPDATE deletion_requests SET status = ?, admin_note = ?, updated = ? WHERE id = ?')
         .bind(st, str(body.note, 500), Date.now(), str(body.id, 60)).run();
       if (!r.meta || !r.meta.changes) return jsonC({ ok: false, error: 'Talep bulunamadı' }, 404, origin);
+      return jsonC({ ok: true }, 200, origin);
+    }
+
+    // ===================== yönetim: davet kampanyası =====================
+    if (path === '/api/admin/referrals' && method === 'GET') {
+      const now = Date.now();
+      const list = (await env.DB.prepare(
+        `SELECT r.*, COALESCE(di.name, pi.name, '') AS inviter_name, COALESCE(de.name, pe.name, '') AS invitee_name,
+           (SELECT COALESCE(SUM(amount), 0) FROM ref_rewards w WHERE w.referral_id = r.id) AS paid
+         FROM referrals r
+         LEFT JOIN drivers di ON r.inviter_role = 'd' AND di.id = r.inviter_id LEFT JOIN passengers pi ON r.inviter_role = 'p' AND pi.id = r.inviter_id
+         LEFT JOIN drivers de ON r.invitee_role = 'd' AND de.id = r.invitee_id LEFT JOIN passengers pe ON r.invitee_role = 'p' AND pe.id = r.invitee_id
+         ORDER BY r.created DESC LIMIT 500`
+      ).all()).results || [];
+      const tot = (await env.DB.prepare(
+        "SELECT COALESCE(SUM(CASE WHEN role = 'd' THEN amount ELSE 0 END), 0) AS drivers, COALESCE(SUM(CASE WHEN role = 'p' THEN amount ELSE 0 END), 0) AS passengers, COALESCE(SUM(CASE WHEN created >= ? THEN amount ELSE 0 END), 0) AS month FROM ref_rewards"
+      ).bind(istMonthStart(now)).first()) || {};
+      const codes = await env.DB.prepare('SELECT COUNT(*) AS n FROM ref_codes').first();
+      return jsonC({ ok: true, rules: refRules(), codes: num(codes && codes.n),
+        totals: { drivers: r2(tot.drivers), passengers: r2(tot.passengers), month: r2(tot.month) },
+        list: list.map(x => ({ id: x.id, code: x.code, kind: x.kind, status: x.status, progress: num(x.progress), goal: x.kind === 'surucu' ? REF.D_RIDES : REF.P_RIDES,
+          inviter: x.inviter_name, inviter_role: x.inviter_role, invitee: x.invitee_name, paid: r2(x.paid), created: x.created, done_at: x.done_at })) }, 200, origin);
+    }
+    if (path === '/api/admin/referral/cancel' && method === 'POST') {
+      const r = await env.DB.prepare("UPDATE referrals SET status = 'iptal', note = ? WHERE id = ? AND status = 'bekliyor'").bind(str(body.note, 200) || 'Yönetici iptal etti', str(body.id, 60)).run();
+      if (!r.meta || !r.meta.changes) return jsonC({ ok: false, error: 'Yalnız bekleyen davet iptal edilebilir' }, 409, origin);
       return jsonC({ ok: true }, 200, origin);
     }
 
@@ -6571,9 +6897,11 @@ async function api(request, env, url, ctx) {
     if (gatePref) return gatePref;
     if (!PAYMENTS.includes(payment)) return json({ ok: false, error: 'Ödeme yöntemi geçersiz' }, 400);
     if (payLocked(row)) return json({ ok: false, code: 'pay_locked', pay_pref: row.pay_pref || '', error: 'Sürücü çağrını kabul etti; ödeme yöntemi artık değiştirilemez. Yolculuk ' + (PAY_NAMES[row.pay_pref] || 'seçtiğin yöntem') + ' ile tamamlanır.' }, 409);
-    const up = await env.DB.prepare("UPDATE rides SET pay_pref = ?, updated = ? WHERE id = ? AND (status = 'searching' OR (status = 'scheduled' AND (driver_id IS NULL OR driver_id = '')))")
-      .bind(payment, Date.now(), id).run();
-    if (!up.meta || !up.meta.changes) return json({ ok: false, code: 'pay_locked', error: 'Sürücü çağrını az önce kabul etti; ödeme yöntemi değiştirilemez.' }, 409);
+    const up = PAY_LOCK
+      ? await env.DB.prepare("UPDATE rides SET pay_pref = ?, updated = ? WHERE id = ? AND (status = 'searching' OR (status = 'scheduled' AND (driver_id IS NULL OR driver_id = '')))")
+        .bind(payment, Date.now(), id).run()
+      : await env.DB.prepare("UPDATE rides SET pay_pref = ?, updated = ? WHERE id = ? AND paid = 0 AND status NOT IN ('cancelled')").bind(payment, Date.now(), id).run();
+    if (!up.meta || !up.meta.changes) return json({ ok: false, code: 'pay_locked', error: PAY_LOCK ? 'Sürücü çağrını az önce kabul etti; ödeme yöntemi değiştirilemez.' : 'Bu yolculuğun ödemesi tamamlandı; yöntem değiştirilemez.' }, 409);
     return json({ ok: true, pay_pref: payment });
   }
   if (path === '/api/ride/pay' && method === 'POST') {
@@ -6882,7 +7210,7 @@ async function api(request, env, url, ctx) {
     const cfg = await payoutCfg(env), now = Date.now(), cur = periodOf(cfg, now);
     const rows = await env.DB.prepare(
       `SELECT no, period_start, period_end, due_date, trips, card_trips, cash_trips, gross, card, cash, commission, comm_kdv, comm_kdv_mode,
-              stopaj_rate, stopaj, carry_in, adjust, adjust_note, fees, fees_n, fees_held, net, status, pay_to_method, pay_to_account, pay_method, pay_ref, paid_at
+              stopaj_rate, stopaj, carry_in, adjust, adjust_note, fees, fees_n, fees_held, ref_bonus, net, status, pay_to_method, pay_to_account, pay_method, pay_ref, paid_at
        FROM payouts WHERE driver_id = ? AND status NOT IN ('taslak', 'iptal') ORDER BY period_start DESC, seq DESC LIMIT 30`
     ).bind(drv.id).all();
     const list = (rows.results || []).map(p => ({ ...p, pay_to_account: p.pay_to_account ? '•••• ' + String(p.pay_to_account).slice(-4) : '' }));
@@ -6891,8 +7219,8 @@ async function api(request, env, url, ctx) {
     const carry = await env.DB.prepare(
       "SELECT COALESCE(SUM(net), 0) AS n FROM payouts WHERE driver_id = ? AND status = 'devredildi' AND (carried_to IS NULL OR carried_to = '')"
     ).bind(drv.id).first();
-    const c = await calcPayout(env, drv, cfg, rides, num(carry && carry.n), 0, await payoutFees(env, drv.id, now + 1));
-    delete c.lines; delete c.heldLines;
+    const c = await calcPayout(env, drv, cfg, rides, num(carry && carry.n), 0, await payoutFees(env, drv.id, now + 1), await payoutRefs(env, drv.id, now + 1));
+    delete c.lines; delete c.heldLines; delete c.refLines;
     return json({ ok: true, period: cfg.period, min_payout: cfg.min_payout,
       current: { start: cur.start, end: cur.end, due: dueDateOf(cfg, cur), due_note: dueNote(cfg, cur), ...c }, payouts: list });
   }

@@ -40,15 +40,15 @@ console.log('— Seçenekler');
 const opt = await get('/api/auth/options');
 check('kartla ödeme açık görünür', opt.card === true, JSON.stringify(opt));
 const P1 = await member(1);
-check('yeni üyeye ilk yolculuk indirimi gösterilir', (await get('/api/p/me', P1)).promo?.pct === 20);
+check('ilk yolculuk indirimi kaldırıldı', (await get('/api/p/me', P1)).promo == null);
 
-console.log('— Kredi kartı (ilk yolculuk %20 indirim)');
+console.log('— Kredi kartı');
 const r1 = await doneRide(P1, D, 1);
 check('cüzdan artık ödeme yöntemi değil', !(await post('/api/ride/pay', { id: r1.id, tip: 0, stars: 5, payment: 'cuzdan' }, P1)).ok);
 check('üye girişi olmadan kartla ödenmez', (await post('/api/ride/pay', { id: r1.id, tip: 0, stars: 5, payment: 'kart' })).status === 401);
 check('başka yolcu bu yolculuğu kartla ödeyemez', (await post('/api/ride/pay', { id: r1.id, tip: 0, stars: 5, payment: 'kart' }, await member(2))).status === 403);
 const k1 = await post('/api/ride/pay', { id: r1.id, tip: 20, stars: 5, payment: 'kart' }, P1);
-const disc = Math.min(100, Math.round(r1.fare * 0.2));
+const disc = 0; // ilk yolculuk indirimi kaldırıldı (2026-12, yerine davet kampanyası)
 check('ödeme sayfası açılır, indirim ve tutar hesaplanır', k1.ok && /sipay\.com\.tr\/ccpayment\/makepayment/.test(k1.url) && k1.discount === disc && k1.charged === r1.fare - disc + 20, JSON.stringify(k1));
 let g = (await get('/api/ride?id=' + r1.id)).ride;
 check('Sipay onayı gelmeden ödendi sayılmaz', g.paid === 0 && g.pay_status === 'pending' && g.payment === 'kart');

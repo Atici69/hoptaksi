@@ -146,7 +146,7 @@
       <a href="#odemeler" data-sec="odemeler">💸 Sürücü ödemeleri <span id="payBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px" title="Onay bekleyen taslak"></span></a>
       <a href="#basvurular" data-sec="basvurular">📝 Başvurular <span id="appBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px"></span></a>
       <a href="#destek" data-sec="destek">🎧 Hero Destek <span id="supBadge" class="pill warn hidden" style="margin-left:4px;padding:2px 8px;font-size:11px" title="Yanıt bekleyen talep"></span></a>
-      <a href="#bakiye" data-sec="bakiye">👛 Hero Cüzdan</a>
+      <a href="#bakiye" data-sec="bakiye">👛 Cüzdan ve davet</a>
       <a href="#yolculuklar" data-sec="yolculuklar">🚕 Yolculuklar</a>
       <a href="#ziyaret" data-sec="ziyaret">📈 Site ve indirme</a>
       <a href="#ayarlar" data-sec="ayarlar">⚙️ Ayarlar</a>
@@ -796,14 +796,27 @@
         <div class="kpi"><div class="lbl">Verilen hediye · 30 gün</div><div class="val" id="wk-gift">—</div><div class="delta" id="wk-gift-d"></div></div>
       </div>
       <div id="wCardWarn" class="panel hidden" style="border-color:rgba(255,176,32,.5)"></div>
+      <div class="panel" id="refPanel">
+        <h3 style="margin:0 0 6px">Davet kampanyası</h3>
+        <p class="hint" id="refRules" style="margin:0 0 12px"></p>
+        <div class="kpis" style="margin-bottom:12px">
+          <div class="kpi"><div class="lbl">Sürücülere ödenen</div><div class="val" id="rk-d">—</div><div class="delta">hakedişe eklenir</div></div>
+          <div class="kpi"><div class="lbl">Yolculara verilen</div><div class="val" id="rk-p">—</div><div class="delta">Hero Cüzdan hediye bakiyesi</div></div>
+          <div class="kpi"><div class="lbl">Bu ay toplam</div><div class="val" id="rk-m">—</div><div class="delta" id="rk-m-d"></div></div>
+        </div>
+        <div class="hscroll"><table class="table" id="tblRef">
+          <thead><tr><th>Tarih</th><th>Tür</th><th>Davet eden</th><th>Davet edilen</th><th>Kod</th><th>İlerleme</th><th>Durum</th><th class="num">Ödenen</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
       <div class="panel">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px">
           <h3 style="margin:0">Hero Cüzdan kampanyaları</h3>
           <button class="btn primary" id="wcNew" type="button" style="padding:9px 16px;font-size:13px">+ Yeni kampanya</button>
         </div>
         <p class="hint" style="margin:0 0 14px">Yolcu bakiye yüklerken, yüklediği tutarı geçmeyen <b>en yüksek eşikli</b> kampanya kendiliğinden uygulanır (kampanyalar birleşmez).
-          <b>Hediye bakiye</b> yükleme anında bakiyeye eklenir, iade edilmez. <b>Yolculuk indirimi</b> sonraki yolculuklarda uygulamadan (bakiye ya da kart) ödemede geçerlidir; ilk yolculuk indirimiyle birleşmez, büyük olan uygulanır.
-          Tüm indirim ve hediyeleri HeroTaksi karşılar; sürücü taksimetre tutarının tamamını hakedişinde alır.</p>
+          <b>Hediye bakiye</b> yükleme anında bakiyeye eklenir, iade edilmez. <b>Yolculuk indirimi</b> sonraki yolculuklarda uygulamadan (bakiye ya da kart) ödemede geçerlidir; ilk davet ödülleriyle ayrıca birleşir.
+          <b>Aralık 2026'dan beri eski yükleme kampanyaları kapalı</b>; yeniden açmak için kampanyayı "Yayında" yap. Tüm indirim ve hediyeleri HeroTaksi karşılar; sürücü taksimetre tutarının tamamını hakedişinde alır.</p>
         <form id="fCamp" class="hidden fgrid" style="margin-bottom:16px;border:1px solid var(--line);border-radius:14px;padding:14px" autocomplete="off">
           <input type="hidden" name="id">
           <label class="full">Kampanya adı (yolcu görür)<input name="title" maxlength="80" required placeholder="Örn. 500 ₺ yükle, 50 ₺ hediye"></label>
@@ -1345,6 +1358,7 @@ function renderPayout(){
     + (p.fees ? stmtRow('Yolcu gelmedi iptal ücretleri · ' + p.fees_n + ' adet (sürücü payı)', p.fees) : '')
     + (p.fees_held ? stmtRow('Yolcudan HeroTaksi adına nakit alınan önceki iptal ücretleri', -p.fees_held) : '')
     + (p.carry_in ? stmtRow('Önceki dönemden devir' + D.carried.map(function(c){ return ' · ' + esc(c.no); }).join(''), p.carry_in) : '')
+    + (p.ref_bonus ? stmtRow('Davet ödülleri (HeroTaksi öder)', p.ref_bonus) : '')
     + (p.adjust ? stmtRow('Düzeltme · ' + esc(p.adjust_note), p.adjust) : '')
     + stmtRow(p.net < 0 ? 'Sürücünün borcu' : 'Net hakediş', p.net, 'tot');
   var acc = p.pay_to_method === 'iban' ? fmtIban(p.pay_to_account) : p.pay_to_account;
@@ -2263,7 +2277,31 @@ function campText(c){
 }
 async function loadWallet(){
   try{ WAL.data = await aget('/api/admin/wallet'); renderWallet(); }catch(e){}
+  loadRefs();
 }
+var REFST = { bekliyor:'Devam ediyor', tamam:'Tamamlandı', suresi_doldu:'Süresi doldu', iptal:'İptal' };
+async function loadRefs(){
+  var d; try{ d = await aget('/api/admin/referrals'); }catch(e){ return; }
+  var r = d.rules;
+  $('refRules').innerHTML = '<b>Sürücü daveti:</b> davet edilen sürücü ' + r.driver.days + ' gün içinde ' + r.driver.rides + ' farklı yolcuyla kartlı yolculuk yapınca davet edene ' + tl2(r.driver.inviter) + ', yeni sürücüye ' + tl2(r.driver.invitee) + ' (hakedişe). '
+    + '<b>Yolcu daveti:</b> yeni yolcunun ilk ' + r.passenger.rides + ' kartlı yolculuğunda iki tarafa da ' + tl2(r.passenger.step) + ' (yolcuya Hero Cüzdan, sürücüye hakediş). '
+    + 'Aylık kontenjan: kişi başı ' + r.caps.drivers + ' sürücü, ' + r.caps.passengers + ' yolcu. Kod sahibi: ' + num(d.codes) + ' kişi.';
+  $('rk-d').textContent = tl2(d.totals.drivers); $('rk-p').textContent = tl2(d.totals.passengers); $('rk-m').textContent = tl2(d.totals.month);
+  $('rk-m-d').textContent = d.list.length + ' davet kaydı';
+  var tb = $('tblRef').querySelector('tbody');
+  tb.innerHTML = d.list.length ? d.list.map(function(x){
+    return '<tr><td style="white-space:nowrap">' + fdate(x.created) + '</td><td>' + (x.kind === 'surucu' ? 'Sürücü' : 'Yolcu') + '</td>'
+      + '<td>' + esc(x.inviter) + ' <small style="color:var(--muted)">' + (x.inviter_role === 'd' ? 'sürücü' : 'yolcu') + '</small></td><td>' + esc(x.invitee) + '</td>'
+      + '<td><code>' + esc(x.code) + '</code></td><td>' + x.progress + ' / ' + x.goal + '</td><td>' + (REFST[x.status] || esc(x.status)) + '</td>'
+      + '<td class="num">' + tl2(x.paid) + '</td><td>' + (x.status === 'bekliyor' ? '<button class="linkbtn" data-refx="' + esc(x.id) + '">İptal et</button>' : '') + '</td></tr>';
+  }).join('') : '<tr><td colspan="9" style="color:var(--muted)">Henüz davet yok.</td></tr>';
+}
+document.addEventListener('click', async function(e){
+  var b = e.target.closest && e.target.closest('[data-refx]'); if(!b) return;
+  var note = prompt('Davet iptal edilsin mi? Henüz ödenmemiş ödüller verilmez. Not (isteğe bağlı):', '');
+  if(note === null) return;
+  try{ await apost('/api/admin/referral/cancel', { id: b.dataset.refx, note: note }); loadRefs(); }catch(err){ alert(err.message || 'İptal edilemedi'); }
+});
 function renderWallet(){
   var d = WAL.data, t = d.totals;
   $('wk-bal').textContent = tl2(t.cash + t.bonus);

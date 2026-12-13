@@ -5,6 +5,7 @@
 <script src="brand/i18n.js?v=5"></script>
 <script src="brand/hero-call.js?v=1"></script>
 <script src="brand/hero-destek.js?v=1"></script>
+<script src="brand/hero-davet.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"/>
 <meta name="theme-color" content="#FBF8F2"/>
 <title>HeroTaksi</title>
@@ -744,6 +745,7 @@ var store = {
 };
 
 /* ---------- durum ---------- */
+var PAY_LOCK = false; // ödeme yöntemi kilidi (sunucudaki PAY_LOCK ile aynı olmalı)
 var S = {
   phase:'idle', tab:'home',
   dest:null, vehicle:'standart', pay:store.get('pay','nakit'), cardOn:false, promo:null,
@@ -1000,7 +1002,8 @@ function applyRide(ride){
   /* Ödeme kilidi: sürücü kabul ettikten sonra seçilen yöntem değişmez */
   S.payPref = ride.pay_pref || '';
   S.payFailed = ride.pay_status === 'failed';
-  S.payLocked = !!S.payPref && ['searching','scheduled'].indexOf(ride.status) < 0;
+  // Ödeme kilidi şimdilik kapalı (sunucuda PAY_LOCK = false): yolcu yöntemi yolculuk boyunca değiştirebilir
+  S.payLocked = PAY_LOCK && !!S.payPref && ['searching','scheduled'].indexOf(ride.status) < 0;
   if(S.payLocked && !S.payFailed && S.pay !== S.payPref && !(S.payPref === 'bakiye' && S.pay === 'kart')){ S.pay = S.payPref; }
   if(ride.trip){
     S.trip = ride.trip;
@@ -1895,10 +1898,10 @@ function viewPay(){
           + '</small></span>' + (S.pay===p.id ? '<span style="color:var(--lime-ink);font-weight:800">✓</span>' : '') + '</div></button>';
       }).join('')
     + '<div class="section-title">Kampanya</div>'
-    + '<div class="card"><div class="payrow" style="margin:0;border:0;background:none;padding:0">'
+    + '<button class="card" data-act="davet" style="display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><div class="payrow" style="margin:0;border:0;background:none;padding:0">'
     + '<span class="pi" style="color:var(--lime-ink)">'+ic('star')+'</span>'
-    + '<span style="flex:1"><b>İlk yolculuğa %20</b><small>En fazla 100 ₺ · ilk yolculuğunu uygulamadan (kart ya da Hero Cüzdan) ödediğinde kendiliğinden uygulanır'
-    + (S.ptok && S.user ? (S.promo ? ' · <span style="color:var(--lime-ink)">hakkın var</span>' : ' · kullanıldı') : '') + '</small></span></div></div>'
+    + '<span style="flex:1"><b>Arkadaşını davet et · 100 ₺ + 100 ₺</b><small>Arkadaşın kodunla üye olsun; ilk iki kartlı yolculuğunda ikinize de 50\'şer ₺ Hero Cüzdan hediyesi</small></span>'
+    + '<span style="color:var(--lime-ink);font-weight:800">›</span></div></button>'
     + '<div class="sheetnote">Kart bilgin HeroTaksi uygulamasına girilmez; ödeme TCMB lisanslı ödeme kuruluşunun (iyzico ya da Sipay) sayfasında yapılır. Kartını kaydetmeyi seçersen kart ödeme kuruluşunda saklanır, HeroTaksi yalnız kartın türünü ve son 4 hanesini görür. Ücret taksimetreye göre yolculuk sonunda alınır.</div>';
   return h;
 }
@@ -2139,8 +2142,12 @@ function viewAuth(){
   }
   h += '<div class="card" style="text-align:left">';
   if(m==='register'){
+    var dv = S.davet || store.get('davet', null);
+    if(dv && dv.inviter) h += '<div class="sheetnote" style="margin:0 0 10px">🎁 <span translate="no">' + esc(dv.inviter) + '</span> <span>seni Hero\'ya davet etti. İlk iki kartlı yolculuğunda ikinize de 50\'şer ₺ Hero Cüzdan hediyesi.</span>'
+      + (dv.role === 'd' ? '<br><a href="https://herotaksi.com.tr/surucu-ol.html?davet=' + encodeURIComponent(dv.code) + '" style="color:var(--lime-ink);font-weight:800">Sürücü olarak başvurmak istiyorum</a>' : '') + '</div>';
     h += '<input id="regEmail" type="email" maxlength="120" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="E-posta" value="'+esc(S.kvkkDraft.email||'')+'" style="'+INP+'">'
       + '<input id="regPw" type="password" maxlength="200" autocomplete="new-password" placeholder="Şifre (en az 8 karakter)" value="'+esc(S.kvkkDraft.password||'')+'" style="'+INP+'">'
+      + '<input id="regRef" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" translate="no" placeholder="'+esc(chatT('Davet kodu (varsa)'))+'" value="'+esc(S.kvkkDraft.ref!=null?S.kvkkDraft.ref:((S.davet||store.get('davet',null)||{}).code||''))+'" style="'+INP+';text-transform:uppercase">'
       + '<button class="btn ghost" data-act="kvkk-open" style="margin-top:10px">KVKK Aydınlatma Metnini oku</button>'
       + '<label class="sm muted" style="display:flex;gap:8px;align-items:flex-start;margin:10px 0 0"><input id="regKvkk" type="checkbox" '+(S.kvkkRead?'':'disabled')+' style="margin-top:2px">'
       + '<span>KVKK Aydınlatma Metnini okudum ve bilgi edindim.</span></label>'
@@ -2255,16 +2262,16 @@ function authAct(act, v){
     }).catch(function(){ authFail({error:'Sunucuya ulaşılamadı'}); });
   }
   else if(act==='register'){
-    S.kvkkDraft={email:val('regEmail'),password:(document.getElementById('regPw')||{}).value||''};
+    S.kvkkDraft={email:val('regEmail'),password:(document.getElementById('regPw')||{}).value||'',ref:(document.getElementById('regRef')||{}).value};
     var body = {email:val('regEmail'),
       password:(document.getElementById('regPw')||{}).value||'',
       kvkk:!!(document.getElementById('regKvkk')||{}).checked,
       terms:!!(document.getElementById('regTerms')||{}).checked,
-      noticeVersion:'2026-12-09-v1'};
+      noticeVersion:'2026-12-09-v1', ref:((document.getElementById('regRef')||{}).value||'').trim()};
     if(!body.kvkk){ authFail({error:'Önce KVKK Aydınlatma Metnini okuyup bilgi edindiğini işaretle'}); return; }
     if(!body.terms){ authFail({error:'Üyelik için Kullanım Koşullarını kabul etmen gerekiyor'}); return; }
     api('/p/register',{method:'POST', body:body}).then(function(r){
-      if(r && r.ok) authDone(r, 'Üyeliğin oluşturuldu'); else authFail(r);
+      if(r && r.ok){ store.set('davet', null); S.davet = null; authDone(r, r.ref ? 'Üyeliğin oluşturuldu · davet hediyen kartlı yolculukta' : 'Üyeliğin oluşturuldu'); } else authFail(r);
     }).catch(function(){ authFail({error:'Sunucuya ulaşılamadı'}); });
   }
   else if(act==='forgot'){
@@ -2987,6 +2994,21 @@ function finishTrip(){
   reset();
 }
 
+/* Davet linki: herotaksi.com.tr/d/KOD → /?davet=KOD. Kod üyelik formuna yazılır; sürücü koduysa sürücü başvurusu da önerilir. */
+function davetLink(){
+  var m = location.search.match(/[?&]davet=([A-Za-z0-9-]{4,20})/);
+  if(!m) return;
+  try{ history.replaceState(null, '', location.pathname); }catch(e){}
+  var code = m[1].toUpperCase();
+  fetch('/api/ref/info?code=' + encodeURIComponent(code), {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    if(!j || !j.ok) return;
+    S.davet = { code: j.code, inviter: j.inviter, role: j.role };
+    store.set('davet', S.davet);
+    if(!S.ptok){ S.authMode = 'register'; S.tab = 'acc'; render(); }
+    else toast(chatT('Davet kodu yalnızca yeni üyelikte kullanılır'));
+  }).catch(function(){});
+}
+
 /* Ödeme sayfasından dönüş: /?odeme=ok|hata&ride=…&m=… */
 function payReturn(){
   var q = new URLSearchParams(location.search), st = q.get('odeme');
@@ -3046,11 +3068,11 @@ document.addEventListener('click', function(e){
   var id = el.getAttribute('data-id');
   var v = el.getAttribute('data-v');
 
-  if(act==='kvkk-open'){ S.kvkkDraft={email:val('regEmail'),password:(document.getElementById('regPw')||{}).value||''}; S.kvkkOpen=true; S.kvkkAtEnd=false; render(); window.heroLoadKvkkNotice(); }
-  else if(act==='kvkk-close'){ S.kvkkDraft={email:val('regEmail'),password:(document.getElementById('regPw')||{}).value||''}; S.kvkkOpen=false; render(); }
+  if(act==='kvkk-open'){ S.kvkkDraft={email:val('regEmail'),password:(document.getElementById('regPw')||{}).value||'',ref:(document.getElementById('regRef')||{}).value}; S.kvkkOpen=true; S.kvkkAtEnd=false; render(); window.heroLoadKvkkNotice(); }
+  else if(act==='kvkk-close'){ S.kvkkDraft={email:val('regEmail'),password:(document.getElementById('regPw')||{}).value||'',ref:(document.getElementById('regRef')||{}).value}; S.kvkkOpen=false; render(); }
   else if(act==='kvkk-done'){
     if(!S.kvkkAtEnd){ toast('Devam etmek için metnin sonuna kadar kaydır'); return; }
-    S.kvkkDraft={email:val('regEmail'),password:(document.getElementById('regPw')||{}).value||''}; S.kvkkRead=true; S.kvkkOpen=false; render();
+    S.kvkkDraft={email:val('regEmail'),password:(document.getElementById('regPw')||{}).value||'',ref:(document.getElementById('regRef')||{}).value}; S.kvkkRead=true; S.kvkkOpen=false; render();
   }
   else if(act==='tab'){ S.tab = el.getAttribute('data-tab'); if(S.phase==='pickmap') endMapPick();
     if(S.midStop){ S.phase = S.midStop.ret; S.midStop = null; S.midPick = null; S.searchFor = 'dest'; } if(S.tab!=='home' && !S.rideId) S.phase='idle'; render();
@@ -3119,6 +3141,7 @@ document.addEventListener('click', function(e){
   else if(act==='share'){ shareTrip(); }
   else if(act==='sos'){ merkezOpen(false); sosSheet(); }
   else if(act==='destek'){ merkezOpen(false); if(window.HeroDestek) HeroDestek.open(); }
+  else if(act==='davet'){ merkezOpen(false); if(window.HeroDavet) HeroDavet.open(); }
   else if(act==='destekguv'){ kpSheetClose(); if(window.HeroDestek) HeroDestek.open('guvenlik'); }
   else if(act==='dmode'){
     S.driverMode = !S.driverMode;
@@ -3212,6 +3235,7 @@ function merkezHtml(){
         row('data-act="mgo" data-tab="trips"', 'Rezervasyonlar', 'cal', up ? '<span>' + up + '</span> <span>yaklaşan</span>' : ''),
         row('data-act="mgo" data-tab="pay"', 'Hero Cüzdan', 'wallet', w ? esc(tl(S.wallet.total || 0)) : 'Yükle'),
         row('data-act="mgo" data-tab="pay"', 'Ödeme yöntemi', 'card', S.debt > 0 ? '<span>Borç</span> <span>' + esc(tl(S.debt)) + '</span>' : esc(PAYW[S.pay] || 'nakit'), '', S.debt > 0 ? 'warn' : ''),
+        row('data-act="davet"', 'Arkadaşını davet et', 'gift', '<span>100 ₺ + 100 ₺</span>'),
         row('data-act="mlink" data-v="kampanyalar.html"', 'Kampanyalar', 'gift', '')
       ])
     + grp([
@@ -3297,9 +3321,16 @@ if(window.HeroDestek) HeroDestek.init({
   onChange: function(){ if(!KPNAV_IGNORE_D) kpNavSync(); },
   onUnread: function(n){ S.supUnread = n; kpHeader(); }
 });
+/* ================= Davet: kodum, linkim, davet ettiklerim ================= */
+if(window.HeroDavet) HeroDavet.init({
+  side: 'p', api: function(p, o){ return api(p, o); }, toast: function(m){ toast(m); }, t: chatT,
+  loggedIn: function(){ return !!S.ptok; },
+  onLogin: function(){ S.tab = 'acc'; render(); },
+  onChange: function(){ if(!KPNAV_IGNORE_D) kpNavSync(); }
+});
 function kpLayers(){
   var m = document.getElementById('merkez'), k = document.getElementById('kpSheet');
-  return (S.tab !== 'home' ? 1 : 0) + (m && !m.hidden ? 1 : 0) + (k && !k.hidden ? 1 : 0) + (window.HeroDestek && HeroDestek.isOpen() ? 1 : 0);
+  return (S.tab !== 'home' ? 1 : 0) + (m && !m.hidden ? 1 : 0) + (k && !k.hidden ? 1 : 0) + (window.HeroDestek && HeroDestek.isOpen() ? 1 : 0) + (window.HeroDavet && HeroDavet.isOpen() ? 1 : 0);
 }
 function kpNavSync(){ if(!KPNAV_T) KPNAV_T = setTimeout(kpNavDo, 0); }
 function kpNavDo(){
@@ -3315,6 +3346,7 @@ window.addEventListener('popstate', function(e){
   while(kpLayers() > depth && guard++ < 5){
     var k = document.getElementById('kpSheet'), m = document.getElementById('merkez');
     if(window.HeroDestek && HeroDestek.isOpen()){ KPNAV_IGNORE_D = 1; HeroDestek.close(); KPNAV_IGNORE_D = 0; }
+    else if(window.HeroDavet && HeroDavet.isOpen()){ KPNAV_IGNORE_D = 1; HeroDavet.close(); KPNAV_IGNORE_D = 0; }
     else if(k && !k.hidden){ k.hidden = true; k.innerHTML = ''; }
     else if(m && !m.hidden){ m.hidden = true; m.innerHTML = ''; }
     else if(S.tab !== 'home'){ S.tab = 'home'; S.payView = ''; changed = true; }
@@ -3364,6 +3396,7 @@ locate(true);
 document.addEventListener('visibilitychange', function(){ if(!document.hidden && !PICKUP.real && S.locHelp){ locate(true); } if(!document.hidden && notePoll) loadNotes(); });
 loadSettings().then(render);
 payReturn();
+davetLink();
 loadAuth();
 
 /* logo ekranı yerine ilk kare: haritayı rahatlat */
