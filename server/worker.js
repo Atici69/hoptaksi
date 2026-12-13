@@ -3920,7 +3920,7 @@ async function api(request, env, url, ctx) {
     const validCheck=await env.DB.prepare("SELECT id,status,created,reviewed_at,review_note,auto FROM driver_identity_checks WHERE driver_id=? AND status IN ('approved','consumed') AND reviewed_at>=? ORDER BY reviewed_at DESC LIMIT 1")
       .bind(d.id,now-7*86400000).first();
     const latestCheck=await env.DB.prepare("SELECT id,status,created,reviewed_at,review_note,auto FROM driver_identity_checks WHERE driver_id=? ORDER BY created DESC LIMIT 1").bind(d.id).first();
-    const check=validCheck||latestCheck;
+    const check=validCheck ? Object.assign({},validCheck,{status:'approved',reused:true}) : latestCheck;
     const fcfg=await faceConfig(env);
     const shift=await activeShift(env,d.id), cfg=await shiftConfig(env), used=await driverShiftUsage(env,d.id,now);
     const continuous=shift?Math.max(0,now-num(shift.started_at)):0, maxMs=cfg.maxMinutes*60000;

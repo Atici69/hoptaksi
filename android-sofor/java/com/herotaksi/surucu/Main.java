@@ -37,7 +37,7 @@ import android.widget.TextView;
 
 public class Main extends Activity {
 
-    private static final String HOME = "https://app.herotaksi.com.tr/sofor?ui=20261213";
+    private static final String HOME = "https://app.herotaksi.com.tr/sofor?ui=20261213-soft1";
     private static final int BG = Color.rgb(255, 246, 227);   // kahraman teması krem zemin
     private static final int INK = Color.rgb(31, 27, 46);
     private static final int MUTED = Color.rgb(107, 98, 118);

@@ -84,6 +84,7 @@ const sh = await post('/api/driver/shift/start', {}, H);
 check('otomatik onayla vardiya beklemeden açılır', sh.ok, JSON.stringify(sh));
 st = await get('/api/driver/identity/status', H);
 check('rıza kaydedildi', st.face && st.face.consent === true, JSON.stringify(st.face));
+check('otomatik onaylı selfie sunucu durumunda 7 gün geçerli onay olarak kalır', st.identity && st.identity.status === 'approved', JSON.stringify(st.identity));
 await endShift();
 const reusedShift = await post('/api/driver/shift/start', {}, H);
 check('aynı 7 günlük otomatik selfie onayı tekrar vardiyada kullanılır', reusedShift.ok, JSON.stringify(reusedShift));
