@@ -76,7 +76,7 @@ input:focus{border-color:#FFD21F}button{width:100%;margin-top:14px;padding:14px;
 .err{background:#ff4d4d1f;color:#ff9a9a;border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:14px;text-align:center}
 </style></head><body>
 <form class="card" method="post" action="/_giris">
-<img src="/brand/herotaksi-logo.svg" alt="HeroTaksi">
+<img src="/brand/herotaksi-logo-koyu.svg" alt="Herotaksi">
 <h1>Yönetici erişimi</h1><p>Bu alan yalnızca yetkili yöneticiler içindir.</p>
 ${error ? '<div class="err">' + esc(error) + '</div>' : ''}
 <input type="hidden" name="next" value="${esc(next)}">

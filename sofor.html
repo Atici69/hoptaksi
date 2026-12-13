@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="brand/i18n.js?v=2"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#1F1B2E">
 <title>HeroTaksi Sürücü</title>
 <link rel="manifest" href="sofor.webmanifest">
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32">
@@ -294,37 +294,30 @@ nav button.on{background:var(--lime);color:var(--ink)}
 #chatOv .cform button{width:52px;height:52px;border-radius:50%;border:0;background:#E8553B;color:#fff;font-size:20px;cursor:pointer;flex:none}
 #chatOv .cnote{text-align:center;color:#6B6276;font:600 12.5px "Nunito",sans-serif;margin-top:8px}
 
-/* ===== Açılış ekranı: pelerinli taksi iner, yolcuyu alır, "vın!" diye gider ===== */
-#heroSplash{position:fixed;inset:0;z-index:9999;background:#FFF6E3;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;transition:opacity .35s ease}
+/* ===== Açılış ekranı: koyu zemin, H üç fırça darbesiyle çizilir, "erotaksi" akarak yazılır ===== */
+#heroSplash{position:fixed;inset:0;z-index:9999;background:#1F1B2E;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;transition:opacity .35s ease}
 #heroSplash.bye{opacity:0;pointer-events:none}
 #heroSplash.wait,#heroSplash.wait *{animation-play-state:paused!important}
-#heroSplash svg.scene{width:min(100vw,520px);height:auto;display:block;overflow:visible}
-#heroSplash .tx{animation:spTx 2.3s cubic-bezier(.55,.05,.35,1) forwards}
-@keyframes spTx{0%{transform:translate(-260px,-220px) rotate(-16deg)}30%{transform:translate(0,0) rotate(6deg)}36%{transform:translate(14px,0) rotate(0)}50%{transform:translate(64px,0)}64%{transform:translate(64px,0)}72%{transform:translate(96px,0) rotate(-2deg)}100%{transform:translate(620px,0) rotate(-3deg)}}
-#heroSplash .cape{animation:spCape .45s ease-in-out infinite alternate;transform-origin:44px 50px;transform-box:view-box}
-@keyframes spCape{from{transform:skewX(0) scaleY(1)}to{transform:skewX(-14deg) scaleY(.92)}}
-#heroSplash .wheel{animation:spWheel .3s linear infinite;transform-box:fill-box;transform-origin:center}
-@keyframes spWheel{to{transform:rotate(360deg)}}
-#heroSplash .pax{animation:spPax 2.3s ease forwards;transform-box:fill-box;transform-origin:bottom center}
-@keyframes spPax{0%,50%{opacity:1;transform:none}56%{transform:translateY(-6px)}62%,100%{opacity:0;transform:translate(-16px,4px) scale(.6)}}
-#heroSplash .wave{animation:spWave .5s ease-in-out 3 alternate;transform-box:fill-box;transform-origin:bottom left}
-@keyframes spWave{to{transform:rotate(-28deg)}}
-#heroSplash .puff{opacity:0;animation:spPuff 2.3s ease-out forwards;transform-box:fill-box;transform-origin:center}
-#heroSplash .puff.p2{animation-name:spPuff2}#heroSplash .puff.p3{animation-name:spPuff3}
-@keyframes spPuff{0%,66%{opacity:0;transform:scale(.3)}72%{opacity:.95;transform:scale(1)}100%{opacity:0;transform:translate(-30px,-14px) scale(1.7)}}
-@keyframes spPuff2{0%,72%{opacity:0;transform:scale(.3)}78%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:translate(-26px,-18px) scale(1.6)}}
-@keyframes spPuff3{0%,79%{opacity:0;transform:scale(.3)}85%{opacity:.85;transform:scale(1)}100%{opacity:0;transform:translate(-22px,-12px) scale(1.5)}}
-#heroSplash .speed{opacity:0;animation:spSpeed 2.3s ease forwards}
-@keyframes spSpeed{0%,70%{opacity:0;transform:translateX(30px)}80%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-40px)}}
-#heroSplash .vin{opacity:0;animation:spVin 2.3s ease forwards;transform-box:fill-box;transform-origin:center}
-@keyframes spVin{0%,70%{opacity:0;transform:scale(.4) rotate(-8deg)}78%{opacity:1;transform:scale(1.15) rotate(-6deg)}86%{transform:scale(1) rotate(-6deg)}100%{opacity:0;transform:scale(1.05) rotate(-6deg)}}
-#heroSplash .brandrow{display:flex;align-items:center;gap:12px;margin:0 0 72px;order:-1;opacity:0;transform:translateY(-10px);animation:spBrand .45s ease .1s forwards}
-#heroSplash .brandrow img{width:64px;height:64px}
-#heroSplash .brandrow b{font:800 44px/1 "Baloo 2","Nunito",sans-serif;color:#1F1B2E;letter-spacing:-.5px}
-#heroSplash .brandrow b i{font-style:normal;color:#E8553B}
-#heroSplash .slogan{margin-top:8px;font:700 16px "Nunito",sans-serif;color:#6B6276;opacity:0;animation:spBrand .5s ease 2.15s forwards}
-@keyframes spBrand{to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){#heroSplash *{animation-duration:.01s!important;animation-delay:0s!important}#heroSplash .tx{transform:translate(64px,0)}}
+#heroSplash .sp-logo{display:flex;align-items:flex-end;transform:translateY(-24px)}
+#heroSplash .sp-h{width:100px;height:100px;overflow:visible;animation:spPulse .26s ease .86s both}
+#heroSplash .sp-h path{fill:#FFC928;transform-box:fill-box}
+#heroSplash .s1{transform-origin:50% 0;animation:spDown .26s cubic-bezier(.2,.8,.2,1) .1s both}
+#heroSplash .s2{transform-origin:50% 0;animation:spDown .26s cubic-bezier(.2,.8,.2,1) .33s both}
+#heroSplash .s3{transform-origin:0 50%;animation:spRight .3s cubic-bezier(.2,.8,.2,1) .56s both}
+#heroSplash .sp-word{overflow:hidden;height:54px;max-width:210px;margin:0 0 12px -14px;animation:spWord .48s cubic-bezier(.2,.8,.2,1) .96s both}
+#heroSplash .sp-word img{height:54px;width:auto;display:block;max-width:none}
+#heroSplash .sp-slogan{margin-top:6px;font:800 13px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.32em;color:#B9B3C9;animation:spFade .4s ease 1.38s both}
+#heroSplash .sp-wheel{position:absolute;width:40px;height:40px;border-radius:50%;background:#fff;border:4px solid #1F1B2E;display:flex;align-items:center;justify-content:center;left:calc(50% - 128px);top:calc(50% - 98px);animation:spPop .45s ease 1.5s both}
+#heroSplash .sp-road{position:absolute;left:60px;right:60px;bottom:calc(110px + env(safe-area-inset-bottom));height:6px;border-radius:6px;background:rgba(255,255,255,.12);animation:spFade .25s ease 1.7s both}
+#heroSplash .sp-road i{position:absolute;top:-5px;left:0;width:16px;height:16px;border-radius:4px;background:#FFC928;animation:spRun 1.1s ease-in-out 1.75s infinite alternate}
+@keyframes spDown{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes spRight{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes spPulse{50%{transform:scale(1.08)}}
+@keyframes spWord{from{max-width:0}to{max-width:210px}}
+@keyframes spFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes spPop{0%{transform:scale(0) rotate(-90deg)}70%{transform:scale(1.15) rotate(10deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes spRun{from{left:0}to{left:calc(100% - 16px)}}
+@media (prefers-reduced-motion:reduce){#heroSplash *{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 
 /* ---- rezervasyonlar ---- */
 .rescard{background:#FFF6E3;color:#1F1B2E;border-radius:22px;padding:14px;margin:10px 0;text-align:left;border:2px solid #F2D58A}
@@ -784,43 +777,22 @@ header{position:relative;z-index:45;display:flex;align-items:center;gap:8px;padd
 .has-incoming .map{height:22dvh!important;min-height:140px!important}
 .has-incoming main{padding-bottom:calc(70dvh)!important}
 </style>
+<style id="hero-marka">
+/* Yeni marka: koyu üst bant, sarı H + "erotaksi" */
+header{background:#1F1B2E!important;border-radius:0 0 26px 26px!important;padding:12px 14px!important;box-shadow:0 8px 24px rgba(31,27,46,.18)!important}
+header .brand{display:flex;align-items:center;min-width:0}
+header .brand .wm{display:block;width:auto;height:36px;max-width:100%}
+header .kp-sos{background:rgba(255,255,255,.1)!important;color:#FF8A70!important}
+header .kp-me{background:#2A2540!important;box-shadow:none!important}
+.kp-pull{margin-top:6px!important}
+@media (max-width:360px){header .brand .wm{height:30px}}
+</style>
 </head>
 <body>
-<div id="heroSplash" class="wait" role="img" aria-label="HeroTaksi açılıyor">
-<svg class="scene" viewBox="0 0 520 300" aria-hidden="true">
-  <path d="M-40 236 H560" stroke="#F2E3BF" stroke-width="14" stroke-linecap="round"/>
-  <path d="M10 236 H70 M110 236 H170 M210 236 H270 M310 236 H370 M410 236 H470" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
-  <g class="pax">
-    <circle cx="352" cy="150" r="11" fill="#1F1B2E"/>
-    <path d="M340 204 V172 a12 12 0 0 1 24 0 V204" fill="#5CC9B8" stroke="#1F1B2E" stroke-width="3"/>
-    <path class="wave" d="M364 176 L382 158" stroke="#1F1B2E" stroke-width="5" stroke-linecap="round"/>
-    <path d="M344 204 V226 M360 204 V226" stroke="#1F1B2E" stroke-width="5" stroke-linecap="round"/>
-    <rect x="320" y="200" width="16" height="22" rx="4" fill="#E8553B" stroke="#1F1B2E" stroke-width="2.5"/>
-  </g>
-  <g class="speed" stroke="#1F1B2E" stroke-width="4" stroke-linecap="round" opacity=".7">
-    <path d="M150 176 H200"/><path d="M130 196 H190"/><path d="M160 214 H205"/>
-  </g>
-  <circle class="puff" cx="236" cy="216" r="15" fill="#D8D0BF"/>
-  <circle class="puff p2" cx="212" cy="208" r="12" fill="#DFD8C8"/>
-  <circle class="puff p3" cx="194" cy="216" r="10" fill="#E6E0D2"/>
-  <g class="tx">
-    <g transform="translate(140 146)">
-      <path class="cape" d="M38 40 C8 30 -6 60 -2 82 C18 68 30 72 44 62 Z" fill="#E8553B" stroke="#1F1B2E" stroke-width="2.5"/>
-      <rect x="36" y="38" width="96" height="36" rx="14" fill="#FFC928" stroke="#1F1B2E" stroke-width="3.5"/>
-      <path d="M56 38 L66 20 H106 L118 38" fill="#FFE27A" stroke="#1F1B2E" stroke-width="3.5" stroke-linejoin="round"/>
-      <rect x="74" y="8" width="24" height="12" rx="3" fill="#1F1B2E"/><text x="86" y="17.5" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="8" fill="#FFC928">HERO</text>
-      <path d="M70 24 H86 V36 H64 Z" fill="#CFE6F2" stroke="#1F1B2E" stroke-width="2.5" stroke-linejoin="round"/>
-      <path d="M90 24 H104 L112 36 H90 Z" fill="#CFE6F2" stroke="#1F1B2E" stroke-width="2.5" stroke-linejoin="round"/>
-      <path d="M44 52 H126" stroke="#1F1B2E" stroke-width="2" stroke-dasharray="4 5"/>
-      <circle cx="128" cy="52" r="4" fill="#FFF6E3" stroke="#1F1B2E" stroke-width="1.5"/>
-      <g class="wheel"><circle cx="58" cy="76" r="11" fill="#1F1B2E"/><path d="M58 68 V84 M50 76 H66" stroke="#FFF6E3" stroke-width="2.5"/></g>
-      <g class="wheel"><circle cx="112" cy="76" r="11" fill="#1F1B2E"/><path d="M112 68 V84 M104 76 H120" stroke="#FFF6E3" stroke-width="2.5"/></g>
-    </g>
-  </g>
-  <g class="vin"><text data-hero-t x="300" y="120" text-anchor="middle" font-family="'Baloo 2',Nunito,sans-serif" font-weight="800" font-size="54" fill="#E8553B" stroke="#1F1B2E" stroke-width="2.5" paint-order="stroke">vın!</text></g>
-</svg>
-<div class="brandrow"><img src="brand/hero-mark.svg" alt=""><b>hero<i>taksi</i></b></div>
-<div class="slogan">Kahraman göreve hazır!</div>
+<div id="heroSplash" class="wait" role="img" aria-label="Herotaksi açılıyor">
+<div class="sp-logo"><svg class="sp-h" viewBox="-110 -95 220 190" aria-hidden="true"><path class="s1" d="M-62 -78 L-30 -84 L-44 84 L-78 78Z"/><path class="s2" d="M44 -84 L78 -78 L62 84 L30 78Z"/><path class="s3" d="M-96 6 C-40 -14 40 -16 104 -4 L96 22 C40 10 -36 12 -100 32Z"/></svg><div class="sp-word"><img src="brand/hero-word-koyu.svg" alt=""></div></div>
+<div class="sp-slogan">SÜRÜCÜ · KAHRAMAN YOLDA</div>
+<div class="sp-wheel" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#1F1B2E" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 12v8"/></svg></div><div class="sp-road" aria-hidden="true"><i></i></div>
 </div>
 <script>
 (function(){
@@ -832,7 +804,7 @@ header{position:relative;z-index:45;display:flex;align-items:center;gap:8px;padd
   /* Animasyon sayfa tamamen yüklenince başlar: APK'nın yerel açılış perdesi o ana kadar önünde durur,
      önceden başlarsa perdenin arkasında oynayıp biterdi. */
   var started = false;
-  var go = function(){ if(started || !sp) return; started = true; sp.classList.remove('wait'); setTimeout(bye, quick ? 700 : 3300); };
+  var go = function(){ if(started || !sp) return; started = true; sp.classList.remove('wait'); setTimeout(bye, quick ? 700 : 2600); };
   /* APK'da yerel perdeyi kaldırmasını sayfa kendisi ister (eski sürümler haritanın eski karolarını bekliyordu),
      perde kaybolurken animasyon başlar. Tarayıcıda hemen başlar. */
   var ready = function(){
@@ -847,7 +819,7 @@ header{position:relative;z-index:45;display:flex;align-items:center;gap:8px;padd
 
 <div id="app">
   <header>
-    <div class="brand"><img class="logo" src="brand/hero-mark.svg" alt="HeroTaksi" width="34" height="34"><span class="word">hero<b>taksi</b></span><span class="sub">SÜRÜCÜ</span></div>
+    <div class="brand"><img class="wm" src="brand/herotaksi-logo-koyu.svg" alt="Herotaksi Sürücü" width="150" height="38"></div>
     <button class="online" id="onlineBox" data-act="online" hidden>
       <span class="dot"></span><span class="lab" id="onlineLab">Çevrimdışı</span>
       <span class="switch"><i></i></span>
