@@ -83,6 +83,9 @@ jobs:
       - name: Yolcu ↔ sürücü mesajlaşma
         if: ${{ !cancelled() }}
         run: node tests/chat.mjs
+      - name: Yolcu ↔ sürücü uygulama içi sesli arama
+        if: ${{ !cancelled() }}
+        run: node tests/call.mjs
       - name: Mesaj çevirisi (farklı dilde yolcu ve sürücü)
         if: ${{ !cancelled() }}
         run: node tests/chattr.mjs
