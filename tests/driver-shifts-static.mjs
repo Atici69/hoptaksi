@@ -29,13 +29,15 @@ check('Selfie yüklemesinde JPEG imzası da doğrulanır',
   worker.includes('selfieBytes[0]!==0xff') && worker.includes('selfieBytes[selfieBytes.length-1]!==0xd9'));
 check('Selfie yüklemesinde boyut ve MIME doğrulanır',
   /data\.length > 300000/.test(worker) && /body\.mime !== 'image\/jpeg'/.test(worker));
-check('Selfie verisi en fazla 7 gün tutulur ve eski kayıtlar temizlenir',
+check('Selfie verisi için yedi günlük saklama temizliği korunur',
   (worker.match(/7\*86400000/g)||[]).length >= 3);
-check('Selfie onayı yalnız 30 dakika geçerlidir ve tek vardiyada tüketilir',
-  worker.includes("status='consumed'") && worker.includes('now-30*60000') &&
+check('Selfie onayı yedi gün geçerlidir ve vardiyalar arasında tüketilmez',
+  worker.includes("status IN ('approved','consumed')") && worker.includes('now-7*86400000') &&
+  !/UPDATE driver_identity_checks SET status='consumed'/.test(worker) &&
   worker.includes('idx_driver_shifts_one_active_driver') && worker.includes('idx_driver_shifts_one_active_plate'));
-check('Vardiya başlangıcı onaylanmış selfie olmadan açılamaz',
-  /path === '\/api\/driver\/shift\/start'[\s\S]{0,900}ident\.status!=='approved'/.test(worker));
+check('Vardiya başlangıcı son yedi gün içinde onaylı kimlik doğrulaması gerektirir',
+  /path === '\/api\/driver\/shift\/start'[\s\S]{0,900}reviewed_at>=\?/.test(worker) &&
+  /if\(!ident \|\| !ident\.reviewed_at\)/.test(worker));
 check('Aynı plakada eş zamanlı ikinci vardiya engellenir',
   /driver_shifts WHERE status='active'[\s\S]{0,250}plate/.test(worker));
 check('Vardiya kapatma açık yolculuk varken reddedilir',
@@ -106,6 +108,11 @@ check('Profil fotoğrafı eksik sürücüye selfie kamerası açılmadan önce y
   // Profil bilgisi gelmemişse önce sunucudan yeniden sorulur, sonra uyarı verilir (fotoğraf varken yanlış uyarıyı önler)
   /async function startDriverShift\(\)\{[\s\S]{0,300}if\(!ME\.photo\)\{try\{await loadMe\(\);\}catch\(e\)\{\}\}\s*if\(!ME\.photo\)\{/.test(driverApp) &&
   driverApp.includes('yönetici profil fotoğrafını hesabına eklemelidir.'));
+check('Daha önce rıza vermiş sürücüde selfie ekranında tekrar kutucuk gösterilmez',
+  driverApp.includes('SELFIE_FACE.auto&&(SELFIE_FACE.consent||!!(cb&&cb.checked))') &&
+  driverApp.includes('SELFIE_FACE.auto&&!SELFIE_FACE.consent?'));
+check('Eski yüz vektörü 7 gün sonra yeniden doğrulamayı engellemez; tekrar koruması 10 dakikayla sınırlıdır',
+  worker.includes('created > ? ORDER BY created DESC LIMIT 20') && worker.includes('Date.now()-10*60000'));
 check('Sürücü uygulaması çevrimiçi durumunu sunucu vardiyasına bağlar',
   driverApp.includes("store.get('online', false)") &&
   driverApp.includes("api('/driver/identity/status')") &&
@@ -131,9 +138,9 @@ check('Kamera izni kullanıcı onayı olmadan verilmez',
 check('Natro test adaptörü selfie şifreleme anahtarını alır ve test anahtarı geçici üretilir',
   natroServer.includes('SELFIE_ENCRYPTION_KEY: E.SELFIE_ENCRYPTION_KEY') &&
   /SELFIE_ENCRYPTION_KEY=\"\$\(openssl rand -base64 32\)\"/.test(readFileSync(new URL('../.github/workflows/test.yml',import.meta.url),'utf8')));
-check('Selfie entegrasyon testi onay, tek kullanımlık vardiya ve plaka devrini kapsar',
+check('Selfie entegrasyon testi 7 günlük tekrar kullanım ve plaka devrini kapsar',
   shiftIntegration.includes('yönetici kimliği onaylar') &&
-  shiftIntegration.includes('tüketilen selfie yeni vardiyada tekrar kullanılamaz') &&
+  shiftIntegration.includes('aynı 7 günlük selfie onayıyla tekrar vardiya açılır') &&
   shiftIntegration.includes('aynı plakada ikinci sürücü ilk sürücü vardiyası kapanmadan başlayamaz'));
 check('Cloudflare dağıtımı selfie şifreleme secretını yalnız Actions Secret üzerinden aktarır',
   workflow.includes('SELFIE_ENCRYPTION_KEY: ${{ secrets.SELFIE_ENCRYPTION_KEY }}') &&

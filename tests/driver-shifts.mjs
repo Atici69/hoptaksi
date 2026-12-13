@@ -42,15 +42,15 @@ check('vardiya kapatılır',(await post('/api/driver/shift/end',{reason:'driver'
 const afterEnd=await get('/api/driver/identity/status',first.H);
 check('vardiya kapandıktan sonra dinlenme kilidi ve kalan süre sürücü durumunda bildirilir',
   Number(afterEnd.rest_remaining_ms)>0&&Number(afterEnd.rest_minutes)===480,JSON.stringify(afterEnd));
-check('tüketilen selfie yeni vardiyada tekrar kullanılamaz',(await post('/api/driver/shift/start',{},first.H)).status===409);
+const restBlocked=await post('/api/driver/shift/start',{},first.H);
+check('aynı 7 günlük selfie onayıyla tekrar vardiya açılır; yalnız dinlenme kuralı engeller',
+  restBlocked.status===409 && /dinlenme/i.test(restBlocked.error||''),JSON.stringify(restBlocked));
 
 console.log('— Dinlenme ve vardiya devri');
-await submitAndApprove(first);
-const restBlocked=await post('/api/driver/shift/start',{},first.H);
-check('varsayılan dinlenme süresi dolmadan aynı sürücü başlayamaz',restBlocked.status===409,JSON.stringify(restBlocked));
 const cfg=await post('/api/admin/driver-shift-config',{max_minutes:60,warn_minutes:30,rest_minutes:0},A);
 check('yönetici vardiya ve dinlenme ayarını değiştirebilir',cfg.ok,JSON.stringify(cfg));
-check('dinlenme ayarı değişince yeni selfieyle vardiya açılır',(await post('/api/driver/shift/start',{},first.H)).ok);
+const reused=await post('/api/driver/shift/start',{},first.H);
+check('aynı 7 günlük selfie onayıyla tekrar vardiya açılır',reused.ok,JSON.stringify(reused));
 
 const second=await makeDriver('Vardiya İki','vardiya2'+stamp+'@test.com','05321110002');
 await submitAndApprove(second);
