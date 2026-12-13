@@ -1874,7 +1874,9 @@ function squarePhoto(file){
     img.onload = function(){
       var s = Math.min(img.width, img.height), sz = Math.min(480, s), c = document.createElement('canvas');
       c.width = c.height = sz;
-      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, sz, sz);
+      // Dikey fotoğrafta yüz genelde üst kısımdadır: kare kesim tam orta yerine üstten %30'dan alınır, yüz dairede ortalanır
+      var ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, (img.width - s) / 2, (img.height - s) * (img.height > img.width ? 0.3 : 0.5), s, s, 0, 0, sz, sz);
       URL.revokeObjectURL(u);
       var q = 0.85, out = c.toDataURL('image/jpeg', q);
       while(out.length > 190000 && q > 0.35){ q -= 0.1; out = c.toDataURL('image/jpeg', q); }
