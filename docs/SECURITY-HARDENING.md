@@ -7,7 +7,7 @@ Bu belge `fix/full-audit-2026-12-09` dalındaki güvenlik düzeltmelerini ve can
 - Cloudflare dağıtımı yalnızca aynı depodaki `main` dalının başarılı testinden sonra çalışır.
 - PR doğrulamalarında APK'lar imzasız üretilir; üretim imza anahtarları PR işlerine aktarılmaz.
 - Android imzalama anahtarları kaynak ağacından çıkarılmıştır. Git geçmişindeki eski kopyalar otomatik silinmiş sayılmaz.
-- Demo/kapı parolalarının sabit değerleri kaynak dosyalardan kaldırılmış, Worker ve Actions Secret'larına taşınmıştır.
+- Kapı parolalarının sabit değerleri kaynak dosyalardan kaldırılmış, Worker ve Actions Secret'larına taşınmıştır.
 - Üretimde sabit/fabrika yönetici parolası kullanılmaz. D1'de yönetici hash'i varsa mevcut parola D1 üzerinden yönetilir; `ADMIN_PASSWORD` yalnızca boş/yeni veritabanında ilk yönetici kurulumu için (en az 16 karakter) gerekir.
 - Android sürücü oturum anahtarı Android Keystore ile; iOS oturum anahtarı Keychain ile saklanır.
 - Yolcu ve sürücü oturum belirteçleriyle yolculuk sorgulama yetkilendirilir.
@@ -16,7 +16,7 @@ Bu belge `fix/full-audit-2026-12-09` dalındaki güvenlik düzeltmelerini ve can
 - Android yolcu arka plan izleyicisi oturum tokenını Android Keystore/AES-GCM ile saklar ve `x-passenger-token` başlığıyla gönderir; iOS arka plan isteği yolcu/sürücü rolüne göre doğru token başlığını kullanır.
 - Android/iOS yerel JavaScript köprüleri yalnızca tam `https://app.herotaksi.com.tr` origininde açılır; ödeme sağlayıcısı sayfalarında yerel köprüler kapalıdır.
 - Yolculuk ve fotoğraf güvenlik kontrolleri statik regresyon testlerine eklendi.
-- Site giriş kapısı parolası büyük/küçük harfe duyarlıdır; eski demo parolası kaynak kod yorumlarından da kaldırılmıştır.
+- Site giriş kapısı parolası büyük/küçük harfe duyarlıdır; eski kapı parolası kaynak kod yorumlarından da kaldırılmıştır.
 - Site, uygulama, API, APK indirme ve sürücü fotoğrafı yanıtlarına temel güvenlik başlıkları (HSTS, nosniff, frame koruması ve uygun Referrer-Policy) eklendi.
 - Yolcu veya sürücü hesabı silindiğinde ilgili yolculuk mesajları ve çeviri kopyaları da silinir; muhasebe için gerekli yolculuk/hakediş kayıtları korunur.
 - Kayıtlı iyzico kartı, hesap silme veya kart kaldırma sırasında önce ödeme kuruluşundan silinmesi doğrulanır; sağlayıcı onaylamazsa yerel kart kaydı sessizce temizlenip işlem başarılı gösterilmez.
@@ -31,9 +31,7 @@ GitHub deposunda **Settings → Secrets and variables → Actions → New reposi
 | `CLOUDFLARE_API_TOKEN` | Cloudflare Worker ve D1 dağıtımı |
 | `ADMIN_EMAIL` | Yönetici kurtarma e-posta adresi |
 | `ADMIN_PASSWORD` | Yalnızca boş/yeni D1 kurulumu için ilk yönetici parolası; en az 16 karakter |
-| `GATE_HASH` | Ana site/demo giriş kapısının PBKDF2 özeti |
-| `DEMO_ADMIN_HASH` | Demo yönetici parolasının PBKDF2 özeti |
-| `DEMO_USER_HASH` | Demo yolcu/sürücü parolasının PBKDF2 özeti |
+| `GATE_HASH` | Ana site giriş kapısının PBKDF2 özeti |
 | `MAIL_FROM` | E-posta gönderici adı/adresi (isteğe bağlı) |
 | `RESEND_API_KEY` | Resend e-posta sağlayıcısı (SMTP yerine kullanılacaksa) |
 | `NETGSM_USER`, `NETGSM_PASS`, `NETGSM_HEADER` | Netgsm SMS gönderimi (SMS kullanılacaksa) |
@@ -45,7 +43,7 @@ GitHub deposunda **Settings → Secrets and variables → Actions → New reposi
 
 Iyzico anahtarları `pay_config` tablosuna yönetim panelinden girilebilir. Worker ortam değişkeni olarak kullanılacaksa `IYZICO_API_KEY`, `IYZICO_SECRET_KEY` ve isteğe bağlı `IYZICO_BASE_URL` ayrıca Worker Secret olarak tanımlanmalıdır; mevcut dağıtım iş akışı bu üç değişkeni otomatik aktarmıyor.
 
-Demo hash'leri `pbkdf2$100000$...` biçiminde olmalıdır. Hash'ler kaynak dosyaya, issue'ya, log'a veya sohbete yazılmamalıdır.
+Hash'ler `pbkdf2$100000$...` biçiminde olmalıdır. Hash'ler kaynak dosyaya, issue'ya, log'a veya sohbete yazılmamalıdır.
 
 Hash üretmek için yerel Windows/Node terminalinde depoyu açıp `node tools/hash-password.mjs` komutunu çalıştır. Parolayı ekrana gir; araç yalnızca PBKDF2 hash'ini gösterir. `GATE_HASH`, `DEMO_ADMIN_HASH` ve `DEMO_USER_HASH` için komutu ayrı ayrı üç kez çalıştır; her biri için farklı güçlü parola kullan. Hash çıktısını ilgili GitHub Actions Secret alanına yapıştır. Parolanın kendisini komut satırına, dosyaya veya sohbete yazma. APK imza anahtarı Secret'ları için ayrıntı: [apk-imza.md](apk-imza.md).
 
@@ -61,7 +59,7 @@ Yeni anahtar, mevcut kurulu uygulamanın imzasıyla eşleşmezse doğrudan günc
 
 ## Git geçmişi temizliği
 
-Kaynak ağacından silme, daha önce commit edilmiş JKS veya eski demo erişim bilgilerinin Git geçmişindeki kopyalarını silmez. Bu dalda geçmiş yeniden yazılmamıştır. Geçmiş temizliği için bütün ekip/CI klonlarının durumu koordine edilmeli, yeni anahtarlar oluşturulmalı ve kontrollü force-push planlanmalıdır. Bu işlem tamamlanana kadar geçmişteki sırlar ifşa olmuş kabul edilir.
+Kaynak ağacından silme, daha önce commit edilmiş JKS veya eski erişim bilgilerinin Git geçmişindeki kopyalarını silmez. Bu dalda geçmiş yeniden yazılmamıştır. Geçmiş temizliği için bütün ekip/CI klonlarının durumu koordine edilmeli, yeni anahtarlar oluşturulmalı ve kontrollü force-push planlanmalıdır. Bu işlem tamamlanana kadar geçmişteki sırlar ifşa olmuş kabul edilir.
 
 ## Test ve dağıtım sınırları
 

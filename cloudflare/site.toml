@@ -1,18 +1,14 @@
-# herotaksi.com.tr       · herkese "Yakında" sayfası; yasal sayfalar açık; /admin.html (gerçek panel) demo şifresiyle
-# demo.herotaksi.com.tr  · herkese açık tanıtım sitesi; DEMO paneli yalnızca demo sunucusu etkinse
-# Yönlendirme ve şifre kapısı: server/site-worker.js · ayrıntı: docs/demo.md
+# herotaksi.com.tr · ana site (SITE_MODE); yasal sayfalar açık; /admin.html gerçek yönetim paneli
+# Yönlendirme ve şifre kapısı: server/site-worker.js
 name = "herotaksi-site"
 main = "../server/site-worker.js"
 compatibility_date = "2026-11-29"
 account_id = "51ac27e7aae8f840f7f8869e429f0b8f"
 workers_dev = true
 
-# Demo şifresinin PBKDF2 özeti (düz şifre depoda yok). Değiştirmek: docs/demo.md
 [vars]
 # "yakinda": ana adreste Yakında sayfası · "acik": lansman, ana adreste tam site
 SITE_MODE = "acik"
-# Demo API/panelinin dagitimda etkin olup olmadigi; tanitim sayfasini etkilemez.
-DEMO_BACKEND_ENABLED = "0"
 # GATE_HASH Cloudflare Worker Secret olarak dağıtılır (GitHub Actions: GATE_HASH).
 [assets]
 directory = "../_cf/site"

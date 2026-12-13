@@ -19,7 +19,7 @@ check('Kapı parolası büyük/küçük harfe duyarlıdır ve otomatik normalize
   /const pw = String\(form\.get\('password'\) \|\| ''\)/.test(siteWorker) &&
   /verifyGatePassword\(pw, env\.GATE_HASH\)/.test(siteWorker) &&
   !/pw\.toLowerCase\(\)|\.trim\(\)/.test(siteWorker));
-check('Kaynak kodda eski demo parolası bulunmaz',
+check('Kaynak kodda eski kapı parolası bulunmaz',
   !siteWorker.includes('demo-hero') && !worker.includes('demo-hero'));
 check('Kapı çerezi HttpOnly, Secure ve SameSite=Lax olarak ayarlanır',
   /HttpOnly; Secure; SameSite=Lax/.test(siteWorker));
@@ -74,11 +74,10 @@ check('Yönetici şifre yenileme sunucu tarafında tek kullanımlık süreli tok
   worker.includes("path === '/api/auth/forgot'") && worker.includes("path === '/api/auth/reset'") &&
   worker.includes("kind === 'a'") && worker.includes('RESET_MIN * 60000') &&
   worker.includes("UPDATE resets SET used = 1 WHERE id = ? AND used = 0"));
-check('Demo sitesi, eski yönetici paneli ve demo giriş URLleri 410 Gone döndürür',
-  siteWorker.includes("host === 'demo.herotaksi.com.tr'") &&
+check('Demo kodu kaldırıldı; giriş ve yönetici yolları ana sitede kalır',
+  !/demo/i.test(siteWorker) && !/DEMO_LOCKED|env\.DEMO\b|demo\.herotaksi|demo-app\.herotaksi/.test(worker) &&
   siteWorker.includes("path === '/_giris'") &&
-  siteWorker.includes("path === '/admin.html'") &&
-  siteWorker.includes('status: 410'));
+  siteWorker.includes("path === '/admin.html'"));
 
 check('Production CORS allowlist eski preview alan adlarını içermez',
   !worker.includes('freebuff.site') && !worker.includes('atici69.github.io'));
