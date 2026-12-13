@@ -1,13 +1,13 @@
 /* HeroTaksi · uygulama kabuğu önbelleği (yolcu + sürücü) */
-var CACHE = 'hop-v17';
+var CACHE = 'hop-v18';
 var SHELL = [
   './',
   './index.html',
   './sofor',
   './kampanyalar.html',
-  './brand/i18n.js?v=2',
-  './brand/i18n-en.js?v=2',
-  './brand/i18n-ar.js?v=2',
+  './brand/i18n.js?v=3',
+  './brand/i18n-en.js?v=3',
+  './brand/i18n-ar.js?v=3',
   './brand/icon-192.png',
   './brand/icon-512.png',
   './brand/sofor-192.png'
