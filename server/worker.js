@@ -351,6 +351,20 @@ async function ensure(env) {
     try { await env.DB.prepare('ALTER TABLE settings ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
 
+  // ---- sürücü güvenliği: acil durum kişisi, acil durum bildirimleri, canlı konum paylaşımı ----
+  for (const col of ["sos_name TEXT DEFAULT ''", "sos_phone TEXT DEFAULT ''"]) {
+    try { await env.DB.prepare('ALTER TABLE drivers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS sos_alerts (
+    id TEXT PRIMARY KEY, driver_id TEXT NOT NULL, ride_id TEXT DEFAULT '', lat REAL, lon REAL,
+    created INTEGER NOT NULL, status TEXT DEFAULT 'open', handled_at INTEGER, note TEXT DEFAULT ''
+  )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS live_shares (
+    token TEXT PRIMARY KEY, driver_id TEXT NOT NULL, created INTEGER NOT NULL, until INTEGER NOT NULL,
+    stopped_at INTEGER, views INTEGER DEFAULT 0
+  )`).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_live_shares_driver ON live_shares(driver_id)').run();
+
   // ---- yolcu yönetimi: durum gerekçesi, yönetici notu; sürücü şikâyetleri; uygulama içi bildirimler ----
   for (const col of ["note TEXT DEFAULT ''", "status_reason TEXT DEFAULT ''", 'status_at INTEGER']) {
     try { await env.DB.prepare('ALTER TABLE passengers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
@@ -3478,6 +3492,21 @@ async function api(request, env, url, ctx) {
     return jsonC({ ok: true, enabled: wc.enabled, min: wc.min_topup, max: wc.max_topup, presets: wc.presets,
       campaigns: wc.enabled ? (await liveCampaigns(env)).map(publicCampaign) : [] }, 200, origin);
   }
+  // --- herkese açık: sürücünün paylaştığı canlı konum (yalnız link sahibi; yolcu bilgisi yok) ---
+  if (path === '/api/izle' && method === 'GET') {
+    const tok=str(url.searchParams.get('t'),64);
+    if(!/^[a-f0-9]{36}$/.test(tok)) return json({ok:false,error:'Link geçersiz'},404);
+    const sh=await env.DB.prepare('SELECT * FROM live_shares WHERE token=?').bind(tok).first();
+    if(!sh) return json({ok:false,error:'Link geçersiz'},404);
+    const now=Date.now();
+    if(sh.stopped_at||sh.until<=now) return json({ok:true,active:false,error:'Konum paylaşımı sona erdi'});
+    const d=await env.DB.prepare('SELECT name,last_lat,last_lon,last_at FROM drivers WHERE id=?').bind(sh.driver_id).first();
+    const v=await activeVehicle(env,sh.driver_id);
+    await env.DB.prepare('UPDATE live_shares SET views=COALESCE(views,0)+1 WHERE token=?').bind(tok).run();
+    return json({ok:true,active:true,until:sh.until,name:String((d&&d.name)||'').trim().split(/\s+/)[0]||'',
+      plate:v?v.plate:'',car:v?[v.brand,v.model].filter(Boolean).join(' '):'',
+      lat:d&&d.last_at?d.last_lat:null,lon:d&&d.last_at?d.last_lon:null,at:d?d.last_at||0:0});
+  }
   if (path === '/api/auth/options' && method === 'GET') {
     return jsonC({ ok: true, email: true, sms: await smsEnabled(env), mail: mailReady(env), card: await cardReady(env) }, 200, origin);
   }
@@ -4004,7 +4033,62 @@ async function api(request, env, url, ctx) {
     const now=Date.now();
     await env.DB.prepare("UPDATE driver_shifts SET status='ended',ended_at=?,end_reason=?,updated=? WHERE id=? AND status='active'")
       .bind(now,str(body.reason||'driver',40),now,sh.id).run();
+    await env.DB.prepare('UPDATE live_shares SET stopped_at=? WHERE driver_id=? AND stopped_at IS NULL').bind(now,d.id).run();
     return json({ok:true,ended_at:now});
+  }
+
+  // --- sürücü güvenliği: acil durum kişisi ---
+  if (path === '/api/driver/sos-contact' && (method === 'GET' || method === 'POST')) {
+    const d=await checkDriver(env,driverTokenOf(request,body));
+    if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
+    if(method==='POST'){
+      const name=str(body.name,40).trim(), phone=String(body.phone||'').replace(/[^0-9+]/g,'').slice(0,16);
+      if(body.clear===true){ await env.DB.prepare("UPDATE drivers SET sos_name='',sos_phone='' WHERE id=?").bind(d.id).run(); return json({ok:true,contact:null}); }
+      if(name.length<2||phone.replace(/\D/g,'').length<10) return json({ok:false,error:'Ad ve geçerli bir telefon numarası gir'},400);
+      await env.DB.prepare('UPDATE drivers SET sos_name=?,sos_phone=? WHERE id=?').bind(name,phone,d.id).run();
+      return json({ok:true,contact:{name,phone}});
+    }
+    return json({ok:true,contact:d.sos_phone?{name:d.sos_name||'',phone:d.sos_phone}:null});
+  }
+  // --- sürücü güvenliği: HeroTaksi'ye acil durum bildirimi (yönetim paneline düşer) ---
+  if (path === '/api/driver/sos' && method === 'POST') {
+    const d=await checkDriver(env,driverTokenOf(request,body));
+    if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
+    const now=Date.now();
+    const recent=await env.DB.prepare("SELECT id FROM sos_alerts WHERE driver_id=? AND created>? AND status='open' LIMIT 1").bind(d.id,now-60000).first();
+    const lat=num(body.lat,NaN), lon=num(body.lon,NaN), okPos=Math.abs(lat)<=90&&Math.abs(lon)<=180;
+    const ride=await env.DB.prepare("SELECT id FROM rides WHERE driver_id=? AND status IN ('accepted','arriving','arrived','riding') LIMIT 1").bind(d.id).first();
+    if(recent){
+      if(okPos) await env.DB.prepare('UPDATE sos_alerts SET lat=?,lon=? WHERE id=?').bind(lat,lon,recent.id).run();
+      return json({ok:true,id:recent.id,already:true});
+    }
+    const id=crypto.randomUUID();
+    await env.DB.prepare('INSERT INTO sos_alerts(id,driver_id,ride_id,lat,lon,created) VALUES(?,?,?,?,?,?)')
+      .bind(id,d.id,ride?ride.id:'',okPos?lat:(d.last_lat??null),okPos?lon:(d.last_lon??null),now).run();
+    return json({ok:true,id});
+  }
+  // --- sürücü güvenliği: canlı konum paylaşımı (aile/yakın için link) ---
+  if (path === '/api/driver/share' && method === 'GET') {
+    const d=await checkDriver(env,driverTokenOf(request,body));
+    if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
+    const sh=await env.DB.prepare('SELECT token,until,created FROM live_shares WHERE driver_id=? AND stopped_at IS NULL AND until>? ORDER BY created DESC LIMIT 1').bind(d.id,Date.now()).first();
+    return json({ok:true,share:sh?{token:sh.token,until:sh.until,url:appUrl(env)+'/izle?t='+sh.token}:null});
+  }
+  if (path === '/api/driver/share/start' && method === 'POST') {
+    const d=await checkDriver(env,driverTokenOf(request,body));
+    if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
+    const hours=[1,4,8].includes(Number(body.hours))?Number(body.hours):8, now=Date.now();
+    await env.DB.prepare('UPDATE live_shares SET stopped_at=? WHERE driver_id=? AND stopped_at IS NULL').bind(now,d.id).run();
+    const tok=Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,'0')).join('');
+    const until=now+hours*3600000;
+    await env.DB.prepare('INSERT INTO live_shares(token,driver_id,created,until) VALUES(?,?,?,?)').bind(tok,d.id,now,until).run();
+    return json({ok:true,share:{token:tok,until,url:appUrl(env)+'/izle?t='+tok}});
+  }
+  if (path === '/api/driver/share/stop' && method === 'POST') {
+    const d=await checkDriver(env,driverTokenOf(request,body));
+    if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
+    await env.DB.prepare('UPDATE live_shares SET stopped_at=? WHERE driver_id=? AND stopped_at IS NULL').bind(Date.now(),d.id).run();
+    return json({ok:true});
   }
 
   // --- sürücü: profil ---
@@ -4352,6 +4436,18 @@ async function api(request, env, url, ctx) {
     if (path === '/api/admin/face-config' && method === 'GET') {
       const missing=await env.DB.prepare("SELECT COUNT(*) AS n FROM drivers WHERE status!='deleted' AND photo IS NOT NULL AND photo!='' AND face_ref IS NULL").first();
       return jsonC({ok:true,config:await faceConfig(env),missing_refs:num(missing&&missing.n)},200,origin);
+    }
+    // --- sürücü acil durum bildirimleri ---
+    if (path === '/api/admin/sos' && method === 'GET') {
+      const rows=(await env.DB.prepare(`SELECT a.*, d.name AS driver_name, d.phone AS driver_phone, d.sos_name, d.sos_phone, d.last_lat, d.last_lon, d.last_at
+        FROM sos_alerts a LEFT JOIN drivers d ON d.id=a.driver_id ORDER BY CASE WHEN a.status='open' THEN 0 ELSE 1 END, a.created DESC LIMIT 50`).all()).results||[];
+      const out=[];
+      for(const r of rows){ const v=await activeVehicle(env,r.driver_id); out.push(Object.assign({},r,{plate:v?v.plate:''})); }
+      return jsonC({ok:true,open:out.filter(x=>x.status==='open').length,alerts:out},200,origin);
+    }
+    if (path === '/api/admin/sos/ack' && method === 'POST') {
+      const r=await env.DB.prepare("UPDATE sos_alerts SET status='handled',handled_at=?,note=? WHERE id=? AND status='open'").bind(Date.now(),str(body.note,300),str(body.id,60)).run();
+      return jsonC({ok:!!(r.meta&&r.meta.changes)},200,origin);
     }
     if (path === '/api/admin/face-config' && method === 'POST') {
       const thr=Number(body.threshold), rej=Number(body.reject);

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1F1B2E">
+<title>Herotaksi · Canlı konum</title>
+<link rel="icon" href="brand/favicon-32.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{--ink:#1F1B2E;--y:#FFC928;--muted:#6B7080;--bg:#FFF6E3}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+#map{position:fixed;inset:0;z-index:0;background:#EEF0EA}
+.top{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:500;display:flex;align-items:center;gap:10px;background:var(--ink);border-radius:20px;padding:10px 14px;box-shadow:0 10px 28px rgba(31,27,46,.25)}
+.top img{height:30px;display:block}
+.live{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;color:#BDF0B0}
+.live i{width:8px;height:8px;border-radius:50%;background:#5BD34B;animation:p 1.4s infinite}
+@keyframes p{50%{opacity:.3}}
+.card{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:500;background:#fff;border-radius:22px;padding:16px;box-shadow:0 10px 30px rgba(31,27,46,.18)}
+.card b{font-size:18px;font-weight:900}
+.row{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:14px;font-weight:700;color:var(--muted)}
+.row span:last-child{color:var(--ink)}
+.plate{display:inline-block;border:2px solid var(--ink);border-radius:6px;padding:1px 8px;font-weight:900;letter-spacing:1px;color:var(--ink)}
+.note{margin-top:10px;font-size:12px;color:var(--muted)}
+.end{position:fixed;inset:0;z-index:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;background:var(--ink);color:#fff}
+.end img{height:44px}
+.end p{margin:0;font-size:16px;font-weight:700;color:#D8D3E8}
+.car{width:40px;height:40px;border-radius:12px;background:var(--ink);border:3px solid var(--y);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(31,27,46,.35)}
+.car img{width:26px}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Harita"></div>
+<div class="top"><img src="brand/herotaksi-logo-koyu.svg" alt="Herotaksi"><span class="live"><i aria-hidden="true"></i><span>Canlı</span></span></div>
+<div class="card" id="card" hidden>
+  <b id="who"></b>
+  <div class="row"><span>Araç</span><span id="car"></span></div>
+  <div class="row"><span>Son konum</span><span id="ago"></span></div>
+  <div class="row"><span>Paylaşım bitişi</span><span id="until"></span></div>
+  <div class="note">Bu sayfayı yalnız linki paylaşılan kişiler görebilir. Yolcu bilgisi gösterilmez.</div>
+</div>
+<div class="end" id="end" hidden><img src="brand/herotaksi-logo-koyu.svg" alt="Herotaksi"><p id="endMsg">Konum paylaşımı sona erdi.</p></div>
+<script>
+(function(){
+  var t = new URLSearchParams(location.search).get('t') || '';
+  var map = null, mk = null, first = true;
+  function el(i){ return document.getElementById(i); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function ago(ms){ var m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'az önce' : m < 60 ? m + ' dk önce' : Math.round(m / 60) + ' sa önce'; }
+  function hm(ms){ var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function stop(msg){ el('endMsg').textContent = msg; el('end').hidden = false; el('card').hidden = true; clearInterval(timer); }
+  function load(){
+    fetch('/api/izle?t=' + encodeURIComponent(t), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(r){
+      if(!r || !r.ok){ stop((r && r.error) || 'Link geçersiz.'); return; }
+      if(!r.active){ stop('Konum paylaşımı sona erdi.'); return; }
+      el('card').hidden = false;
+      el('who').textContent = (r.name ? r.name + ' · ' : '') + 'Herotaksi sürücüsü';
+      el('car').innerHTML = (r.car ? esc(r.car) + ' ' : '') + (r.plate ? '<span class="plate">' + esc(r.plate) + '</span>' : '');
+      el('ago').textContent = r.at ? ago(r.at) : 'henüz yok';
+      el('until').textContent = hm(r.until);
+      if(r.lat == null || typeof L === 'undefined') return;
+      if(!map){
+        map = L.map('map', { zoomControl: false, attributionControl: true }).setView([r.lat, r.lon], 15);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap katkıcıları' }).addTo(map);
+      }
+      if(!mk) mk = L.marker([r.lat, r.lon], { icon: L.divIcon({ className: '', html: '<div class="car"><img src="brand/hero-h-sari.svg" alt=""></div>', iconSize: [40, 40], iconAnchor: [20, 20] }) }).addTo(map);
+      else mk.setLatLng([r.lat, r.lon]);
+      if(first){ first = false; map.setView([r.lat, r.lon], 15); } else map.panTo([r.lat, r.lon], { animate: true });
+    }).catch(function(){});
+  }
+  if(!/^[a-f0-9]{36}$/.test(t)){ stop('Link geçersiz.'); return; }
+  var timer = setInterval(load, 10000);
+  load();
+})();
+</script>
+</body>
+</html>

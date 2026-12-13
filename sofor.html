@@ -1036,6 +1036,7 @@ function loadMe(){
     ME.plate = r.vehicle ? r.vehicle.plate : ''; ME.car = r.vehicle ? r.vehicle.car : '';
     ME.rating = r.summary.rating || 0; ME.freeLeft = r.summary.freeLeft || 0; ME.rate = r.summary.rate || 10;
     if(window.HopNative){ try{ HopNative.setPlate(ME.plate); }catch(e){} }
+    loadSafety();
     api('/driver/identity/status').then(function(st){
       if(st && st.ok){
         S.ident=st.identity&&st.identity.reused?st.identity:null;
@@ -1715,7 +1716,7 @@ async function endDriverShift(){
     if(!r||!r.ok)throw new Error((r&&r.error)||'Vardiya kapatılamadı');
     S.online=false;store.set('online',false);
     if(window.HopNative){try{HopNative.setOnline(false);}catch(e){}}
-    stopPoll();stopGeo();render();toast('Vardiyan kapandı · iyi dinlenmeler');
+    store.set('liveShare',null);stopPoll();stopGeo();render();toast('Vardiyan kapandı · iyi dinlenmeler');
   }catch(e){alert(e.message);}
 }
 
@@ -1741,20 +1742,34 @@ document.addEventListener('click', function(e){
     if(ph == null) return;
     ph = String(ph).replace(/[^0-9+]/g, '');
     if(String(nm).trim().length < 2 || ph.length < 10){ toast('Ad ve geçerli bir telefon numarası gir'); return; }
-    store.set('sosContact', { name:String(nm).trim().slice(0,40), phone:ph }); toast('Acil durum kişisi kaydedildi');
+    api('/driver/sos-contact',{method:'POST', body:{name:String(nm).trim().slice(0,40), phone:ph}}).then(function(r){
+      if(r && r.ok){ store.set('sosContact', r.contact); toast('Acil durum kişisi kaydedildi'); }
+      else toast((r && r.error) || 'Kaydedilemedi');
+    }).catch(function(){ toast('Sunucuya ulaşılamadı'); });
   }
   else if(act === 'sosmsg'){
     var cc = sosContact(); if(!cc) return;
     var body = 'Acil durumdayım. ' + (locLink() ? 'Konumum: ' + locLink() + ' · ' : '') + 'Araç: ' + (ME.plate || '') + ' · HeroTaksi';
     location.href = 'sms:' + cc.phone + '?body=' + encodeURIComponent(body);
   }
-  else if(act === 'soshq'){ kpSheetClose(); toast('Bildirim HeroTaksi ekibine gönderildi'); }
+  else if(act === 'soshq'){
+    kpSheetClose();
+    api('/driver/sos',{method:'POST', body: LAST ? {lat:LAST.lat, lon:LAST.lon} : {}}).then(function(r){
+      toast(r && r.ok ? 'Bildirim HeroTaksi ekibine gönderildi · seni arayacağız' : 'Gönderilemedi · 112\'yi ara');
+    }).catch(function(){ toast('Gönderilemedi · 112\'yi ara'); });
+  }
   else if(act === 'sharestart'){
     var hrs = Number(v) || 8;
-    store.set('liveShare', { until: Date.now() + hrs * 3600000 }); kpSheetClose(); shareBadge(); shareSend();
+    api('/driver/share/start',{method:'POST', body:{hours:hrs}}).then(function(r){
+      if(!r || !r.ok){ toast((r && r.error) || 'Paylaşım başlatılamadı'); return; }
+      store.set('liveShare', r.share); kpSheetClose(); shareBadge(); shareSend();
+    }).catch(function(){ toast('Sunucuya ulaşılamadı'); });
   }
   else if(act === 'sharesend'){ shareSend(); }
-  else if(act === 'sharestop'){ store.set('liveShare', null); kpSheetClose(); shareBadge(); toast('Konum paylaşımı durduruldu'); }
+  else if(act === 'sharestop'){
+    api('/driver/share/stop',{method:'POST', body:{}}).then(function(){}).catch(function(){});
+    store.set('liveShare', null); kpSheetClose(); shareBadge(); toast('Konum paylaşımı durduruldu');
+  }
   else if(act === 'goal'){ merkezOpen(false); kpSetGoal(); }
   else if(act === 'offhold'){
     // Parmakla dokunuşta basılı tutma kullanılır; klavye ve yardımcı teknolojiler için onaylı kapatma
@@ -2149,8 +2164,14 @@ function kpGoalLine(){
     + '<span class="kp-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></span></button>';
 }
 /* ---- Güvenlik: acil durum ve canlı konum paylaşımı ---- */
+/* Acil durum kişisi ve canlı paylaşım sunucuda tutulur; telefonda yalnız önbellek */
 function sosContact(){ return store.get('sosContact', null); }
 function shareState(){ var x = store.get('liveShare', null); return x && x.until > Date.now() ? x : null; }
+function loadSafety(){
+  if(!DTOKEN) return;
+  api('/driver/sos-contact').then(function(r){ if(r && r.ok){ store.set('sosContact', r.contact || null); } }).catch(function(){});
+  api('/driver/share').then(function(r){ if(r && r.ok){ store.set('liveShare', r.share || null); shareBadge(); } }).catch(function(){});
+}
 function locLink(){ return LAST ? 'https://maps.google.com/?q=' + LAST.lat.toFixed(5) + ',' + LAST.lon.toFixed(5) : ''; }
 function kpSheet(html){
   var m = el('kpSheet');
@@ -2180,12 +2201,13 @@ function shareSheet(){
     return;
   }
   kpSheet('<div class="sh-head share"><span class="sh-ic" aria-hidden="true">◉</span><div><b>Konumunu sevdiklerinle paylaş</b><small>Ailen aracının yerini canlı haritada görür</small></div></div>'
-    + '<ul class="sh-list"><li>Yalnız aracının konumu ve plakan görünür, yolcu bilgisi görünmez.</li><li>Vardiyan bitince ya da süre dolunca kendiliğinden kapanır.</li><li>İstediğin an durdurabilirsin.</li></ul>'
-    + '<div class="sh-dur" role="group" aria-label="Paylaşım süresi"><button data-act="sharestart" data-v="1">1 saat</button><button data-act="sharestart" data-v="4">4 saat</button><button class="on" data-act="sharestart" data-v="8">Vardiya boyunca</button></div>'
+    + '<ul class="sh-list"><li>Yalnız aracının konumu ve plakan görünür, yolcu bilgisi görünmez.</li><li>Vardiyanı kapatınca ya da süre dolunca kendiliğinden kapanır.</li><li>İstediğin an durdurabilirsin.</li></ul>'
+    + '<div class="sh-dur" role="group" aria-label="Paylaşım süresi"><button data-act="sharestart" data-v="1">1 saat</button><button data-act="sharestart" data-v="4">4 saat</button><button class="on" data-act="sharestart" data-v="8">8 saat</button></div>'
     + '<button class="sh-close" data-act="sheetx">Vazgeç</button>');
 }
 function shareSend(){
-  var txt = 'HeroTaksi · ' + (ME.name || '') + ' aracının canlı konumu (' + (ME.plate || '') + '): https://app.herotaksi.com.tr/izle';
+  var sh = shareState(); if(!sh || !sh.url) return;
+  var txt = 'Herotaksi · ' + (ME.name || '') + ' aracının canlı konumu (' + (ME.plate || '') + '): ' + sh.url;
   if(navigator.share){ navigator.share({ title:'Canlı konumum', text: txt }).catch(function(){}); }
   else location.href = 'https://wa.me/?text=' + encodeURIComponent(txt);
 }
