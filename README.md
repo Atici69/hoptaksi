@@ -7,7 +7,7 @@ Türkçe taksi uygulaması: yolcu tarafı, sürücü tarafı ve ikisini birbirin
 - **Uygulama:** https://app.herotaksi.com.tr
 - **Android APK:** https://app.herotaksi.com.tr/herotaksi.apk
 
-**Canlı site yapılandırması (11 Aralık 2026):** `cloudflare/site.toml` içinde `SITE_MODE = "acik"`; ana alan adı tam siteyi sunar. Demo alan adı ve demo yönetim paneli kapalıdır (`DEMO_BACKEND_ENABLED = "0"`). Uygulama web ekranları `app.herotaksi.com.tr` üzerinde; indirme sayfası `herotaksi.com.tr/indir-te6au9` yolundadır (`DOWNLOAD_PATH`). APK indirme kapısı `cloudflare/app.toml` içindeki `APK_ACIK` değişkeniyle yönetilir. Dağıtım öncesi gerçek Worker ayarları ve gizli değişkenler GitHub Actions üzerinden doğrulanmalıdır.
+**Canlı site yapılandırması (11 Aralık 2026):** `cloudflare/site.toml` içinde `SITE_MODE = "acik"`; ana alan adı tam siteyi sunar. Demo alan adı ve demo yönetim paneli kapalıdır (`DEMO_BACKEND_ENABLED = "0"`). Uygulama web ekranları `app.herotaksi.com.tr` üzerinde; ayrı indirme sayfası yoktur, APK'lar `app.herotaksi.com.tr/dl/herotaksi.apk` ve `/dl/herotaksi-surucu.apk` adreslerinden iner. APK indirme kapısı `cloudflare/app.toml` içindeki `APK_ACIK` değişkeniyle yönetilir. Dağıtım öncesi gerçek Worker ayarları ve gizli değişkenler GitHub Actions üzerinden doğrulanmalıdır.
 
 ## Satış ve devir hazırlığı
 

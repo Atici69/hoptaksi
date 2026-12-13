@@ -2,7 +2,6 @@
 
    herotaksi.com.tr / www  → herkese "Yakında" sayfası (_yakinda/). Yasal sayfalar açık kalır.
                              /admin.html gerçek yönetim panelinin kendi güvenli girişini açar; ikinci bir kapı yoktur.
-   herotaksi.com.tr<DOWNLOAD_PATH> → gizli indirme sayfası (yalnızca bağlantıyı bilen açar; arama motorlarına kapalı).
    demo.herotaksi.com.tr   → herkese açık tanıtım sayfası (marketing/demo) ve DEMO yönetim paneli (_demo/admin.html).
                              Demo panel örnek verili ayrı sunucuya (demo-app.herotaksi.com.tr) bağlıdır; şifresiz kapı yok.
 
@@ -194,13 +193,8 @@ export default {
       return redirect('/');
     }
 
-    // --- gizli indirme sayfası (DOWNLOAD_PATH, site.toml): yolcu/sürücü · Android/iPhone ---
-    if (env.DOWNLOAD_PATH && (path === env.DOWNLOAD_PATH || path === env.DOWNLOAD_PATH + '/')) {
-      return asset(request, env, '/_indir/index.html', { noindex: true });
-    }
-
     // --- lansman: SITE_MODE = "acik" ise ana adreste tam site (admin.html yine demo şifresiyle) ---
-    if (env.SITE_MODE === 'acik' && path !== '/admin' && path !== '/admin.html' && !path.startsWith('/_demo/') && !path.startsWith('/_yakinda/') && !path.startsWith('/_indir/')) {
+    if (env.SITE_MODE === 'acik' && path !== '/admin' && path !== '/admin.html' && !path.startsWith('/_demo/') && !path.startsWith('/_yakinda/')) {
       const res = await asset(request, env, path);
       return res.status === 404 ? redirect('/') : res;
     }

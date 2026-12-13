@@ -158,9 +158,6 @@ jobs:
           # "Yakında" sayfası (herotaksi.com.tr ana sayfası)
           mkdir -p _cf/site/_yakinda
           cp marketing/yakinda/index.html _cf/site/_yakinda/
-          # Gizli indirme sayfası (adres: site.toml › DOWNLOAD_PATH)
-          mkdir -p _cf/site/_indir
-          cp marketing/indir/index.html _cf/site/_indir/
           # Demo API kapali Worker icin bos statik dizin.
           mkdir -p _cf/demoapp
 
