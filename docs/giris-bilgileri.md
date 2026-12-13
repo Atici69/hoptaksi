@@ -18,7 +18,7 @@
 
 ## Gizli indirme adresi
 
-İndirme yolunu bu depoda yayımlamayın. Cloudflare Worker yapılandırmasındaki `DOWNLOAD_PATH` değerini güçlü ve tahmin edilmesi zor yeni bir değerle değiştirin. Bu yol tek başına kimlik doğrulama yerine geçmez.
+Ayrı bir indirme sayfası yoktur (Aralık 2026 kaldırıldı); APK'lar yalnız `app.herotaksi.com.tr/dl/` altından iner ve `cloudflare/app.toml` › `APK_ACIK` ile açılıp kapatılır.
 
 ## Demo hesapları
 

@@ -13,8 +13,6 @@ workers_dev = true
 SITE_MODE = "acik"
 # Demo API/panelinin dagitimda etkin olup olmadigi; tanitim sayfasini etkilemez.
 DEMO_BACKEND_ENABLED = "0"
-# Gizli indirme sayfasının adresi (herotaksi.com.tr/indir-te6au9). Değiştirilirse eski bağlantı çalışmaz.
-DOWNLOAD_PATH = "/indir-te6au9"
 # GATE_HASH Cloudflare Worker Secret olarak dağıtılır (GitHub Actions: GATE_HASH).
 [assets]
 directory = "../_cf/site"
