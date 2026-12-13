@@ -194,10 +194,12 @@ const P5 = await member(5);
 await post('/api/admin/passenger/wallet', { id: P5.id, bonus: 2000, note: 'Test bakiyesi' }, A);
 const r5 = await doneRide(P5);
 await post('/api/admin/wallet/config', { enabled: false }, A);
-check('kapalıyken bakiyeyle ödeme reddedilir', (await post('/api/ride/pay', { id: r5.id, tip: 0, stars: 5, payment: 'bakiye' }, H(P5))).status === 503);
 check('kapalıyken yükleme yapılamaz', (await post('/api/p/wallet/topup', { amount: 500 }, H(P5))).status === 503);
 check('kapalıyken kampanya listesi boş', (await get('/api/wallet/campaigns')).campaigns.length === 0);
-check('kapalıyken yolcuya bakiye gösterilmez', (await get('/api/p/me', H(P5))).wallet === null);
+const me5 = await get('/api/p/me', H(P5));
+check('kapalıyken de yolcu bakiyesini görür (yükleme kapalı işaretli)', me5.wallet && me5.wallet.total === 2000 && me5.walletTopup === false, JSON.stringify(me5.wallet));
+const pay5 = await post('/api/ride/pay', { id: r5.id, tip: 0, stars: 5, payment: 'bakiye' }, H(P5));
+check('kapalıyken de yöneticinin yüklediği bakiyeyle ödenir', pay5.ok && pay5.paid, JSON.stringify(pay5));
 await post('/api/admin/wallet/config', { enabled: true }, A);
 
 function r2(v) { return Math.round(v * 100) / 100; }

@@ -1981,6 +1981,11 @@
 "Davet kodu (seni bir Hero sürücüsü davet ettiyse)":"Invite code (if a Hero driver invited you)",
 "Komisyon sabit %8. Bahşişten komisyon alınmaz.":"Commission is a flat 8%. No commission on tips.",
 "Davet kodu":"Invite code",
+"Bakiyeyi yenile":"Refresh balance",
+"Bakiye yenilendi":"Balance refreshed",
+"Cüzdanla öde":"Pay with wallet",
+"Ödeme:":"Payment:",
+"👛 Hero Cüzdan":"👛 Hero Wallet",
 "Şikâyet et":"Report"};
 (window.HERO_I18N_RX=window.HERO_I18N_RX||{}).en=[["Sürücü yolun %(\\d+)'ini gidene ya da gelene kadar iptal ücretsiz · şu an %(\\d+)","Cancellation is free until the driver arrives or covers $1% of the way · now $2%"],
 ["× en fazla (\\d+)","× up to $1"],

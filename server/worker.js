@@ -3938,7 +3938,8 @@ async function api(request, env, url, ctx) {
       const debt = await paxDebt(env, u.id);
       const wc = await walletCfg(env);
       return json({ ok: true, passenger: publicPassenger(u), promo: first ? { pct: PROMO_PCT, max: PROMO_MAX, card: await cardReady(env) } : null,
-        debt: debt.total, card: savedCard(u), wallet: wc.enabled ? await walletOf(env, u.id) : null });
+        // Hero Cüzdan bakiyesi her zaman görünür ve harcanabilir; "kapalı" ayarı yalnız yeni yüklemeyi durdurur
+        debt: debt.total, card: savedCard(u), wallet: await walletOf(env, u.id), walletTopup: wc.enabled });
     }
     // --- bakiye: tutar, hediye bakiye, yolculuk indirimi hakları, kampanyalar, hareketler ---
     if ((path === '/api/p/ref' && method === 'GET') || (path === '/api/p/ref/apply' && method === 'POST')) {
@@ -4095,7 +4096,7 @@ async function api(request, env, url, ctx) {
       const row = await env.DB.prepare(
         `SELECT * FROM rides WHERE passenger_id = ? AND (status IN ('searching', 'accepted', 'arriving', 'arrived', 'riding')
            OR (status = 'done' AND paid = 0 AND updated > ?)) ORDER BY created DESC LIMIT 1`
-      ).bind(u.id, Date.now() - 2 * 3600000).first();
+      ).bind(u.id, Date.now() - 7 * 86400000).first();   // ödenmemiş yolculuk 7 gün boyunca uygulama açılınca geri gelir
       if (!row) return json({ ok: true, ride: null });
       if (row.driver_id) {
         const ph = await env.DB.prepare("SELECT photo_at FROM drivers WHERE id = ? AND photo IS NOT NULL AND photo != ''").bind(row.driver_id).first();
@@ -6943,10 +6944,7 @@ async function api(request, env, url, ctx) {
       if (pgW.res) return pgW.res;
       const paxW = pgW.u;
       if (row.passenger_id !== paxW.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
-      if (!(await walletCfg(env)).enabled) {
-        await env.DB.prepare("UPDATE rides SET pay_status = 'failed', pay_error = 'cüzdan kapalı', updated = ? WHERE id = ? AND paid = 0").bind(Date.now(), row.id).run();
-        return json({ ok: false, error: 'Hero Cüzdan şu an kapalı. Nakit ya da kart seçebilirsin.' }, 503);
-      }
+      // Cüzdandaki bakiye (yöneticinin yüklediği telafi dahil) her zaman harcanabilir; cüzdan ayarı yalnız yüklemeyi kapatır.
       const rd = await rideDiscount(env, paxW.id, row.id, row.fare);
       const fareW = num(row.fare);
       const ride = r2(Math.max(1, fareW - rd.discount));

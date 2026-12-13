@@ -1981,6 +1981,11 @@
 "Davet kodu (seni bir Hero sürücüsü davet ettiyse)":"كود الدعوة (إذا دعاك سائق Hero)",
 "Komisyon sabit %8. Bahşişten komisyon alınmaz.":"العمولة ثابتة 8%. لا عمولة على البقشيش.",
 "Davet kodu":"كود الدعوة",
+"Bakiyeyi yenile":"تحديث الرصيد",
+"Bakiye yenilendi":"تم تحديث الرصيد",
+"Cüzdanla öde":"ادفع بالمحفظة",
+"Ödeme:":"الدفع:",
+"👛 Hero Cüzdan":"👛 Hero Wallet",
 "Şikâyet et":"تقديم شكوى"};
 (window.HERO_I18N_RX=window.HERO_I18N_RX||{}).ar=[["Sürücü yolun %(\\d+)'ini gidene ya da gelene kadar iptal ücretsiz · şu an %(\\d+)","الإلغاء مجاني حتى يصل السائق أو يقطع $1% من الطريق · الآن $2%"],
 ["× en fazla (\\d+)","× حتى $1"],
