@@ -9,8 +9,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for u in https://app.herotaksi.com.tr/api/auth/options https://app.herotaksi.com.tr/api/tolls https://app.herotaksi.com.tr/api/wallet/campaigns https://app.herotaksi.com.tr/ https://herotaksi.com.tr/; do
+          set +e
+          for u in https://app.herotaksi.com.tr/d/TEST-123 https://app.herotaksi.com.tr/kampanyalar.html https://app.herotaksi.com.tr/api/tolls https://app.herotaksi.com.tr/api/ref/info?code=XXXX-1 https://herotaksi.com.tr/d/TEST-123 https://herotaksi.com.tr/; do
             echo "== $u"
-            curl -sS -m 25 -o /tmp/b -w 'code=%{http_code} time=%{time_total}\n' "$u" || echo "curl failed"
-            head -c 300 /tmp/b 2>/dev/null; echo
+            curl -sS -m 25 -o /tmp/b -D /tmp/h -w 'code=%{http_code} time=%{time_total}\n' "$u"
+            grep -i "^location\|^cf-ray\|^server" /tmp/h; head -c 200 /tmp/b; echo
           done
+          exit 0
