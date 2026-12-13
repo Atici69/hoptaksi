@@ -82,9 +82,64 @@ function num(v, def = 0) {
   return Number.isFinite(n) ? n : def;
 }
 
-let schemaReady = false;
-async function ensure(env) {
+let schemaReady = false, schemaRun = null;
+// Şema sürümü: ensureFull yüzlerce sorgu çalıştırır (tablolar, sütunlar, tek seferlik geçişler). Her istekte ya da her yeni
+// Worker örneğinde baştan çalışırsa ilk istek 20 sn'yi aşıp zaman aşımına düşer; istemci bağlantıyı kesince iş yarıda kalır ve
+// bir sonraki istek yine baştan başlar (2026-12-14 kesintisi). Bu yüzden: tam kurulum dağıtım başına bir kez yapılır, bittiğinde
+// migrations tablosuna sürüm yazılır; sonraki istekler tek sorguyla geçer. Kurulum ctx.waitUntil ile istemciden bağımsız sürer.
+// ŞEMAYA (ensureFull, ensureWallet, ensureReferral) SÜTUN / TABLO EKLEYİNCE BU SÜRÜMÜ DEĞİŞTİR.
+const SCHEMA_VERSION = 'sema-2026-12-14a';
+async function ensure(env, ctx) {
   if (schemaReady) return;
+  try {
+    const r = await env.DB.prepare('SELECT 1 AS ok FROM migrations WHERE name = ?').bind(SCHEMA_VERSION).first();
+    if (r) { schemaReady = true; return; }
+  } catch (e) { /* migrations tablosu henüz yok: ilk kurulum */ }
+  if (!schemaRun) {
+    schemaRun = ensureFull(Object.assign({}, env, { DB: schemaDB(env.DB) })).then(async () => {
+      await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind(SCHEMA_VERSION, Date.now()).run();
+      schemaReady = true;
+    }).finally(() => { schemaRun = null; });
+  }
+  const run = schemaRun;
+  if (ctx && ctx.waitUntil) ctx.waitUntil(run.catch(() => {}));
+  await run;
+}
+// Kurulumda "ALTER TABLE x ADD COLUMN y" sorgularını hızlandırır: tablonun sütunları bir kez okunur, var olan sütun için
+// veritabanına gidilmez (her ALTER D1'e ayrı bir gidiş-dönüştür; yüz kadarı kurulumu saniyelerce uzatıyordu).
+function schemaDB(db) {
+  const cols = new Map();
+  const colsOf = async table => {
+    if (!cols.has(table)) {
+      const r = await db.prepare('SELECT name FROM pragma_table_info(?)').bind(table).all();
+      cols.set(table, new Set((r.results || []).map(x => String(x.name).toLowerCase())));
+    }
+    return cols.get(table);
+  };
+  return {
+    prepare(sql) {
+      const m = /^\s*ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+(\w+)/i.exec(sql);
+      if (!m) return db.prepare(sql);
+      const table = m[1], col = m[2].toLowerCase();
+      let args = null;
+      const st = {
+        bind(...a) { args = a; return st; },
+        async run() {
+          const set = await colsOf(table);
+          if (set.has(col)) throw new Error('duplicate column name: ' + col);   // çağıranlar zaten yakalıyor
+          const q = db.prepare(sql);
+          const res = await (args ? q.bind(...args) : q).run();
+          set.add(col);
+          return res;
+        }
+      };
+      return st;
+    },
+    batch: (...a) => db.batch(...a),
+    exec: (...a) => db.exec(...a)
+  };
+}
+async function ensureFull(env) {
   await env.DB.prepare(
     `CREATE TABLE IF NOT EXISTS rides (
       id TEXT PRIMARY KEY,
@@ -3489,7 +3544,7 @@ export default {
         if (request.method === 'OPTIONS') {
           return new Response(null, { status: 204, headers: corsHeaders(request.headers.get('Origin')) });
         }
-        await ensure(env);
+        await ensure(env, ctx);
         await mailCfg(env);   // mailReady() eşzamanlı; panelden girilen SMTP ayarı önbelleğe alınır
         if (path === '/api/pay/sipay/return') return await sipayReturn(request, env, url);
         if (path === '/api/pay/iyzico/callback') return await iyzicoCallback(request, env, url);
@@ -3528,7 +3583,7 @@ export default {
   },
   // Zamanlayıcı (Cloudflare cron, Natro'da sunucu içi saat): günlük dilim 03:00'te kapanınca taslak hakedişleri keser
   async scheduled(event, env, ctx) {
-    await ensure(env);
+    await ensure(env, ctx);
     try { await reserveTick(env, true); } catch (e) { /* rezervasyon turu sonraki istekte yinelenir */ }
     // Beş dakikalık bakım: süresi dolmuş vardiyaları kapat; açık yolculuğu olan sürücüyü kesme.
     try {
