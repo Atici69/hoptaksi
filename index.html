@@ -2,7 +2,8 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8"/>
-<script src="brand/i18n.js?v=3"></script>
+<script src="brand/i18n.js?v=4"></script>
+<script src="brand/hero-call.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"/>
 <meta name="theme-color" content="#FBF8F2"/>
 <title>HeroTaksi</title>
@@ -538,6 +539,7 @@ details.kp-how .card{margin:10px 0 0;box-shadow:none}
 /* Yolculuk: üç küçük eylem yan yana */
 .kp-acts{display:flex;gap:8px;margin-top:12px}
 .kp-acts .btn{flex:1;padding:12px 6px;font-size:14px}
+.btn .bic{display:inline-flex;vertical-align:-4px;margin-right:6px}.btn .bic svg{width:18px;height:18px;fill:none;stroke:currentColor}
 .kp-cancel{display:block;width:auto!important;margin:10px auto 0!important;background:none!important;border:0!important;box-shadow:none!important;color:#B23A26!important;font-size:15px!important;font-weight:800;padding:8px 18px!important;cursor:pointer}
 </style>
 </head>
@@ -977,9 +979,18 @@ function chatSend(text){
   }).catch(function(){ CHAT.sending = false; toast('Mesaj gönderilemedi'); });
 }
 
+/* ================= Uygulama içi sesli arama (WhatsApp tarzı, internet üzerinden) =================
+   Sürücü çağrıyı kabul ettikten araca binene kadar açık; numaralar paylaşılmaz. */
+if(window.HeroCall) HeroCall.init({
+  side: 'p', api: function(p, o){ return api(p, o); }, toast: function(m){ toast(m); }, t: chatT,
+  rid: chatRid,
+  peer: function(){ var d = S.driver || {}; return { name: d.name || '', photo: d.photo || '', sub: [d.plate, d.car].filter(Boolean).join(' · ') }; }
+});
+
 function applyRide(ride){
   if(!ride) return;
   chatTick(ride);
+  if(window.HeroCall) HeroCall.tick(ride);
   if(CHAT.open && ['accepted','arriving','arrived'].indexOf(ride.status) < 0){ chatClose(); toast('Yolculuk başladı · mesajlaşma kapandı'); }
   S.rideStatus = ride.status;
   S.endReq = !!ride.end_req;
@@ -1520,8 +1531,8 @@ function viewPickup(){
     + '<div style="text-align:right"><div class="muted sm">Plaka</div><b style="font-size:17px">'+d.plate+'</b></div></div>'
     + '<div class="progress"><i id="prog" style="width:4%"></i></div>'
     + driverCard(d)
-    + '<div class="kp-acts"><button class="btn ghost" data-act="msg">Mesaj'+chatBadge()+'</button>'
-    + '<button class="btn ghost" data-act="call">Ara</button>'
+    + '<div class="kp-acts"><button class="btn ghost" data-act="msg">'+bic('chat')+'<span>Mesaj</span>'+chatBadge()+'</button>'
+    + '<button class="btn ghost" data-act="call" aria-label="Sürücüyü ara">'+bic('phone')+'<span>Ara</span></button>'
     + '<button class="btn ghost" data-act="midstop">+ Durak</button></div>'
     + '<button class="kp-cancel" data-act="cancel">'+cancelLabel('Yolculuğu iptal et')+'</button>'
     + cancelFeeNote()
@@ -1533,7 +1544,8 @@ function viewArrived(){
   return '<div class="grab"></div>'
     + '<div class="center" style="margin-bottom:10px"><span class="tagline">Kahramanın geldi!</span></div>'
     + driverCard(d)
-    + '<button class="btn ghost" data-act="msg" style="margin-bottom:9px">Kahramanına mesaj yaz'+chatBadge()+'</button>'
+    + '<div class="kp-acts" style="margin:0 0 9px"><button class="btn ghost" data-act="msg">'+bic('chat')+'<span>Mesaj</span>'+chatBadge()+'</button>'
+    + '<button class="btn ghost" data-act="call" aria-label="Sürücüyü ara">'+bic('phone')+'<span>Ara</span></button></div>'
     + noshowNote()
     + '<button class="btn" data-act="start">Yolculuğa başla</button>'
     + '<button class="kp-cancel" data-act="cancel">'+cancelLabel('İptal et')+'</button>';
@@ -3104,7 +3116,7 @@ document.addEventListener('click', function(e){
   else if(act==='topgo'){ topGo(v==='saved'); }
   else if(act==='finish'){ finishTrip(); }
   else if(act==='msg'){ chatOpen(); }
-  else if(act==='call'){ toast('Sürücüyle uygulama içi arama yakında'); }
+  else if(act==='call'){ if(window.HeroCall) HeroCall.start(); }
   else if(act==='share'){ shareTrip(); }
   else if(act==='sos'){ merkezOpen(false); sosSheet(); }
   else if(act==='dmode'){
@@ -3164,8 +3176,11 @@ var KPIC = {
   sos:'<path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M12 8v5M12 16.5v.01"/>',
   acc:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/>',
   phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+  chat:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
   out:'<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>'
 };
+/* buton içi küçük simge: 📞 ara, 💬 mesaj */
+function bic(k){ return '<span class="bic">' + kpSV(KPIC[k]) + '</span>'; }
 function kpName(){ return (S.user && S.user.name) || (S.me && S.me.name) || ''; }
 function kpHeader(){
   var a = document.getElementById('kpAva'), b = document.getElementById('kpBadge');

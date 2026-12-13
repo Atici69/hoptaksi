@@ -134,9 +134,14 @@ check('WebView kamera iznini yalnız güvenilir Hero Taksi originine verir',
   android.includes('onPermissionRequest(final PermissionRequest request)') &&
   android.includes('trustedOrigin(request.getOrigin().toString())') &&
   android.includes('PermissionRequest.RESOURCE_VIDEO_CAPTURE'));
-check('Kamera izni kullanıcı onayı olmadan verilmez',
-  android.includes('requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 2002)') &&
+check('Kamera / mikrofon izni kullanıcı onayı olmadan verilmez',
+  android.includes('need.add(android.Manifest.permission.CAMERA)') &&
+  android.includes('need.add(android.Manifest.permission.RECORD_AUDIO)') &&
+  android.includes('requestPermissions(need.toArray(new String[0]), 2002)') &&
   android.includes('pending.deny()'));
+check('WebView yalnız kamera ve mikrofon (sesli arama) kaynaklarını verir, diğerlerini reddeder',
+  android.includes('PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) audio = true') &&
+  android.includes('else { request.deny(); return; }'));
 check('Natro test adaptörü selfie şifreleme anahtarını alır ve test anahtarı geçici üretilir',
   natroServer.includes('SELFIE_ENCRYPTION_KEY: E.SELFIE_ENCRYPTION_KEY') &&
   /SELFIE_ENCRYPTION_KEY=\"\$\(openssl rand -base64 32\)\"/.test(readFileSync(new URL('../.github/workflows/test.yml',import.meta.url),'utf8')));

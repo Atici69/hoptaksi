@@ -288,6 +288,16 @@ async function ensure(env) {
   await env.DB.prepare(
     `CREATE TABLE IF NOT EXISTS ride_msg_tr (msg_id TEXT NOT NULL, lang TEXT NOT NULL, body TEXT NOT NULL, created INTEGER, PRIMARY KEY (msg_id, lang))`
   ).run();
+  // yolcu ↔ sürücü uygulama içi sesli arama (internet üzerinden, WebRTC). Sunucu yalnız aramayı eşleştirir:
+  // teklif/cevap (SDP) burada kısa süre durur, ses doğrudan iki telefon arasında akar, kaydedilmez.
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS ride_calls (id TEXT PRIMARY KEY, ride_id TEXT NOT NULL, caller TEXT NOT NULL, status TEXT NOT NULL,
+      offer TEXT, answer TEXT, reason TEXT DEFAULT '', created INTEGER, answered INTEGER, ended INTEGER)`
+  ).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_ride_calls ON ride_calls(ride_id, created)').run();
+  for (const col of ['call_id TEXT', "call_from TEXT DEFAULT ''", "call_status TEXT DEFAULT ''", 'call_at INTEGER DEFAULT 0']) {
+    try { await env.DB.prepare('ALTER TABLE rides ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
   // ---- sürücü fotoğrafı, sürücü başvuruları ----
   for (const col of ['photo TEXT', 'photo_at INTEGER']) {
     try { await env.DB.prepare('ALTER TABLE drivers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
@@ -2578,6 +2588,71 @@ function fareEstimate(dist, dur, vehicle) {
 const ROAD_FACTOR = 1.3;
 const ARRIVE_M = 100;
 const CHAT_OPEN = ['accepted', 'arriving', 'arrived']; // mesajlaşma: sürücü yolcuyu alana kadar
+
+// ---- uygulama içi sesli arama (WhatsApp tarzı, internet üzerinden) ----
+// Arama, mesajlaşmayla aynı aralıkta açık: sürücü çağrıyı kabul ettikten yolcu araca binene kadar.
+// Numara hiçbir tarafa gösterilmez. 0850 hattı gelince "telefonla ara" ayrı seçenek olarak eklenecek.
+const CALL_OPEN = CHAT_OPEN;
+const CALL_RING_MS = 45000;          // cevapsız kalırsa 45 sn sonra düşer
+const CALL_MAX_MS = 15 * 60000;      // tek görüşme en fazla 15 dk
+const CALL_SDP_MAX = 20000;
+// Kayıttaki durum + zaman → şu anki durum (süresi dolan çalma "cevapsız", süresi dolan görüşme "bitti")
+function callStatusNow(status, at, now) {
+  const st = String(status || '');
+  if (st === 'ringing' && now - num(at) > CALL_RING_MS) return 'missed';
+  if (st === 'active' && now - num(at) > CALL_MAX_MS) return 'ended';
+  return st;
+}
+function callLive(st) { return st === 'ringing' || st === 'active'; }
+function cleanSdp(v) {
+  const t = String(v || '');
+  if (t.length < 20 || t.length > CALL_SDP_MAX || !t.startsWith('v=0')) return '';
+  return t.replace(/[^\x09\x0a\x0d\x20-\x7e]/g, '');
+}
+// Arama sunucuları: herkese açık STUN; Cloudflare TURN anahtarı (TURN_KEY_ID + TURN_KEY_API_TOKEN) ya da
+// sabit bir TURN (TURN_URL + TURN_USER + TURN_PASS) tanımlıysa o da eklenir. TURN, iki tarafın doğrudan
+// bağlanamadığı mobil ağlarda sesi aktarır; tanımlı değilse arama çoğu ağda yine de çalışır.
+async function callIceServers(env) {
+  const list = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+  if (env.TURN_KEY_ID && env.TURN_KEY_API_TOKEN) {
+    try {
+      const r = await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/' + encodeURIComponent(env.TURN_KEY_ID) + '/credentials/generate-ice-servers', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + env.TURN_KEY_API_TOKEN, 'content-type': 'application/json' },
+        body: JSON.stringify({ ttl: 3600 })
+      });
+      if (r.ok) {
+        const j = await r.json();
+        const got = Array.isArray(j.iceServers) ? j.iceServers : (j.iceServers ? [j.iceServers] : []);
+        // 53 numaralı port bazı tarayıcılarda engellenir; o adresler atlanır
+        for (const x of got) {
+          const urls = (Array.isArray(x.urls) ? x.urls : [x.urls]).filter(u => u && !/:53(\?|$)/.test(u));
+          if (urls.length) list.push(Object.assign({}, x, { urls }));
+        }
+      }
+    } catch (e) { /* TURN alınamazsa yalnız STUN ile denenir */ }
+  } else if (env.TURN_URL && env.TURN_USER && env.TURN_PASS) {
+    list.push({ urls: String(env.TURN_URL).split(',').map(x => x.trim()).filter(Boolean), username: String(env.TURN_USER), credential: String(env.TURN_PASS) });
+  }
+  return list;
+}
+// Aranan kişiye iOS bildirimi (uygulama kapalıysa "… arıyor" düşer; açınca arama ekranı gelir)
+async function notifyIncomingCall(env, ride, toSide, callId) {
+  if (!ride || !env.APNS_KEY_ID || !env.APNS_TEAM_ID || !env.APNS_PRIVATE_KEY) return;
+  const uid = toSide === 'p' ? ride.passenger_id : ride.driver_id;
+  if (!uid) return;
+  const role = toSide === 'p' ? 'passenger' : 'driver';
+  const rows = await env.DB.prepare("SELECT device_token, bundle_id, lang FROM push_devices WHERE uid = ? AND role = ? AND platform = 'ios'").bind(uid, role).all();
+  const copy = toSide === 'p'
+    ? { tr: ['Sürücün arıyor', 'Cevaplamak için dokun.'], en: ['Your driver is calling', 'Tap to answer.'], ar: ['سائقك يتصل', 'اضغط للرد.'] }
+    : { tr: ['Yolcun arıyor', 'Cevaplamak için dokun.'], en: ['Your rider is calling', 'Tap to answer.'], ar: ['راكبك يتصل', 'اضغط للرد.'] };
+  await Promise.all((rows.results || []).map(device => {
+    const l = String(device.lang || (toSide === 'p' ? ride.pax_lang : ride.drv_lang) || 'tr').toLowerCase();
+    const lang = l.startsWith('ar') ? 'ar' : l.startsWith('en') ? 'en' : 'tr';
+    return sendApns(env, device, copy[lang][0], copy[lang][1], { kind: 'ride_call', ride_id: ride.id, call_id: callId })
+      .catch(() => ({ status: 0 }));
+  }));
+}
 // ---- Mesaj denetimi: küfür / hakaret / argo ve mesajla iptal-bitirme engeli ----
 // Metin sadeleştirilir (Türkçe harfler → Latin, 0→o 1→i 3→e 4→a 5→s 7→t @→a $→s, tekrar eden harf tek),
 // hem kelime kelime hem de boşluk/noktalama atılmış hâliyle ("s.i.k", "a m k") taranır.
@@ -2798,6 +2873,7 @@ function publicRide(r, forDriver, windowMs) {
     vehicle: r.vehicle,
     msg_n: r.msg_n || 0,
     msg_at: r.msg_at || 0,
+    call: r.call_id ? { id: r.call_id, from: r.call_from || '', status: callStatusNow(r.call_status, r.call_at, Date.now()), at: r.call_at || 0 } : null,
     fare: r.fare,
     dist: r.dist,
     dur: r.dur,
@@ -4283,6 +4359,101 @@ async function api(request, env, url, ctx) {
     }
     await env.DB.prepare('UPDATE rides SET msg_n = COALESCE(msg_n, 0) + 1, msg_at = ?, updated = updated WHERE id = ?').bind(now, rid).run();
     return json({ ok: true, msg: { id: mid, sender: side, body: text, lang: src, created: now } });
+  }
+
+  // --- yolcu ↔ sürücü uygulama içi sesli arama ---
+  // /api/call/ice     (GET)  : arama sunucuları (STUN/TURN)
+  // /api/call/start   (POST) : arayan teklifini (SDP) bırakır, karşı tarafta telefon çalar
+  // /api/call         (GET)  : aramanın durumu; arayan cevabı, aranan teklifi buradan alır
+  // /api/call/answer  (POST) : aranan cevabını bırakır, görüşme başlar
+  // /api/call/end     (POST) : kapat / reddet / vazgeç
+  // Yalnız o yolculuğun yolcusu ve sürücüsü kullanabilir; numaralar hiçbir yerde görünmez.
+  if (path === '/api/call' || path.startsWith('/api/call/')) {
+    const q = k => (method === 'GET' ? url.searchParams.get(k) : body[k]);
+    const rid = str(q('id'), 60);
+    const row = rid ? await env.DB.prepare('SELECT id, status, driver_id, passenger_id, pax_lang, drv_lang, call_id, call_from, call_status, call_at FROM rides WHERE id = ?').bind(rid).first() : null;
+    if (!row) return json({ ok: false, error: 'Yolculuk bulunamadı' }, 404);
+    const as = String(q('as') || '');
+    let side = '';
+    const dtok = request.headers.get('x-driver-token') || '';
+    if (as !== 'p' && dtok && row.driver_id) { const dd = await checkDriver(env, dtok); if (dd && dd.id === row.driver_id) side = 'd'; }
+    if (!side && as !== 'd') { const pu = await passengerOfToken(env, passengerTokenOf(request, body)); if (pu && pu.id === row.passenger_id) side = 'p'; }
+    if (!side) return json({ ok: false, error: 'Bu yolculukta arama yapamazsın' }, 403);
+    const now = Date.now();
+    const other = side === 'p' ? 'd' : 'p';
+    // aramanın durumunu güncel tutar: süresi dolmuşsa kayda da yazılır
+    const settle = async c => {
+      if (!c) return null;
+      const at = c.status === 'active' ? num(c.answered) : num(c.created);
+      let st = callStatusNow(c.status, at, now);
+      // yolcu araca bindiyse ya da yolculuk kapandıysa çalan arama düşer
+      if (st === 'ringing' && !CALL_OPEN.includes(row.status)) st = 'missed';
+      if (st !== c.status) {
+        await env.DB.prepare('UPDATE ride_calls SET status = ?, ended = ? WHERE id = ? AND status = ?').bind(st, now, c.id, c.status).run();
+        if (row.call_id === c.id) await env.DB.prepare('UPDATE rides SET call_status = ?, updated = updated WHERE id = ? AND call_id = ?').bind(st, row.id, c.id).run();
+        c.status = st; c.ended = now;
+      }
+      return c;
+    };
+    const view = c => c && {
+      id: c.id, from: c.caller, status: c.status, reason: c.reason || '',
+      created: c.created, answered: c.answered || 0, ended: c.ended || 0,
+      offer: c.caller !== side && c.status === 'ringing' ? c.offer : undefined,
+      answer: c.caller === side && c.status === 'active' ? c.answer : undefined
+    };
+    const setRide = (c, st, at) => env.DB.prepare('UPDATE rides SET call_id = ?, call_from = ?, call_status = ?, call_at = ?, updated = updated WHERE id = ?')
+      .bind(c, side, st, at, row.id).run();
+
+    if (path === '/api/call/ice' && method === 'GET') {
+      return json({ ok: true, iceServers: await callIceServers(env) });
+    }
+    if (path === '/api/call' && method === 'GET') {
+      const cid = str(q('call'), 60);
+      const c = cid
+        ? await env.DB.prepare('SELECT * FROM ride_calls WHERE id = ? AND ride_id = ?').bind(cid, rid).first()
+        : await env.DB.prepare('SELECT * FROM ride_calls WHERE ride_id = ? ORDER BY created DESC LIMIT 1').bind(rid).first();
+      return json({ ok: true, me: side, open: CALL_OPEN.includes(row.status), call: view(await settle(c)) });
+    }
+    if (path === '/api/call/start' && method === 'POST') {
+      if (!CALL_OPEN.includes(row.status)) {
+        return json({ ok: false, error: row.status === 'riding' ? 'Yolculuk başladı, arama kapandı' : 'Arama sürücü yolcuyu alana kadar açık' }, 409);
+      }
+      const sdp = cleanSdp(body.sdp);
+      if (!sdp) return json({ ok: false, error: 'Arama başlatılamadı' }, 400);
+      const last = await settle(await env.DB.prepare('SELECT * FROM ride_calls WHERE ride_id = ? ORDER BY created DESC LIMIT 1').bind(rid).first());
+      if (last && callLive(last.status)) {
+        return json({ ok: false, busy: true, error: last.caller === side ? 'Zaten arıyorsun' : 'Seni arıyorlar, ekrandan cevaplayabilirsin', call: view(last) }, 409);
+      }
+      if (await limited(env, 'call:' + rid + ':' + side, 8, 10 * 60000)) return json({ ok: false, error: 'Çok sık arama yapıldı, biraz bekle' }, 429);
+      const cid = crypto.randomUUID();
+      await env.DB.prepare("INSERT INTO ride_calls (id, ride_id, caller, status, offer, created) VALUES (?, ?, ?, 'ringing', ?, ?)").bind(cid, rid, side, sdp, now).run();
+      await setRide(cid, 'ringing', now);
+      if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(notifyIncomingCall(env, row, other, cid).catch(() => {}));
+      return json({ ok: true, call: { id: cid, from: side, status: 'ringing', created: now } });
+    }
+    const cid = str(body.call, 60);
+    const c = cid ? await settle(await env.DB.prepare('SELECT * FROM ride_calls WHERE id = ? AND ride_id = ?').bind(cid, rid).first()) : null;
+    if ((path === '/api/call/answer' || path === '/api/call/end') && method === 'POST' && !c) return json({ ok: false, error: 'Arama bulunamadı' }, 404);
+    if (path === '/api/call/answer' && method === 'POST') {
+      if (c.caller === side) return json({ ok: false, error: 'Kendi aramanı cevaplayamazsın' }, 400);
+      if (c.status !== 'ringing') return json({ ok: false, error: c.status === 'missed' ? 'Arama düştü' : 'Arama sona erdi', call: view(c) }, 409);
+      const sdp = cleanSdp(body.sdp);
+      if (!sdp) return json({ ok: false, error: 'Arama bağlanamadı' }, 400);
+      const up = await env.DB.prepare("UPDATE ride_calls SET status = 'active', answer = ?, answered = ? WHERE id = ? AND status = 'ringing'").bind(sdp, now, c.id).run();
+      if (!(up.meta && up.meta.changes)) return json({ ok: false, error: 'Arama sona erdi' }, 409);
+      await env.DB.prepare("UPDATE rides SET call_status = 'active', call_at = ?, updated = updated WHERE id = ? AND call_id = ?").bind(now, row.id, c.id).run();
+      return json({ ok: true, call: { id: c.id, from: c.caller, status: 'active', answered: now } });
+    }
+    if (path === '/api/call/end' && method === 'POST') {
+      if (!callLive(c.status)) return json({ ok: true, call: view(c) });
+      const why = ['hangup', 'decline', 'fail', 'busy'].includes(body.reason) ? body.reason : 'hangup';
+      // çalarken: aranan reddederse "reddedildi", arayan vazgeçerse karşı tarafa "cevapsız arama"
+      const st = c.status === 'ringing' ? (c.caller === side ? 'missed' : 'declined') : (why === 'fail' ? 'failed' : 'ended');
+      await env.DB.prepare('UPDATE ride_calls SET status = ?, reason = ?, ended = ? WHERE id = ? AND status = ?').bind(st, side + ':' + why, now, c.id, c.status).run();
+      await env.DB.prepare('UPDATE rides SET call_status = ?, updated = updated WHERE id = ? AND call_id = ?').bind(st, row.id, c.id).run();
+      return json({ ok: true, call: { id: c.id, from: c.caller, status: st } });
+    }
+    return json({ ok: false, error: 'Bulunamadı' }, 404);
   }
 
   // --- yolcu: kayıp eşya bildirimi ---

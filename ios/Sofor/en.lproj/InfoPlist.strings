@@ -2,3 +2,4 @@
 "NSCameraUsageDescription" = "Camera access is needed to take photos for driver identity verification and profile tasks.";
 "NSLocationWhenInUseUsageDescription" = "We need your location to show new requests, measure the ride and share your position with the rider.";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "While you are online we need your location in the background too, so you keep receiving requests and the ride can be measured.";
+"NSMicrophoneUsageDescription" = "Microphone access is needed so you can talk to your rider with an in-app voice call.";

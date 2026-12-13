@@ -28,6 +28,7 @@ import android.net.Uri;
 import android.content.Intent;
 import android.webkit.GeolocationPermissions;
 import android.webkit.WebChromeClient;
+import android.webkit.PermissionRequest;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -230,7 +231,17 @@ public class Main extends Activity {
             geoCallback.invoke(geoOrigin, hasLocation(), false);
             geoCallback = null;
         }
+        if (requestCode == 2003 && micRequest != null) {
+            PermissionRequest pending = micRequest;
+            micRequest = null;
+            if (hasMic()) pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            else pending.deny();
+        }
     }
+
+    /* uygulama içi sesli arama (sürücüyü ara): yalnız mikrofon, yalnız Hero Taksi sayfasına */
+    private PermissionRequest micRequest;
+    boolean hasMic() { return Build.VERSION.SDK_INT < 23 || checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED; }
 
     // Android 15+ (hedef API 35 ve üstü) uygulamayı kenardan kenara çizer: durum çubuğu, gezinme çubuğu ve klavye
     // içeriğin üstüne biner. Kök görünüme bu alanlar kadar iç boşluk verilir; üst şerit topColor renginde kalır.
@@ -299,6 +310,25 @@ public class Main extends Activity {
         syncBridges(HOME);   // köprüler yalnız Hero Taksi adresinde açık
 
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(new Runnable() { public void run() {
+                    if (!trustedOrigin(request.getOrigin().toString())) { request.deny(); return; }
+                    for (String resource : request.getResources()) {
+                        if (!PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) { request.deny(); return; }
+                    }
+                    if (hasMic()) request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                    else {
+                        if (micRequest != null) { try { micRequest.deny(); } catch (Exception ignored) {} }
+                        micRequest = request;
+                        requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 2003);
+                    }
+                }});
+            }
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (micRequest == request) micRequest = null;
+            }
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
                 // konum izni yalnız güvenilir sayfaya verilir

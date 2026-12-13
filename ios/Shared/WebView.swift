@@ -31,6 +31,7 @@ struct WebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []   // arama sesi ve zil kendiliğinden çalar
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         config.applicationNameForUserAgent = state.bridge.role == .driver ? "HeroTaksiSurucu-iOS/1.1" : "HeroTaksi-iOS/1.1"
         config.userContentController.addUserScript(state.bridge.userScript)
@@ -130,7 +131,7 @@ struct WebView: UIViewRepresentable {
             decisionHandler(.cancel)
         }
 
-        // Web sayfasının kamera erişimi: yalnızca sürücü uygulamasında, güvenilir HTTPS origin'inde.
+        // Web sayfasının kamera / mikrofon erişimi: güvenilir HTTPS origin'inde; kamera yalnızca sürücü uygulamasında.
         // Android sürücü WebView'ındaki VIDEO_CAPTURE izniyle eşdeğer davranış sağlar.
         @available(iOS 15.0, *)
         func webView(_ webView: WKWebView,
@@ -141,17 +142,29 @@ struct WebView: UIViewRepresentable {
             let trusted = origin.protocol.lowercased() == "https"
                 && WebView.isOwnHost(origin.host)
                 && frame.isMainFrame
-            guard trusted, state.bridge.role == .driver, type == .camera else {
+            // Kamera yalnız sürücü uygulamasında (selfie, belge); mikrofon iki uygulamada da
+            // (uygulama içi sesli arama: "Sürücüyü ara" / "Yolcuyu ara").
+            guard trusted else {
                 decisionHandler(.deny)
                 return
             }
-            switch AVCaptureDevice.authorizationStatus(for: .video) {
+            let media: AVMediaType
+            switch type {
+            case .camera where state.bridge.role == .driver:
+                media = .video
+            case .microphone:
+                media = .audio
+            default:
+                decisionHandler(.deny)
+                return
+            }
+            switch AVCaptureDevice.authorizationStatus(for: media) {
             case .authorized:
                 decisionHandler(.grant)
             case .denied, .restricted:
                 decisionHandler(.deny)
             case .notDetermined:
-                AVCaptureDevice.requestAccess(for: .video) { granted in
+                AVCaptureDevice.requestAccess(for: media) { granted in
                     DispatchQueue.main.async { decisionHandler(granted ? .grant : .deny) }
                 }
             @unknown default:

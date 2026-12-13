@@ -291,6 +291,17 @@ public class Main extends Activity {
     private GeolocationPermissions.Callback geoCallback;
     private PermissionRequest cameraPermissionRequest;
     boolean hasCamera() { return Build.VERSION.SDK_INT < 23 || checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED; }
+    /* uygulama içi sesli arama (yolcuyu ara) mikrofonu kullanır */
+    boolean hasMic() { return Build.VERSION.SDK_INT < 23 || checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED; }
+    /* sayfanın istediği kamera / mikrofon kaynaklarından izni verilmiş olanlar */
+    String[] grantable(PermissionRequest r) {
+        java.util.ArrayList<String> ok = new java.util.ArrayList<String>();
+        for (String res : r.getResources()) {
+            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res) && hasCamera()) ok.add(res);
+            else if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res) && hasMic()) ok.add(res);
+        }
+        return ok.toArray(new String[0]);
+    }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
@@ -306,7 +317,8 @@ public class Main extends Activity {
         if (requestCode == 2002 && cameraPermissionRequest != null) {
             PermissionRequest pending = cameraPermissionRequest;
             cameraPermissionRequest = null;
-            if (hasCamera()) pending.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            String[] ok = grantable(pending);
+            if (ok.length > 0) pending.grant(ok);
             else pending.deny();
         }
     }
@@ -396,16 +408,22 @@ public class Main extends Activity {
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(new Runnable() { public void run() {
                     if (!trustedOrigin(request.getOrigin().toString())) { request.deny(); return; }
-                    boolean video = false;
+                    // yalnız kamera (selfie, belge) ve mikrofon (uygulama içi sesli arama) verilebilir
+                    boolean video = false, audio = false;
                     for (String resource : request.getResources()) {
                         if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) video = true;
+                        else if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) audio = true;
                         else { request.deny(); return; }
                     }
-                    if (!video) { request.deny(); return; }
-                    if (hasCamera()) request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                    if (!video && !audio) { request.deny(); return; }
+                    java.util.ArrayList<String> need = new java.util.ArrayList<String>();
+                    if (video && !hasCamera()) need.add(android.Manifest.permission.CAMERA);
+                    if (audio && !hasMic()) need.add(android.Manifest.permission.RECORD_AUDIO);
+                    if (need.isEmpty()) request.grant(request.getResources());
                     else {
+                        if (cameraPermissionRequest != null) { try { cameraPermissionRequest.deny(); } catch (Exception ignored) {} }
                         cameraPermissionRequest = request;
-                        requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 2002);
+                        requestPermissions(need.toArray(new String[0]), 2002);
                     }
                 }});
             }
