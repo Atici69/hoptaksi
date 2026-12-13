@@ -1,7 +1,7 @@
 // Yolcu üyeliği, şifremi unuttum (yolcu · sürücü · yönetici) ve kapalı SMS
 // Sunucu MAIL_OUTBOX ile başlatılmalı; OUTBOX aynı dosyayı göstermeli.
 import fs from 'node:fs';
-import { get, post, check, summary, admin, mkDriver, ride } from './lib.mjs';
+import { get, post, check, summary, admin, mkDriver, ride, JPEG } from './lib.mjs';
 
 const OUTBOX = process.env.OUTBOX || '/tmp/outbox.jsonl';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -39,6 +39,11 @@ const rd = await post('/api/ride', { ...ride(901), client: 'Sahte Ad', client_ph
 check('üye çağrı açar', rd.ok, JSON.stringify(rd));
 const A = await admin();
 const drv = await mkDriver(A, 77);
+await post('/api/admin/driver/photo', { id:drv.id, data:'data:image/jpeg;base64,' + JPEG }, A);
+const identity = await post('/api/driver/identity/selfie', { data:JPEG, mime:'image/jpeg' }, drv.H);
+const identityApproved = await post('/api/admin/driver/identity-review', { id:identity.check_id, status:'approved', note:'Auth test' }, A);
+const shift = await post('/api/driver/shift/start', {}, drv.H);
+check('test sürücüsünün kimliği onaylanır ve vardiyası açılır', identityApproved.ok && shift.ok, JSON.stringify({identityApproved,shift}));
 const feed = await get('/api/driver/feed', drv.H);
 const mine = (feed.rides || []).find(r => r.id === rd.id);
 check('sürücü yolcunun üyelikteki adını görür (gönderilen ad değil)', mine && mine.client === 'Ali Veli', JSON.stringify(mine));

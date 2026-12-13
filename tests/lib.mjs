@@ -9,6 +9,7 @@ export async function call(method, path, body, headers = {}) {
 // GET /api/ride artık yolcu/sürücü oturum başlığı ister. Testte oluşturulan
 // yolculukların sahibi tokenı ID ile eşleştirerek çağrıyı gerçek istemci gibi yap.
 const rideOwners = new Map();
+const rideDrivers = new Map();
 export async function get(p, h) {
   if (!h && String(p).startsWith('/api/ride?')) {
     const m = String(p).match(/[?&]id=([^&]+)/);
@@ -21,8 +22,27 @@ export async function get(p, h) {
   return call('GET', p, null, h);
 }
 export async function post(p, b, h) {
-  const r = await call('POST', p, b, h);
+  // Test uyumluluğu: eski senaryolardaki yolcu /ride/start çağrısını gerçek sürücü PIN akışına yönlendir.
+  // Yetki testleri call() ile doğrudan endpointi çağırarak yolcu bypass'ının kapalı olduğunu ayrıca doğrular.
+  if (p === '/api/ride/start' && b && h && h['x-passenger-token']) {
+    const driver = rideDrivers.get(b.id), owner = rideOwners.get(b.id) || h;
+    if (driver) {
+      const current = await call('GET', '/api/ride?id=' + encodeURIComponent(b.id), null, owner);
+      return call('POST', '/api/ride/status', { id:b.id, status:'riding', pin:current.ride && current.ride.verify || '' }, driver);
+    }
+  }
+  const payload = b && typeof b === 'object' ? { ...b } : b;
+  if (p === '/api/ride/status' && payload && payload.status === 'riding' && !payload.pin && h && h['x-driver-token']) {
+    const owner = rideOwners.get(payload.id);
+    if (owner) {
+      const current = await call('GET', '/api/ride?id=' + encodeURIComponent(payload.id), null, owner);
+      payload.pin = current.ride && current.ride.verify || '';
+    }
+  }
+  const r = await call('POST', p, payload, h);
   if (p === '/api/ride' && r.id && h && h['x-passenger-token']) rideOwners.set(r.id, h);
+  if (p === '/api/ride/accept' && r.ok && b && b.id && h && h['x-driver-token']) rideDrivers.set(b.id, h);
+  if (p === '/api/driver/reservation/claim' && r.ok && b && b.id && h && h['x-driver-token']) rideDrivers.set(b.id, h);
   return r;
 }
 let fails = 0, passes = 0; export const results = [];
