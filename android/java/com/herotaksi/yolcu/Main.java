@@ -69,6 +69,9 @@ public class Main extends Activity {
     private static final int BG = Color.rgb(255, 246, 227);   // kahraman teması krem zemin
     private static final int INK = Color.rgb(31, 27, 46);
     private static final int MUTED = Color.rgb(107, 98, 118);
+    // Açılış ekranı: koyu zemin, sarı Herotaksi logosu (marka kararı: iki uygulama da koyu açılır)
+    private static final int SPLASH_BG = Color.rgb(31, 27, 46);
+    private static final int SPLASH_MUTED = Color.rgb(185, 179, 201);
     private static final int LIME = Color.rgb(154, 106, 0);   // açık zeminde okunur koyu altın
 
     /* Açılış ekranı en az bu kadar görünür (harita daha erken hazır olsa bile). */
@@ -375,7 +378,7 @@ public class Main extends Activity {
     /** Ekranın ortasında HeroTaksi logosu + "harita yükleniyor" notu. */
     private View buildSplash() {
         FrameLayout holder = new FrameLayout(this);
-        holder.setBackgroundColor(BG);
+        holder.setBackgroundColor(SPLASH_BG);
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -394,7 +397,7 @@ public class Main extends Activity {
 
         TextView sub = new TextView(this);
         sub.setText(Lang.t(Main.this, "harita yükleniyor…", "loading map…", "جارٍ تحميل الخريطة…"));
-        sub.setTextColor(MUTED);
+        sub.setTextColor(SPLASH_MUTED);
         sub.setTextSize(13f);
         sub.setTypeface(Typeface.DEFAULT_BOLD);
         sub.setLetterSpacing(0.06f);

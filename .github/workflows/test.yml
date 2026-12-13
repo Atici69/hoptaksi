@@ -65,6 +65,12 @@ jobs:
       - name: Otomatik selfie onayı (HeroTaksi yüz motoru)
         if: ${{ !cancelled() }}
         run: node --check tests/face-auto.mjs && node tests/face-auto.mjs
+      - name: Sürücü güvenliği (acil durum, canlı konum paylaşımı)
+        if: ${{ !cancelled() }}
+        run: node --check tests/safety.mjs && node tests/safety.mjs
+      - name: Ödeme kilidi (sürücü kabulünden sonra yöntem değişmez)
+        if: ${{ !cancelled() }}
+        run: node --check tests/pay-lock.mjs && node tests/pay-lock.mjs
       - name: Yönetici şifresi ve hız sınırı
         if: ${{ !cancelled() }}
         run: APP_DIR="$RUNNER_TEMP/ht/app" TMPDIR="$RUNNER_TEMP" node tests/security.mjs

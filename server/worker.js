@@ -218,7 +218,7 @@ async function ensure(env) {
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_lost_driver ON lost_items(driver_id)').run();
   for (const col of ['driver_id TEXT', 'pickup_lat REAL', 'pickup_lon REAL', 'dest_lat REAL', 'dest_lon REAL',
-    'drv_lat REAL', 'drv_lon REAL', 'drv_at INTEGER', 'client_phone TEXT', 'client_ip TEXT', 'pay_ref TEXT', 'pay_status TEXT', 'stops TEXT', 'stop_idx INTEGER DEFAULT 0', 'end_req INTEGER DEFAULT 0', 'early INTEGER DEFAULT 0',
+    'pay_pref TEXT', 'drv_lat REAL', 'drv_lon REAL', 'drv_at INTEGER', 'client_phone TEXT', 'client_ip TEXT', 'pay_ref TEXT', 'pay_status TEXT', 'stops TEXT', 'stop_idx INTEGER DEFAULT 0', 'end_req INTEGER DEFAULT 0', 'early INTEGER DEFAULT 0',
     'board_lat REAL', 'board_lon REAL', 'board_at INTEGER', 'drop_lat REAL', 'drop_lon REAL', 'drop_at INTEGER',
     'trip_lat REAL', 'trip_lon REAL', 'trip_at INTEGER', 'trip_km REAL DEFAULT 0', 'trip_wait INTEGER DEFAULT 0',
     'trip_pts INTEGER DEFAULT 0', 'trip_gps INTEGER DEFAULT 0', 'trip_gap REAL DEFAULT 0', 'meter_max INTEGER DEFAULT 0']) {
@@ -350,6 +350,20 @@ async function ensure(env) {
   for (const col of ['face_auto INTEGER DEFAULT 1', 'face_threshold REAL DEFAULT 0.5', 'face_reject REAL DEFAULT 0.65']) {
     try { await env.DB.prepare('ALTER TABLE settings ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
+
+  // ---- sürücü güvenliği: acil durum kişisi, acil durum bildirimleri, canlı konum paylaşımı ----
+  for (const col of ["sos_name TEXT DEFAULT ''", "sos_phone TEXT DEFAULT ''"]) {
+    try { await env.DB.prepare('ALTER TABLE drivers ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS sos_alerts (
+    id TEXT PRIMARY KEY, driver_id TEXT NOT NULL, ride_id TEXT DEFAULT '', lat REAL, lon REAL,
+    created INTEGER NOT NULL, status TEXT DEFAULT 'open', handled_at INTEGER, note TEXT DEFAULT ''
+  )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS live_shares (
+    token TEXT PRIMARY KEY, driver_id TEXT NOT NULL, created INTEGER NOT NULL, until INTEGER NOT NULL,
+    stopped_at INTEGER, views INTEGER DEFAULT 0
+  )`).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_live_shares_driver ON live_shares(driver_id)').run();
 
   // ---- yolcu yönetimi: durum gerekçesi, yönetici notu; sürücü şikâyetleri; uygulama içi bildirimler ----
   for (const col of ["note TEXT DEFAULT ''", "status_reason TEXT DEFAULT ''", 'status_at INTEGER']) {
@@ -983,7 +997,7 @@ async function sendMail(env, to, subject, text, html) {
   if (!r.ok) console.warn('E-posta gönderilemedi: HTTP ' + r.status);
   return r.ok;
 }
-const MAIL_LOGO = '<p style="margin:0 0 18px"><img src="https://app.herotaksi.com.tr/brand/herotaksi-logo.png" width="240" height="71" alt="HeroTaksi" style="display:block;border-radius:12px"></p>';
+const MAIL_LOGO = '<p style="margin:0 0 18px"><img src="https://app.herotaksi.com.tr/brand/herotaksi-logo.png" width="240" height="58" alt="Herotaksi" style="display:block"></p>';
 function appUrl(env) { return String(env.APP_URL || 'https://app.herotaksi.com.tr').replace(/\/+$/, ''); }
 const RESET_MIN = 30;
 const KIND_LABEL = { p: 'HeroTaksi', d: 'HeroTaksi Sürücü', a: 'HeroTaksi Yönetim Paneli' };
@@ -1031,6 +1045,17 @@ async function sendSms(env, phone, text) {
 // Gerekli gizli değişkenler: SIPAY_APP_ID, SIPAY_APP_SECRET, SIPAY_MERCHANT_KEY.
 // SIPAY_BASE_URL: test için https://provisioning.sipay.com.tr (varsayılan), canlı için https://app.sipay.com.tr
 const PAYMENTS = ['nakit', 'kart', 'bakiye'];
+const PAY_NAMES = { nakit: 'Nakit', kart: 'Kredi kartı', bakiye: 'Hero Cüzdan' };
+// Ödeme yöntemi sürücü çağrıyı kabul edene kadar değiştirilebilir; kabulden sonra kilitlenir.
+function payLocked(r) { return !(r.status === 'searching' || (r.status === 'scheduled' && !r.driver_id)); }
+// Kilitli yöntemden yalnız şu durumda çıkılabilir: seçilen yöntemle ödeme denendi ve başarısız oldu / yöntem kapalı
+// (sürücü parasız kalmasın) ya da cüzdandan karta geçiliyor (iki yöntemi de HeroTaksi tahsil eder; kayıp yok).
+function payAllowed(r, payment) {
+  if (!r.pay_pref || payment === r.pay_pref) return true;
+  if (r.pay_status === 'failed') return true;
+  if (r.pay_pref === 'bakiye' && payment === 'kart') return true;
+  return false;
+}
 const PROMO_PCT = 20, PROMO_MAX = 100; // ilk yolculuk kampanyası (yalnız kartla ödemede, farkı HeroTaksi karşılar)
 function sipayReady(env) { return !!(typeof env.SIPAY_HOOK === 'function' || (env.SIPAY_APP_ID && env.SIPAY_APP_SECRET && env.SIPAY_MERCHANT_KEY)); }
 function sipayBase(env) { return String(env.SIPAY_BASE_URL || 'https://provisioning.sipay.com.tr').replace(/\/+$/, ''); }
@@ -2779,6 +2804,7 @@ function publicRide(r, forDriver, windowMs) {
     tip: r.tip,
     stars: r.stars,
     payment: r.payment || '',
+    pay_pref: r.pay_pref || '',
     paid: r.paid || 0,
     pay_status: r.pay_status || '',
     discount: r.discount || 0,
@@ -3466,6 +3492,21 @@ async function api(request, env, url, ctx) {
     return jsonC({ ok: true, enabled: wc.enabled, min: wc.min_topup, max: wc.max_topup, presets: wc.presets,
       campaigns: wc.enabled ? (await liveCampaigns(env)).map(publicCampaign) : [] }, 200, origin);
   }
+  // --- herkese açık: sürücünün paylaştığı canlı konum (yalnız link sahibi; yolcu bilgisi yok) ---
+  if (path === '/api/izle' && method === 'GET') {
+    const tok=str(url.searchParams.get('t'),64);
+    if(!/^[a-f0-9]{36}$/.test(tok)) return json({ok:false,error:'Link geçersiz'},404);
+    const sh=await env.DB.prepare('SELECT * FROM live_shares WHERE token=?').bind(tok).first();
+    if(!sh) return json({ok:false,error:'Link geçersiz'},404);
+    const now=Date.now();
+    if(sh.stopped_at||sh.until<=now) return json({ok:true,active:false,error:'Konum paylaşımı sona erdi'});
+    const d=await env.DB.prepare('SELECT name,last_lat,last_lon,last_at FROM drivers WHERE id=?').bind(sh.driver_id).first();
+    const v=await activeVehicle(env,sh.driver_id);
+    await env.DB.prepare('UPDATE live_shares SET views=COALESCE(views,0)+1 WHERE token=?').bind(tok).run();
+    return json({ok:true,active:true,until:sh.until,name:String((d&&d.name)||'').trim().split(/\s+/)[0]||'',
+      plate:v?v.plate:'',car:v?[v.brand,v.model].filter(Boolean).join(' '):'',
+      lat:d&&d.last_at?d.last_lat:null,lon:d&&d.last_at?d.last_lon:null,at:d?d.last_at||0:0});
+  }
   if (path === '/api/auth/options' && method === 'GET') {
     return jsonC({ ok: true, email: true, sms: await smsEnabled(env), mail: mailReady(env), card: await cardReady(env) }, 200, origin);
   }
@@ -3992,7 +4033,62 @@ async function api(request, env, url, ctx) {
     const now=Date.now();
     await env.DB.prepare("UPDATE driver_shifts SET status='ended',ended_at=?,end_reason=?,updated=? WHERE id=? AND status='active'")
       .bind(now,str(body.reason||'driver',40),now,sh.id).run();
+    await env.DB.prepare('UPDATE live_shares SET stopped_at=? WHERE driver_id=? AND stopped_at IS NULL').bind(now,d.id).run();
     return json({ok:true,ended_at:now});
+  }
+
+  // --- sürücü güvenliği: acil durum kişisi ---
+  if (path === '/api/driver/sos-contact' && (method === 'GET' || method === 'POST')) {
+    const d=await checkDriver(env,driverTokenOf(request,body));
+    if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
+    if(method==='POST'){
+      const name=str(body.name,40).trim(), phone=String(body.phone||'').replace(/[^0-9+]/g,'').slice(0,16);
+      if(body.clear===true){ await env.DB.prepare("UPDATE drivers SET sos_name='',sos_phone='' WHERE id=?").bind(d.id).run(); return json({ok:true,contact:null}); }
+      if(name.length<2||phone.replace(/\D/g,'').length<10) return json({ok:false,error:'Ad ve geçerli bir telefon numarası gir'},400);
+      await env.DB.prepare('UPDATE drivers SET sos_name=?,sos_phone=? WHERE id=?').bind(name,phone,d.id).run();
+      return json({ok:true,contact:{name,phone}});
+    }
+    return json({ok:true,contact:d.sos_phone?{name:d.sos_name||'',phone:d.sos_phone}:null});
+  }
+  // --- sürücü güvenliği: HeroTaksi'ye acil durum bildirimi (yönetim paneline düşer) ---
+  if (path === '/api/driver/sos' && method === 'POST') {
+    const d=await checkDriver(env,driverTokenOf(request,body));
+    if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
+    const now=Date.now();
+    const recent=await env.DB.prepare("SELECT id FROM sos_alerts WHERE driver_id=? AND created>? AND status='open' LIMIT 1").bind(d.id,now-60000).first();
+    const lat=num(body.lat,NaN), lon=num(body.lon,NaN), okPos=Math.abs(lat)<=90&&Math.abs(lon)<=180;
+    const ride=await env.DB.prepare("SELECT id FROM rides WHERE driver_id=? AND status IN ('accepted','arriving','arrived','riding') LIMIT 1").bind(d.id).first();
+    if(recent){
+      if(okPos) await env.DB.prepare('UPDATE sos_alerts SET lat=?,lon=? WHERE id=?').bind(lat,lon,recent.id).run();
+      return json({ok:true,id:recent.id,already:true});
+    }
+    const id=crypto.randomUUID();
+    await env.DB.prepare('INSERT INTO sos_alerts(id,driver_id,ride_id,lat,lon,created) VALUES(?,?,?,?,?,?)')
+      .bind(id,d.id,ride?ride.id:'',okPos?lat:(d.last_lat??null),okPos?lon:(d.last_lon??null),now).run();
+    return json({ok:true,id});
+  }
+  // --- sürücü güvenliği: canlı konum paylaşımı (aile/yakın için link) ---
+  if (path === '/api/driver/share' && method === 'GET') {
+    const d=await checkDriver(env,driverTokenOf(request,body));
+    if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
+    const sh=await env.DB.prepare('SELECT token,until,created FROM live_shares WHERE driver_id=? AND stopped_at IS NULL AND until>? ORDER BY created DESC LIMIT 1').bind(d.id,Date.now()).first();
+    return json({ok:true,share:sh?{token:sh.token,until:sh.until,url:appUrl(env)+'/izle?t='+sh.token}:null});
+  }
+  if (path === '/api/driver/share/start' && method === 'POST') {
+    const d=await checkDriver(env,driverTokenOf(request,body));
+    if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
+    const hours=[1,4,8].includes(Number(body.hours))?Number(body.hours):8, now=Date.now();
+    await env.DB.prepare('UPDATE live_shares SET stopped_at=? WHERE driver_id=? AND stopped_at IS NULL').bind(now,d.id).run();
+    const tok=Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,'0')).join('');
+    const until=now+hours*3600000;
+    await env.DB.prepare('INSERT INTO live_shares(token,driver_id,created,until) VALUES(?,?,?,?)').bind(tok,d.id,now,until).run();
+    return json({ok:true,share:{token:tok,until,url:appUrl(env)+'/izle?t='+tok}});
+  }
+  if (path === '/api/driver/share/stop' && method === 'POST') {
+    const d=await checkDriver(env,driverTokenOf(request,body));
+    if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
+    await env.DB.prepare('UPDATE live_shares SET stopped_at=? WHERE driver_id=? AND stopped_at IS NULL').bind(Date.now(),d.id).run();
+    return json({ok:true});
   }
 
   // --- sürücü: profil ---
@@ -4340,6 +4436,18 @@ async function api(request, env, url, ctx) {
     if (path === '/api/admin/face-config' && method === 'GET') {
       const missing=await env.DB.prepare("SELECT COUNT(*) AS n FROM drivers WHERE status!='deleted' AND photo IS NOT NULL AND photo!='' AND face_ref IS NULL").first();
       return jsonC({ok:true,config:await faceConfig(env),missing_refs:num(missing&&missing.n)},200,origin);
+    }
+    // --- sürücü acil durum bildirimleri ---
+    if (path === '/api/admin/sos' && method === 'GET') {
+      const rows=(await env.DB.prepare(`SELECT a.*, d.name AS driver_name, d.phone AS driver_phone, d.sos_name, d.sos_phone, d.last_lat, d.last_lon, d.last_at
+        FROM sos_alerts a LEFT JOIN drivers d ON d.id=a.driver_id ORDER BY CASE WHEN a.status='open' THEN 0 ELSE 1 END, a.created DESC LIMIT 50`).all()).results||[];
+      const out=[];
+      for(const r of rows){ const v=await activeVehicle(env,r.driver_id); out.push(Object.assign({},r,{plate:v?v.plate:''})); }
+      return jsonC({ok:true,open:out.filter(x=>x.status==='open').length,alerts:out},200,origin);
+    }
+    if (path === '/api/admin/sos/ack' && method === 'POST') {
+      const r=await env.DB.prepare("UPDATE sos_alerts SET status='handled',handled_at=?,note=? WHERE id=? AND status='open'").bind(Date.now(),str(body.note,300),str(body.id,60)).run();
+      return jsonC({ok:!!(r.meta&&r.meta.changes)},200,origin);
     }
     if (path === '/api/admin/face-config' && method === 'POST') {
       const thr=Number(body.threshold), rej=Number(body.reject);
@@ -5591,8 +5699,8 @@ async function api(request, env, url, ctx) {
     const now = Date.now();
     await env.DB.prepare(
       `INSERT INTO rides (id, code, status, pickup, dest_label, vehicle, fare, dist, dur, client, client_phone,
-         pickup_lat, pickup_lon, dest_lat, dest_lon, client_ip, passenger_id, stops, stop_idx, created, updated, sched_at, res_fee)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
+         pickup_lat, pickup_lon, dest_lat, dest_lon, client_ip, passenger_id, stops, stop_idx, created, updated, sched_at, res_fee, pay_pref)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`
     ).bind(
       id,
       code,
@@ -5612,7 +5720,8 @@ async function api(request, env, url, ctx) {
       now,
       now,
       schedAt || null,
-      resFee
+      resFee,
+      PAYMENTS.includes(body.pay) ? body.pay : ''
     ).run();
     if (!schedAt && ctx && typeof ctx.waitUntil === 'function') {
       ctx.waitUntil(notifyDriversOfNewRide(env, { id, vehicle: body.vehicle }).catch(error => console.error('APNs call push failed', error && error.message ? error.message : 'unknown')));
@@ -6115,6 +6224,19 @@ async function api(request, env, url, ctx) {
   // --- yolcu: ödeme + puan ---
   // Nakit: yolcu onaylar, ödeme sürücüye elden yapılır.
   // Kart: Sipay ödeme sayfası açılır; yolculuk ancak Sipay ödemeyi doğrulayınca ödendi sayılır.
+  // --- yolcu: ödeme yöntemini değiştir (yalnız sürücü kabul etmeden önce) ---
+  if (path === '/api/ride/pay-pref' && method === 'POST') {
+    const id = str(body.id, 60), payment = str(body.payment, 10);
+    const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
+    const gatePref = await rideOwnerGate(env, request, body, row, 'pay');
+    if (gatePref) return gatePref;
+    if (!PAYMENTS.includes(payment)) return json({ ok: false, error: 'Ödeme yöntemi geçersiz' }, 400);
+    if (payLocked(row)) return json({ ok: false, code: 'pay_locked', pay_pref: row.pay_pref || '', error: 'Sürücü çağrını kabul etti; ödeme yöntemi artık değiştirilemez. Yolculuk ' + (PAY_NAMES[row.pay_pref] || 'seçtiğin yöntem') + ' ile tamamlanır.' }, 409);
+    const up = await env.DB.prepare("UPDATE rides SET pay_pref = ?, updated = ? WHERE id = ? AND (status = 'searching' OR (status = 'scheduled' AND (driver_id IS NULL OR driver_id = '')))")
+      .bind(payment, Date.now(), id).run();
+    if (!up.meta || !up.meta.changes) return json({ ok: false, code: 'pay_locked', error: 'Sürücü çağrını az önce kabul etti; ödeme yöntemi değiştirilemez.' }, 409);
+    return json({ ok: true, pay_pref: payment });
+  }
   if (path === '/api/ride/pay' && method === 'POST') {
     const id = str(body.id, 60);
     const payment = str(body.payment, 10);
@@ -6125,6 +6247,11 @@ async function api(request, env, url, ctx) {
     if (!PAYMENTS.includes(payment)) return json({ ok: false, error: 'Ödeme yöntemi seçilmedi (nakit, kredi kartı ya da bakiye)' }, 400);
     if (row.status !== 'done') return json({ ok: false, error: 'Tutar henüz girilmedi' }, 409);
     if (row.paid) return json({ ok: true, already: true, payment: row.payment });
+    // Sürücü kabul ettikten sonra yöntem değiştirilemez (HeroTaksi'nin gelir kaybını önler)
+    if (!payAllowed(row, payment)) {
+      return json({ ok: false, code: 'pay_locked', pay_pref: row.pay_pref,
+        error: 'Bu yolculuk ' + PAY_NAMES[row.pay_pref] + ' ile ödenmeli. Ödeme yöntemi sürücü çağrıyı kabul ettikten sonra değiştirilemez.' }, 409);
+    }
     const tip = Math.round(num(body.tip));
     const stars = Math.round(num(body.stars));
     if (!(tip >= 0 && tip <= 1000)) return json({ ok: false, error: 'Bahşiş 0–1000 ₺ arasında olmalı' }, 400);
@@ -6149,7 +6276,10 @@ async function api(request, env, url, ctx) {
       if (pgW.res) return pgW.res;
       const paxW = pgW.u;
       if (row.passenger_id !== paxW.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
-      if (!(await walletCfg(env)).enabled) return json({ ok: false, error: 'Hero Cüzdan şu an kapalı. Nakit ya da kart seçebilirsin.' }, 503);
+      if (!(await walletCfg(env)).enabled) {
+        await env.DB.prepare("UPDATE rides SET pay_status = 'failed', pay_error = 'cüzdan kapalı', updated = ? WHERE id = ? AND paid = 0").bind(Date.now(), row.id).run();
+        return json({ ok: false, error: 'Hero Cüzdan şu an kapalı. Nakit ya da kart seçebilirsin.' }, 503);
+      }
       const rd = await rideDiscount(env, paxW.id, row.id, row.fare);
       const fareW = num(row.fare);
       const ride = r2(Math.max(1, fareW - rd.discount));
@@ -6242,7 +6372,10 @@ async function api(request, env, url, ctx) {
     const pax = pg.u;
     if (row.passenger_id !== pax.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
     const pcfg = await payCfg(env);
-    if (!pcfg.provider) return json({ ok: false, card: false, error: 'Kartla ödeme şu an kapalı. Nakit seçebilirsin.' }, 503);
+    if (!pcfg.provider) {
+      await env.DB.prepare("UPDATE rides SET pay_status = 'failed', pay_error = 'kart kapalı', updated = ? WHERE id = ? AND paid = 0").bind(Date.now(), row.id).run();
+      return json({ ok: false, card: false, error: 'Kartla ödeme şu an kapalı. Nakit seçebilirsin.' }, 503);
+    }
     // Sipay fatura adı/soyadı alanları için yolcu adını ayır.
     const nameParts = String(pax.name || '').trim().split(/\s+/).filter(Boolean);
     const first = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : (nameParts[0] || 'HeroTaksi');

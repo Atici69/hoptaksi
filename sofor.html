@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="brand/i18n.js?v=2"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#1F1B2E">
 <title>HeroTaksi Sürücü</title>
 <link rel="manifest" href="sofor.webmanifest">
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32">
@@ -294,37 +294,30 @@ nav button.on{background:var(--lime);color:var(--ink)}
 #chatOv .cform button{width:52px;height:52px;border-radius:50%;border:0;background:#E8553B;color:#fff;font-size:20px;cursor:pointer;flex:none}
 #chatOv .cnote{text-align:center;color:#6B6276;font:600 12.5px "Nunito",sans-serif;margin-top:8px}
 
-/* ===== Açılış ekranı: pelerinli taksi iner, yolcuyu alır, "vın!" diye gider ===== */
-#heroSplash{position:fixed;inset:0;z-index:9999;background:#FFF6E3;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;transition:opacity .35s ease}
+/* ===== Açılış ekranı: koyu zemin, H üç fırça darbesiyle çizilir, "erotaksi" akarak yazılır ===== */
+#heroSplash{position:fixed;inset:0;z-index:9999;background:#1F1B2E;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;transition:opacity .35s ease}
 #heroSplash.bye{opacity:0;pointer-events:none}
 #heroSplash.wait,#heroSplash.wait *{animation-play-state:paused!important}
-#heroSplash svg.scene{width:min(100vw,520px);height:auto;display:block;overflow:visible}
-#heroSplash .tx{animation:spTx 2.3s cubic-bezier(.55,.05,.35,1) forwards}
-@keyframes spTx{0%{transform:translate(-260px,-220px) rotate(-16deg)}30%{transform:translate(0,0) rotate(6deg)}36%{transform:translate(14px,0) rotate(0)}50%{transform:translate(64px,0)}64%{transform:translate(64px,0)}72%{transform:translate(96px,0) rotate(-2deg)}100%{transform:translate(620px,0) rotate(-3deg)}}
-#heroSplash .cape{animation:spCape .45s ease-in-out infinite alternate;transform-origin:44px 50px;transform-box:view-box}
-@keyframes spCape{from{transform:skewX(0) scaleY(1)}to{transform:skewX(-14deg) scaleY(.92)}}
-#heroSplash .wheel{animation:spWheel .3s linear infinite;transform-box:fill-box;transform-origin:center}
-@keyframes spWheel{to{transform:rotate(360deg)}}
-#heroSplash .pax{animation:spPax 2.3s ease forwards;transform-box:fill-box;transform-origin:bottom center}
-@keyframes spPax{0%,50%{opacity:1;transform:none}56%{transform:translateY(-6px)}62%,100%{opacity:0;transform:translate(-16px,4px) scale(.6)}}
-#heroSplash .wave{animation:spWave .5s ease-in-out 3 alternate;transform-box:fill-box;transform-origin:bottom left}
-@keyframes spWave{to{transform:rotate(-28deg)}}
-#heroSplash .puff{opacity:0;animation:spPuff 2.3s ease-out forwards;transform-box:fill-box;transform-origin:center}
-#heroSplash .puff.p2{animation-name:spPuff2}#heroSplash .puff.p3{animation-name:spPuff3}
-@keyframes spPuff{0%,66%{opacity:0;transform:scale(.3)}72%{opacity:.95;transform:scale(1)}100%{opacity:0;transform:translate(-30px,-14px) scale(1.7)}}
-@keyframes spPuff2{0%,72%{opacity:0;transform:scale(.3)}78%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:translate(-26px,-18px) scale(1.6)}}
-@keyframes spPuff3{0%,79%{opacity:0;transform:scale(.3)}85%{opacity:.85;transform:scale(1)}100%{opacity:0;transform:translate(-22px,-12px) scale(1.5)}}
-#heroSplash .speed{opacity:0;animation:spSpeed 2.3s ease forwards}
-@keyframes spSpeed{0%,70%{opacity:0;transform:translateX(30px)}80%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-40px)}}
-#heroSplash .vin{opacity:0;animation:spVin 2.3s ease forwards;transform-box:fill-box;transform-origin:center}
-@keyframes spVin{0%,70%{opacity:0;transform:scale(.4) rotate(-8deg)}78%{opacity:1;transform:scale(1.15) rotate(-6deg)}86%{transform:scale(1) rotate(-6deg)}100%{opacity:0;transform:scale(1.05) rotate(-6deg)}}
-#heroSplash .brandrow{display:flex;align-items:center;gap:12px;margin:0 0 72px;order:-1;opacity:0;transform:translateY(-10px);animation:spBrand .45s ease .1s forwards}
-#heroSplash .brandrow img{width:64px;height:64px}
-#heroSplash .brandrow b{font:800 44px/1 "Baloo 2","Nunito",sans-serif;color:#1F1B2E;letter-spacing:-.5px}
-#heroSplash .brandrow b i{font-style:normal;color:#E8553B}
-#heroSplash .slogan{margin-top:8px;font:700 16px "Nunito",sans-serif;color:#6B6276;opacity:0;animation:spBrand .5s ease 2.15s forwards}
-@keyframes spBrand{to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){#heroSplash *{animation-duration:.01s!important;animation-delay:0s!important}#heroSplash .tx{transform:translate(64px,0)}}
+#heroSplash .sp-logo{display:flex;align-items:flex-end;transform:translateY(-24px)}
+#heroSplash .sp-h{width:100px;height:100px;overflow:visible;animation:spPulse .26s ease .86s both}
+#heroSplash .sp-h path{fill:#FFC928;transform-box:fill-box}
+#heroSplash .s1{transform-origin:50% 0;animation:spDown .26s cubic-bezier(.2,.8,.2,1) .1s both}
+#heroSplash .s2{transform-origin:50% 0;animation:spDown .26s cubic-bezier(.2,.8,.2,1) .33s both}
+#heroSplash .s3{transform-origin:0 50%;animation:spRight .3s cubic-bezier(.2,.8,.2,1) .56s both}
+#heroSplash .sp-word{overflow:hidden;height:54px;max-width:210px;margin:0 0 12px -14px;animation:spWord .48s cubic-bezier(.2,.8,.2,1) .96s both}
+#heroSplash .sp-word img{height:54px;width:auto;display:block;max-width:none}
+#heroSplash .sp-slogan{margin-top:6px;font:800 13px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.32em;color:#B9B3C9;animation:spFade .4s ease 1.38s both}
+#heroSplash .sp-wheel{position:absolute;width:40px;height:40px;border-radius:50%;background:#fff;border:4px solid #1F1B2E;display:flex;align-items:center;justify-content:center;left:calc(50% - 128px);top:calc(50% - 98px);animation:spPop .45s ease 1.5s both}
+#heroSplash .sp-road{position:absolute;left:60px;right:60px;bottom:calc(110px + env(safe-area-inset-bottom));height:6px;border-radius:6px;background:rgba(255,255,255,.12);animation:spFade .25s ease 1.7s both}
+#heroSplash .sp-road i{position:absolute;top:-5px;left:0;width:16px;height:16px;border-radius:4px;background:#FFC928;animation:spRun 1.1s ease-in-out 1.75s infinite alternate}
+@keyframes spDown{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes spRight{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes spPulse{50%{transform:scale(1.08)}}
+@keyframes spWord{from{max-width:0}to{max-width:210px}}
+@keyframes spFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes spPop{0%{transform:scale(0) rotate(-90deg)}70%{transform:scale(1.15) rotate(10deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes spRun{from{left:0}to{left:calc(100% - 16px)}}
+@media (prefers-reduced-motion:reduce){#heroSplash *{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 
 /* ---- rezervasyonlar ---- */
 .rescard{background:#FFF6E3;color:#1F1B2E;border-radius:22px;padding:14px;margin:10px 0;text-align:left;border:2px solid #F2D58A}
@@ -650,6 +643,51 @@ nav svg{width:21px;height:21px;fill:currentColor}
 @media(prefers-reduced-motion:reduce){.reqhead .pill.lime::before{animation:none}}
 </style>
 <style id="hero-kokpit">
+.kp-sos{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#FDECE8;color:#C23A22;display:flex;align-items:center;justify-content:center;cursor:pointer;margin-left:auto}
+.kp-sos+.kp-me{margin-left:0}
+.kp-shon{display:flex;align-items:center;gap:6px;margin:0 auto 2px;border:0;font:inherit;font-size:12.5px;font-weight:800;color:#2F6B2A;background:#E9F5E2;border-radius:999px;padding:6px 12px;white-space:nowrap;cursor:pointer;position:relative;z-index:44}
+.kp-shon i{width:7px;height:7px;border-radius:50%;background:#3E9B37}
+.kp-shon[hidden]{display:none}
+.kp-gline{display:block;width:100%;margin:8px 0 0;padding:10px 14px;border:0;border-radius:16px;background:#fff;text-align:left;font:inherit;color:inherit;cursor:pointer;box-shadow:0 4px 14px rgba(38,42,51,.05)}
+.kp-gl-t{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--muted)}
+.kp-gl-t b{color:var(--ink);font-weight:800}
+.kp-gline .kp-bar{display:block;height:5px;border-radius:5px;background:#F3EAD2;margin-top:7px;overflow:hidden}
+.kp-gline .kp-bar i{display:block;height:100%;background:#FFC928;border-radius:5px}
+.mk-grp{background:#fff;border-radius:20px;margin-top:10px;overflow:hidden;box-shadow:0 4px 14px rgba(38,42,51,.05)}
+.mk-row{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 14px;border:0;background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.mk-row+.mk-row{border-top:1px solid #F1ECE2}
+.mk-row:active{background:#FAF6EE}
+.mk-ri{width:34px;height:34px;border-radius:11px;background:#FFF4D1;color:#5C4300;display:flex;align-items:center;justify-content:center;flex:none}
+.mk-rl{font-size:15px;font-weight:800}
+.mk-rv{margin-left:auto;font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}
+.mk-rc{font-size:20px;color:#C9C1B2;margin-left:6px}
+.mk-rv+.mk-rc{margin-left:2px}
+.mk-rl+.mk-rc{margin-left:auto}
+.mk-red .mk-ri{background:#FDECE8;color:#C23A22}
+.mk-red .mk-rl{color:#B23A26}
+.mk-on{color:#2F6B2A}
+.kp-sheetw{position:fixed;inset:0;z-index:95}
+.kp-sheetw[hidden]{display:none}
+.kp-sh-back{position:absolute;inset:0;background:rgba(38,42,51,.42)}
+.kp-sh{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:28px 28px 0 0;padding:18px 16px calc(14px + env(safe-area-inset-bottom));max-height:90dvh;overflow-y:auto}
+.sh-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.sh-head b{display:block;font-size:19px;font-weight:900}
+.sh-head small{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-top:2px}
+.sh-ic{width:46px;height:46px;border-radius:16px;display:flex;align-items:center;justify-content:center;flex:none;font-size:22px}
+.sos .sh-ic{background:#FDECE8;color:#C23A22}
+.share .sh-ic{background:#E9F5E2;color:#2F6B2A}
+.sh-btn{display:flex;align-items:center;gap:12px;width:100%;margin-top:8px;padding:12px 14px;border:0;border-radius:18px;background:#fff;font:inherit;color:var(--ink);text-align:left;text-decoration:none;cursor:pointer;box-shadow:0 4px 14px rgba(38,42,51,.05)}
+.sh-btn b{display:block;font-size:15px;font-weight:800}
+.sh-btn small{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin-top:1px}
+.sh-n{width:42px;height:42px;border-radius:14px;background:#FFF4D1;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;flex:none}
+.sh-btn.red{background:#C23A22;color:#fff}
+.sh-btn.red small{color:#FFDCD3}
+.sh-btn.red .sh-n{background:rgba(255,255,255,.18);color:#fff}
+.sh-list{margin:4px 0 12px;padding:12px 14px 12px 30px;background:#fff;border-radius:18px;font-size:13.5px;font-weight:700;color:var(--ink);line-height:1.5}
+.sh-dur{display:flex;gap:8px}
+.sh-dur button{flex:1;min-height:48px;border:0;border-radius:16px;background:#fff;font:inherit;font-size:14px;font-weight:800;color:var(--ink);cursor:pointer;box-shadow:0 4px 14px rgba(38,42,51,.05)}
+.sh-dur button.on{background:#2F6B2A;color:#fff}
+.sh-close{display:block;width:100%;margin-top:10px;min-height:46px;border:0;background:none;font:inherit;font-size:15px;font-weight:800;color:var(--muted);cursor:pointer}
 .kp-home{display:inline-flex;align-items:center;gap:6px;margin:2px 0 10px;padding:8px 14px 8px 10px;border:0;border-radius:999px;background:var(--surf2,#f3efe4);color:inherit;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
 .kp-home:active{transform:scale(.97)}
 /* ================= KAHRAMAN KOKPİTİ (açık tema) =================
@@ -662,17 +700,18 @@ main{padding:6px 12px 28px!important}
 header{position:relative;z-index:45;display:flex;align-items:center;gap:8px;padding:10px 12px 6px;background:var(--bg)!important;border:0!important;border-radius:0!important;box-shadow:none!important}
 .brand .word{color:var(--ink)}
 .brand .word b{color:#C99400}
-.kp-me{position:relative;flex:none;width:60px;height:60px;border:0;border-radius:50%;background:#fff;padding:4px;box-shadow:0 4px 16px rgba(38,42,51,.12);cursor:pointer}
-.kp-ring{position:relative;display:block;width:52px;height:52px}
-.kp-ring-l{width:88px;height:88px;flex:none}
+.kp-me{position:relative;flex:none;width:68px;height:68px;border:0;border-radius:50%;background:#fff;padding:3px;box-shadow:0 4px 16px rgba(38,42,51,.12);cursor:pointer}
+.kp-ring{position:relative;display:block;width:62px;height:62px}
+.kp-ring-l{width:96px;height:96px;flex:none}
 .kp-ringsvg{position:absolute;inset:0}
-.kp-ph{position:absolute;inset:5px;border-radius:50%;overflow:hidden;background:var(--surf2);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--ink)}
-.kp-ring-l .kp-ph{inset:9px;font-size:28px}
+.kp-ph{position:absolute;inset:4px;border-radius:50%;overflow:hidden;background:var(--surf2);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--ink)}
+.kp-ring-l .kp-ph{inset:6px;font-size:30px}
 .kp-ph img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%;image-rendering:auto}
 .kp-badge{position:absolute;top:-3px;right:-3px;min-width:20px;height:20px;border-radius:10px;background:#E8553B;color:#fff;border:2px solid #fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px;box-sizing:border-box}
 .kp-badge[hidden]{display:none}
-.kp-pull{display:flex;flex-direction:column;align-items:center;gap:4px;margin:0 auto 6px;border:0;background:none;cursor:pointer;padding:2px 10px 4px;position:relative;z-index:44}
-.kp-grip{width:40px;height:4px;border-radius:4px;background:#CFC8BB}
+.kp-pull{display:flex;align-items:center;justify-content:center;width:120px;height:22px;margin:0 auto 2px;border:0;background:none;cursor:pointer;padding:0;position:relative;z-index:44;touch-action:none}
+.kp-grip{width:44px;height:5px;border-radius:5px;background:#CFC8BB;transition:width .2s,background .2s}
+.kp-pull:active .kp-grip,.kp-pull:focus-visible .kp-grip{width:56px;background:#B8AF9F}
 .kp-pull-t{display:flex;align-items:center;gap:6px;background:#fff;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:800;color:var(--ink);box-shadow:0 4px 14px rgba(38,42,51,.10)}
 /* Kahraman Merkezi: üstten iner */
 .merkez{position:fixed;inset:0;z-index:90}
@@ -738,43 +777,22 @@ header{position:relative;z-index:45;display:flex;align-items:center;gap:8px;padd
 .has-incoming .map{height:22dvh!important;min-height:140px!important}
 .has-incoming main{padding-bottom:calc(70dvh)!important}
 </style>
+<style id="hero-marka">
+/* Yeni marka: koyu üst bant, sarı H + "erotaksi" */
+header{background:#1F1B2E!important;border-radius:0 0 26px 26px!important;padding:12px 14px!important;box-shadow:0 8px 24px rgba(31,27,46,.18)!important}
+header .brand{display:flex;align-items:center;min-width:0}
+header .brand .wm{display:block;width:auto;height:36px;max-width:100%}
+header .kp-sos{background:rgba(255,255,255,.1)!important;color:#FF8A70!important}
+header .kp-me{background:#2A2540!important;box-shadow:none!important}
+.kp-pull{margin-top:6px!important}
+@media (max-width:360px){header .brand .wm{height:30px}}
+</style>
 </head>
 <body>
-<div id="heroSplash" class="wait" role="img" aria-label="HeroTaksi açılıyor">
-<svg class="scene" viewBox="0 0 520 300" aria-hidden="true">
-  <path d="M-40 236 H560" stroke="#F2E3BF" stroke-width="14" stroke-linecap="round"/>
-  <path d="M10 236 H70 M110 236 H170 M210 236 H270 M310 236 H370 M410 236 H470" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
-  <g class="pax">
-    <circle cx="352" cy="150" r="11" fill="#1F1B2E"/>
-    <path d="M340 204 V172 a12 12 0 0 1 24 0 V204" fill="#5CC9B8" stroke="#1F1B2E" stroke-width="3"/>
-    <path class="wave" d="M364 176 L382 158" stroke="#1F1B2E" stroke-width="5" stroke-linecap="round"/>
-    <path d="M344 204 V226 M360 204 V226" stroke="#1F1B2E" stroke-width="5" stroke-linecap="round"/>
-    <rect x="320" y="200" width="16" height="22" rx="4" fill="#E8553B" stroke="#1F1B2E" stroke-width="2.5"/>
-  </g>
-  <g class="speed" stroke="#1F1B2E" stroke-width="4" stroke-linecap="round" opacity=".7">
-    <path d="M150 176 H200"/><path d="M130 196 H190"/><path d="M160 214 H205"/>
-  </g>
-  <circle class="puff" cx="236" cy="216" r="15" fill="#D8D0BF"/>
-  <circle class="puff p2" cx="212" cy="208" r="12" fill="#DFD8C8"/>
-  <circle class="puff p3" cx="194" cy="216" r="10" fill="#E6E0D2"/>
-  <g class="tx">
-    <g transform="translate(140 146)">
-      <path class="cape" d="M38 40 C8 30 -6 60 -2 82 C18 68 30 72 44 62 Z" fill="#E8553B" stroke="#1F1B2E" stroke-width="2.5"/>
-      <rect x="36" y="38" width="96" height="36" rx="14" fill="#FFC928" stroke="#1F1B2E" stroke-width="3.5"/>
-      <path d="M56 38 L66 20 H106 L118 38" fill="#FFE27A" stroke="#1F1B2E" stroke-width="3.5" stroke-linejoin="round"/>
-      <rect x="74" y="8" width="24" height="12" rx="3" fill="#1F1B2E"/><text x="86" y="17.5" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="8" fill="#FFC928">HERO</text>
-      <path d="M70 24 H86 V36 H64 Z" fill="#CFE6F2" stroke="#1F1B2E" stroke-width="2.5" stroke-linejoin="round"/>
-      <path d="M90 24 H104 L112 36 H90 Z" fill="#CFE6F2" stroke="#1F1B2E" stroke-width="2.5" stroke-linejoin="round"/>
-      <path d="M44 52 H126" stroke="#1F1B2E" stroke-width="2" stroke-dasharray="4 5"/>
-      <circle cx="128" cy="52" r="4" fill="#FFF6E3" stroke="#1F1B2E" stroke-width="1.5"/>
-      <g class="wheel"><circle cx="58" cy="76" r="11" fill="#1F1B2E"/><path d="M58 68 V84 M50 76 H66" stroke="#FFF6E3" stroke-width="2.5"/></g>
-      <g class="wheel"><circle cx="112" cy="76" r="11" fill="#1F1B2E"/><path d="M112 68 V84 M104 76 H120" stroke="#FFF6E3" stroke-width="2.5"/></g>
-    </g>
-  </g>
-  <g class="vin"><text data-hero-t x="300" y="120" text-anchor="middle" font-family="'Baloo 2',Nunito,sans-serif" font-weight="800" font-size="54" fill="#E8553B" stroke="#1F1B2E" stroke-width="2.5" paint-order="stroke">vın!</text></g>
-</svg>
-<div class="brandrow"><img src="brand/hero-mark.svg" alt=""><b>hero<i>taksi</i></b></div>
-<div class="slogan">Kahraman göreve hazır!</div>
+<div id="heroSplash" class="wait" role="img" aria-label="Herotaksi açılıyor">
+<div class="sp-logo"><svg class="sp-h" viewBox="-110 -95 220 190" aria-hidden="true"><path class="s1" d="M-62 -78 L-30 -84 L-44 84 L-78 78Z"/><path class="s2" d="M44 -84 L78 -78 L62 84 L30 78Z"/><path class="s3" d="M-96 6 C-40 -14 40 -16 104 -4 L96 22 C40 10 -36 12 -100 32Z"/></svg><div class="sp-word"><img src="brand/hero-word-koyu.svg" alt=""></div></div>
+<div class="sp-slogan">SÜRÜCÜ · KAHRAMAN YOLDA</div>
+<div class="sp-wheel" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#1F1B2E" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 12v8"/></svg></div><div class="sp-road" aria-hidden="true"><i></i></div>
 </div>
 <script>
 (function(){
@@ -786,7 +804,7 @@ header{position:relative;z-index:45;display:flex;align-items:center;gap:8px;padd
   /* Animasyon sayfa tamamen yüklenince başlar: APK'nın yerel açılış perdesi o ana kadar önünde durur,
      önceden başlarsa perdenin arkasında oynayıp biterdi. */
   var started = false;
-  var go = function(){ if(started || !sp) return; started = true; sp.classList.remove('wait'); setTimeout(bye, quick ? 700 : 3300); };
+  var go = function(){ if(started || !sp) return; started = true; sp.classList.remove('wait'); setTimeout(bye, quick ? 700 : 2600); };
   /* APK'da yerel perdeyi kaldırmasını sayfa kendisi ister (eski sürümler haritanın eski karolarını bekliyordu),
      perde kaybolurken animasyon başlar. Tarayıcıda hemen başlar. */
   var ready = function(){
@@ -801,14 +819,16 @@ header{position:relative;z-index:45;display:flex;align-items:center;gap:8px;padd
 
 <div id="app">
   <header>
-    <div class="brand"><img class="logo" src="brand/hero-mark.svg" alt="HeroTaksi" width="34" height="34"><span class="word">hero<b>taksi</b></span><span class="sub">SÜRÜCÜ</span></div>
+    <div class="brand"><img class="wm" src="brand/herotaksi-logo-koyu.svg" alt="Herotaksi Sürücü" width="150" height="38"></div>
     <button class="online" id="onlineBox" data-act="online" hidden>
       <span class="dot"></span><span class="lab" id="onlineLab">Çevrimdışı</span>
       <span class="switch"><i></i></span>
     </button>
+    <button class="kp-sos" type="button" data-act="sos" aria-label="Acil durum"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M12 8v5M12 16.5v.01"/></svg></button>
     <button class="kp-me" type="button" data-act="merkez" aria-label="Kahraman Merkezi" aria-expanded="false" aria-controls="merkez"><span id="kpRing" class="kp-ring"></span><span id="kpBadge" class="kp-badge" hidden></span></button>
   </header>
-  <button class="kp-pull" type="button" data-act="merkez" aria-expanded="false" aria-controls="merkez"><span aria-hidden="true" class="kp-grip"></span><span class="kp-pull-t"><span>Kahraman Merkezi</span><svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span></button>
+  <button id="kpShareOn" class="kp-shon" type="button" data-act="share" hidden><i aria-hidden="true"></i><span>Konum paylaşılıyor</span><span aria-hidden="true">›</span></button>
+  <button class="kp-pull" type="button" data-act="merkez" aria-expanded="false" aria-controls="merkez" aria-label="Kahraman Merkezi"><span aria-hidden="true" class="kp-grip"></span></button>
   <div id="merkez" class="merkez" hidden></div>
   <main id="view"></main>
   <nav id="nav" aria-label="Ana işlemler"></nav>
@@ -988,6 +1008,7 @@ function loadMe(){
     ME.plate = r.vehicle ? r.vehicle.plate : ''; ME.car = r.vehicle ? r.vehicle.car : '';
     ME.rating = r.summary.rating || 0; ME.freeLeft = r.summary.freeLeft || 0; ME.rate = r.summary.rate || 10;
     if(window.HopNative){ try{ HopNative.setPlate(ME.plate); }catch(e){} }
+    loadSafety();
     api('/driver/identity/status').then(function(st){
       if(st && st.ok){
         S.ident=st.identity&&st.identity.reused?st.identity:null;
@@ -1667,7 +1688,7 @@ async function endDriverShift(){
     if(!r||!r.ok)throw new Error((r&&r.error)||'Vardiya kapatılamadı');
     S.online=false;store.set('online',false);
     if(window.HopNative){try{HopNative.setOnline(false);}catch(e){}}
-    stopPoll();stopGeo();render();toast('Vardiyan kapandı · iyi dinlenmeler');
+    store.set('liveShare',null);stopPoll();stopGeo();render();toast('Vardiyan kapandı · iyi dinlenmeler');
   }catch(e){alert(e.message);}
 }
 
@@ -1682,6 +1703,45 @@ document.addEventListener('click', function(e){
     else startDriverShift();
   }
   else if(act === 'merkez'){ merkezOpen(el('merkez').hidden); }
+  else if(act === 'sos'){ merkezOpen(false); sosSheet(); }
+  else if(act === 'share'){ merkezOpen(false); shareSheet(); }
+  else if(act === 'sheetx'){ kpSheetClose(); }
+  else if(act === 'soscontact'){
+    merkezOpen(false); kpSheetClose();
+    var c0 = sosContact() || {}, nm = prompt('Acil durum kişisinin adı', c0.name || '');
+    if(nm == null) return;
+    var ph = prompt('Telefon numarası', c0.phone || '05');
+    if(ph == null) return;
+    ph = String(ph).replace(/[^0-9+]/g, '');
+    if(String(nm).trim().length < 2 || ph.length < 10){ toast('Ad ve geçerli bir telefon numarası gir'); return; }
+    api('/driver/sos-contact',{method:'POST', body:{name:String(nm).trim().slice(0,40), phone:ph}}).then(function(r){
+      if(r && r.ok){ store.set('sosContact', r.contact); toast('Acil durum kişisi kaydedildi'); }
+      else toast((r && r.error) || 'Kaydedilemedi');
+    }).catch(function(){ toast('Sunucuya ulaşılamadı'); });
+  }
+  else if(act === 'sosmsg'){
+    var cc = sosContact(); if(!cc) return;
+    var body = 'Acil durumdayım. ' + (locLink() ? 'Konumum: ' + locLink() + ' · ' : '') + 'Araç: ' + (ME.plate || '') + ' · HeroTaksi';
+    location.href = 'sms:' + cc.phone + '?body=' + encodeURIComponent(body);
+  }
+  else if(act === 'soshq'){
+    kpSheetClose();
+    api('/driver/sos',{method:'POST', body: LAST ? {lat:LAST.lat, lon:LAST.lon} : {}}).then(function(r){
+      toast(r && r.ok ? 'Bildirim HeroTaksi ekibine gönderildi · seni arayacağız' : 'Gönderilemedi · 112\'yi ara');
+    }).catch(function(){ toast('Gönderilemedi · 112\'yi ara'); });
+  }
+  else if(act === 'sharestart'){
+    var hrs = Number(v) || 8;
+    api('/driver/share/start',{method:'POST', body:{hours:hrs}}).then(function(r){
+      if(!r || !r.ok){ toast((r && r.error) || 'Paylaşım başlatılamadı'); return; }
+      store.set('liveShare', r.share); kpSheetClose(); shareBadge(); shareSend();
+    }).catch(function(){ toast('Sunucuya ulaşılamadı'); });
+  }
+  else if(act === 'sharesend'){ shareSend(); }
+  else if(act === 'sharestop'){
+    api('/driver/share/stop',{method:'POST', body:{}}).then(function(){}).catch(function(){});
+    store.set('liveShare', null); kpSheetClose(); shareBadge(); toast('Konum paylaşımı durduruldu');
+  }
   else if(act === 'goal'){ merkezOpen(false); kpSetGoal(); }
   else if(act === 'offhold'){
     // Parmakla dokunuşta basılı tutma kullanılır; klavye ve yardımcı teknolojiler için onaylı kapatma
@@ -2049,10 +2109,10 @@ function sendLoc(force){
 function kpGoal(){ var g = parseInt(store.get('goal', 0), 10); return g >= 100 ? g : 0; }
 function kpEarned(){ return (S.stats && S.stats.todayEarnings) || 0; }
 function kpRing(size, pct, inner){
-  var r = 29, c = +(2 * Math.PI * r).toFixed(1), d = +(c * Math.max(0, Math.min(1, pct))).toFixed(1);
+  var r = 30, c = +(2 * Math.PI * r).toFixed(1), d = +(c * Math.max(0, Math.min(1, pct))).toFixed(1);
   return '<svg class="kp-ringsvg" aria-hidden="true" width="' + size + '" height="' + size + '" viewBox="0 0 64 64">'
-    + '<circle cx="32" cy="32" r="' + r + '" fill="none" stroke="#EFEADF" stroke-width="5"/>'
-    + '<circle cx="32" cy="32" r="' + r + '" fill="none" stroke="#FFC928" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + d + ' ' + c + '" transform="rotate(-90 32 32)"/></svg>'
+    + '<circle cx="32" cy="32" r="' + r + '" fill="none" stroke="#EFEADF" stroke-width="3.5"/>'
+    + '<circle cx="32" cy="32" r="' + r + '" fill="none" stroke="#FFC928" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="' + d + ' ' + c + '" transform="rotate(-90 32 32)"/></svg>'
     + '<span class="kp-ph">' + inner + '</span>';
 }
 function kpAvatar(){
@@ -2068,57 +2128,123 @@ function kpGoalStrip(){
     + '<span class="kp-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></span></div>'
     + '<button class="kp-gedit" data-act="goal" aria-label="Günlük hedefi değiştir">✎</button></div>';
 }
+/* Ana sayfada hedef: yalnız koyulmuşsa ince ilerleme satırı */
+function kpGoalLine(){
+  var g = kpGoal(); if(!g) return '';
+  var e = kpEarned(), pct = Math.min(100, Math.round(e / g * 100));
+  return '<button class="kp-gline" data-act="goal" aria-label="Günlük hedefi değiştir"><span class="kp-gl-t"><span>Bugünkü hedef</span><b><span>' + tl(e) + '</span> / <span>' + tl(g) + '</span></b></span>'
+    + '<span class="kp-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></span></button>';
+}
+/* ---- Güvenlik: acil durum ve canlı konum paylaşımı ---- */
+/* Acil durum kişisi ve canlı paylaşım sunucuda tutulur; telefonda yalnız önbellek */
+function sosContact(){ return store.get('sosContact', null); }
+function shareState(){ var x = store.get('liveShare', null); return x && x.until > Date.now() ? x : null; }
+function loadSafety(){
+  if(!DTOKEN) return;
+  api('/driver/sos-contact').then(function(r){ if(r && r.ok){ store.set('sosContact', r.contact || null); } }).catch(function(){});
+  api('/driver/share').then(function(r){ if(r && r.ok){ store.set('liveShare', r.share || null); shareBadge(); } }).catch(function(){});
+}
+function locLink(){ return LAST ? 'https://maps.google.com/?q=' + LAST.lat.toFixed(5) + ',' + LAST.lon.toFixed(5) : ''; }
+function kpSheet(html){
+  var m = el('kpSheet');
+  if(!m){ m = document.createElement('div'); m.id = 'kpSheet'; m.className = 'kp-sheetw'; document.body.appendChild(m); }
+  m.innerHTML = '<div class="kp-sh-back" data-act="sheetx"></div><div class="kp-sh" role="dialog" aria-modal="true">' + html + '</div>';
+  m.hidden = false;
+}
+function kpSheetClose(){ var m = el('kpSheet'); if(m){ m.hidden = true; m.innerHTML = ''; } }
+function sosSheet(){
+  var c = sosContact();
+  kpSheet('<div class="sh-head sos"><span class="sh-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M12 8v5M12 16.5v.01"/></svg></span>'
+    + '<div><b>Acil durum</b><small>Konumun ve plakan otomatik eklenir</small></div></div>'
+    + '<a class="sh-btn red" href="tel:112" data-act="sos112"><span class="sh-n">112</span><span><b>112\'yi ara</b><small>Acil Çağrı Merkezi</small></span></a>'
+    + (c ? '<button class="sh-btn" data-act="sosmsg"><span class="sh-n">✉</span><span><b><span>Yakınıma haber ver</span> · <span translate="no">' + esc(c.name) + '</span></b><small>Konumunla birlikte mesaj gider</small></span></button>'
+         : '<button class="sh-btn" data-act="soscontact"><span class="sh-n">＋</span><span><b>Acil durum kişisi ekle</b><small>Tek dokunuşla haber verebilmen için</small></span></button>')
+    + '<button class="sh-btn" data-act="soshq"><span class="sh-n">H</span><span><b>HeroTaksi\'ye bildir</b><small>Ekibimiz konumunu görür ve seni arar</small></span></button>'
+    + '<button class="sh-close" data-act="sheetx">Vazgeç</button>');
+}
+function shareSheet(){
+  var sh = shareState();
+  if(sh){
+    var left = Math.max(0, sh.until - Date.now()), h = Math.floor(left / 3600000), mn = Math.round(left % 3600000 / 60000);
+    kpSheet('<div class="sh-head share"><span class="sh-ic" aria-hidden="true">◉</span><div><b>Konumun paylaşılıyor</b><small><span>' + (h ? h + ' sa ' : '') + mn + ' dk</span> <span>sonra kendiliğinden kapanır</span></small></div></div>'
+      + '<button class="sh-btn" data-act="sharesend"><span class="sh-n">↗</span><span><b>Linki tekrar gönder</b><small>WhatsApp, SMS veya başka uygulama</small></span></button>'
+      + '<button class="sh-btn red" data-act="sharestop"><span class="sh-n">■</span><span><b>Paylaşımı durdur</b><small>Link hemen geçersiz olur</small></span></button>'
+      + '<button class="sh-close" data-act="sheetx">Kapat</button>');
+    return;
+  }
+  kpSheet('<div class="sh-head share"><span class="sh-ic" aria-hidden="true">◉</span><div><b>Konumunu sevdiklerinle paylaş</b><small>Ailen aracının yerini canlı haritada görür</small></div></div>'
+    + '<ul class="sh-list"><li>Yalnız aracının konumu ve plakan görünür, yolcu bilgisi görünmez.</li><li>Vardiyanı kapatınca ya da süre dolunca kendiliğinden kapanır.</li><li>İstediğin an durdurabilirsin.</li></ul>'
+    + '<div class="sh-dur" role="group" aria-label="Paylaşım süresi"><button data-act="sharestart" data-v="1">1 saat</button><button data-act="sharestart" data-v="4">4 saat</button><button class="on" data-act="sharestart" data-v="8">8 saat</button></div>'
+    + '<button class="sh-close" data-act="sheetx">Vazgeç</button>');
+}
+function shareSend(){
+  var sh = shareState(); if(!sh || !sh.url) return;
+  var txt = 'Herotaksi · ' + (ME.name || '') + ' aracının canlı konumu (' + (ME.plate || '') + '): ' + sh.url;
+  if(navigator.share){ navigator.share({ title:'Canlı konumum', text: txt }).catch(function(){}); }
+  else location.href = 'https://wa.me/?text=' + encodeURIComponent(txt);
+}
+function shareBadge(){ var b = el('kpShareOn'); if(b) b.hidden = !shareState(); }
 function headerBlock(){
+  shareBadge();
   var on = S.online;
   el('onlineBox').classList.toggle('on', on);
   el('onlineLab').textContent = on ? 'Çevrimiçi' : 'Çevrimdışı';
   el('onlineBox').setAttribute('aria-pressed', on ? 'true' : 'false');
   var g = kpGoal();
-  el('kpRing').innerHTML = kpRing(52, g ? kpEarned() / g : 0, kpAvatar());
+  el('kpRing').innerHTML = kpRing(62, g ? kpEarned() / g : 0, kpAvatar());
   var n = RES.mine.length, b = el('kpBadge');
   b.hidden = !n; b.textContent = n ? String(n) : '';
   if(el('merkez') && !el('merkez').hidden) el('merkez').innerHTML = merkezHtml();
 }
 function merkezHtml(){
-  var lv = S.stats.level, g = kpGoal();
-  var tiles = [
-    ['tab','req','Çağrılar','req', S.online ? 'Görevdesin' : 'Çevrimdışı'],
-    ['tab','res','Rezervasyon','cal', RES.mine.length ? '<span>' + RES.mine.length + '</span> <span>üstlendiğin</span>' : (RES.open.length ? '<span>' + RES.open.length + '</span> <span>bekleyen</span>' : '')],
-    ['tab','earn','Kazanç','earn', esc(tl(kpEarned()))],
-    ['tab','earn','Seviyem','star', lv ? esc(lv.name) : ''],
-    ['tab','hist','Geçmiş','hist', ''],
-    ['tab','acc','Hesap','acc', '<span translate="no">' + esc(ME.plate || '') + '</span>'],
-    ['goal','','Günlük hedef','target', g ? esc(tl(g)) : 'Koy'],
-    ['sound','','Ses','sound', S.sound ? 'Açık' : 'Kapalı'],
-    bubbleSupported() ? ['bubble','','Yüzen logo','bubble', bubbleOn() ? 'Açık' : 'Kapalı'] : null,
-    ['logout','','Çıkış','out', '']
-  ].filter(Boolean);
+  var lv = S.stats.level, g = kpGoal(), c = sosContact(), sh = shareState();
+  var SV = function(d){ return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
   var IC = {
-    bubble:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
     req:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
     cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
     earn:'<path d="M5 20V12M12 20V5M19 20v-9"/>',
     star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+    target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
     hist:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
     acc:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/>',
-    target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
+    share:'<circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/>',
+    sos:'<path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M12 8v5M12 16.5v.01"/>',
     sound:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/>',
+    bubble:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
     out:'<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>'
   };
+  var row = function(act, v, label, icon, val, cls){
+    return '<button class="mk-row' + (cls ? ' ' + cls : '') + '" data-act="' + act + '"' + (v ? ' data-v="' + v + '"' : '') + '>'
+      + '<span class="mk-ri" aria-hidden="true">' + SV(IC[icon]) + '</span><span class="mk-rl">' + label + '</span>'
+      + (val ? '<span class="mk-rv">' + val + '</span>' : '') + '<span class="mk-rc" aria-hidden="true">›</span></button>';
+  };
+  var grp = function(rows){ return '<div class="mk-grp">' + rows.join('') + '</div>'; };
   return '<div class="mk-back" data-act="merkez" aria-hidden="true"></div>'
     + '<div class="mk-panel" role="dialog" aria-modal="true" aria-label="Kahraman Merkezi">'
-    + '<div class="mk-hero"><span class="kp-ring kp-ring-l">' + kpRing(88, g ? kpEarned() / g : 0, kpAvatar()) + '</span>'
+    + '<div class="mk-hero"><span class="kp-ring kp-ring-l">' + kpRing(96, g ? kpEarned() / g : 0, kpAvatar()) + '</span>'
     + '<div class="mk-who"><b>' + esc(ME.name || '') + '</b>'
-    + (lv ? '<small class="mk-lv"><span translate="no">' + esc(lv.icon) + '</span> <span>' + esc(lv.name) + '</span>'
-        + (lv.next ? ' · <span>' + esc(lv.next.name) + '</span>: <span>' + (lv.next.tripsLeft || 0) + '</span> <span>yolculuk</span>' : '') + '</small>' : '')
+    + (lv ? '<small class="mk-lv"><span translate="no">' + esc(lv.icon) + '</span> <span>' + esc(lv.name) + '</span></small>' : '')
     + '<small class="mk-meta">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + ' · <span>' + S.stats.todayTrips + '</span> <span>yolculuk bugün</span></small></div>'
     + '<button class="mk-x" data-act="merkez" aria-label="Kapat">✕</button></div>'
-    + kpGoalStrip()
-    + '<div class="mk-grid">' + tiles.map(function(t){
-        return '<button class="mk-tile" data-act="' + t[0] + '"' + (t[1] ? ' data-v="' + t[1] + '"' : '') + '>'
-          + '<span class="mk-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + IC[t[3]] + '</svg></span>'
-          + '<b>' + t[2] + '</b>' + (t[4] ? '<small>' + t[4] + '</small>' : '') + '</button>';
-      }).join('') + '</div>'
+    + grp([
+        row('tab','req','Çağrılar','req', S.online ? 'Görevdesin' : 'Çevrimdışı'),
+        row('tab','res','Rezervasyon','cal', RES.mine.length ? '<span>' + RES.mine.length + '</span> <span>üstlendiğin</span>' : (RES.open.length ? '<span>' + RES.open.length + '</span> <span>bekleyen</span>' : '')),
+        row('tab','earn','Kazanç','earn', esc(tl(kpEarned()))),
+        row('goal','','Günlük hedef','target', g ? '<span>' + esc(tl(kpEarned())) + '</span> / <span>' + esc(tl(g)) + '</span>' : 'Koy'),
+        row('tab','earn','Seviyem','star', lv && lv.next ? '<span>' + (lv.next.tripsLeft || 0) + '</span> <span>yolculuk kaldı</span>' : (lv ? esc(lv.name) : ''))
+      ])
+    + grp([
+        row('share','','Konum paylaşımı','share', sh ? '<span class="mk-on">Açık</span>' : 'Kapalı'),
+        row('sos','','Acil durum','sos', '', 'mk-red'),
+        row('soscontact','','Acil durum kişisi','acc', c ? '<span translate="no">' + esc(c.name) + '</span>' : 'Ekle')
+      ])
+    + grp([
+        row('tab','hist','Geçmiş','hist',''),
+        row('tab','acc','Hesap','acc','<span translate="no">' + esc(ME.plate || '') + '</span>'),
+        row('sound','','Ses','sound', S.sound ? 'Açık' : 'Kapalı'),
+        bubbleSupported() ? row('bubble','','Yüzen logo','bubble', bubbleOn() ? 'Açık' : 'Kapalı') : '',
+        row('logout','','Çıkış','out','')
+      ])
     + '<button class="mk-close" data-act="merkez"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>Kapat</span></button>'
     + '</div>';
 }
@@ -2129,6 +2255,17 @@ function merkezOpen(open){
   document.querySelectorAll('[data-act="merkez"][aria-controls]').forEach(function(b){ b.setAttribute('aria-expanded', open ? 'true' : 'false'); });
   navSync();
 }
+/* Uygulama öne gelince telefonun bildirim çubuğundaki eski çağrı bildirimleri silinir */
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState === 'visible' && window.HopNative && typeof HopNative.clearNotifications === 'function'){ try{ HopNative.clearNotifications(); }catch(e){} }
+});
+/* Üst banttan aşağı çekince Kahraman Merkezi açılır */
+(function(){
+  var y0 = null;
+  document.addEventListener('touchstart', function(e){ var h = e.target.closest && e.target.closest('header,.kp-pull'); y0 = h && el('merkez').hidden ? e.touches[0].clientY : null; }, { passive:true });
+  document.addEventListener('touchmove', function(e){ if(y0 != null && e.touches[0].clientY - y0 > 40){ y0 = null; merkezOpen(true); } }, { passive:true });
+  document.addEventListener('touchend', function(){ y0 = null; }, { passive:true });
+})();
 /* Geri tuşu: Kahraman Merkezi veya ana sayfa dışındaki bir sekme açıkken telefonun geri tuşu
    uygulamayı kapatmaz; önce merkezi kapatır, sonra ana sayfaya (Çağrılar) döner. */
 var NAV_IGNORE = 0;
@@ -2218,7 +2355,7 @@ function viewReq(){
       + '<span class="kp-go-in" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/></svg></span>'
       + '<b>Göreve çık</b></button>'
       + '<p class="kp-cap">Dokun, çağrılar başlasın</p></div>'
-      + kpGoalStrip()
+      + kpGoalLine()
       + '<div class="card"><div class="krow"><span>Bugün</span><span class="v">' + S.stats.todayTrips + ' yolculuk · ' + tl(S.stats.todayEarnings) + '</span></div>'
       + '<div class="krow"><span>Puanın</span><span class="v">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + '</span></div>' + levelRow()
       + '<div class="krow"><span>Plaka</span><span class="v">' + esc(ME.plate) + '</span></div></div>';
@@ -2228,7 +2365,7 @@ function viewReq(){
     + '<div class="kp-duty"><button class="kp-hold" data-act="offhold" aria-label="Görevi bırak (basılı tut)">'
     + '<svg aria-hidden="true" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/></svg></button>'
     + '<div class="kp-dt"><b>Görevdesin</b><small>' + (S.sound ? 'Çağrı gelince telefon çalar' : 'Ses kapalı, çağrı titreşimle gelir') + '</small><small>Bırakmak için düğmeyi basılı tut</small></div></div>'
-    + kpGoalStrip()
+    + kpGoalLine()
     + '<div class="wait kp-wait">'
     + (S.noVehicle ? '<div class="muted sm" style="color:var(--danger);margin-top:8px">Hesabına araç tanımlı değil; çağrı gelmez. Yöneticinden aracını eklemesini iste.</div>'
        : S.located === false ? '<div class="muted sm" style="color:var(--coral-ink);margin-top:8px">Konumun alınamıyor. Konum iznini aç; yakınındaki çağrılar önce sana gelsin.</div>' + locBtn() : '')
@@ -2386,6 +2523,7 @@ function viewIncoming(r){
     + '<div class="price kp-net"><small class="kp-netl">Elinde kalacak (tahmini)</small>' + tl(netOf(fare)) + '<small><span>Taksimetre tahmini</span> ' + tl(fare) + ' · ' + netNote() + '</small></div>'
     + routeHtml(r)
     + (r.pickupKm != null ? '<div class="krow"><span>Yolcuya uzaklığın</span><span class="v">' + km(r.pickupKm) + '</span></div>' : '')
+    + (r.pay_pref ? '<div class="krow"><span>Ödeme</span><span class="v">' + ({nakit:'💵 Nakit',kart:'💳 Kart',bakiye:'👛 Hero Cüzdan'}[r.pay_pref] || '') + '</span></div>' : '')
     + '<div class="krow"><span>Yolculuk mesafe / süre</span><span class="v">' + km(r.dist) + ' · ' + dk(r.dur) + '</span></div>'
     + '<div class="krow"><span>Yolcu</span><span class="v">' + esc(r.client || 'Yolcu') + (r.pax_rated ? ' · ★ ' + Number(r.pax_rating).toFixed(1) : '') + '</span></div>'
     + '<div class="kp-slide"><span class="kp-slide-t">Kabul etmek için kaydır</span>'

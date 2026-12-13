@@ -159,6 +159,10 @@
       <div class="user"><div class="av">YA</div><div>Yakup Atıcı<br><small style="color:var(--muted)">Süper admin</small></div></div>
     </div>
 
+    <div id="sosBox" class="panel hidden" style="border:2px solid var(--danger);background:rgba(255,90,106,.08)">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="color:var(--danger);font-size:16px">🚨 Sürücü acil durum bildirimi</b><span id="sosCount" class="pill warn"></span><small style="color:var(--muted)">Sürücüyü hemen ara; gerekirse 112'ye haber ver.</small></div>
+      <div id="sosList" style="margin-top:10px;display:grid;gap:8px"></div>
+    </div>
     <div id="loadErr" class="panel hidden" style="border-color:rgba(255,90,106,.4);color:var(--danger)">Veriler yüklenemedi. Bağlantını kontrol edip sayfayı yenile.</div>
 
     <section id="sec-genel">
@@ -2721,6 +2725,41 @@ setInterval(function(){
   function scan(){ document.querySelectorAll('input[type=password]').forEach(add); }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', scan); else scan();
   try{ new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true}); }catch(e){}
+})();
+</script>
+<script>
+/* Sürücü acil durum bildirimleri: panel açıkken 15 sn'de bir sorulur; açık bildirim varsa üstte kırmızı bant ve ses */
+(function(){
+  var seen = {};
+  function e(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function beep(){ try{ var a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(); o.frequency.value = 880; o.connect(a.destination); o.start(); setTimeout(function(){ o.stop(); a.close(); }, 600); }catch(x){} }
+  async function poll(){
+    if(typeof tok !== 'function' || !tok()) return;
+    var d; try{ d = await aget('/admin/sos'); }catch(x){ return; }
+    var open = (d.alerts || []).filter(function(a){ return a.status === 'open'; });
+    $('sosBox').classList.toggle('hidden', !open.length);
+    $('sosCount').textContent = open.length + ' açık';
+    var fresh = open.some(function(a){ return !seen[a.id]; });
+    open.forEach(function(a){ seen[a.id] = 1; });
+    if(fresh) beep();
+    $('sosList').innerHTML = open.map(function(a){
+      var lat = a.lat != null ? a.lat : a.last_lat, lon = a.lon != null ? a.lon : a.last_lon;
+      return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px;border-radius:12px;background:var(--panel2,rgba(255,255,255,.04))">'
+        + '<b>' + e(a.driver_name || 'Sürücü') + '</b> <span class="pill">' + e(a.plate || '—') + '</span>'
+        + '<small style="color:var(--muted)">' + fdate(a.created) + (a.ride_id ? ' · yolculukta' : '') + '</small>'
+        + (a.driver_phone ? '<a class="btn" href="tel:' + e(a.driver_phone) + '">📞 Sürücüyü ara</a>' : '')
+        + (a.sos_phone ? '<a class="btn" href="tel:' + e(a.sos_phone) + '">👤 ' + e(a.sos_name || 'Yakını') + '</a>' : '')
+        + (lat != null ? '<a class="btn" target="_blank" rel="noopener" href="https://maps.google.com/?q=' + Number(lat).toFixed(5) + ',' + Number(lon).toFixed(5) + '">📍 Konum</a>' : '<small>konum yok</small>')
+        + '<button class="btn" data-sosack="' + e(a.id) + '">✓ İlgilenildi</button></div>';
+    }).join('');
+  }
+  document.addEventListener('click', async function(ev){
+    var b = ev.target.closest && ev.target.closest('[data-sosack]'); if(!b) return;
+    var note = prompt('Kısa not (ne yapıldı?)', '') ; if(note == null) return;
+    try{ await apost('/admin/sos/ack', { id: b.getAttribute('data-sosack'), note: note }); }catch(x){ alert(x.message); }
+    poll();
+  });
+  setInterval(poll, 15000); setTimeout(poll, 1500);
 })();
 </script>
 </body>
