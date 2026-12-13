@@ -1471,7 +1471,7 @@ async function startDriverShift(){
       alert('Zorunlu dinlenme süren henüz tamamlanmadı. Yeniden çevrimiçi olabilmen için yaklaşık '+restWaitText(st.rest_remaining_ms)+' beklemelisin.');
       return;
     }
-    if(!st.identity||st.identity.status!=='approved'){await beginSelfieCapture(st.face);return;}
+    if(!st.identity||!['approved','consumed'].includes(st.identity.status)){await beginSelfieCapture(st.face);return;}
     var r=await api('/driver/shift/start',{method:'POST',body:{}});
     if(r && !r.ok && r.code==='identity_required'){await beginSelfieCapture(st.face);return;}
     if(!r||!r.ok){
