@@ -341,7 +341,7 @@ body.riding #tabbar{display:none}
 #heroSplash.wait,#heroSplash.wait *{animation-play-state:paused!important}
 #heroSplash svg.scene{width:min(100vw,520px);height:auto;display:block;overflow:visible}
 #heroSplash .tx{animation:spTx 2.3s cubic-bezier(.55,.05,.35,1) forwards}
-@keyframes spTx{0%{transform:translate(-260px,-220px) rotate(-16deg)}30%{transform:translate(0,0) rotate(6deg)}36%{transform:translate(14px,0) rotate(0)}50%{transform:translate(64px,0)}64%{transform:translate(64px,0)}72%{transform:translate(96px,0) rotate(-2deg)}100%{transform:translate(620px,0) rotate(-3deg)}}
+@keyframes spTx{0%{transform:translateY(-24px) rotate(-8deg) scale(.96)}30%{transform:translateY(0) rotate(3deg) scale(1)}36%,50%,64%,72%,100%{transform:translateY(0) rotate(0) scale(1)}}
 #heroSplash .cape{animation:spCape .45s ease-in-out infinite alternate;transform-origin:44px 50px;transform-box:view-box}
 @keyframes spCape{from{transform:skewX(0) scaleY(1)}to{transform:skewX(-14deg) scaleY(.92)}}
 #heroSplash .wheel{animation:spWheel .3s linear infinite;transform-box:fill-box;transform-origin:center}
