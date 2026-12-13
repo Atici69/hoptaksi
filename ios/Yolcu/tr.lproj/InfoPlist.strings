@@ -1,2 +1,3 @@
 "CFBundleDisplayName" = "HeroTaksi";
 "NSLocationWhenInUseUsageDescription" = "Seni bulunduğun yerden alabilmemiz ve yolculuğunu canlı izleyebilmen için konumuna ihtiyacımız var.";
+"NSMicrophoneUsageDescription" = "Sürücünle uygulama içinden sesli konuşabilmen için mikrofona ihtiyaç duyulur.";

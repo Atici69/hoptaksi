@@ -164,6 +164,24 @@ public class CallWatcherService extends Service {
         return true;
     }
 
+    private String lastVoiceCall = "";
+
+    private void notifyVoiceCall() {
+        try {
+            Intent open = new Intent(this, Main.class);
+            open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pi = PendingIntent.getActivity(this, 7, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? new Notification.Builder(this, CH_CALLS) : new Notification.Builder(this);
+            b.setContentTitle(Lang.t(CallWatcherService.this, "Yolcun arıyor", "Your rider is calling", "راكبك يتصل"))
+                .setContentText(Lang.t(CallWatcherService.this, "Cevaplamak için dokun", "Tap to answer", "اضغط للرد"))
+                .setSmallIcon(android.R.drawable.sym_call_incoming)
+                .setContentIntent(pi).setAutoCancel(true)
+                .setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setTimeoutAfter(45000);   // arama 45 sn çalar
+            ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(7, b.build());
+        } catch (Exception ignored) {}
+    }
+
     private void poll() {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
         if (!p.getBoolean("online", false) || !p.getBoolean("bgListen", true)) {
@@ -199,6 +217,14 @@ public class CallWatcherService extends Service {
             while ((line = r.readLine()) != null) sb.append(line);
             r.close();
             JSONObject json = new JSONObject(sb.toString());
+            // uygulama içi sesli arama: süren yolculukta yolcu arıyorsa (uygulama arka plandaysa) bildirim
+            JSONObject act = json.optJSONObject("active");
+            JSONObject vc = act == null ? null : act.optJSONObject("call");
+            if (vc != null && "ringing".equals(vc.optString("status")) && "p".equals(vc.optString("from"))
+                    && !vc.optString("id").equals(lastVoiceCall)) {
+                lastVoiceCall = vc.optString("id");
+                if (!Main.visible && canPostNotifications()) notifyVoiceCall();
+            }
             JSONArray rides = json.optJSONArray("rides");
             if (rides == null) return;
             if (!canPostNotifications()) {

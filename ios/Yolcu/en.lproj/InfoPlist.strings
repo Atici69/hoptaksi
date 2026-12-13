@@ -1,2 +1,3 @@
 "CFBundleDisplayName" = "HeroTaksi";
 "NSLocationWhenInUseUsageDescription" = "We need your location to pick you up where you are and let you follow your ride live.";
+"NSMicrophoneUsageDescription" = "Microphone access is needed so you can talk to your driver with an in-app voice call.";

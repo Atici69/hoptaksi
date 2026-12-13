@@ -120,6 +120,8 @@ public class RideWatcherService extends Service {
         return b.setSmallIcon(android.R.drawable.ic_menu_mylocation).setContentIntent(pi);
     }
 
+    private String lastCallId = "";
+
     private void poll() {
         if (System.currentTimeMillis() - startedAt > MAX_MS) { finish(); return; }
         HttpURLConnection c = null;
@@ -144,6 +146,14 @@ public class RideWatcherService extends Service {
             JSONObject ride = new JSONObject(sb.toString()).optJSONObject("ride");
             if (ride == null) return;
             String st = ride.optString("status");
+            // uygulama içi sesli arama: sürücü arıyorsa (uygulama arka plandaysa) bildirim; dokununca arama ekranı açılır
+            JSONObject call = ride.optJSONObject("call");
+            if (call != null && "ringing".equals(call.optString("status")) && "d".equals(call.optString("from"))
+                    && !call.optString("id").equals(lastCallId)) {
+                lastCallId = call.optString("id");
+                if (!Main.visible) notifyUser(Lang.t(RideWatcherService.this, "Sürücün arıyor", "Your driver is calling", "سائقك يتصل"),
+                        Lang.t(RideWatcherService.this, "Cevaplamak için dokun", "Tap to answer", "اضغط للرد"));
+            }
             if (st.equals(lastStatus)) return;
             String prev = lastStatus;
             lastStatus = st;

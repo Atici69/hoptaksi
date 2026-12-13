@@ -2,7 +2,8 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<script src="brand/i18n.js?v=3"></script>
+<script src="brand/i18n.js?v=4"></script>
+<script src="brand/hero-call.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1F1B2E">
 <title>HeroTaksi Sürücü</title>
@@ -89,6 +90,7 @@ main{flex:1;overflow-y:auto;padding:12px 14px 96px;-webkit-overflow-scrolling:to
 .btn:disabled{opacity:.55}
 .row{display:flex;gap:10px}
 .row .btn{flex:1}
+.btn .bic{display:inline-flex;vertical-align:-4px;margin-right:6px}.btn .bic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .inp{width:100%;background:var(--surf2);border:1px solid var(--line);border-radius:13px;
   padding:12px 14px;color:var(--text);font-size:15px;font-weight:700;outline:none;margin-top:8px}
 .inp::placeholder{color:#9AA0A8;font-weight:600}
@@ -1242,6 +1244,13 @@ function chatSend(text){
   }).catch(function(){ CHAT.sending = false; toast('Mesaj gönderilemedi'); });
 }
 
+/* ================= Uygulama içi sesli arama (WhatsApp tarzı, internet üzerinden) ================= */
+if(window.HeroCall) HeroCall.init({
+  side: 'd', api: function(p, o){ return api(p, o); }, toast: function(m){ toast(m); }, t: chatT,
+  rid: chatRid,
+  peer: function(){ var r = S.ride || {}; return { name: r.client || chatT('Yolcu'), photo: '', sub: r.pickup || '' }; }
+});
+
 /* Sunucuda bu sürücüye ait süren yolculuk varsa ekrana geri getir. */
 function adoptActive(rd){
   if(!rd || !rd.id) return;
@@ -1249,6 +1258,7 @@ function adoptActive(rd){
   if(cdTimer){ clearInterval(cdTimer); cdTimer = null; }
   var same = S.ride && S.ride.id === rd.id && S.ride.status === rd.status;
   S.ride = rd; S.verify = rd.verify || S.verify || null; chatTick(rd);
+  if(window.HeroCall) HeroCall.tick(rd);
   if(!same){ render(); sendLoc(true); }
 }
 
@@ -1259,6 +1269,7 @@ function syncRide(){
     var rd = r.ride;
     if(!rd) return;
     chatTick(rd);
+    if(window.HeroCall) HeroCall.tick(rd);
     if(CHAT.open && ['accepted','arriving','arrived'].indexOf(rd.status) < 0) chatClose();
     if(rd.status === 'done'){ finishLocal(rd); return; }
     if(rd.status === 'cancelled' || rd.status === 'expired'){
@@ -1774,7 +1785,7 @@ document.addEventListener('click', function(e){
   else if(act === 'rpmode'){ RP.mode = v; RP.reason = ''; RP.text = ''; RP.msg = ''; renderReport(); }
   else if(act === 'rpreason'){ RP.reason = v; if(RP.mode === 'bildirim' && !RP.text && NTPL[v]) RP.text = NTPL[v]; RP.msg = ''; renderReport(); }
   else if(act === 'rpsend'){ sendReport(); }
-  else if(act === 'call'){ toast('Yolcu telefon numarası paylaşmamış'); }
+  else if(act === 'call'){ if(window.HeroCall) HeroCall.start(); }
   else if(act === 'msg'){ chatOpen(); }
   else if(act === 'navgo'){ openNav(); }
   else if(act === 'locrequest'){ try{ HeroLoc.request(); }catch(e){} }
@@ -1939,6 +1950,12 @@ function sendReport(){
 }
 
 /* ================= görünüm ================= */
+/* buton içi küçük simge: 📞 ara, 💬 mesaj */
+function bic(k){
+  var d = { phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+            chat:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>' }[k];
+  return '<span class="bic"><svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg></span>';
+}
 function ic(k){
   var p = {
     req:'M12 2a6 6 0 0 0-6 6v4l-2 4v1h16v-1l-2-4V8a6 6 0 0 0-6-6Zm0 20a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3Z',
@@ -2448,8 +2465,9 @@ function viewRide(){
     + '</div>'
 
     + '<button class="btn lime" data-act="navgo" style="margin-bottom:8px">🧭 ' + (pendingStop ? pendingStop + '. durağa' : ridingNow ? 'Varışa' : 'Yolcuya') + ' yol tarifi · ' + esc(NAVN[ME.nav] || 'Harita') + '</button>'
-    + '<div class="row">' + (r.client_phone ? '<a class="btn ghost" style="text-decoration:none;text-align:center" href="tel:' + esc(r.client_phone) + '">Yolcuyu ara</a>' : '<button class="btn ghost" data-act="call">Yolcuyu ara</button>')
-    + (ridingNow ? '' : '<button class="btn ghost" data-act="msg">Mesaj' + chatBadge() + '</button>') + '</div>'
+    /* 📞 uygulama içi internet araması + 💬 mesaj: yolcu araca binene kadar; numara paylaşılmaz */
+    + (ridingNow ? '' : '<div class="row"><button class="btn ghost" data-act="call" aria-label="Yolcuyu ara">' + bic('phone') + '<span>Ara</span></button>'
+      + '<button class="btn ghost" data-act="msg">' + bic('chat') + '<span>Mesaj</span>' + chatBadge() + '</button></div>')
     + (pendingStop && !early ? '<button class="btn lime" data-act="stopdone" style="margin-bottom:8px"' + (S.busy ? ' disabled' : '') + '>✓ ' + pendingStop + '. durak bitti · '
         + (pendingStop < (r.stops||[]).length ? (pendingStop+1) + '. durağa geç' : 'varışa geç') + '</button>' : '')
     + '<button class="btn ' + (pendingStop && !early ? 'ghost' : 'lime') + '" data-act="next"' + (S.busy || (ridingNow && !(meterNum > 0)) ? ' disabled' : '') + '>'
