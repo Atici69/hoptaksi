@@ -6728,7 +6728,9 @@ async function api(request, env, url, ctx) {
     if (!act) { const sg = await requireActiveShift(env, fdrv.id); if (!sg.ok) return json({ ok:true, rides:[], note:sg.code==='shift_required'?'vardiya-yok':sg.code }); }
     if (act) {
       let queuedOffer = null;
-      if (act.status === 'riding' && num(act.dist) > 0 && num(act.trip_pts) > 0 && num(act.trip_km) / num(act.dist) >= 0.80 && (await requireActiveShift(env, fdrv.id)).ok) {
+      const queueVehicle = await activeVehicle(env, fdrv.id);
+      if (act.status === 'riding' && num(act.dist) > 0 && num(act.trip_pts) > 0 && num(act.trip_km) / num(act.dist) >= 0.80
+          && queueVehicle && queueVehicle.class === act.vehicle && (await requireActiveShift(env, fdrv.id)).ok) {
         const queueRows = await env.DB.prepare(
           `SELECT r.* FROM rides r
            WHERE r.status = 'searching' AND r.updated > ? AND r.vehicle = ?
