@@ -6828,7 +6828,7 @@ async function api(request, env, url, ctx) {
     const now = Date.now();
     const queueId = crypto.randomUUID();
     const ins = await env.DB.prepare(
-      `INSERT INTO ride_queue (id, driver_id, ride_id, current_ride_id, status, created, updated)
+      `INSERT OR IGNORE INTO ride_queue (id, driver_id, ride_id, current_ride_id, status, created, updated)
        SELECT ?, ?, ?, ?, 'accepted', ?, ?
        WHERE EXISTS (SELECT 1 FROM rides WHERE id = ? AND status = 'riding' AND driver_id = ? AND dist > 0 AND trip_pts > 0 AND trip_km >= dist * 0.80)
          AND EXISTS (SELECT 1 FROM rides WHERE id = ? AND status = 'searching' AND vehicle = ? AND updated > ?)
