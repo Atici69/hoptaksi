@@ -3590,7 +3590,7 @@ async function resNotify(env, row, title, text) {
 function resTimeTr(ms) {
   return new Date(ms + 3 * 3600000).toISOString().slice(5, 16).replace(/^(\d\d)-(\d\d)T/, '$2.$1 ');
 }
-async function reserveTick(env, force) {
+async function reserveTick(env, force, ctx) {
   const now = Date.now();
   if (!force && now - RES_TICK_AT < 10000) return;
   RES_TICK_AT = now;
@@ -3615,6 +3615,34 @@ async function reserveTick(env, force) {
     }
     await env.DB.prepare("UPDATE rides SET status = 'searching', rounds = 0, updated = ? WHERE id = ? AND status = 'scheduled'").bind(now, r.id).run();
   }
+
+  // Anlık çağrı dağıtımı yolcu uygulamasının açık kalmasına bağlı olmamalı.
+  // Sürücü feed'i ve zamanlayıcı da bekleyen çağrıları tur süresi dolunca genişletir.
+  // Aktif kuyruk rezervasyonları bu döngüden çıkar; bunlar mevcut yolculuk bitince etkinleşir.
+  const pending = (await env.DB.prepare(
+    `SELECT r.id, r.rounds, r.updated FROM rides r
+     WHERE r.status = 'searching' AND (r.sched_at IS NULL OR r.sched_at = 0) AND r.updated <= ?
+       AND NOT EXISTS (SELECT 1 FROM ride_queue q WHERE q.ride_id = r.id AND q.status IN ('accepted','approaching'))
+     ORDER BY r.updated ASC LIMIT 100`
+  ).bind(now - win).all()).results || [];
+  for (const r of pending) {
+    const nextRound = Math.max(0, num(r.rounds)) + 1;
+    if (nextRound < cfg.rounds) {
+      const bumped = await env.DB.prepare(
+        "UPDATE rides SET updated = ?, rounds = ? WHERE id = ? AND status = 'searching' AND updated = ?"
+      ).bind(now, nextRound, r.id, r.updated).run();
+      // D1 koşullu güncellemesi aynı çağrının eşzamanlı isteklerde iki kez ilerlemesini önler.
+      if (bumped.meta && bumped.meta.changes) {
+        try { console.log('ride dispatch round advanced', { ride_id: r.id, rounds: nextRound }); } catch (e) {}
+      }
+    } else {
+      const expired = await env.DB.prepare(
+        "UPDATE rides SET status = 'expired', updated = ? WHERE id = ? AND status = 'searching' AND updated = ?"
+      ).bind(now, r.id, r.updated).run();
+      if (expired.meta && expired.meta.changes) queuePassengerPush(ctx, env, r.id, 'expired');
+    }
+  }
+
   // rezervasyondan çağrıya dönenler: yolcu uygulamayı açmasa da turları yenile
   const live = (await env.DB.prepare("SELECT * FROM rides WHERE status = 'searching' AND sched_at > 0").all()).results || [];
   for (const r of live) {
@@ -3678,7 +3706,7 @@ export default {
   // Zamanlayıcı (Cloudflare cron, Natro'da sunucu içi saat): günlük dilim 03:00'te kapanınca taslak hakedişleri keser
   async scheduled(event, env, ctx) {
     await ensure(env, ctx);
-    try { await reserveTick(env, true); } catch (e) { /* rezervasyon turu sonraki istekte yinelenir */ }
+    try { await reserveTick(env, true, ctx); } catch (e) { /* rezervasyon turu sonraki istekte yinelenir */ }
     // Kuyrukta üç saatten uzun bekleyen çağrıyı zamanlayıcı da serbest bırakır; uygulamaların açık olması gerekmez.
     try {
       const now = Date.now(), cutoff = now - STALE_MS;
@@ -3828,7 +3856,7 @@ async function api(request, env, url, ctx) {
   const body = method === 'POST' ? await request.json().catch(() => ({})) : {};
   const origin = request.headers.get('Origin');
   if (path.startsWith('/api/driver/') || path.startsWith('/api/ride') || path.startsWith('/api/p/')) {
-    try { await reserveTick(env); } catch (e) { /* bir sonraki istekte yinelenir */ }
+    try { await reserveTick(env, false, ctx); } catch (e) { /* bir sonraki istekte yinelenir */ }
   }
   // --- iOS device token registration / removal ---
   if (path === '/api/device/push-token' && method === 'POST') {
