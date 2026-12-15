@@ -3280,6 +3280,7 @@ async function driverActiveRide(env, driverId) {
   ).bind(now, driverId, cut).run();
   for (const stale of (staleRows.results || [])) {
     await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='current_ride_stale', updated=? WHERE current_ride_id=? AND status IN ('accepted','approaching')").bind(now, stale.id).run();
+    await env.DB.prepare("UPDATE rides SET updated=? WHERE id IN (SELECT ride_id FROM ride_queue WHERE current_ride_id=? AND status='cancelled' AND cancel_reason='current_ride_stale') AND status='searching'").bind(now, stale.id).run();
   }
   return env.DB.prepare(
     `SELECT * FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding') ORDER BY updated DESC LIMIT 1`
@@ -6786,7 +6787,7 @@ async function api(request, env, url, ctx) {
       return json({ ok:false, error:'Bu çağrı artık kuyruk için uygun değil' }, 409);
     }
     const now = Date.now();
-    const queueId = 'rq_' + targetId;
+    const queueId = crypto.randomUUID();
     const ins = await env.DB.prepare(
       `INSERT INTO ride_queue (id, driver_id, ride_id, current_ride_id, status, created, updated)
        SELECT ?, ?, ?, ?, 'accepted', ?, ?
@@ -6797,8 +6798,8 @@ async function api(request, env, url, ctx) {
          AND NOT EXISTS (SELECT 1 FROM ride_queue WHERE current_ride_id = ? AND status IN ('accepted','approaching'))`
     ).bind(queueId, qdrv.id, targetId, current.id, now, now, current.id, qdrv.id, targetId, veh.class, Date.now() - windowMs, qdrv.id, targetId, current.id).run();
     if (!ins.meta || !ins.meta.changes) {
-      const prior = await env.DB.prepare("SELECT ride_id FROM ride_queue WHERE driver_id = ? AND status IN ('accepted','approaching')").bind(qdrv.id).first();
-      if (prior && prior.ride_id === targetId) return json({ ok:true, already:true, queued:true });
+      const prior = await env.DB.prepare("SELECT ride_id FROM ride_queue WHERE driver_id = ? AND ride_id = ? AND current_ride_id = ? AND status IN ('accepted','approaching')").bind(qdrv.id, targetId, current.id).first();
+      if (prior) return json({ ok:true, already:true, queued:true });
       return json({ ok:false, error:'Çağrı başka bir sürücüye verildi veya kuyruk hakkı artık uygun değil' }, 409);
     }
     return json({ ok:true, queued:true, status:'queued' });
@@ -7092,6 +7093,7 @@ async function api(request, env, url, ctx) {
           const qshift = await requireActiveShift(env, sdrv.id);
           if (!qveh || qveh.class !== qride.vehicle || !qshift.ok) {
             await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='driver_shift_or_vehicle_unavailable', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
+            await env.DB.prepare("UPDATE rides SET updated=? WHERE id=? AND status='searching'").bind(now, qride.id).run();
           } else {
             const qverify = String(Math.floor(1000 + Math.random() * 9000));
             const qsum = await driverSummary(env, sdrv);
