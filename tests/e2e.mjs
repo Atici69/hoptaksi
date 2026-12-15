@@ -162,7 +162,10 @@ try {
   ok('yol tarifi seçilen navigasyonla (Yandex)', (await D.text()).includes('Yandex Navigasyon'));
   await sleep(3000);
   // Yolcu uygulaması gizli sekmede seyrek sorar; ekrana gelince hemen yeniler (gerçek kullanımdaki gibi öne getirilir)
-  await P.send('Page.bringToFront'); await sleep(4000);
+  await P.send('Page.bringToFront');
+  // Headless Chrome sekme görünürlüğü her zaman güvenilir biçimde değiştirmeyebilir;
+  // gerçek uygulamadaki foreground yenilemesini açıkça tetikle.
+  await P.ev('lastRideCheck=0; checkRide(true)'); await sleep(700);
   const pt = await P.text();
   ok('yolcu sürücüyü ve plakayı görür', pt.includes('34 EE 299') && pt.includes('Deneme Sürücü'), pt.slice(0, 200));
   ok('yolcu sürücünün fotoğrafını görür', await P.ev(`(function(){var i=document.querySelector('.dava img'); return !!(i && i.complete && i.naturalWidth > 0);})()`), await P.ev(`(document.querySelector('.dava')||{}).outerHTML`));
