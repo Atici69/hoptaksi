@@ -8,7 +8,7 @@ const driver = fs.readFileSync('sofor.html', 'utf8');
 assert.match(worker, /path === '\/api\/ride\/queue\/accept' && method === 'POST'/, 'server queue acceptance endpoint exists');
 assert.match(worker, /num\(current\.trip_km\) \/ num\(current\.dist\) < 0\.80/, 'server enforces the 80% progress gate');
 assert.match(worker, /num\(current\.trip_pts\) > 0/, 'progress gate requires measured GPS points');
-assert.match(worker, /INSERT INTO ride_queue[\s\S]*?NOT EXISTS \(SELECT 1 FROM ride_queue WHERE driver_id = \? AND status IN \('accepted','approaching'\)\)/, 'queue reservation is conditional and one-slot');
+assert.match(worker, /INSERT (?:OR IGNORE )?INTO ride_queue[\s\S]*?NOT EXISTS \(SELECT 1 FROM ride_queue WHERE driver_id = \? AND status IN \('accepted','approaching'\)\)/, 'queue reservation is conditional and one-slot');
 assert.match(worker, /out\.status = 'queued'[\s\S]*?out\.queue_status = 'driver_finishing_current_trip'[\s\S]*?out\.driver = null/, 'passenger receives only queue state, not driver details');
 assert.match(worker, /WHERE id = \? AND driver_id = \? AND status = 'riding'[\s\S]*?completed\.meta\.changes/, 'trip completion is guarded against duplicate completion');
 assert.match(worker, /UPDATE ride_queue SET status='cancelled', cancel_reason='passenger_cancelled'/, 'passenger cancellation releases queue reservation');
