@@ -27,6 +27,7 @@ assert.match(worker, /await activatePaidQueuedRide\(env, ctx, id, Date\.now\(\)\
 assert.match(worker, /await activatePaidQueuedRide\(env, ctx, id, nowW\)/, 'wallet payment activates queue only after wallet debit');
 assert.match(worker, /await activatePaidQueuedRide\(env, ctx, row\.id, now\)/, 'card callback activates queue only after provider confirmation');
 assert.doesNotMatch(worker, /row\.status === 'done' && next === 'done'[\s\S]{0,180}activateQueuedRide\(env, ctx, sdrv, id/, 'meter completion alone does not activate the next ride');
+assert.doesNotMatch(worker, /latest && latest\.driver_id === sdrv\.id && latest\.status === 'done'[\s\S]{0,120}activateQueuedRide\(env, ctx, sdrv, id/, 'duplicate meter completion does not activate an unpaid queued ride');
 assert.match(worker, /queuePassengerPush\(ctx, env, qride\.id, 'accepted'\)/, 'queued passenger is notified after activation');
 assert.match(passenger, /ride\.status==='queued'[\s\S]*?S\.phase='queued'/, 'passenger UI has a queue waiting state');
 assert.match(passenger, /function viewQueued\(\)/, 'passenger queue waiting screen exists');
