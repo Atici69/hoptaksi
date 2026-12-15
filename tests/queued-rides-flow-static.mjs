@@ -20,6 +20,7 @@ assert.match(worker, /cancel_reason='queue_timeout'/, 'queue reservation has a m
 assert.match(worker, /NOT EXISTS \(SELECT 1 FROM ride_queue q WHERE q\.ride_id = r\.id AND q\.status IN \('accepted','approaching'\)\)/, 'normal driver dispatch excludes reserved queued rides');
 assert.match(worker, /NOT EXISTS \(SELECT 1 FROM ride_queue q WHERE q\.ride_id = rides\.id AND q\.status IN \('accepted','approaching'\)\)/, 'normal accept cannot steal a reserved queue ride');
 assert.match(worker, /async function activateQueuedRide\(/, 'queued activation is isolated in a retryable helper');
+assert.match(worker, /EXISTS \(SELECT 1 FROM ride_queue WHERE id=\? AND driver_id=\? AND current_ride_id=\? AND status IN \('accepted','approaching'\)\)/, 'activation rechecks reservation to prevent cancel/activate races');
 assert.match(worker, /row\.status === 'done' && next === 'done'[\s\S]*?activateQueuedRide\(env, ctx, sdrv, id/, 'repeated completion retries queue activation idempotently');
 assert.match(worker, /queuePassengerPush\(ctx, env, qride\.id, 'accepted'\)/, 'queued passenger is notified after activation');
 assert.match(passenger, /ride\.status==='queued'[\s\S]*?S\.phase='queued'/, 'passenger UI has a queue waiting state');
