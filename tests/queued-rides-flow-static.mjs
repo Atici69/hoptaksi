@@ -22,7 +22,11 @@ assert.match(worker, /NOT EXISTS \(SELECT 1 FROM ride_queue q WHERE q\.ride_id =
 assert.match(worker, /NOT EXISTS \(SELECT 1 FROM ride_queue q WHERE q\.ride_id = rides\.id AND q\.status IN \('accepted','approaching'\)\)/, 'normal accept cannot steal a reserved queue ride');
 assert.match(worker, /async function activateQueuedRide\(/, 'queued activation is isolated in a retryable helper');
 assert.match(worker, /EXISTS \(SELECT 1 FROM ride_queue WHERE id=\? AND driver_id=\? AND current_ride_id=\? AND status IN \('accepted','approaching'\)\)/, 'activation rechecks reservation to prevent cancel/activate races');
-assert.match(worker, /row\.status === 'done' && next === 'done'[\s\S]*?activateQueuedRide\(env, ctx, sdrv, id/, 'repeated completion retries queue activation idempotently');
+assert.match(worker, /async function activatePaidQueuedRide[\s\S]*?ride\.status !== 'done' \|\| !ride\.paid/, 'queue activation requires a completed and paid current ride');
+assert.match(worker, /await activatePaidQueuedRide\(env, ctx, id, Date\.now\(\)\)/, 'cash/already-paid path retries queue activation');
+assert.match(worker, /await activatePaidQueuedRide\(env, ctx, id, nowW\)/, 'wallet payment activates queue only after wallet debit');
+assert.match(worker, /await activatePaidQueuedRide\(env, ctx, row\.id, now\)/, 'card callback activates queue only after provider confirmation');
+assert.doesNotMatch(worker, /row\.status === 'done' && next === 'done'[\s\S]{0,180}activateQueuedRide\(env, ctx, sdrv, id/, 'meter completion alone does not activate the next ride');
 assert.match(worker, /queuePassengerPush\(ctx, env, qride\.id, 'accepted'\)/, 'queued passenger is notified after activation');
 assert.match(passenger, /ride\.status==='queued'[\s\S]*?S\.phase='queued'/, 'passenger UI has a queue waiting state');
 assert.match(passenger, /function viewQueued\(\)/, 'passenger queue waiting screen exists');
