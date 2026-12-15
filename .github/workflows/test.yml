@@ -30,6 +30,8 @@ jobs:
           echo "Dağıtım yalnızca yenilenmiş GitHub Actions Secrets kullanıyor."
       - name: Natro SQLite / D1 batch atomikliği
         run: node tests/natro-d1.mjs
+      - name: Kuyruk çağrı tek-slot şeması (yalıtılmış SQLite)
+        run: node --check tests/queued-rides-schema.mjs && node tests/queued-rides-schema.mjs
       - name: APNs cihaz kaydı migration (yalıtılmış SQLite)
         run: node tests/apns-migration.mjs
       - name: PBKDF2 secret üreticisi
