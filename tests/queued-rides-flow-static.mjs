@@ -16,6 +16,7 @@ assert.match(worker, /path === '\/api\/ride\/queue\/cancel'[\s\S]*?cancel_reason
 assert.match(driver, /function cancelQueuedRide\(\)/, 'driver UI exposes a queue release action');
 assert.match(driver, /data-act="queuecancel"/, 'driver queue panel includes a release control');
 assert.match(worker, /UPDATE ride_queue SET status='cancelled', cancel_reason='current_ride_stale'/, 'stale current ride releases queue reservation');
+assert.match(worker, /cancel_reason='queue_timeout'/, 'queue reservation has a maximum wait timeout');
 assert.match(worker, /NOT EXISTS \(SELECT 1 FROM ride_queue q WHERE q\.ride_id = r\.id AND q\.status IN \('accepted','approaching'\)\)/, 'normal driver dispatch excludes reserved queued rides');
 assert.match(worker, /NOT EXISTS \(SELECT 1 FROM ride_queue q WHERE q\.ride_id = rides\.id AND q\.status IN \('accepted','approaching'\)\)/, 'normal accept cannot steal a reserved queue ride');
 assert.match(worker, /async function activateQueuedRide\(/, 'queued activation is isolated in a retryable helper');
