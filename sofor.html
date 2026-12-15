@@ -1041,6 +1041,7 @@ function loadMe(){
 function netOf(fare){ return ME.freeLeft > 0 ? fare : Math.round(fare * (100 - ME.rate) / 100); }
 function netNote(){ return ME.freeLeft > 0 ? 'komisyonsuz (' + ME.freeLeft + ' hakkın kaldı)' : '%' + ME.rate + ' komisyon'; }
 
+var QUEUE_STATE = { offer:null, job:null, loading:false, lastAt:0 };
 var S = {
   online: store.get('online', false),
   // Çağrı sesi ve arka plan dinleme her zaman açık (ekranda ayar yok, arka planda çalışır)
@@ -1284,8 +1285,46 @@ function adoptActive(rd){
   if(!same){ render(); sendLoc(true); }
 }
 
+function pollQueueState(){
+  if(!S.online || !S.ride || S.ride.status !== 'riding' || QUEUE_STATE.loading || Date.now() - QUEUE_STATE.lastAt < 4500) return;
+  QUEUE_STATE.loading = true; QUEUE_STATE.lastAt = Date.now();
+  api('/driver/feed').then(function(r){
+    if(!r || !r.ok) return;
+    var offer = r.queued_offer || null, job = r.queued_job || null;
+    var changed = (offer && offer.id || '') !== (QUEUE_STATE.offer && QUEUE_STATE.offer.id || '')
+      || (job && job.id || '') !== (QUEUE_STATE.job && QUEUE_STATE.job.id || '');
+    QUEUE_STATE.offer = offer; QUEUE_STATE.job = job;
+    if(changed && S.ride && S.ride.status === 'riding') render();
+  }).catch(function(){}).then(function(){ QUEUE_STATE.loading = false; });
+}
+function acceptQueuedRide(){
+  var offer = QUEUE_STATE.offer;
+  if(!offer || S.busy || !S.ride || S.ride.status !== 'riding') return;
+  S.busy = true; render();
+  api('/ride/queue/accept', { method:'POST', body:{ id:offer.id }}).then(function(r){
+    S.busy = false;
+    if(r && r.__status === 401){ needLogin(); return; }
+    if(r && r.ok){
+      QUEUE_STATE.job = { id:offer.id, pickup:offer.pickup, dest_label:offer.dest_label, status:'queued' };
+      QUEUE_STATE.offer = null;
+      toast('Çağrı sıraya alındı · mevcut yolculuk bitince devralınacak');
+    } else toast((r && r.error) || 'Kuyruk çağrısı alınamadı');
+    render();
+  }).catch(function(){ S.busy = false; render(); toast('Bağlantı hatası · kuyruk durumu yeniden kontrol edilecek'); QUEUE_STATE.lastAt = 0; });
+}
+function queuePanelHtml(){
+  if(QUEUE_STATE.job) return '<div class="card" style="border:1px solid #E8D89A;background:#FFF9E8;margin:10px 0">'
+    + '<b>✓ Sıradaki çağrı alındı</b><div class="muted sm" style="margin-top:5px">' + esc(QUEUE_STATE.job.pickup || 'Alınış') + ' → ' + esc(QUEUE_STATE.job.dest_label || 'Varış') + '</div>'
+    + '<div class="muted sm" style="margin-top:6px">Mevcut yolculuğun ücret işlemi tamamlanınca bu çağrı otomatik açılacak.</div></div>';
+  if(QUEUE_STATE.offer) return '<div class="card" style="border:1px solid #E8D89A;background:#FFF9E8;margin:10px 0">'
+    + '<b>↗ Sıradaki yolculuk fırsatı</b><div class="muted sm" style="margin-top:5px">' + esc(QUEUE_STATE.offer.pickup || 'Alınış') + ' → ' + esc(QUEUE_STATE.offer.dest_label || 'Varış') + '</div>'
+    + '<div class="muted sm" style="margin-top:6px">Bu çağrı, mevcut yolculuğun tamamlandıktan sonra başlayacak.</div>'
+    + '<button class="btn lime" data-act="queueaccept"' + (S.busy ? ' disabled' : '') + '>Sıraya al</button></div>';
+  return '';
+}
 function syncRide(){
   if(!S.ride || !S.ride.id) return;
+  pollQueueState();
   api('/ride?id=' + encodeURIComponent(S.ride.id)).then(function(r){
     if(!r || !r.ok) return;
     var rd = r.ride;
@@ -1806,6 +1845,7 @@ document.addEventListener('click', function(e){
   else if(act === 'stopdone'){ stopDone(); }
   else if(act === 'early'){ S.early = !S.early; render(); }
   else if(act === 'next'){ advance(); }
+  else if(act === 'queueaccept'){ acceptQueuedRide(); }
   else if(act === 'cont'){ S.summary = null; render(); tick(); }
   else if(act === 'paxstar'){ ratePax(Number(v)); }
   else if(act === 'levels'){ S.levelsOpen = !S.levelsOpen; render(); }
@@ -2536,6 +2576,7 @@ function viewRide(){
     + '<div class="krow"><span>Yolcu</span><span class="v">' + esc(r.client || 'Yolcu') + '</span></div>'
     + '</div>'
 
+    + (ridingNow ? queuePanelHtml() : '')
     + '<button class="btn lime" data-act="navgo" style="margin-bottom:8px">🧭 ' + (pendingStop ? pendingStop + '. durağa' : ridingNow ? 'Varışa' : 'Yolcuya') + ' yol tarifi · ' + esc(NAVN[ME.nav] || 'Harita') + '</button>'
     /* 📞 uygulama içi internet araması + 💬 mesaj: yolcu araca binene kadar; numara paylaşılmaz */
     + (ridingNow ? '' : '<div class="row"><button class="btn ghost" data-act="call" aria-label="Yolcuyu ara">' + bic('phone') + '<span>Ara</span></button>'
