@@ -12,6 +12,9 @@ assert.match(worker, /INSERT (?:OR IGNORE )?INTO ride_queue[\s\S]*?NOT EXISTS \(
 assert.match(worker, /out\.status = 'queued'[\s\S]*?out\.queue_status = 'driver_finishing_current_trip'[\s\S]*?out\.driver = null/, 'passenger receives only queue state, not driver details');
 assert.match(worker, /WHERE id = \? AND driver_id = \? AND status = 'riding'[\s\S]*?completed\.meta\.changes/, 'trip completion is guarded against duplicate completion');
 assert.match(worker, /UPDATE ride_queue SET status='cancelled', cancel_reason='passenger_cancelled'/, 'passenger cancellation releases queue reservation');
+assert.match(worker, /path === '\/api\/ride\/queue\/cancel'[\s\S]*?cancel_reason='driver_cancelled'/, 'driver can safely release an accepted queued call');
+assert.match(driver, /function cancelQueuedRide\(\)/, 'driver UI exposes a queue release action');
+assert.match(driver, /data-act="queuecancel"/, 'driver queue panel includes a release control');
 assert.match(worker, /UPDATE ride_queue SET status='cancelled', cancel_reason='current_ride_stale'/, 'stale current ride releases queue reservation');
 assert.match(worker, /NOT EXISTS \(SELECT 1 FROM ride_queue q WHERE q\.ride_id = r\.id AND q\.status IN \('accepted','approaching'\)\)/, 'normal driver dispatch excludes reserved queued rides');
 assert.match(worker, /NOT EXISTS \(SELECT 1 FROM ride_queue q WHERE q\.ride_id = rides\.id AND q\.status IN \('accepted','approaching'\)\)/, 'normal accept cannot steal a reserved queue ride');
