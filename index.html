@@ -876,13 +876,14 @@ document.addEventListener('visibilitychange', function(){
 window.addEventListener('online', function(){ if(S.ptok){ if(S.rideId){ lastRideCheck = 0; checkRide(true); } else restoreRide(); } });
 window.addEventListener('pageshow', function(e){ if(e.persisted && S.ptok && !S.rideId) restoreRide(); });
 function checkRide(force){
-  if(!S.rideId) return;
+  if(!S.rideId) return Promise.resolve(null);
   var gap = force ? 0 : rideGap();
-  if(gap && Date.now() - lastRideCheck < gap) return;
+  if(gap && Date.now() - lastRideCheck < gap) return Promise.resolve(null);
   lastRideCheck = Date.now();
-  api('/ride?id='+encodeURIComponent(S.rideId)).then(function(r){
+  return api('/ride?id='+encodeURIComponent(S.rideId)).then(function(r){
     if(r && r.ok && r.ride) applyRide(r.ride);
-  }).catch(function(){});
+    return r;
+  }).catch(function(){ return null; });
 }
 
 /* ================= Uygulama içi mesajlaşma (yolcu ↔ sürücü) =================
