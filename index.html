@@ -869,15 +869,15 @@ var lastRideCheck = 0;
 function rideGap(){ return document.hidden ? 10000 : 0; }
 document.addEventListener('visibilitychange', function(){
   if(document.hidden) return;
-  if(S.rideId){ lastRideCheck = 0; checkRide(); }
+  if(S.rideId){ lastRideCheck = 0; checkRide(true); }
   else if(S.ptok) restoreRide();   /* telefon kapanıp açıldı / uygulamaya dönüldü: süren yolculuğu geri getir */
   if(S.ptok) loadWallet();
 });
-window.addEventListener('online', function(){ if(S.ptok){ if(S.rideId){ lastRideCheck = 0; checkRide(); } else restoreRide(); } });
+window.addEventListener('online', function(){ if(S.ptok){ if(S.rideId){ lastRideCheck = 0; checkRide(true); } else restoreRide(); } });
 window.addEventListener('pageshow', function(e){ if(e.persisted && S.ptok && !S.rideId) restoreRide(); });
-function checkRide(){
+function checkRide(force){
   if(!S.rideId) return;
-  var gap = rideGap();
+  var gap = force ? 0 : rideGap();
   if(gap && Date.now() - lastRideCheck < gap) return;
   lastRideCheck = Date.now();
   api('/ride?id='+encodeURIComponent(S.rideId)).then(function(r){
