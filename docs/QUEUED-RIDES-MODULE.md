@@ -109,3 +109,27 @@ Bu inceleme bir kod değişikliği veya canlı yayın değildir; yalnızca uygul
 - `tests/queued-rides-schema.mjs` bu tablo ve benzersiz kısıtları SQLite üzerinde doğrular; `.github/workflows/test.yml` içine ayrı CI adımı olarak eklendi.
 
 **Henüz uygulanmayanlar:** kuyruk çağrısı sunucu endpoint'leri, normal dağıtım ile çakışma engeli, `done` sonrası atomik aktivasyon, yolcu/sürücü ekranları, ETA üretimi ve cihaz testleri. Bu aşama yalnızca veri tabanı temelidir; özellik çalışır durumda değildir.
+
+
+## İkinci kaynak incelemesi: kabul eşiği ve entegrasyon sınırları (15 Aralık 2026)
+
+### Sürücünün ikinci çağrıyı kabul etme eşiği
+- Kuyruk kabulü, yalnızca mevcut yolculuk `riding` durumundayken açılmalıdır. `accepted`, `arriving` veya `arrived` aşamalarında sürücü henüz yolcuyu taşımadığı için kuyruk kabulü sunulmamalıdır.
+- Mevcut ölçüm altyapısı `trip_km`, `trip_pts` ve yolculuk başında belirlenen `dist` alanlarını tutuyor. İlk sürümde kabul eşiği sunucu tarafında en az %80 ölçülen mesafe ilerlemesi (`trip_pts > 0`, `dist > 0`, `trip_km / dist >= 0.80`) olarak doğrulanmalıdır. Bu oran bir navigasyon kesinliği iddiası değildir; mevcut uygulamanın ölçtüğü mesafeye dayalı bir uygunluk kapısıdır. İleride %90 eşiği ayarlanabilir yapılandırma olarak değerlendirilebilir.
+- Sürücü ekranındaki buton veya istemci tarafından gönderilen yüzde tek başına güvenilir değildir; koşul her zaman Worker tarafından tekrar hesaplanmalıdır.
+
+### Kaynak kodunda doğrulanan entegrasyon noktaları
+- `/api/driver/feed`, aktif yolculuk varken yalnızca `active` döndürüyor. Kuyruk teklifi bu yanıtın ayrı ve dar kapsamlı `queued_offer` alanında sunulmalı; normal `rides` listesine eklenmemelidir.
+- `/api/ride/accept` mevcut aktif yolculuğu olan sürücüyü reddediyor. Bu koruma aynen kalmalı; kuyruk için ayrı endpoint ve ayrı sahiplik/ilerleme kontrolleri kullanılmalı.
+- Yolcu `/api/ride?id=...` ile iki saniyede bir yolculuğu kontrol ediyor. Kuyruk durumunun yolcuya iletilmesi bu yetki kontrolünün arkasında, yalnızca ilgili yolculuğun sahibi için yapılmalı.
+- Sürücü `sofor.html` içinde aktif yolculukta `syncRide()` çağrısına geçiyor ve normal çağrı ekranını kapatıyor. Kuyruk kartı mevcut taksimetre ekranının ikincil bir bölümü olmalı; aktif yolculuk ekranının yerini almamalı.
+- Yolcu `index.html` içinde `applyRide()` yalnızca bilinen durumları işler. Yeni `queued` durumu, açıkça ayrı bir “Sürücü mevcut yolculuğunu tamamlıyor” görünümüne bağlanmadan API'de etkinleştirilmemelidir.
+
+### Durum geçişi ve yayın öncesi korumalar
+- Bekleyen yolculuk, normal çağrı dağıtımından çıkarılmalı; kuyruk kabul edildiği anda `searching` durumunda bırakılmamalıdır. Aksi hâlde başka sürücülerin normal feed'ine düşebilir.
+- Kuyruk kabulü mevcut yolculuğun `rides.status`, taksimetre ölçümü, konum akışı ve ödeme kayıtlarına dokunmamalıdır.
+- İlk yolculukta ücret doğrulaması başarısızsa hiçbir kuyruk aktivasyonu yapılmamalıdır. Başarılı `done` geçişi koşullu ve tek seferlik olmalı; ardından kuyruk kaydı ve sıradaki yolculuk tek seferlik aktive edilmelidir.
+- Yolcu iptali, sürücü vardiyasının bitmesi, sürücünün çevrimdışı olması, zaman aşımı ve önceki yolculuğun olağan dışı kapanması kuyruk kaydını da tutarlı biçimde sonlandırmalıdır.
+- ETA için henüz güvenilir bir rota/traffic ETA sağlayıcısı doğrulanmadı. İlk sürümde kesin dakika gösterilmemeli; kaynak bulunana kadar “Mevcut yolculuk tamamlanınca sıranız başlayacak” ifadesi kullanılmalıdır.
+
+Bu ek, mevcut kaynak kodu incelemesinden çıkarılmış uygulama sözleşmesidir; henüz kuyruk kabul endpoint'i veya istemci ekranı eklemez.
