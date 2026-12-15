@@ -6651,7 +6651,7 @@ async function api(request, env, url, ctx) {
     if (!act) { const sg = await requireActiveShift(env, fdrv.id); if (!sg.ok) return json({ ok:true, rides:[], note:sg.code==='shift_required'?'vardiya-yok':sg.code }); }
     if (act) {
       let queuedOffer = null;
-      if (act.status === 'riding' && num(act.dist) > 0 && num(act.trip_km) / num(act.dist) >= 0.80) {
+      if (act.status === 'riding' && num(act.dist) > 0 && num(act.trip_pts) > 0 && num(act.trip_km) / num(act.dist) >= 0.80) {
         const queued = await env.DB.prepare(
           `SELECT r.* FROM rides r
            WHERE r.status = 'searching' AND r.updated > ? AND r.vehicle = ?
@@ -6775,7 +6775,7 @@ async function api(request, env, url, ctx) {
     const shift = await requireActiveShift(env, qdrv.id);
     if (!shift.ok) return json({ ok:false, error:shift.error, code:shift.code }, 409);
     const current = await driverActiveRide(env, qdrv.id);
-    if (!current || current.status !== 'riding' || !(num(current.dist) > 0) || num(current.trip_km) / num(current.dist) < 0.80) {
+    if (!current || current.status !== 'riding' || !(num(current.dist) > 0) || !(num(current.trip_pts) > 0) || num(current.trip_km) / num(current.dist) < 0.80) {
       return json({ ok:false, error:'Kuyruk çağrısı için mevcut yolculuğun en az %80 ilerlemiş olmalı' }, 409);
     }
     const veh = await activeVehicle(env, qdrv.id);
@@ -6791,7 +6791,7 @@ async function api(request, env, url, ctx) {
     const ins = await env.DB.prepare(
       `INSERT INTO ride_queue (id, driver_id, ride_id, current_ride_id, status, created, updated)
        SELECT ?, ?, ?, ?, 'accepted', ?, ?
-       WHERE EXISTS (SELECT 1 FROM rides WHERE id = ? AND status = 'riding' AND driver_id = ? AND dist > 0 AND trip_km >= dist * 0.80)
+       WHERE EXISTS (SELECT 1 FROM rides WHERE id = ? AND status = 'riding' AND driver_id = ? AND dist > 0 AND trip_pts > 0 AND trip_km >= dist * 0.80)
          AND EXISTS (SELECT 1 FROM rides WHERE id = ? AND status = 'searching' AND vehicle = ? AND updated > ?)
          AND NOT EXISTS (SELECT 1 FROM ride_queue WHERE driver_id = ? AND status IN ('accepted','approaching'))
          AND NOT EXISTS (SELECT 1 FROM ride_queue WHERE ride_id = ? AND status IN ('accepted','approaching'))
