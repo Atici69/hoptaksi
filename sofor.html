@@ -1297,6 +1297,21 @@ function pollQueueState(){
     if(changed && S.ride && S.ride.status === 'riding') render();
   }).catch(function(){}).then(function(){ QUEUE_STATE.loading = false; });
 }
+function cancelQueuedRide(){
+  var job = QUEUE_STATE.job;
+  if(!job || S.busy) return;
+  if(!confirm('Sıradaki çağrı sıradan çıkarılsın mı? Mevcut yolculuğun etkilenmez.')) return;
+  S.busy = true; render();
+  api('/ride/queue/cancel', { method:'POST', body:{ id:job.id }}).then(function(r){
+    S.busy = false;
+    if(r && r.__status === 401){ needLogin(); return; }
+    if(r && r.ok){
+      QUEUE_STATE.job = null; QUEUE_STATE.offer = null; QUEUE_STATE.lastAt = 0;
+      toast('Kuyruk çağrısı serbest bırakıldı · mevcut yolculuğun devam ediyor');
+    } else toast((r && r.error) || 'Kuyruk çağrısı bırakılamadı');
+    render();
+  }).catch(function(){ S.busy = false; render(); toast('Bağlantı hatası'); QUEUE_STATE.lastAt = 0; });
+}
 function acceptQueuedRide(){
   var offer = QUEUE_STATE.offer;
   if(!offer || S.busy || !S.ride || S.ride.status !== 'riding') return;
@@ -1315,7 +1330,8 @@ function acceptQueuedRide(){
 function queuePanelHtml(){
   if(QUEUE_STATE.job) return '<div class="card" style="border:1px solid #E8D89A;background:#FFF9E8;margin:10px 0">'
     + '<b>✓ Sıradaki çağrı alındı</b><div class="muted sm" style="margin-top:5px">' + esc(QUEUE_STATE.job.pickup || 'Alınış') + ' → ' + esc(QUEUE_STATE.job.dest_label || 'Varış') + '</div>'
-    + '<div class="muted sm" style="margin-top:6px">Mevcut yolculuğun ücret işlemi tamamlanınca bu çağrı otomatik açılacak.</div></div>';
+    + '<div class="muted sm" style="margin-top:6px">Mevcut yolculuğun ücret işlemi tamamlanınca bu çağrı otomatik açılacak.</div>'
+    + '<button class="btn ghost" data-act="queuecancel"' + (S.busy ? ' disabled' : '') + '>Sıradan çıkar</button></div>';
   if(QUEUE_STATE.offer) return '<div class="card" style="border:1px solid #E8D89A;background:#FFF9E8;margin:10px 0">'
     + '<b>↗ Sıradaki yolculuk fırsatı</b><div class="muted sm" style="margin-top:5px">' + esc(QUEUE_STATE.offer.pickup || 'Alınış') + ' → ' + esc(QUEUE_STATE.offer.dest_label || 'Varış') + '</div>'
     + '<div class="muted sm" style="margin-top:6px">Bu çağrı, mevcut yolculuğun tamamlandıktan sonra başlayacak.</div>'
@@ -1846,6 +1862,7 @@ document.addEventListener('click', function(e){
   else if(act === 'early'){ S.early = !S.early; render(); }
   else if(act === 'next'){ advance(); }
   else if(act === 'queueaccept'){ acceptQueuedRide(); }
+  else if(act === 'queuecancel'){ cancelQueuedRide(); }
   else if(act === 'cont'){ S.summary = null; render(); tick(); }
   else if(act === 'paxstar'){ ratePax(Number(v)); }
   else if(act === 'levels'){ S.levelsOpen = !S.levelsOpen; render(); }
