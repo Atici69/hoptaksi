@@ -40,6 +40,22 @@ await new Promise(r => setTimeout(r, 5600));
 const g2 = await get('/api/ride?id=' + e.id);
 check('turlar bitince "sürücü bulunamadı" olur', g2.ride.status === 'expired');
 check('süresi dolan çağrı kabul edilemez', !(await post('/api/ride/accept', { id: e.id }, near)).ok);
+
+// Yolcu uygulaması çağrı durumunu sorgulamasa da sürücü feed'i dağıtım turlarını ilerletmeli.
+await post('/api/settings', { acceptSec: 5, rounds: 2 }, A);
+const mid = await drv(6, 'standart', 41.080, 28.985); // Alım noktasına yaklaşık 5 km
+const serverOnly = await postRide({ ...ride(9), client_phone: '05557770009' });
+const initialFeed = await get('/api/driver/feed', mid);
+check('ilk turda 3 km dışındaki sürücü çağrıyı görmez', !initialFeed.rides.some(x => x.id === serverOnly.id));
+await new Promise(r => setTimeout(r, 10500));
+const expandedFeed = await get('/api/driver/feed', mid);
+check('yolcu uygulaması sorgulamasa da sunucu ikinci turda alanı genişletir',
+  expandedFeed.rides.some(x => x.id === serverOnly.id) && expandedFeed.rides.find(x => x.id === serverOnly.id).rounds === 1,
+  JSON.stringify(expandedFeed.rides.find(x => x.id === serverOnly.id)));
+await new Promise(r => setTimeout(r, 10500));
+await get('/api/driver/feed', mid);
+const serverExpired = await get('/api/ride?id=' + serverOnly.id);
+check('yolcu uygulaması sorgulamasa da sunucu son turda çağrıyı kapatır', serverExpired.ride.status === 'expired', JSON.stringify(serverExpired.ride.status));
 await post('/api/settings', { acceptSec: 20, rounds: 4 }, A);
 console.log('\n— İptal');
 const c = await postRide({ ...ride(6), client_phone: '05557770006' });
