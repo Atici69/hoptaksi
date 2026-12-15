@@ -6581,8 +6581,11 @@ async function api(request, env, url, ctx) {
       return json({ ok: false, error: authenticated ? 'Bu yolculuğu görüntüleme yetkin yok' : 'Yolculuk bilgisi için giriş yapmalısın', login: !authenticated }, authenticated ? 403 : 401);
     }
 
+    const queueState = await env.DB.prepare(
+      "SELECT status FROM ride_queue WHERE ride_id = ? AND status IN ('accepted','approaching') ORDER BY created DESC LIMIT 1"
+    ).bind(row.id).first();
     let rebroadcast = false;
-    if (row.status === 'searching' && !row.sched_at) {
+    if (row.status === 'searching' && !row.sched_at && !queueState) {
       const now = Date.now();
       if (now - row.updated >= windowMs) {
         const rounds = (row.rounds || 0) + 1;
@@ -6613,9 +6616,6 @@ async function api(request, env, url, ctx) {
       }
     }
     const out = publicRide(row, false, windowMs);
-    const queueState = await env.DB.prepare(
-      "SELECT status FROM ride_queue WHERE ride_id = ? AND status IN ('accepted','approaching') ORDER BY created DESC LIMIT 1"
-    ).bind(row.id).first();
     if (isPassengerOwner && queueState && row.status === 'searching') {
       out.status = 'queued';
       out.queue_status = 'driver_finishing_current_trip';
@@ -6653,10 +6653,14 @@ async function api(request, env, url, ctx) {
         if (queued) queuedOffer = publicRide(queued, true, windowMs);
       }
       const reserved = await env.DB.prepare(
-        "SELECT ride_id FROM ride_queue WHERE current_ride_id = ? AND driver_id = ? AND status IN ('accepted','approaching') LIMIT 1"
+        "SELECT r.* FROM ride_queue q JOIN rides r ON r.id = q.ride_id WHERE q.current_ride_id = ? AND q.driver_id = ? AND q.status IN ('accepted','approaching') LIMIT 1"
       ).bind(act.id, fdrv.id).first();
       if (reserved) queuedOffer = null;
-      return json({ ok: true, located: true, rides: [], active: publicRide(act, true, windowMs), queued_offer: queuedOffer });
+      return json({
+        ok: true, located: true, rides: [], active: publicRide(act, true, windowMs),
+        queued_offer: queuedOffer,
+        queued_job: reserved ? { id: reserved.id, pickup: reserved.pickup, dest_label: reserved.dest_label, status: 'queued' } : null
+      });
     }
     const veh = await activeVehicle(env, fdrv.id);
     if (!veh) return json({ ok: true, rides: [], note: 'arac-yok' });
