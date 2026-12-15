@@ -7089,20 +7089,25 @@ async function api(request, env, url, ctx) {
         const qride = await env.DB.prepare("SELECT * FROM rides WHERE id = ? AND status = 'searching'").bind(queued.ride_id).first();
         if (qride) {
           const qveh = await activeVehicle(env, sdrv.id);
-          const qverify = String(Math.floor(1000 + Math.random() * 9000));
-          const qsum = await driverSummary(env, sdrv);
-          const activated = await env.DB.prepare(
-            `UPDATE rides SET status='accepted', driver_id=?, driver_name=?, driver_plate=?, driver_car=?,
-              driver_rating=?, verify=?, drv_lat=?, drv_lon=?, drv_at=?, updated=?
-             WHERE id=? AND status='searching' AND vehicle=?`
-          ).bind(sdrv.id, sdrv.name, qveh ? qveh.plate : '', qveh ? vehicleLabel(qveh) : '', qsum.rating || 5,
-            qverify, sdrv.last_lat == null ? null : sdrv.last_lat, sdrv.last_lon == null ? null : sdrv.last_lon,
-            sdrv.last_at || null, now, qride.id, qride.vehicle).run();
-          if (activated.meta && activated.meta.changes) {
-            await env.DB.prepare("UPDATE ride_queue SET status='activated', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
-            queuePassengerPush(ctx, env, qride.id, 'accepted');
+          const qshift = await requireActiveShift(env, sdrv.id);
+          if (!qveh || qveh.class !== qride.vehicle || !qshift.ok) {
+            await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='driver_shift_or_vehicle_unavailable', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
           } else {
-            await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='target_unavailable', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
+            const qverify = String(Math.floor(1000 + Math.random() * 9000));
+            const qsum = await driverSummary(env, sdrv);
+            const activated = await env.DB.prepare(
+              `UPDATE rides SET status='accepted', driver_id=?, driver_name=?, driver_plate=?, driver_car=?,
+                driver_rating=?, verify=?, drv_lat=?, drv_lon=?, drv_at=?, updated=?
+               WHERE id=? AND status='searching' AND vehicle=?`
+            ).bind(sdrv.id, sdrv.name, qveh.plate, vehicleLabel(qveh), qsum.rating || 5,
+              qverify, sdrv.last_lat == null ? null : sdrv.last_lat, sdrv.last_lon == null ? null : sdrv.last_lon,
+              sdrv.last_at || null, now, qride.id, qride.vehicle).run();
+            if (activated.meta && activated.meta.changes) {
+              await env.DB.prepare("UPDATE ride_queue SET status='activated', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
+              queuePassengerPush(ctx, env, qride.id, 'accepted');
+            } else {
+              await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='target_unavailable', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
+            }
           }
         } else {
           await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='target_unavailable', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
