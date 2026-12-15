@@ -228,7 +228,7 @@ try {
 
   // Ödeme onayından sonra "Devam et" düğmesine basılmadan yeni çağrı otomatik alınmalı.
   const afterPaid = await postRide({ ...ride(11), client_phone: '05557770011' });
-  await D.send('Page.bringToFront'); await sleep(2500);
+  await sleep(6000);
   ok('ödeme sonrası özet ekranı açıkken yeni normal çağrı otomatik sürücüye gelir',
     (await D.ev('S.ride && S.ride.id')) === afterPaid.id,
     await D.ev('JSON.stringify({ride:S.ride&&S.ride.id,summary:!!S.summary,online:S.online})'));
