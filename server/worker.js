@@ -3304,6 +3304,14 @@ async function activateQueuedRide(env, ctx, driver, currentRideId, now) {
     return false;
   }
   await env.DB.prepare("UPDATE ride_queue SET status='activated', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
+  if (driver.last_lat != null && qride.pickup_lat != null && Date.now() - num(driver.last_at) <= DRV_POS_FRESH) {
+    await env.DB.prepare("UPDATE rides SET accept_lat=?, accept_lon=?, accept_dist=? WHERE id=?")
+      .bind(driver.last_lat, driver.last_lon, Math.round(haversineKm(driver.last_lat, driver.last_lon, qride.pickup_lat, qride.pickup_lon) * 1000), qride.id).run();
+  }
+  try {
+    const lv = await driverLevel(env, driver.id);
+    await env.DB.prepare("UPDATE rides SET driver_level=? WHERE id=?").bind(lv.name, qride.id).run();
+  } catch (e) { /* seviye isteğe bağlı */ }
   queuePassengerPush(ctx, env, qride.id, 'accepted');
   return true;
 }
