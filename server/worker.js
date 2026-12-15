@@ -6712,13 +6712,15 @@ async function api(request, env, url, ctx) {
     if (!act) { const sg = await requireActiveShift(env, fdrv.id); if (!sg.ok) return json({ ok:true, rides:[], note:sg.code==='shift_required'?'vardiya-yok':sg.code }); }
     if (act) {
       let queuedOffer = null;
-      if (act.status === 'riding' && num(act.dist) > 0 && num(act.trip_pts) > 0 && num(act.trip_km) / num(act.dist) >= 0.80) {
+      if (act.status === 'riding' && num(act.dist) > 0 && num(act.trip_pts) > 0 && num(act.trip_km) / num(act.dist) >= 0.80 && (await requireActiveShift(env, fdrv.id)).ok) {
         const queueRows = await env.DB.prepare(
           `SELECT r.* FROM rides r
            WHERE r.status = 'searching' AND r.updated > ? AND r.vehicle = ?
              AND NOT EXISTS (SELECT 1 FROM ride_queue q WHERE q.ride_id = r.id AND q.status IN ('accepted','approaching'))
+             AND NOT EXISTS (SELECT 1 FROM ride_queue q2 WHERE q2.ride_id = r.id AND q2.driver_id = ? AND q2.current_ride_id = ?
+               AND q2.cancel_reason IN ('driver_cancelled','queue_timeout'))
            ORDER BY r.created ASC LIMIT 60`
-        ).bind(Date.now() - windowMs, act.vehicle).all();
+        ).bind(Date.now() - windowMs, act.vehicle, fdrv.id, act.id).all();
         const queueRadius = [3, 6, 10, 20];
         const queueKnown = fdrv.last_lat != null && fdrv.last_at && Date.now() - fdrv.last_at < 10 * 60000;
         let queueList = (queueRows.results || []).map(r => ({
