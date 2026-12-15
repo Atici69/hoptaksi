@@ -75,3 +75,26 @@ API isimleri uygulama başlamadan önce mevcut endpoint adları ve test düzeniy
 
 ## Yayın kapısı
 Bu modül; backend ve istemci kodu tamamlanmadan, testler geçmeden, gerçek Android/iOS cihazlarında bildirim/konum/ETA akışı doğrulanmadan ve Cloudflare D1 migration planı onaylanmadan `main` dalına birleştirilmemeli ve canlıya alınmamalıdır.
+
+
+## Kod incelemesinde doğrulanan kritik noktalar (15 Aralık 2026)
+
+İlk kaynak incelemesinde aşağıdaki gerçek uygulama davranışları doğrulandı; geliştirme bu davranışları korumalıdır:
+
+- Şema server/worker.js içindeki ensureFull() tarafından oluşturulup genişletiliyor; repoda ayrı bir migrations/ klasörü görünmüyor. Bu nedenle yeni tablo/indeks eklemesi mevcut şema başlatma düzeniyle uyumlu ve tekrar çalıştırılabilir olmalıdır.
+- driverActiveRide() yalnız accepted, arriving, arrived, riding durumlarını aktif sayıyor ve 3 saatten eski aktif kayıtları cancelled yapıyor. Kuyruk yolculuğunu bu sorguya erken dahil etmek, sürücünün iki yolculuğunun da aktif sayılmasına ve yanlış kapatma/çakışmaya yol açabilir.
+- /api/driver/feed aktif yolculukta rides: [] döndürüyor. Kuyruk çağrısı normal açık çağrı listesine karıştırılmamalı; ayrı, dar kapsamlı bir queued alanı olmalı.
+- /api/ride/accept önce aktif yolculuk kontrolü yapıyor, sonra status='searching' koşullu UPDATE ile çağrıyı alıyor. Normal kabul davranışı değiştirilmemeli; kuyruk kabulü kendi atomik koşullu işlemi olmalı.
+- /api/ride/status içindeki done akışı sürücünün taksimetre tutarını, ölçülen alt/üst sınırları, HGS/geçiş ücretlerini hesaplıyor; ardından yolculuğu done yapıp yolcu bildirimi gönderiyor. Kuyruk aktivasyonu bu doğrulamalardan önce veya done yazımı kesinleşmeden çalışmamalı.
+- done güncellemesi mevcut kodda WHERE id = ? ile yapılıyor. Kuyruk aktivasyonu eklenirken tamamlanma yarışını ve tekrar gelen HTTP isteğini güvenli yönetmek için tamamlanma güncellemesinin koşullu hale getirilmesi ve değişen satır sayısının kontrol edilmesi değerlendirilmelidir; mevcut ödeme/ücret yan etkileri ayrıca regresyon testine alınmalıdır.
+- publicRide() geniş bir yolculuk veri görünümü üretir. Kuyruk kartı için bu nesneyi doğrudan ikinci yolcuya döndürmek yerine, yalnızca gerekli alanları içeren ayrı bir DTO kullanılmalıdır. Önceki yolcuya ait telefon, ad, ödeme, mesaj, rota geçmişi veya diğer alanlar sızmamalıdır.
+
+### Uygulama sıralaması / güvenlik kilidi
+1. Önce DB tek-slot modelini ve durum makinesini testlerle sabitle.
+2. Ardından sadece sürücü API'si ve sahiplik/atomiklik testlerini ekle.
+3. done sonrası tek seferlik aktivasyon ve tekrar istek testlerini ekle.
+4. Yolcu/sürücü arayüzlerini dar DTO üzerinden bağla.
+5. Android/iOS WebView, arka plan ve bildirim davranışlarını cihazlarda doğrula.
+6. Mevcut çağrı, taksimetre, ödeme ve vardiya regresyonlarının tamamı geçmeden birleştirme/yayın yapma.
+
+Bu inceleme bir kod değişikliği veya canlı yayın değildir; yalnızca uygulama noktalarını ve riskleri kaynak koduyla eşleştiren teknik ek nottur.
