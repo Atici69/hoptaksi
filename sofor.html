@@ -1334,6 +1334,7 @@ function queuePanelHtml(){
     + '<button class="btn ghost" data-act="queuecancel"' + (S.busy ? ' disabled' : '') + '>Sıradan çıkar</button></div>';
   if(QUEUE_STATE.offer) return '<div class="card" style="border:1px solid #E8D89A;background:#FFF9E8;margin:10px 0">'
     + '<b>↗ Sıradaki yolculuk fırsatı</b><div class="muted sm" style="margin-top:5px">' + esc(QUEUE_STATE.offer.pickup || 'Alınış') + ' → ' + esc(QUEUE_STATE.offer.dest_label || 'Varış') + '</div>'
+    + (QUEUE_STATE.offer.pickupKm != null ? '<div class="muted sm" style="margin-top:4px">Alış noktasına uzaklık: ' + km(QUEUE_STATE.offer.pickupKm) + '</div>' : '')
     + '<div class="muted sm" style="margin-top:6px">Bu çağrı, mevcut yolculuğun tamamlandıktan sonra başlayacak.</div>'
     + '<button class="btn lime" data-act="queueaccept"' + (S.busy ? ' disabled' : '') + '>Sıraya al</button></div>';
   return '';
