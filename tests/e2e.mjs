@@ -165,7 +165,7 @@ try {
   await P.send('Page.bringToFront');
   // Headless Chrome sekme görünürlüğü her zaman güvenilir biçimde değiştirmeyebilir;
   // gerçek uygulamadaki foreground yenilemesini açıkça tetikle.
-  const passengerRefresh = await P.ev('(async function(){lastRideCheck=0; var r=await checkRide(true); return {apiStatus:r&&r.__status, rideStatus:r&&r.ride&&r.ride.status, uiStatus:S.rideStatus, rideId:S.rideId};})()');
+  const passengerRefresh = JSON.parse(await P.ev('(async function(){lastRideCheck=0; var r=await checkRide(true); return JSON.stringify({apiStatus:r&&r.__status, apiOk:!!(r&&r.ok), apiError:r&&r.error, rideStatus:r&&r.ride&&r.ride.status, uiStatus:S.rideStatus, rideId:S.rideId, hasPassengerToken:!!S.ptok});})()'));
   await sleep(250);
   ok('yolcu API kabul durumunu alır', passengerRefresh && passengerRefresh.rideStatus === 'accepted', JSON.stringify(passengerRefresh));
   const pt = await P.text();
