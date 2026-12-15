@@ -7131,7 +7131,14 @@ async function api(request, env, url, ctx) {
         `UPDATE rides SET status = 'done', fare = ?, tip = 0, paid = 0, payment = '', early = ?, meter_max = ?,
            drop_lat = ?, drop_lon = ?, drop_at = ?, tolls = ?, toll_json = ?, updated = ? WHERE id = ? AND driver_id = ? AND status = 'riding'`
       ).bind(total, early ? 1 : 0, fb.max, dropLat, dropLon, now, tolls, tollList.length ? JSON.stringify(tollList) : '', now, id, sdrv.id).run();
-      if (!completed.meta || !completed.meta.changes) return json({ ok:false, error:'Yolculuk zaten tamamlandı veya durumu değişti' }, 409);
+      if (!completed.meta || !completed.meta.changes) {
+        const latest = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
+        if (latest && latest.driver_id === sdrv.id && latest.status === 'done') {
+          await activateQueuedRide(env, ctx, sdrv, id, Date.now());
+          return json({ ok:true, status:'done', already:true, fare:latest.fare, tolls:latest.tolls || 0 });
+        }
+        return json({ ok:false, error:'Yolculuk durumu değişti; işlem tamamlanamadı' }, 409);
+      }
       queuePassengerPush(ctx, env, id, 'done');
       // Kuyruk, yalnızca taksimetre ve ücret doğrulamasıyla done kaydı kesinleştikten sonra devralınır.
       await activateQueuedRide(env, ctx, sdrv, id, now);
