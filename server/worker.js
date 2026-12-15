@@ -167,6 +167,26 @@ async function ensureFull(env) {
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_code ON rides(code)').run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_status ON rides(status)').run();
+  // Kuyruk çağrıları ayrı tabloda tutulur; rides.status ve mevcut taksimetre akışı değiştirilmez.
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS ride_queue (
+      id TEXT PRIMARY KEY,
+      driver_id TEXT NOT NULL,
+      ride_id TEXT NOT NULL,
+      current_ride_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'accepted',
+      eta_min_seconds INTEGER,
+      eta_max_seconds INTEGER,
+      eta_updated INTEGER,
+      created INTEGER NOT NULL,
+      updated INTEGER NOT NULL,
+      cancel_reason TEXT DEFAULT ''
+    )`
+  ).run();
+  // SQLite partial unique indexes: aynı sürücü ve çağrı için tek bekleyen kuyruk kaydı.
+  await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_ride_queue_driver_active ON ride_queue(driver_id) WHERE status IN ('accepted','approaching')").run();
+  await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_ride_queue_ride_active ON ride_queue(ride_id) WHERE status IN ('accepted','approaching')").run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_ride_queue_current ON ride_queue(current_ride_id, status)').run();
   try {
     await env.DB.prepare('ALTER TABLE rides ADD COLUMN rounds INTEGER DEFAULT 0').run();
   } catch (e) {
