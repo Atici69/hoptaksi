@@ -187,6 +187,7 @@ async function ensureFull(env) {
   await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_ride_queue_driver_active ON ride_queue(driver_id) WHERE status IN ('accepted','approaching')").run();
   await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_ride_queue_ride_active ON ride_queue(ride_id) WHERE status IN ('accepted','approaching')").run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_ride_queue_current ON ride_queue(current_ride_id, status)').run();
+  await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_ride_queue_current_active ON ride_queue(current_ride_id) WHERE status IN ('accepted','approaching')").run();
   try {
     await env.DB.prepare('ALTER TABLE rides ADD COLUMN rounds INTEGER DEFAULT 0').run();
   } catch (e) {
