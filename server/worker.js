@@ -3669,6 +3669,21 @@ export default {
   async scheduled(event, env, ctx) {
     await ensure(env, ctx);
     try { await reserveTick(env, true); } catch (e) { /* rezervasyon turu sonraki istekte yinelenir */ }
+    // Kuyrukta üç saatten uzun bekleyen çağrıyı zamanlayıcı da serbest bırakır; uygulamaların açık olması gerekmez.
+    try {
+      const now = Date.now(), cutoff = now - STALE_MS;
+      const expiredQueue = (await env.DB.prepare(
+        "SELECT id, ride_id FROM ride_queue WHERE status IN ('accepted','approaching') AND created < ?"
+      ).bind(cutoff).all()).results || [];
+      for (const q of expiredQueue) {
+        const released = await env.DB.prepare(
+          "UPDATE ride_queue SET status='expired', cancel_reason='queue_timeout', updated=? WHERE id=? AND status IN ('accepted','approaching')"
+        ).bind(now, q.id).run();
+        if (released.meta && released.meta.changes) {
+          await env.DB.prepare("UPDATE rides SET updated=? WHERE id=? AND status='searching'").bind(now, q.ride_id).run();
+        }
+      }
+    } catch (e) { /* kuyruk zaman aşımı sonraki cron turunda yinelenir */ }
     // Beş dakikalık bakım: süresi dolmuş vardiyaları kapat; açık yolculuğu olan sürücüyü kesme.
     try {
       const cfg = await shiftConfig(env), now = Date.now();
