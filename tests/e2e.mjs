@@ -165,9 +165,10 @@ try {
   await P.send('Page.bringToFront');
   // Headless Chrome sekme görünürlüğü her zaman güvenilir biçimde değiştirmeyebilir;
   // gerçek uygulamadaki foreground yenilemesini açıkça tetikle.
-  const passengerRefresh = JSON.parse(await P.ev('(async function(){lastRideCheck=0; var r=await checkRide(true); return JSON.stringify({apiStatus:r&&r.__status, apiOk:!!(r&&r.ok), apiError:r&&r.error, rideStatus:r&&r.ride&&r.ride.status, uiStatus:S.rideStatus, rideId:S.rideId, hasPassengerToken:!!S.ptok});})()'));
-  await sleep(250);
-  ok('yolcu API kabul durumunu alır', passengerRefresh && passengerRefresh.rideStatus === 'accepted', JSON.stringify(passengerRefresh));
+  await P.ev('lastRideCheck=0; checkRide(true)');
+  await sleep(1200);
+  const passengerRefresh = await P.ev('JSON.stringify({rideId:S.rideId||null, uiStatus:S.rideStatus||null, hasPassengerToken:!!S.ptok, phase:S.phase||null})');
+  ok('yolcu ekranı sürücü kabulünü alır', passengerRefresh && JSON.parse(passengerRefresh).uiStatus === 'accepted', String(passengerRefresh));
   const pt = await P.text();
   ok('yolcu sürücüyü ve plakayı görür', pt.includes('34 EE 299') && pt.includes('Deneme Sürücü'), pt.slice(0, 200));
   ok('yolcu sürücünün fotoğrafını görür', await P.ev(`(function(){var i=document.querySelector('.dava img'); return !!(i && i.complete && i.naturalWidth > 0);})()`), await P.ev(`(document.querySelector('.dava')||{}).outerHTML`));
