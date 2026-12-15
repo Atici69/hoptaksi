@@ -7222,8 +7222,7 @@ async function api(request, env, url, ctx) {
       if (!completed.meta || !completed.meta.changes) {
         const latest = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
         if (latest && latest.driver_id === sdrv.id && latest.status === 'done') {
-          await activateQueuedRide(env, ctx, sdrv, id, Date.now());
-          return json({ ok:true, status:'done', already:true, fare:latest.fare, tolls:latest.tolls || 0 });
+          return json({ ok:true, status:'done', already:true, fare:latest.fare, tolls:latest.tolls || 0, paid:!!latest.paid });
         }
         return json({ ok:false, error:'Yolculuk durumu değişti; işlem tamamlanamadı' }, 409);
       }
