@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { check, summary } from './lib.mjs';
 
 const worker = readFileSync(new URL('../server/worker.js', import.meta.url), 'utf8');
-const table = worker.match(/CREATE TABLE IF NOT EXISTS ride_queue (([\s\S]*?)\n\s*\)`/);
+const table = worker.match(/CREATE TABLE IF NOT EXISTS ride_queue \(([\s\S]*?)\n\s*\)/);
 const driverIndex = worker.match(/CREATE UNIQUE INDEX IF NOT EXISTS idx_ride_queue_driver_active ON ride_queue\(driver_id\) WHERE status IN \('accepted','approaching'\)/);
 const rideIndex = worker.match(/CREATE UNIQUE INDEX IF NOT EXISTS idx_ride_queue_ride_active ON ride_queue\(ride_id\) WHERE status IN \('accepted','approaching'\)/);
 check('Kuyruk tablosu Worker şemasında tanımlı', !!table);
