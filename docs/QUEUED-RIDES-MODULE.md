@@ -153,3 +153,9 @@ Bu ek, mevcut kaynak kodu incelemesinden çıkarılmış uygulama sözleşmesidi
 - Güvenilir rota/traffic ETA sağlayıcısı bağlı olmadığından dakika cinsinden ETA gösterilmez.
 
 Bu dal hâlâ taslaktır; `main` dalına birleştirme ve canlı yayın yapılmamıştır.
+### Son güvenlik iyileştirmeleri
+- Sürücü kabul ettiği kuyruk çağrısını mevcut yolculuğu sürerken güvenle serbest bırakabilir. Aynı çağrı aynı sürücüye aynı mevcut yolculuk boyunca yeniden teklif edilmez; diğer sürücüler için normal dağıtıma döner.
+- Kuyruk devri SQL güncellemesi, kuyruk rezervasyonunun hâlâ aktif olduğunu aynı anda tekrar doğrular. Böylece sürücü iptali/zaman aşımı ile ilk yolculuk bitişi yarışırsa iptal edilmiş çağrı yanlışlıkla aktive edilmez.
+- Üç saatlik kuyruk bekleme süresi hem sürücü/yolcu durum sorgularında hem de Cloudflare scheduled bakımında temizlenir; uygulamalar kapalıyken de rezervasyon sonsuza kadar kilitli kalmaz.
+- Kuyruk teklifleri mevcut normal çağrı dağıtımındaki yakınlık yarıçapı ve sürücü seviye önceliğini kullanır; alış noktasına kuş uçuşu uzaklık sürücü kartında gösterilir. Bu değer ETA değildir.
+- Tekrarlanan veya eşzamanlı `done` isteklerinde mevcut yolculuk ikinci kez ücretlendirilmez; tamamlanmış yolculukta kuyruk aktivasyonu güvenle yeniden denenebilir.
