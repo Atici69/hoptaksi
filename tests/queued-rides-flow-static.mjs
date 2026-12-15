@@ -12,6 +12,8 @@ assert.match(worker, /out\.status = 'queued'[\s\S]*?out\.queue_status = 'driver_
 assert.match(worker, /WHERE id = \? AND driver_id = \? AND status = 'riding'[\s\S]*?completed\.meta\.changes/, 'trip completion is guarded against duplicate completion');
 assert.match(worker, /UPDATE ride_queue SET status='cancelled', cancel_reason='passenger_cancelled'/, 'passenger cancellation releases queue reservation');
 assert.match(worker, /UPDATE ride_queue SET status='cancelled', cancel_reason='current_ride_stale'/, 'stale current ride releases queue reservation');
+assert.match(worker, /NOT EXISTS \(SELECT 1 FROM ride_queue q WHERE q\.ride_id = r\.id AND q\.status IN \('accepted','approaching'\)\)/, 'normal driver dispatch excludes reserved queued rides');
+assert.match(worker, /NOT EXISTS \(SELECT 1 FROM ride_queue q WHERE q\.ride_id = rides\.id AND q\.status IN \('accepted','approaching'\)\)/, 'normal accept cannot steal a reserved queue ride');
 assert.match(worker, /queuePassengerPush\(ctx, env, qride\.id, 'accepted'\)/, 'queued passenger is notified after activation');
 assert.match(passenger, /ride\.status==='queued'[\s\S]*?S\.phase='queued'/, 'passenger UI has a queue waiting state');
 assert.match(passenger, /function viewQueued\(\)/, 'passenger queue waiting screen exists');
