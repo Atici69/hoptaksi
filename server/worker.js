@@ -1275,7 +1275,7 @@ async function finalizeRideCardPayment(env, row, provider, payId, now) {
   return !!(results[0] && results[0].meta && results[0].meta.changes);
 }
 
-async function iyzicoCallback(request, env, url) {
+async function iyzicoCallback(request, env, url, ctx) {
   let token = url.searchParams.get('token') || '';
   if (request.method === 'POST') {
     try {
@@ -1328,6 +1328,7 @@ async function iyzicoCallback(request, env, url) {
     const latest = await env.DB.prepare('SELECT paid FROM rides WHERE id = ?').bind(row.id).first();
     if (!latest || !latest.paid) return back(false, row.id, 'Ödeme kaydı tamamlanamadı; lütfen destekle iletişime geç');
   }
+  await activatePaidQueuedRide(env, ctx, row.id, now);
   // Davet kampanyası: ödül hatası tahsilatı geri çevirmez
   try { await refOnCardRide(env, row.id); } catch (e) { console.error('davet', e && e.message); }
   // Kartı saklamak isteğe bağlıdır; kayıt hatası başarılı tahsilatı geri çevirmemeli.
@@ -2055,7 +2056,7 @@ async function finishDebtPayment(env, payRef, provider, ok, payId, err, d) {
   return { ...p, status: 'success' };
 }
 // Sipay'in geri dönüşü (return_url / cancel_url): sonucu Sipay'den sorgula, tutar eşleşirse yolculuğu ödendi say, uygulamaya yönlendir
-async function sipayReturn(request, env, url) {
+async function sipayReturn(request, env, url, ctx) {
   const f = {};
   url.searchParams.forEach((v, k) => { f[k] = v; });
   if (request.method === 'POST') {
@@ -2112,6 +2113,7 @@ async function sipayReturn(request, env, url) {
     const latest = await env.DB.prepare('SELECT paid FROM rides WHERE id = ?').bind(row.id).first();
     if (!latest || !latest.paid) return back(false, row.id, 'Ödeme kaydı tamamlanamadı; lütfen destekle iletişime geç');
   }
+  await activatePaidQueuedRide(env, ctx, row.id, now);
   // Davet kampanyası: ödül hatası tahsilatı geri çevirmez
   try { await refOnCardRide(env, row.id); } catch (e) { console.error('davet', e && e.message); }
   return back(true, row.id);
@@ -3317,6 +3319,14 @@ async function activateQueuedRide(env, ctx, driver, currentRideId, now) {
   return true;
 }
 
+async function activatePaidQueuedRide(env, ctx, rideId, now) {
+  const ride = await env.DB.prepare("SELECT id, driver_id, status, paid FROM rides WHERE id = ?").bind(rideId).first();
+  if (!ride || ride.status !== 'done' || !ride.paid || !ride.driver_id) return false;
+  const driver = await env.DB.prepare("SELECT * FROM drivers WHERE id = ? AND status = 'active'").bind(ride.driver_id).first();
+  if (!driver) return false;
+  return activateQueuedRide(env, ctx, driver, ride.id, now || Date.now());
+}
+
 async function driverActiveRide(env, driverId) {
   const cut = Date.now() - STALE_MS;
   const now = Date.now();
@@ -3630,8 +3640,8 @@ export default {
         }
         await ensure(env, ctx);
         await mailCfg(env);   // mailReady() eşzamanlı; panelden girilen SMTP ayarı önbelleğe alınır
-        if (path === '/api/pay/sipay/return') return await sipayReturn(request, env, url);
-        if (path === '/api/pay/iyzico/callback') return await iyzicoCallback(request, env, url);
+        if (path === '/api/pay/sipay/return') return await sipayReturn(request, env, url, ctx);
+        if (path === '/api/pay/iyzico/callback') return await iyzicoCallback(request, env, url, ctx);
         return await api(request, env, url, ctx);
       }
       // davet linki: herotaksi.com.tr/d/KOD → app.herotaksi.com.tr/d/KOD → yolcu uygulaması (?davet=KOD)
@@ -7165,8 +7175,7 @@ async function api(request, env, url, ctx) {
     if (row.driver_id !== sdrv.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
     const ORDER = ['accepted', 'arriving', 'arrived', 'riding', 'done'];
     if (row.status === 'done' && next === 'done') {
-      await activateQueuedRide(env, ctx, sdrv, id, Date.now());
-      return json({ ok:true, status:'done', already:true, fare:row.fare, tolls:row.tolls || 0 });
+      return json({ ok:true, status:'done', already:true, fare:row.fare, tolls:row.tolls || 0, paid:!!row.paid });
     }
     if (ORDER.indexOf(row.status) < 0 || ORDER.indexOf(next) <= ORDER.indexOf(row.status)) {
       return json({ ok: false, error: 'Yolculuk bu duruma geçemez' }, 409);
@@ -7219,8 +7228,7 @@ async function api(request, env, url, ctx) {
         return json({ ok:false, error:'Yolculuk durumu değişti; işlem tamamlanamadı' }, 409);
       }
       queuePassengerPush(ctx, env, id, 'done');
-      // Kuyruk, yalnızca taksimetre ve ücret doğrulamasıyla done kaydı kesinleştikten sonra devralınır.
-      await activateQueuedRide(env, ctx, sdrv, id, now);
+      // Kuyruk, yolcunun ödeme adımı da başarıyla tamamlandıktan sonra devralınır.
       // rezervasyon ücreti ve geçiş ücretleri taksimetreye eklenir; komisyon yalnız taksimetre + rezervasyon kısmından alınır
       return json({ ok: true, status: 'done', fare: total, meter, res_fee: r2(row.res_fee), tolls, toll_list: tollList });
     }
@@ -7278,7 +7286,10 @@ async function api(request, env, url, ctx) {
     if (gatePay) return gatePay;
     if (!PAYMENTS.includes(payment)) return json({ ok: false, error: 'Ödeme yöntemi seçilmedi (nakit, kredi kartı ya da bakiye)' }, 400);
     if (row.status !== 'done') return json({ ok: false, error: 'Tutar henüz girilmedi' }, 409);
-    if (row.paid) return json({ ok: true, already: true, payment: row.payment });
+    if (row.paid) {
+      await activatePaidQueuedRide(env, ctx, row.id, Date.now());
+      return json({ ok: true, already: true, payment: row.payment });
+    }
     // Sürücü kabul ettikten sonra yöntem değiştirilemez (HeroTaksi'nin gelir kaybını önler)
     if (!payAllowed(row, payment)) {
       return json({ ok: false, code: 'pay_locked', pay_pref: row.pay_pref,
@@ -7296,6 +7307,12 @@ async function api(request, env, url, ctx) {
       const up = await env.DB.prepare(
         `UPDATE rides SET tip = ?, stars = ?, payment = 'nakit', paid = 1, discount = 0, perk_id = '', perk_disc = 0, charged = ?, extra_due = ?, debt_ids = ?, pay_ref = NULL, pay_provider = '', pay_status = '', updated = ? WHERE id = ? AND paid = 0`
       ).bind(tip, stars, num(row.fare) + tip + debt.total, debt.total, debt.total ? debtIds : '', Date.now(), id).run();
+      if (!up.meta || !up.meta.changes) {
+        const latest = await env.DB.prepare('SELECT paid FROM rides WHERE id = ?').bind(id).first();
+        if (latest && latest.paid) { await activatePaidQueuedRide(env, ctx, id, Date.now()); return json({ ok:true, already:true, payment:'nakit' }); }
+        return json({ ok:false, error:'Nakit ödeme kaydı tamamlanamadı; yeniden dene' }, 409);
+      }
+      await activatePaidQueuedRide(env, ctx, id, Date.now());
       // nakit: önceki iptal ücretini bu yolculuğun sürücüsü elden alır (HeroTaksi adına; hakedişinden düşülür)
       if (debt.total && up.meta && up.meta.changes) {
         await settleCharges(env, debt.items.map(x => x.id), 'sonraki_nakit', { collector: row.driver_id || '', ride: row.id });
@@ -7391,6 +7408,7 @@ async function api(request, env, url, ctx) {
       if (!upW.meta || !upW.meta.changes || !ledgerRes.meta || !ledgerRes.meta.changes) {
         return json({ ok: false, error: 'Ödeme işlemi doğrulanamadı; destek kaydı oluşturuldu.' }, 500);
       }
+      await activatePaidQueuedRide(env, ctx, id, nowW);
       const wl = await walletOf(env, paxW.id);
       return json({ ok: true, payment: 'bakiye', paid: true, discount: rd.discount, discount_kind: rd.kind, charged: totalW, extra_due: debt.total,
         used: { cash: cashW, bonus: bonusW }, wallet: wl });
