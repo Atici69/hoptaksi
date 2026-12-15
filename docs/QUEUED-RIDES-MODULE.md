@@ -133,3 +133,23 @@ Bu inceleme bir kod değişikliği veya canlı yayın değildir; yalnızca uygul
 - ETA için henüz güvenilir bir rota/traffic ETA sağlayıcısı doğrulanmadı. İlk sürümde kesin dakika gösterilmemeli; kaynak bulunana kadar “Mevcut yolculuk tamamlanınca sıranız başlayacak” ifadesi kullanılmalıdır.
 
 Bu ek, mevcut kaynak kodu incelemesinden çıkarılmış uygulama sözleşmesidir; henüz kuyruk kabul endpoint'i veya istemci ekranı eklemez.
+
+## Uygulama durumu (15 Aralık 2026 — geliştirme dalı)
+
+İlk çalışan backend ve ortak web arayüzü entegrasyonu eklendi:
+- Sürücü feed'i, yalnızca mevcut `riding` yolculuğunda gerçek ölçüm noktaları mevcut ve ölçülen mesafe oranı en az %80 ise ayrı kuyruk teklifi döndürür.
+- Kuyruk kabulü ayrı `/api/ride/queue/accept` endpoint'inde sunucu tarafında doğrulanır. Tek-slot indeksleri, `INSERT OR IGNORE` ve normal çağrı kabulindeki `NOT EXISTS` koruması birlikte kullanılır.
+- Kuyruğa ayrılmış çağrı normal sürücü feed'inden ve normal kabulden çıkarılır.
+- Yolcuya yalnızca kendi çağrısının `queued` durumu döner; mevcut yolcunun bilgileri aktarılmaz. Yolcu bekleme ekranında çağrıyı iptal edebilir.
+- Sürücü aktif yolculuk ekranında taksimetreyi kapatmayan ayrı kuyruk kartı görür ve kabul edebilir.
+- Mevcut yolculuk ücret doğrulaması ve koşullu `done` kaydı başarılı olduktan sonra kuyruk devri denenir. Devir helper'ı tekrar gelen `done` isteğinde de güvenli biçimde yeniden çalıştırılabilir; vardiya ve araç sınıfı yeniden doğrulanır.
+- Yolcu iptali, eski/takılı aktif yolculuk ve devir anında vardiya/araç uygun olmaması durumlarında kuyruk kaydı serbest bırakılır.
+- `tests/queued-rides-flow-static.mjs` ve şema testi CI'a eklendi.
+
+### Henüz yayın onayı olmayan doğrulamalar
+- Son kod SHA'sı için CI'ın yeniden çalıştırılması ve tüm adımların geçmesi.
+- Cloudflare D1 üzerinde gerçek veritabanı entegrasyon testi ve eşzamanlı kabul testi.
+- Android/iOS gerçek cihazlarda WebView, arka plan, bağlantı kaybı ve bildirim testleri.
+- Güvenilir rota/traffic ETA sağlayıcısı bağlı olmadığından dakika cinsinden ETA gösterilmez.
+
+Bu dal hâlâ taslaktır; `main` dalına birleştirme ve canlı yayın yapılmamıştır.
