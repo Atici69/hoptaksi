@@ -6713,13 +6713,26 @@ async function api(request, env, url, ctx) {
     if (act) {
       let queuedOffer = null;
       if (act.status === 'riding' && num(act.dist) > 0 && num(act.trip_pts) > 0 && num(act.trip_km) / num(act.dist) >= 0.80) {
-        const queued = await env.DB.prepare(
+        const queueRows = await env.DB.prepare(
           `SELECT r.* FROM rides r
            WHERE r.status = 'searching' AND r.updated > ? AND r.vehicle = ?
              AND NOT EXISTS (SELECT 1 FROM ride_queue q WHERE q.ride_id = r.id AND q.status IN ('accepted','approaching'))
-           ORDER BY r.created ASC LIMIT 1`
-        ).bind(Date.now() - windowMs, act.vehicle).first();
-        if (queued) queuedOffer = publicRide(queued, true, windowMs);
+           ORDER BY r.created ASC LIMIT 60`
+        ).bind(Date.now() - windowMs, act.vehicle).all();
+        const queueRadius = [3, 6, 10, 20];
+        const queueKnown = fdrv.last_lat != null && fdrv.last_at && Date.now() - fdrv.last_at < 10 * 60000;
+        let queueList = (queueRows.results || []).map(r => ({
+          r,
+          km: queueKnown && r.pickup_lat != null ? haversineKm(fdrv.last_lat, fdrv.last_lon, r.pickup_lat, r.pickup_lon) : null
+        }));
+        if (queueKnown) {
+          queueList = queueList.filter(x => x.km == null || x.km <= queueRadius[Math.min(x.r.rounds || 0, queueRadius.length - 1)]);
+          queueList.sort((a, b) => (a.km == null ? 99 : a.km) - (b.km == null ? 99 : b.km));
+        }
+        const queued = queueList[0];
+        if (queued) queuedOffer = Object.assign(publicRide(queued.r, true, windowMs), {
+          pickupKm: queued.km == null ? null : Math.round(queued.km * 10) / 10
+        });
       }
       const reserved = await env.DB.prepare(
         "SELECT r.* FROM ride_queue q JOIN rides r ON r.id = q.ride_id WHERE q.current_ride_id = ? AND q.driver_id = ? AND q.status IN ('accepted','approaching') LIMIT 1"
