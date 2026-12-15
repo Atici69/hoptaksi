@@ -22,6 +22,8 @@ for (const name of [
 const now = Date.now();
 db.prepare("INSERT INTO rides(id,status,driver_id,dist,trip_pts,trip_km,vehicle,updated) VALUES(?,?,?,?,?,?,?,?)")
   .run('current-1','riding','driver-1',10,15,8.2,'sedan',now);
+db.prepare("INSERT INTO rides(id,status,driver_id,dist,trip_pts,trip_km,vehicle,updated) VALUES(?,?,?,?,?,?,?,?)")
+  .run('current-2','riding','driver-2',10,12,8.4,'sedan',now);
 db.prepare("INSERT INTO rides(id,status,vehicle,updated) VALUES(?,?,?,?)")
   .run('target-1','searching','sedan',now);
 db.prepare("INSERT INTO rides(id,status,vehicle,updated) VALUES(?,?,?,?)")
@@ -48,7 +50,7 @@ assert.equal(db.prepare(`UPDATE rides SET status='accepted',driver_id='other-dri
   AND NOT EXISTS (SELECT 1 FROM ride_queue q WHERE q.ride_id=rides.id AND q.status IN ('accepted','approaching'))`).run().changes,0,
   'normal accept cannot steal a reserved target');
 assert.equal(reserve.run(...args('q-2','target-2','current-1')).changes,0,'driver cannot reserve a second queue call');
-assert.equal(reserve.run(...args('q-3','target-1','current-1','driver-2')).changes,0,'another driver cannot reserve the same target');
+assert.equal(reserve.run(...args('q-3','target-1','current-2','driver-2')).changes,0,'another driver cannot reserve the same target');
 
 assert.equal(db.prepare("UPDATE rides SET status='done' WHERE id='current-1' AND status='riding' AND driver_id='driver-1'").run().changes,1);
 assert.equal(db.prepare("UPDATE rides SET status='done' WHERE id='current-1' AND status='riding' AND driver_id='driver-1'").run().changes,0,
