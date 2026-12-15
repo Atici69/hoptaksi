@@ -7311,11 +7311,11 @@ async function api(request, env, url, ctx) {
         if (latest && latest.paid) { await activatePaidQueuedRide(env, ctx, id, Date.now()); return json({ ok:true, already:true, payment:'nakit' }); }
         return json({ ok:false, error:'Nakit ödeme kaydı tamamlanamadı; yeniden dene' }, 409);
       }
-      await activatePaidQueuedRide(env, ctx, id, Date.now());
       // nakit: önceki iptal ücretini bu yolculuğun sürücüsü elden alır (HeroTaksi adına; hakedişinden düşülür)
       if (debt.total && up.meta && up.meta.changes) {
         await settleCharges(env, debt.items.map(x => x.id), 'sonraki_nakit', { collector: row.driver_id || '', ride: row.id });
       }
+      await activatePaidQueuedRide(env, ctx, id, Date.now());
       return json({ ok: true, payment, extra_due: debt.total });
     }
     // ---- bakiye: yolcunun uygulama bakiyesinden anında düşülür ----
