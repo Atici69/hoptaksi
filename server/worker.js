@@ -6729,6 +6729,16 @@ async function api(request, env, url, ctx) {
           queueList = queueList.filter(x => x.km == null || x.km <= queueRadius[Math.min(x.r.rounds || 0, queueRadius.length - 1)]);
           queueList.sort((a, b) => (a.km == null ? 99 : a.km) - (b.km == null ? 99 : b.km));
         }
+        const queuePriority = priorityNow();
+        if (num(fdrv.level_idx) < queuePriority.minLevel && queueList.length) {
+          const priorityAt = Date.now(), priorityKeep = [];
+          for (const x of queueList) {
+            const fresh = !(x.r.rounds > 0) && !x.r.sched_at && priorityAt - x.r.updated < queuePriority.sec * 1000;
+            if (fresh && (await priorityDriverNear(env, x.r, queuePriority.minLevel, queueRadius[0]))) continue;
+            priorityKeep.push(x);
+          }
+          queueList = priorityKeep;
+        }
         const queued = queueList[0];
         if (queued) queuedOffer = Object.assign(publicRide(queued.r, true, windowMs), {
           pickupKm: queued.km == null ? null : Math.round(queued.km * 10) / 10
