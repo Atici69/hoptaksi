@@ -98,3 +98,14 @@ Bu modül; backend ve istemci kodu tamamlanmadan, testler geçmeden, gerçek And
 6. Mevcut çağrı, taksimetre, ödeme ve vardiya regresyonlarının tamamı geçmeden birleştirme/yayın yapma.
 
 Bu inceleme bir kod değişikliği veya canlı yayın değildir; yalnızca uygulama noktalarını ve riskleri kaynak koduyla eşleştiren teknik ek nottur.
+
+
+## Geliştirme kaydı
+
+- `server/worker.js` içinde `ride_queue` tablosu eklendi. Mevcut `rides` tablosunun durum alanı ve mevcut çağrı/taksimetre akışı bu adımda değiştirilmedi.
+- `idx_ride_queue_driver_active`: sürücü başına `accepted` / `approaching` durumlarında tek bekleyen kuyruk kaydı.
+- `idx_ride_queue_ride_active`: aynı çağrının aynı anda iki sürücüye kuyruk olarak atanmasını engeller.
+- `idx_ride_queue_current`: mevcut yolculuğa bağlı kuyruk kayıtlarının bulunmasını hızlandırır.
+- `tests/queued-rides-schema.mjs` bu tablo ve benzersiz kısıtları SQLite üzerinde doğrular; `.github/workflows/test.yml` içine ayrı CI adımı olarak eklendi.
+
+**Henüz uygulanmayanlar:** kuyruk çağrısı sunucu endpoint'leri, normal dağıtım ile çakışma engeli, `done` sonrası atomik aktivasyon, yolcu/sürücü ekranları, ETA üretimi ve cihaz testleri. Bu aşama yalnızca veri tabanı temelidir; özellik çalışır durumda değildir.
