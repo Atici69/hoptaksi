@@ -167,6 +167,27 @@ async function ensureFull(env) {
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_code ON rides(code)').run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_status ON rides(status)').run();
+  // Kuyruk çağrıları ayrı tabloda tutulur; rides.status ve mevcut taksimetre akışı değiştirilmez.
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS ride_queue (
+      id TEXT PRIMARY KEY,
+      driver_id TEXT NOT NULL,
+      ride_id TEXT NOT NULL,
+      current_ride_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'accepted',
+      eta_min_seconds INTEGER,
+      eta_max_seconds INTEGER,
+      eta_updated INTEGER,
+      created INTEGER NOT NULL,
+      updated INTEGER NOT NULL,
+      cancel_reason TEXT DEFAULT ''
+    )`
+  ).run();
+  // SQLite partial unique indexes: aynı sürücü ve çağrı için tek bekleyen kuyruk kaydı.
+  await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_ride_queue_driver_active ON ride_queue(driver_id) WHERE status IN ('accepted','approaching')").run();
+  await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_ride_queue_ride_active ON ride_queue(ride_id) WHERE status IN ('accepted','approaching')").run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_ride_queue_current ON ride_queue(current_ride_id, status)').run();
+  await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_ride_queue_current_active ON ride_queue(current_ride_id) WHERE status IN ('accepted','approaching')").run();
   try {
     await env.DB.prepare('ALTER TABLE rides ADD COLUMN rounds INTEGER DEFAULT 0').run();
   } catch (e) {
@@ -1254,7 +1275,7 @@ async function finalizeRideCardPayment(env, row, provider, payId, now) {
   return !!(results[0] && results[0].meta && results[0].meta.changes);
 }
 
-async function iyzicoCallback(request, env, url) {
+async function iyzicoCallback(request, env, url, ctx) {
   let token = url.searchParams.get('token') || '';
   if (request.method === 'POST') {
     try {
@@ -1307,6 +1328,7 @@ async function iyzicoCallback(request, env, url) {
     const latest = await env.DB.prepare('SELECT paid FROM rides WHERE id = ?').bind(row.id).first();
     if (!latest || !latest.paid) return back(false, row.id, 'Ödeme kaydı tamamlanamadı; lütfen destekle iletişime geç');
   }
+  await activatePaidQueuedRide(env, ctx, row.id, now);
   // Davet kampanyası: ödül hatası tahsilatı geri çevirmez
   try { await refOnCardRide(env, row.id); } catch (e) { console.error('davet', e && e.message); }
   // Kartı saklamak isteğe bağlıdır; kayıt hatası başarılı tahsilatı geri çevirmemeli.
@@ -2034,7 +2056,7 @@ async function finishDebtPayment(env, payRef, provider, ok, payId, err, d) {
   return { ...p, status: 'success' };
 }
 // Sipay'in geri dönüşü (return_url / cancel_url): sonucu Sipay'den sorgula, tutar eşleşirse yolculuğu ödendi say, uygulamaya yönlendir
-async function sipayReturn(request, env, url) {
+async function sipayReturn(request, env, url, ctx) {
   const f = {};
   url.searchParams.forEach((v, k) => { f[k] = v; });
   if (request.method === 'POST') {
@@ -2091,6 +2113,7 @@ async function sipayReturn(request, env, url) {
     const latest = await env.DB.prepare('SELECT paid FROM rides WHERE id = ?').bind(row.id).first();
     if (!latest || !latest.paid) return back(false, row.id, 'Ödeme kaydı tamamlanamadı; lütfen destekle iletişime geç');
   }
+  await activatePaidQueuedRide(env, ctx, row.id, now);
   // Davet kampanyası: ödül hatası tahsilatı geri çevirmez
   try { await refOnCardRide(env, row.id); } catch (e) { console.error('davet', e && e.message); }
   return back(true, row.id);
@@ -3248,11 +3271,82 @@ function fareBounds(row, early, now) {
 
 // Sürücünün süren yolculuğu. 3 saattir hiç ilerlemeyen yolculuk takılı sayılır ve kapatılır.
 const STALE_MS = 3 * 3600000;
+async function activateQueuedRide(env, ctx, driver, currentRideId, now) {
+  const queued = await env.DB.prepare(
+    "SELECT * FROM ride_queue WHERE current_ride_id = ? AND driver_id = ? AND status IN ('accepted','approaching') ORDER BY created ASC LIMIT 1"
+  ).bind(currentRideId, driver.id).first();
+  if (!queued) return false;
+  const qride = await env.DB.prepare("SELECT * FROM rides WHERE id = ?").bind(queued.ride_id).first();
+  if (qride && qride.status === 'accepted' && qride.driver_id === driver.id) {
+    await env.DB.prepare("UPDATE ride_queue SET status='activated', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
+    return true;
+  }
+  if (!qride || qride.status !== 'searching') {
+    await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='target_unavailable', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
+    return false;
+  }
+  const qveh = await activeVehicle(env, driver.id);
+  const qshift = await requireActiveShift(env, driver.id);
+  if (!qveh || qveh.class !== qride.vehicle || !qshift.ok) {
+    await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='driver_shift_or_vehicle_unavailable', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
+    await env.DB.prepare("UPDATE rides SET updated=? WHERE id=? AND status='searching'").bind(now, qride.id).run();
+    return false;
+  }
+  const qverify = String(Math.floor(1000 + Math.random() * 9000));
+  const qsum = await driverSummary(env, driver);
+  const activated = await env.DB.prepare(
+    `UPDATE rides SET status='accepted', driver_id=?, driver_name=?, driver_plate=?, driver_car=?,
+      driver_rating=?, verify=?, drv_lat=?, drv_lon=?, drv_at=?, updated=?
+     WHERE id=? AND status='searching' AND vehicle=?
+       AND EXISTS (SELECT 1 FROM ride_queue WHERE id=? AND driver_id=? AND current_ride_id=? AND status IN ('accepted','approaching'))`
+  ).bind(driver.id, driver.name, qveh.plate, vehicleLabel(qveh), qsum.rating || 5,
+    qverify, driver.last_lat == null ? null : driver.last_lat, driver.last_lon == null ? null : driver.last_lon,
+    driver.last_at || null, now, qride.id, qride.vehicle, queued.id, driver.id, currentRideId).run();
+  if (!activated.meta || !activated.meta.changes) {
+    await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='target_unavailable', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
+    return false;
+  }
+  await env.DB.prepare("UPDATE ride_queue SET status='activated', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
+  if (driver.last_lat != null && qride.pickup_lat != null && Date.now() - num(driver.last_at) <= DRV_POS_FRESH) {
+    await env.DB.prepare("UPDATE rides SET accept_lat=?, accept_lon=?, accept_dist=? WHERE id=?")
+      .bind(driver.last_lat, driver.last_lon, Math.round(haversineKm(driver.last_lat, driver.last_lon, qride.pickup_lat, qride.pickup_lon) * 1000), qride.id).run();
+  }
+  try {
+    const lv = await driverLevel(env, driver.id);
+    await env.DB.prepare("UPDATE rides SET driver_level=? WHERE id=?").bind(lv.name, qride.id).run();
+  } catch (e) { /* seviye isteğe bağlı */ }
+  queuePassengerPush(ctx, env, qride.id, 'accepted');
+  return true;
+}
+
+async function activatePaidQueuedRide(env, ctx, rideId, now) {
+  const ride = await env.DB.prepare("SELECT id, driver_id, status, paid FROM rides WHERE id = ?").bind(rideId).first();
+  if (!ride || ride.status !== 'done' || !ride.paid || !ride.driver_id) return false;
+  const driver = await env.DB.prepare("SELECT * FROM drivers WHERE id = ? AND status = 'active'").bind(ride.driver_id).first();
+  if (!driver) return false;
+  return activateQueuedRide(env, ctx, driver, ride.id, now || Date.now());
+}
+
 async function driverActiveRide(env, driverId) {
   const cut = Date.now() - STALE_MS;
+  const now = Date.now();
+  const expiredQueues = await env.DB.prepare(
+    "SELECT id, ride_id FROM ride_queue WHERE driver_id=? AND status IN ('accepted','approaching') AND created<?"
+  ).bind(driverId, cut).all();
+  for (const expired of (expiredQueues.results || [])) {
+    await env.DB.prepare("UPDATE ride_queue SET status='expired', cancel_reason='queue_timeout', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, expired.id).run();
+    await env.DB.prepare("UPDATE rides SET updated=? WHERE id=? AND status='searching'").bind(now, expired.ride_id).run();
+  }
+  const staleRows = await env.DB.prepare(
+    `SELECT id FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding') AND updated < ?`
+  ).bind(driverId, cut).all();
   await env.DB.prepare(
     `UPDATE rides SET status = 'cancelled', updated = ? WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding') AND updated < ?`
-  ).bind(Date.now(), driverId, cut).run();
+  ).bind(now, driverId, cut).run();
+  for (const stale of (staleRows.results || [])) {
+    await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='current_ride_stale', updated=? WHERE current_ride_id=? AND status IN ('accepted','approaching')").bind(now, stale.id).run();
+    await env.DB.prepare("UPDATE rides SET updated=? WHERE id IN (SELECT ride_id FROM ride_queue WHERE current_ride_id=? AND status='cancelled' AND cancel_reason='current_ride_stale') AND status='searching'").bind(now, stale.id).run();
+  }
   return env.DB.prepare(
     `SELECT * FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding') ORDER BY updated DESC LIMIT 1`
   ).bind(driverId).first();
@@ -3546,8 +3640,8 @@ export default {
         }
         await ensure(env, ctx);
         await mailCfg(env);   // mailReady() eşzamanlı; panelden girilen SMTP ayarı önbelleğe alınır
-        if (path === '/api/pay/sipay/return') return await sipayReturn(request, env, url);
-        if (path === '/api/pay/iyzico/callback') return await iyzicoCallback(request, env, url);
+        if (path === '/api/pay/sipay/return') return await sipayReturn(request, env, url, ctx);
+        if (path === '/api/pay/iyzico/callback') return await iyzicoCallback(request, env, url, ctx);
         return await api(request, env, url, ctx);
       }
       // davet linki: herotaksi.com.tr/d/KOD → app.herotaksi.com.tr/d/KOD → yolcu uygulaması (?davet=KOD)
@@ -3585,6 +3679,21 @@ export default {
   async scheduled(event, env, ctx) {
     await ensure(env, ctx);
     try { await reserveTick(env, true); } catch (e) { /* rezervasyon turu sonraki istekte yinelenir */ }
+    // Kuyrukta üç saatten uzun bekleyen çağrıyı zamanlayıcı da serbest bırakır; uygulamaların açık olması gerekmez.
+    try {
+      const now = Date.now(), cutoff = now - STALE_MS;
+      const expiredQueue = (await env.DB.prepare(
+        "SELECT id, ride_id FROM ride_queue WHERE status IN ('accepted','approaching') AND created < ?"
+      ).bind(cutoff).all()).results || [];
+      for (const q of expiredQueue) {
+        const released = await env.DB.prepare(
+          "UPDATE ride_queue SET status='expired', cancel_reason='queue_timeout', updated=? WHERE id=? AND status IN ('accepted','approaching')"
+        ).bind(now, q.id).run();
+        if (released.meta && released.meta.changes) {
+          await env.DB.prepare("UPDATE rides SET updated=? WHERE id=? AND status='searching'").bind(now, q.ride_id).run();
+        }
+      }
+    } catch (e) { /* kuyruk zaman aşımı sonraki cron turunda yinelenir */ }
     // Beş dakikalık bakım: süresi dolmuş vardiyaları kapat; açık yolculuğu olan sürücüyü kesme.
     try {
       const cfg = await shiftConfig(env), now = Date.now();
@@ -6560,8 +6669,18 @@ async function api(request, env, url, ctx) {
       return json({ ok: false, error: authenticated ? 'Bu yolculuğu görüntüleme yetkin yok' : 'Yolculuk bilgisi için giriş yapmalısın', login: !authenticated }, authenticated ? 403 : 401);
     }
 
+    let queueState = await env.DB.prepare(
+      "SELECT id, status, created FROM ride_queue WHERE ride_id = ? AND status IN ('accepted','approaching') ORDER BY created DESC LIMIT 1"
+    ).bind(row.id).first();
+    if (queueState && Date.now() - num(queueState.created) >= STALE_MS) {
+      const expiredAt = Date.now();
+      await env.DB.prepare("UPDATE ride_queue SET status='expired', cancel_reason='queue_timeout', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(expiredAt, queueState.id).run();
+      await env.DB.prepare("UPDATE rides SET updated=? WHERE id=? AND status='searching'").bind(expiredAt, row.id).run();
+      queueState = null;
+      row.updated = expiredAt;
+    }
     let rebroadcast = false;
-    if (row.status === 'searching' && !row.sched_at) {
+    if (row.status === 'searching' && !row.sched_at && !queueState) {
       const now = Date.now();
       if (now - row.updated >= windowMs) {
         const rounds = (row.rounds || 0) + 1;
@@ -6592,6 +6711,11 @@ async function api(request, env, url, ctx) {
       }
     }
     const out = publicRide(row, false, windowMs);
+    if (isPassengerOwner && queueState && row.status === 'searching') {
+      out.status = 'queued';
+      out.queue_status = 'driver_finishing_current_trip';
+      out.driver = null;
+    }
     out.rebroadcast = rebroadcast;
     if (row.no_show || row.cancel_reason === 'yolcu_iptal_ucretli') {
       const fch = await env.DB.prepare('SELECT amount, status, method FROM pax_charges WHERE ride_id = ? ORDER BY created DESC LIMIT 1').bind(row.id).first();
@@ -6612,11 +6736,58 @@ async function api(request, env, url, ctx) {
     // Sürücünün süren bir yolculuğu varsa (uygulama kapanıp açıldıysa) onu geri ver; yeni çağrı gösterme.
     const act = await driverActiveRide(env, fdrv.id);
     if (!act) { const sg = await requireActiveShift(env, fdrv.id); if (!sg.ok) return json({ ok:true, rides:[], note:sg.code==='shift_required'?'vardiya-yok':sg.code }); }
-    if (act) return json({ ok: true, located: true, rides: [], active: publicRide(act, true, windowMs) });
+    if (act) {
+      let queuedOffer = null;
+      const queueVehicle = await activeVehicle(env, fdrv.id);
+      if (act.status === 'riding' && num(act.dist) > 0 && num(act.trip_pts) > 0 && num(act.trip_km) / num(act.dist) >= 0.80
+          && queueVehicle && queueVehicle.class === act.vehicle && (await requireActiveShift(env, fdrv.id)).ok) {
+        const queueRows = await env.DB.prepare(
+          `SELECT r.* FROM rides r
+           WHERE r.status = 'searching' AND r.updated > ? AND r.vehicle = ?
+             AND NOT EXISTS (SELECT 1 FROM ride_queue q WHERE q.ride_id = r.id AND q.status IN ('accepted','approaching'))
+             AND NOT EXISTS (SELECT 1 FROM ride_queue q2 WHERE q2.ride_id = r.id AND q2.driver_id = ? AND q2.current_ride_id = ?
+               AND q2.cancel_reason IN ('driver_cancelled','queue_timeout'))
+           ORDER BY r.created ASC LIMIT 60`
+        ).bind(Date.now() - windowMs, act.vehicle, fdrv.id, act.id).all();
+        const queueRadius = [3, 6, 10, 20];
+        const queueKnown = fdrv.last_lat != null && fdrv.last_at && Date.now() - fdrv.last_at < 10 * 60000;
+        let queueList = (queueRows.results || []).map(r => ({
+          r,
+          km: queueKnown && r.pickup_lat != null ? haversineKm(fdrv.last_lat, fdrv.last_lon, r.pickup_lat, r.pickup_lon) : null
+        }));
+        if (queueKnown) {
+          queueList = queueList.filter(x => x.km == null || x.km <= queueRadius[Math.min(x.r.rounds || 0, queueRadius.length - 1)]);
+          queueList.sort((a, b) => (a.km == null ? 99 : a.km) - (b.km == null ? 99 : b.km));
+        }
+        const queuePriority = priorityNow();
+        if (num(fdrv.level_idx) < queuePriority.minLevel && queueList.length) {
+          const priorityAt = Date.now(), priorityKeep = [];
+          for (const x of queueList) {
+            const fresh = !(x.r.rounds > 0) && !x.r.sched_at && priorityAt - x.r.updated < queuePriority.sec * 1000;
+            if (fresh && (await priorityDriverNear(env, x.r, queuePriority.minLevel, queueRadius[0]))) continue;
+            priorityKeep.push(x);
+          }
+          queueList = priorityKeep;
+        }
+        const queued = queueList[0];
+        if (queued) queuedOffer = Object.assign(publicRide(queued.r, true, windowMs), {
+          pickupKm: queued.km == null ? null : Math.round(queued.km * 10) / 10
+        });
+      }
+      const reserved = await env.DB.prepare(
+        "SELECT r.* FROM ride_queue q JOIN rides r ON r.id = q.ride_id WHERE q.current_ride_id = ? AND q.driver_id = ? AND q.status IN ('accepted','approaching') LIMIT 1"
+      ).bind(act.id, fdrv.id).first();
+      if (reserved) queuedOffer = null;
+      return json({
+        ok: true, located: true, rides: [], active: publicRide(act, true, windowMs),
+        queued_offer: queuedOffer,
+        queued_job: reserved ? { id: reserved.id, pickup: reserved.pickup, dest_label: reserved.dest_label, status: 'queued' } : null
+      });
+    }
     const veh = await activeVehicle(env, fdrv.id);
     if (!veh) return json({ ok: true, rides: [], note: 'arac-yok' });
     const rows = await env.DB.prepare(
-      `SELECT * FROM rides WHERE status = 'searching' AND updated > ? AND vehicle = ? ORDER BY created DESC LIMIT 60`
+      `SELECT * FROM rides r WHERE r.status = 'searching' AND r.updated > ? AND r.vehicle = ? AND NOT EXISTS (SELECT 1 FROM ride_queue q WHERE q.ride_id = r.id AND q.status IN ('accepted','approaching')) ORDER BY r.created DESC LIMIT 60`
     ).bind(Date.now() - windowMs, veh.class).all();
     // Yakındaki sürücüye öncelik: çağrı her turda daha geniş bir alana açılır (3 → 6 → 10 → 20 km)
     const RADIUS = [3, 6, 10, 20];
@@ -6711,6 +6882,65 @@ async function api(request, env, url, ctx) {
     return json({ ok: true });
   }
 
+  // --- sürücü: kabul edilmiş kuyruk çağrısını serbest bırak ---
+  if (path === '/api/ride/queue/cancel' && method === 'POST') {
+    const qdrv = await checkDriver(env, driverTokenOf(request, body));
+    if (!qdrv) return jsonC({ ok:false, error:'Sürücü girişi gerekli' }, 401, origin);
+    const targetId = str(body.id, 60);
+    const queued = await env.DB.prepare(
+      "SELECT * FROM ride_queue WHERE ride_id=? AND driver_id=? AND status IN ('accepted','approaching') LIMIT 1"
+    ).bind(targetId, qdrv.id).first();
+    if (!queued) return json({ ok:false, error:'Aktif kuyruk çağrısı bulunamadı' }, 409);
+    const current = await driverActiveRide(env, qdrv.id);
+    if (!current || current.id !== queued.current_ride_id || current.status !== 'riding') {
+      return json({ ok:false, error:'Kuyruk çağrısı artık bu yolculuğa bağlı değil' }, 409);
+    }
+    const now = Date.now();
+    const released = await env.DB.prepare(
+      "UPDATE ride_queue SET status='cancelled', cancel_reason='driver_cancelled', updated=? WHERE id=? AND status IN ('accepted','approaching')"
+    ).bind(now, queued.id).run();
+    if (!released.meta || !released.meta.changes) return json({ ok:false, error:'Kuyruk çağrısı zaten değişti' }, 409);
+    await env.DB.prepare("UPDATE rides SET updated=? WHERE id=? AND status='searching'").bind(now, targetId).run();
+    return json({ ok:true, released:true });
+  }
+
+  // --- sürücü: devam eden yolculuk için tek kuyruk çağrısı ---
+  if (path === '/api/ride/queue/accept' && method === 'POST') {
+    const qdrv = await checkDriver(env, driverTokenOf(request, body));
+    if (!qdrv) return jsonC({ ok:false, error:'Sürücü girişi gerekli' }, 401, origin);
+    const shift = await requireActiveShift(env, qdrv.id);
+    if (!shift.ok) return json({ ok:false, error:shift.error, code:shift.code }, 409);
+    const current = await driverActiveRide(env, qdrv.id);
+    if (!current || current.status !== 'riding' || !(num(current.dist) > 0) || !(num(current.trip_pts) > 0) || num(current.trip_km) / num(current.dist) < 0.80) {
+      return json({ ok:false, error:'Kuyruk çağrısı için mevcut yolculuğun en az %80 ilerlemiş olmalı' }, 409);
+    }
+    const veh = await activeVehicle(env, qdrv.id);
+    if (!veh || veh.class !== current.vehicle) return json({ ok:false, error:'Araç sınıfı mevcut yolculukla eşleşmiyor' }, 409);
+    const targetId = str(body.id, 60);
+    if (!targetId || targetId === current.id) return json({ ok:false, error:'Kuyruk çağrısı geçersiz' }, 400);
+    const target = await env.DB.prepare("SELECT id, status, vehicle, passenger_id FROM rides WHERE id = ?").bind(targetId).first();
+    if (!target || target.status !== 'searching' || target.vehicle !== veh.class) {
+      return json({ ok:false, error:'Bu çağrı artık kuyruk için uygun değil' }, 409);
+    }
+    const now = Date.now();
+    const queueId = crypto.randomUUID();
+    const ins = await env.DB.prepare(
+      `INSERT OR IGNORE INTO ride_queue (id, driver_id, ride_id, current_ride_id, status, created, updated)
+       SELECT ?, ?, ?, ?, 'accepted', ?, ?
+       WHERE EXISTS (SELECT 1 FROM rides WHERE id = ? AND status = 'riding' AND driver_id = ? AND dist > 0 AND trip_pts > 0 AND trip_km >= dist * 0.80)
+         AND EXISTS (SELECT 1 FROM rides WHERE id = ? AND status = 'searching' AND vehicle = ? AND updated > ?)
+         AND NOT EXISTS (SELECT 1 FROM ride_queue WHERE driver_id = ? AND status IN ('accepted','approaching'))
+         AND NOT EXISTS (SELECT 1 FROM ride_queue WHERE ride_id = ? AND status IN ('accepted','approaching'))
+         AND NOT EXISTS (SELECT 1 FROM ride_queue WHERE current_ride_id = ? AND status IN ('accepted','approaching'))`
+    ).bind(queueId, qdrv.id, targetId, current.id, now, now, current.id, qdrv.id, targetId, veh.class, Date.now() - windowMs, qdrv.id, targetId, current.id).run();
+    if (!ins.meta || !ins.meta.changes) {
+      const prior = await env.DB.prepare("SELECT ride_id FROM ride_queue WHERE driver_id = ? AND ride_id = ? AND current_ride_id = ? AND status IN ('accepted','approaching')").bind(qdrv.id, targetId, current.id).first();
+      if (prior) return json({ ok:true, already:true, queued:true });
+      return json({ ok:false, error:'Çağrı başka bir sürücüye verildi veya kuyruk hakkı artık uygun değil' }, 409);
+    }
+    return json({ ok:true, queued:true, status:'queued' });
+  }
+
   // --- sürücü: kabul et ---
   if (path === '/api/ride/accept' && method === 'POST') {
     const drv = await checkDriver(env, driverTokenOf(request, body));
@@ -6727,6 +6957,8 @@ async function api(request, env, url, ctx) {
       return json({ ok: true, verify: row.verify, nav: drv.nav, ride: publicRide(row, true, windowMs) });
     }
     if (row.status !== 'searching') return json({ ok: false, error: 'Bu çağrı artık müsait değil' }, 409);
+    const queuedReservation = await env.DB.prepare("SELECT id FROM ride_queue WHERE ride_id = ? AND status IN ('accepted','approaching') LIMIT 1").bind(id).first();
+    if (queuedReservation) return json({ ok:false, error:'Bu çağrı başka bir sürücünün kuyruk listesinde' }, 409);
     if (Date.now() - row.updated > windowMs) {
       return json({ ok: false, error: 'Çağrının süresi doldu, başka sürücüye yönlendirildi' }, 409);
     }
@@ -6736,7 +6968,7 @@ async function api(request, env, url, ctx) {
     const verify = String(Math.floor(1000 + Math.random() * 9000));
     const res = await env.DB.prepare(
       `UPDATE rides SET status = 'accepted', driver_id = ?, driver_name = ?, driver_plate = ?, driver_car = ?,
-        driver_rating = ?, verify = ?, drv_lat = ?, drv_lon = ?, drv_at = ?, updated = ? WHERE id = ? AND status = 'searching'`
+        driver_rating = ?, verify = ?, drv_lat = ?, drv_lon = ?, drv_at = ?, updated = ? WHERE id = ? AND status = 'searching' AND NOT EXISTS (SELECT 1 FROM ride_queue q WHERE q.ride_id = rides.id AND q.status IN ('accepted','approaching'))`
     ).bind(
       drv.id, drv.name, veh.plate, vehicleLabel(veh), sum.rating || 5, verify,
       drv.last_lat == null ? null : drv.last_lat, drv.last_lon == null ? null : drv.last_lon, drv.last_at || null,
@@ -6942,6 +7174,9 @@ async function api(request, env, url, ctx) {
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
     if (row.driver_id !== sdrv.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
     const ORDER = ['accepted', 'arriving', 'arrived', 'riding', 'done'];
+    if (row.status === 'done' && next === 'done') {
+      return json({ ok:true, status:'done', already:true, fare:row.fare, tolls:row.tolls || 0, paid:!!row.paid });
+    }
     if (ORDER.indexOf(row.status) < 0 || ORDER.indexOf(next) <= ORDER.indexOf(row.status)) {
       return json({ ok: false, error: 'Yolculuk bu duruma geçemez' }, 409);
     }
@@ -6980,11 +7215,19 @@ async function api(request, env, url, ctx) {
       if (hgs > 0) tollList.push({ id: 'hgs', name: 'Otoyol (HGS)', amount: hgs, at: now, manual: true });
       const tolls = r2(tollList.reduce((a, x) => a + num(x.amount), 0));
       const total = r2(meter + r2(row.res_fee) + tolls);
-      await env.DB.prepare(
+      const completed = await env.DB.prepare(
         `UPDATE rides SET status = 'done', fare = ?, tip = 0, paid = 0, payment = '', early = ?, meter_max = ?,
-           drop_lat = ?, drop_lon = ?, drop_at = ?, tolls = ?, toll_json = ?, updated = ? WHERE id = ?`
-      ).bind(total, early ? 1 : 0, fb.max, dropLat, dropLon, now, tolls, tollList.length ? JSON.stringify(tollList) : '', now, id).run();
+           drop_lat = ?, drop_lon = ?, drop_at = ?, tolls = ?, toll_json = ?, updated = ? WHERE id = ? AND driver_id = ? AND status = 'riding'`
+      ).bind(total, early ? 1 : 0, fb.max, dropLat, dropLon, now, tolls, tollList.length ? JSON.stringify(tollList) : '', now, id, sdrv.id).run();
+      if (!completed.meta || !completed.meta.changes) {
+        const latest = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
+        if (latest && latest.driver_id === sdrv.id && latest.status === 'done') {
+          return json({ ok:true, status:'done', already:true, fare:latest.fare, tolls:latest.tolls || 0, paid:!!latest.paid });
+        }
+        return json({ ok:false, error:'Yolculuk durumu değişti; işlem tamamlanamadı' }, 409);
+      }
       queuePassengerPush(ctx, env, id, 'done');
+      // Kuyruk, yolcunun ödeme adımı da başarıyla tamamlandıktan sonra devralınır.
       // rezervasyon ücreti ve geçiş ücretleri taksimetreye eklenir; komisyon yalnız taksimetre + rezervasyon kısmından alınır
       return json({ ok: true, status: 'done', fare: total, meter, res_fee: r2(row.res_fee), tolls, toll_list: tollList });
     }
@@ -7042,7 +7285,10 @@ async function api(request, env, url, ctx) {
     if (gatePay) return gatePay;
     if (!PAYMENTS.includes(payment)) return json({ ok: false, error: 'Ödeme yöntemi seçilmedi (nakit, kredi kartı ya da bakiye)' }, 400);
     if (row.status !== 'done') return json({ ok: false, error: 'Tutar henüz girilmedi' }, 409);
-    if (row.paid) return json({ ok: true, already: true, payment: row.payment });
+    if (row.paid) {
+      await activatePaidQueuedRide(env, ctx, row.id, Date.now());
+      return json({ ok: true, already: true, payment: row.payment });
+    }
     // Sürücü kabul ettikten sonra yöntem değiştirilemez (HeroTaksi'nin gelir kaybını önler)
     if (!payAllowed(row, payment)) {
       return json({ ok: false, code: 'pay_locked', pay_pref: row.pay_pref,
@@ -7060,10 +7306,16 @@ async function api(request, env, url, ctx) {
       const up = await env.DB.prepare(
         `UPDATE rides SET tip = ?, stars = ?, payment = 'nakit', paid = 1, discount = 0, perk_id = '', perk_disc = 0, charged = ?, extra_due = ?, debt_ids = ?, pay_ref = NULL, pay_provider = '', pay_status = '', updated = ? WHERE id = ? AND paid = 0`
       ).bind(tip, stars, num(row.fare) + tip + debt.total, debt.total, debt.total ? debtIds : '', Date.now(), id).run();
+      if (!up.meta || !up.meta.changes) {
+        const latest = await env.DB.prepare('SELECT paid FROM rides WHERE id = ?').bind(id).first();
+        if (latest && latest.paid) { await activatePaidQueuedRide(env, ctx, id, Date.now()); return json({ ok:true, already:true, payment:'nakit' }); }
+        return json({ ok:false, error:'Nakit ödeme kaydı tamamlanamadı; yeniden dene' }, 409);
+      }
       // nakit: önceki iptal ücretini bu yolculuğun sürücüsü elden alır (HeroTaksi adına; hakedişinden düşülür)
       if (debt.total && up.meta && up.meta.changes) {
         await settleCharges(env, debt.items.map(x => x.id), 'sonraki_nakit', { collector: row.driver_id || '', ride: row.id });
       }
+      await activatePaidQueuedRide(env, ctx, id, Date.now());
       return json({ ok: true, payment, extra_due: debt.total });
     }
     // ---- bakiye: yolcunun uygulama bakiyesinden anında düşülür ----
@@ -7155,6 +7407,7 @@ async function api(request, env, url, ctx) {
       if (!upW.meta || !upW.meta.changes || !ledgerRes.meta || !ledgerRes.meta.changes) {
         return json({ ok: false, error: 'Ödeme işlemi doğrulanamadı; destek kaydı oluşturuldu.' }, 500);
       }
+      await activatePaidQueuedRide(env, ctx, id, nowW);
       const wl = await walletOf(env, paxW.id);
       return json({ ok: true, payment: 'bakiye', paid: true, discount: rd.discount, discount_kind: rd.kind, charged: totalW, extra_due: debt.total,
         used: { cash: cashW, bonus: bonusW }, wallet: wl });
@@ -7266,6 +7519,7 @@ async function api(request, env, url, ctx) {
       `UPDATE rides SET status = 'cancelled', cancel_by = 'passenger', cancel_reason = ?, updated = ? WHERE id = ? AND status = ?`
     ).bind(cf.fee ? 'yolcu_iptal_ucretli' : 'yolcu_iptal', Date.now(), id, row.status).run();
     if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu yolculuk artık iptal edilemez' }, 409);
+    await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='passenger_cancelled', updated=? WHERE ride_id=? AND status IN ('accepted','approaching')").bind(Date.now(), id).run();
     queuePassengerPush(ctx, env, id, 'cancelled');
     if (!cf.fee) return json({ ok: true, fee: 0 });
     const r = await createFeeCharge(env, row, pax, Object.assign({}, fc, { cancel_fee: cf.fee }),

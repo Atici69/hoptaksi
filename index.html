@@ -1063,6 +1063,10 @@ function applyRide(ride){
     alertNoDriver();
     return;
   }
+  if(ride.status==='queued'){
+    if(S.phase!=='queued'){ S.phase='queued'; render(); }
+    return;
+  }
   if(ride.status==='searching'){
     if(S.phase!=='matching'){ S.phase='matching'; render(); }
     else if(ride.expiresIn!=null){ startCountdown(ride.expiresIn); }
@@ -1498,6 +1502,17 @@ function multOf(id){
   return v?v.mult:1;
 }
 
+function viewQueued(){
+  return '<div class="grab"></div>'
+    + '<div class="center" style="padding:24px 12px 18px">'
+    + '<div class="pill lime">Çağrın sırada</div>'
+    + '<h2 style="margin:14px 0 8px">Sürücün mevcut yolculuğunu tamamlıyor</h2>'
+    + '<p class="muted" style="line-height:1.55">Sıradaki yolculuk olarak kaydedildin. Mevcut yolculuk tamamlanınca sürücün sana doğru hareket edecek.</p>'
+    + '<div class="card" style="text-align:left;margin-top:16px"><div class="krow"><span>Durum</span><span class="v">Sırada bekliyor</span></div>'
+    + '<div class="muted sm">Dakika cinsinden kesin bir süre henüz doğrulanmadı. Durumun uygulamada otomatik güncellenecek.</div></div>'
+    + '<button class="btn ghost" data-act="cancel" style="margin-top:10px">Çağrıyı iptal et</button>'
+    + '</div>';
+}
 function viewMatching(){
   return '<div class="grab"></div><div class="center">'
     + '<div class="spinner"></div>'
@@ -2570,13 +2585,14 @@ function renderTabs(){
 }
 
 function render(){
-  var riding = ['matching','pickup','arrived','trip','done','nodriver'].indexOf(S.phase)>-1 && S.tab==='home';
+  var riding = ['matching','queued','pickup','arrived','trip','done','nodriver'].indexOf(S.phase)>-1 && S.tab==='home';
   document.body.classList.toggle('riding', riding);
   document.body.classList.toggle('tabpage', S.tab!=='home' && !riding);
   var el = document.getElementById('sheet');
   var html = '';
   if(riding){
     if(S.phase==='matching') html = viewMatching();
+    else if(S.phase==='queued') html = viewQueued();
     else if(S.phase==='pickup') html = viewPickup();
     else if(S.phase==='arrived') html = viewArrived();
     else if(S.phase==='trip') html = viewTrip();
