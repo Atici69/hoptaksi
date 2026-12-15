@@ -32,6 +32,8 @@ jobs:
         run: node tests/natro-d1.mjs
       - name: Kuyruk çağrı tek-slot şeması (yalıtılmış SQLite)
         run: node --check tests/queued-rides-schema.mjs && node tests/queued-rides-schema.mjs
+      - name: Kuyruk çağrı uçtan uca akış statik kontrolleri
+        run: node --check tests/queued-rides-flow-static.mjs && node tests/queued-rides-flow-static.mjs
       - name: APNs cihaz kaydı migration (yalıtılmış SQLite)
         run: node tests/apns-migration.mjs
       - name: PBKDF2 secret üreticisi
