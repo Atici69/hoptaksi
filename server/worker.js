@@ -3319,6 +3319,13 @@ async function activateQueuedRide(env, ctx, driver, currentRideId, now) {
 async function driverActiveRide(env, driverId) {
   const cut = Date.now() - STALE_MS;
   const now = Date.now();
+  const expiredQueues = await env.DB.prepare(
+    "SELECT id, ride_id FROM ride_queue WHERE driver_id=? AND status IN ('accepted','approaching') AND created<?"
+  ).bind(driverId, cut).all();
+  for (const expired of (expiredQueues.results || [])) {
+    await env.DB.prepare("UPDATE ride_queue SET status='expired', cancel_reason='queue_timeout', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, expired.id).run();
+    await env.DB.prepare("UPDATE rides SET updated=? WHERE id=? AND status='searching'").bind(now, expired.ride_id).run();
+  }
   const staleRows = await env.DB.prepare(
     `SELECT id FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding') AND updated < ?`
   ).bind(driverId, cut).all();
