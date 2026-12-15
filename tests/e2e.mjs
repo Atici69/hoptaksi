@@ -224,6 +224,15 @@ try {
   ok('sürücü ödeme onayını görür', (await D.text()).includes('onaylandı'));
   await D.shot('/tmp/e2e-7-surucu-ozet.png');
 
+  // Ödeme onayından sonra "Devam et" düğmesine basılmadan yeni çağrı otomatik alınmalı.
+  const afterPaid = await postRide({ ...ride(11), client_phone: '05557770011' });
+  await sleep(6000);
+  ok('ödeme sonrası özet ekranı açıkken yeni normal çağrı otomatik sürücüye gelir',
+    (await D.ev('S.ride && S.ride.id')) === afterPaid.id,
+    await D.ev('JSON.stringify({ride:S.ride&&S.ride.id,summary:!!S.summary,online:S.online})'));
+  await post('/api/ride/cancel', { id: afterPaid.id }, afterPaid.H);
+  await sleep(1200);
+
   console.log('— Sonrası');
   await P.click('[data-act="tab"][data-tab="trips"]');
   ok('yolculuk geçmişe düşer', (await P.text()).includes('İstanbul Havalimanı'));
