@@ -3269,6 +3269,45 @@ function fareBounds(row, early, now) {
 
 // Sürücünün süren yolculuğu. 3 saattir hiç ilerlemeyen yolculuk takılı sayılır ve kapatılır.
 const STALE_MS = 3 * 3600000;
+async function activateQueuedRide(env, ctx, driver, currentRideId, now) {
+  const queued = await env.DB.prepare(
+    "SELECT * FROM ride_queue WHERE current_ride_id = ? AND driver_id = ? AND status IN ('accepted','approaching') ORDER BY created ASC LIMIT 1"
+  ).bind(currentRideId, driver.id).first();
+  if (!queued) return false;
+  const qride = await env.DB.prepare("SELECT * FROM rides WHERE id = ?").bind(queued.ride_id).first();
+  if (qride && qride.status === 'accepted' && qride.driver_id === driver.id) {
+    await env.DB.prepare("UPDATE ride_queue SET status='activated', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
+    return true;
+  }
+  if (!qride || qride.status !== 'searching') {
+    await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='target_unavailable', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
+    return false;
+  }
+  const qveh = await activeVehicle(env, driver.id);
+  const qshift = await requireActiveShift(env, driver.id);
+  if (!qveh || qveh.class !== qride.vehicle || !qshift.ok) {
+    await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='driver_shift_or_vehicle_unavailable', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
+    await env.DB.prepare("UPDATE rides SET updated=? WHERE id=? AND status='searching'").bind(now, qride.id).run();
+    return false;
+  }
+  const qverify = String(Math.floor(1000 + Math.random() * 9000));
+  const qsum = await driverSummary(env, driver);
+  const activated = await env.DB.prepare(
+    `UPDATE rides SET status='accepted', driver_id=?, driver_name=?, driver_plate=?, driver_car=?,
+      driver_rating=?, verify=?, drv_lat=?, drv_lon=?, drv_at=?, updated=?
+     WHERE id=? AND status='searching' AND vehicle=?`
+  ).bind(driver.id, driver.name, qveh.plate, vehicleLabel(qveh), qsum.rating || 5,
+    qverify, driver.last_lat == null ? null : driver.last_lat, driver.last_lon == null ? null : driver.last_lon,
+    driver.last_at || null, now, qride.id, qride.vehicle).run();
+  if (!activated.meta || !activated.meta.changes) {
+    await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='target_unavailable', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
+    return false;
+  }
+  await env.DB.prepare("UPDATE ride_queue SET status='activated', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
+  queuePassengerPush(ctx, env, qride.id, 'accepted');
+  return true;
+}
+
 async function driverActiveRide(env, driverId) {
   const cut = Date.now() - STALE_MS;
   const now = Date.now();
@@ -7038,6 +7077,10 @@ async function api(request, env, url, ctx) {
     if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
     if (row.driver_id !== sdrv.id) return json({ ok: false, error: 'Bu yolculuk sana ait değil' }, 403);
     const ORDER = ['accepted', 'arriving', 'arrived', 'riding', 'done'];
+    if (row.status === 'done' && next === 'done') {
+      await activateQueuedRide(env, ctx, sdrv, id, Date.now());
+      return json({ ok:true, status:'done', already:true, fare:row.fare, tolls:row.tolls || 0 });
+    }
     if (ORDER.indexOf(row.status) < 0 || ORDER.indexOf(next) <= ORDER.indexOf(row.status)) {
       return json({ ok: false, error: 'Yolculuk bu duruma geçemez' }, 409);
     }
@@ -7082,39 +7125,8 @@ async function api(request, env, url, ctx) {
       ).bind(total, early ? 1 : 0, fb.max, dropLat, dropLon, now, tolls, tollList.length ? JSON.stringify(tollList) : '', now, id, sdrv.id).run();
       if (!completed.meta || !completed.meta.changes) return json({ ok:false, error:'Yolculuk zaten tamamlandı veya durumu değişti' }, 409);
       queuePassengerPush(ctx, env, id, 'done');
-      // Kuyruktaki yolculuk ancak ilk yolculuğun ücret/taksimetre kaydı tamamlandıktan sonra devralınır.
-      const queued = await env.DB.prepare(
-        "SELECT * FROM ride_queue WHERE current_ride_id = ? AND driver_id = ? AND status IN ('accepted','approaching') ORDER BY created ASC LIMIT 1"
-      ).bind(id, sdrv.id).first();
-      if (queued) {
-        const qride = await env.DB.prepare("SELECT * FROM rides WHERE id = ? AND status = 'searching'").bind(queued.ride_id).first();
-        if (qride) {
-          const qveh = await activeVehicle(env, sdrv.id);
-          const qshift = await requireActiveShift(env, sdrv.id);
-          if (!qveh || qveh.class !== qride.vehicle || !qshift.ok) {
-            await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='driver_shift_or_vehicle_unavailable', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
-            await env.DB.prepare("UPDATE rides SET updated=? WHERE id=? AND status='searching'").bind(now, qride.id).run();
-          } else {
-            const qverify = String(Math.floor(1000 + Math.random() * 9000));
-            const qsum = await driverSummary(env, sdrv);
-            const activated = await env.DB.prepare(
-              `UPDATE rides SET status='accepted', driver_id=?, driver_name=?, driver_plate=?, driver_car=?,
-                driver_rating=?, verify=?, drv_lat=?, drv_lon=?, drv_at=?, updated=?
-               WHERE id=? AND status='searching' AND vehicle=?`
-            ).bind(sdrv.id, sdrv.name, qveh.plate, vehicleLabel(qveh), qsum.rating || 5,
-              qverify, sdrv.last_lat == null ? null : sdrv.last_lat, sdrv.last_lon == null ? null : sdrv.last_lon,
-              sdrv.last_at || null, now, qride.id, qride.vehicle).run();
-            if (activated.meta && activated.meta.changes) {
-              await env.DB.prepare("UPDATE ride_queue SET status='activated', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
-              queuePassengerPush(ctx, env, qride.id, 'accepted');
-            } else {
-              await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='target_unavailable', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
-            }
-          }
-        } else {
-          await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='target_unavailable', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
-        }
-      }
+      // Kuyruk, yalnızca taksimetre ve ücret doğrulamasıyla done kaydı kesinleştikten sonra devralınır.
+      await activateQueuedRide(env, ctx, sdrv, id, now);
       // rezervasyon ücreti ve geçiş ücretleri taksimetreye eklenir; komisyon yalnız taksimetre + rezervasyon kısmından alınır
       return json({ ok: true, status: 'done', fare: total, meter, res_fee: r2(row.res_fee), tolls, toll_list: tollList });
     }
