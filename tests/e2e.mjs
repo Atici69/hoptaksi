@@ -230,12 +230,13 @@ try {
   await D.shot('/tmp/e2e-7-surucu-ozet.png');
 
   // Ödeme onayından sonra "Devam et" düğmesine basılmadan yeni çağrı otomatik alınmalı.
-  const afterPaid = await postRide({ ...ride(11), client_phone: '05557770011' });
+  const afterPaid = await P.ev(`(async function(){var r=await api('/ride',{method:'POST',body:{pickup:PICKUP.label,dest_label:S.dest.name,vehicle:S.vehicle,fare:S.fare||100,dist:S.dist||5,dur:S.dur||15,client:S.me.name,client_phone:S.me.phone,pickup_lat:PICKUP.lat,pickup_lon:PICKUP.lon,dest_lat:S.dest.lat,dest_lon:S.dest.lon,stops:[],pay:'nakit'}});return r&&r.ok?{id:r.id}:{error:r&&r.error,status:r&&r.__status};})()`);
+  ok('ödeme sonrası deneme çağrısı oluşturulur', !!afterPaid.id, JSON.stringify(afterPaid));
   await sleep(6000);
   ok('ödeme sonrası özet ekranı açıkken yeni normal çağrı otomatik sürücüye gelir',
     (await D.ev('S.ride && S.ride.id')) === afterPaid.id,
     await D.ev('JSON.stringify({ride:S.ride&&S.ride.id,summary:!!S.summary,online:S.online})'));
-  await post('/api/ride/cancel', { id: afterPaid.id }, afterPaid.H);
+  await P.ev(`api('/ride/cancel',{method:'POST',body:{id:${JSON.stringify(afterPaid.id)}}})`);
   await sleep(1200);
 
   console.log('— Sonrası');
