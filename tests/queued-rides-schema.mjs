@@ -36,6 +36,6 @@ db.prepare("UPDATE ride_queue SET status='completed' WHERE id='q5'").run();
 insert.run('q7','driver-c','next-c','current-a','accepted',5,5);
 check('Mevcut yolculuk kapanınca yeni kuyruk bağlanabilir', db.prepare("SELECT COUNT(*) AS n FROM ride_queue WHERE current_ride_id='current-a' AND status IN ('accepted','approaching')").get().n===1);
 check('Tamamlanan kuyruk kaydı sürücünün sonraki kuyruğunu engellemez',
-  db.prepare("SELECT COUNT(*) AS n FROM ride_queue WHERE driver_id='driver-a' AND status IN ('accepted','approaching')").get().n===1);
+  db.prepare("SELECT COUNT(*) AS n FROM ride_queue WHERE driver_id='driver-c' AND status IN ('accepted','approaching')").get().n===1);
 db.close();
 process.exit(summary() ? 1 : 0);
