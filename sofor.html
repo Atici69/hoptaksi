@@ -1128,7 +1128,7 @@ function tick(){
   if(!S.online) return;
   if(!DTOKEN) return;
   refreshShiftClock();
-  if(S.summary){ refreshSummary(); return; }
+  if(S.summary){ refreshSummary(); if(S.summary && S.summary.paid) pollFeedAfterSummary(); return; }
   if(S.ride && S.ride.id) return syncRide();
   api('/driver/feed').then(function(r){
     if(r && r.__status === 401){ needLogin(); return; }
@@ -1409,6 +1409,41 @@ function refreshSummary(){
     render();
     loadStats();
   }).catch(function(){});
+}
+
+// Ödeme tamamlandıktan sonra özet ekranı açık kalsa bile sürücü yeni çağrıları kaçırmamalı.
+// Kuyruk yolculuğu aktive olduysa feed.active üzerinden, normal çağrı geldiyse feed.rides üzerinden devral.
+function pollFeedAfterSummary(){
+  if(!S.online || !DTOKEN || !S.summary || !S.summary.paid || S.summary.feedPolling) return;
+  S.summary.feedPolling = true;
+  api('/driver/feed').then(function(r){
+    if(!S.summary) return;
+    S.summary.feedPolling = false;
+    if(r && r.__status === 401){ needLogin(); return; }
+    if(!r || !r.ok) return;
+    if(r.note === 'vardiya-yok' || r.note === 'shift_limit'){
+      S.online=false;store.set('online',false);stopPoll();stopGeo();
+      if(window.HopNative){try{HopNative.setOnline(false);}catch(e){}}
+      render();
+      toast(r.note==='shift_limit'?'Günlük vardiya süren doldu. Dinlenmelisin.':'Vardiya kaydı bulunamadı. Yeniden çevrimiçi ol.');
+      return;
+    }
+    if(r.active){
+      S.summary = null;
+      adoptActive(r.active);
+      return;
+    }
+    var rides = (r.rides || []).filter(function(x){ return SKIP[x.id] !== (x.rounds||0); });
+    if(!rides.length) return;
+    S.summary = null;
+    S.ride = rides[0];
+    S.cdRide = rides[0].id;
+    S.cdUntil = Date.now() + (rides[0].expiresIn || 20000);
+    beep();
+    render();
+  }).catch(function(){
+    if(S.summary) S.summary.feedPolling = false;
+  });
 }
 
 /* ================= eylemler ================= */
