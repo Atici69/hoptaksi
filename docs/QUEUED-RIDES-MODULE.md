@@ -1,0 +1,77 @@
+# Hero Taksi — Kuyruk Çağrı Modülü
+
+## Durum
+Bu belge, `feature/queued-rides-module` geliştirme dalındaki modülün teknik sözleşmesi ve kabul testlerini tanımlar. Bu belge tek başına özelliğin canlıda çalıştığı anlamına gelmez. Canlıya açılmadan önce sunucu, yolcu arayüzü, sürücü arayüzü ve gerçek cihaz testleri tamamlanmalıdır.
+
+## Ürün davranışı
+- Sürücünün aynı anda yalnızca bir aktif yolculuğu ve en fazla bir bekleyen kuyruk yolculuğu olabilir.
+- Kuyruk çağrısı, mevcut yolculuk sona yaklaşınca sürücüye gösterilir. Başlangıç eşiği sabit yüzdeye bağlanmaz; kalan tahmini süre, konum, rota ve yeni çağrının sürücüye getireceği bekleme birlikte değerlendirilir. Yönetici ayarıyla eşik değiştirilebilir.
+- Sürücü kuyruk çağrısını kabul ettiğinde mevcut yolculuğun durumu, navigasyonu, taksimetre akışı ve ödeme adımları değişmez.
+- İkinci yolcuya açıkça “Sürücünüz başka bir yolculuğu tamamlıyor; ardından size gelecek” bilgisi verilir. ETA, ilk yolculuğun kalan süresi + ikinci alış noktasına tahmini sürüş süresidir.
+- İlk yolculuk yalnızca mevcut sürücünün normal `done` akışıyla, pozitif ve doğrulanmış taksimetre tutarı girilerek tamamlanır. Kuyruk yolculuğu bundan önce aktif hale getirilemez.
+- İlk yolculuk `done` olduktan sonra sürücüye kuyruk yolculuğu için alış noktasına yönlendirme açılır. Yolcu durumu ve ETA güncellenir.
+- Sürücü çevrimdışı olursa, vardiyası biterse, araç değişirse, ilk yolculuk iptal/başarısız olursa veya ETA güvenli sınırı aşarsa kuyruk işi iptal edilir ya da yeniden eşleştirme akışına alınır; yolcuya sessizce bekletilmez.
+- İkinci çağrı reddedilirse mevcut yolculuğa hiçbir etkisi olmaz.
+- Sürücü hareket halindeyken dikkat dağıtıcı etkileşim zorunlu tutulmaz. Bildirimler güvenli, düşük dikkat gerektiren biçimde tasarlanır.
+
+## Mevcut kodla uyum
+- `server/worker.js` içindeki `driverActiveRide()` sürücünün aktif yolculuğunu tekil olarak buluyor.
+- `/api/driver/feed`, aktif yolculuk varsa açık çağrıları göstermiyor.
+- `/api/ride/accept`, aktif yolculuk varsa yeni çağrıyı `409` ile reddediyor.
+- Yolcu web uygulaması `index.html`, sürücü web uygulaması `sofor.html` içindedir. Android/iOS kabukları bu web ekranlarını kullandığından ortak web davranışı mobil platformlarda da paylaşılır.
+- Yolcuya ait yolculuk sorgusu `GET /api/ride?id=...` kimlik doğrulamasıyla korunur; kuyruk bilgisi de aynı sahiplik sınırına uymalıdır.
+
+## Önerilen veri modeli
+Ayrı `ride_queue` tablosu:
+- `id` (primary key), `driver_id`, `ride_id`, `current_ride_id`
+- `status`: `offered | accepted | approaching | activated | cancelled | expired`
+- `created`, `updated`, `eta_seconds`, `eta_updated`, `cancel_reason`
+- `UNIQUE(driver_id, status)` tek başına uygun değildir; aktif durumlar için atomik kontrol/transaction veya tekil aktif-slot tasarımı gerekir.
+- Aynı çağrının iki sürücü tarafından kabul edilmesini önlemek için kabul işlemi koşullu UPDATE/transaction ile yapılmalıdır.
+- Yolcuya ait kuyruk kaydı, ride_id ve passenger_id sahiplik kontrolleriyle sunulmalıdır.
+
+## Sunucu API sözleşmesi
+1. Sürücü kuyruk çağrısı listesi: yalnızca aktif yolculuğu olan, vardiyası açık ve aracı uygun sürücüye tek kayıt gösterir.
+2. Kuyruk kabul: sürücü kimliği, aktif yolculuk kimliği, hedef çağrının hâlâ müsait olması, araç sınıfı ve tek-slot koşulu sunucuda tekrar doğrulanır.
+3. Kuyruk durumu: yalnızca çağrının sahibi yolcu veya atanmış sürücü görebilir.
+4. ETA yenileme: sürücü konumu ve rota tahminiyle güncellenir; istemcinin gönderdiği süre güvenilir kabul edilmez.
+5. İlk yolculuğu tamamlama: mevcut `/api/ride/status` `done` akışı ve taksimetre kontrolü korunur. Tamamlanma sonrasında kuyruk kaydı atomik biçimde `activated` olur.
+6. İptal/timeout: aktif sürücü, yolcu, vardiya ve çağrı yaşam döngüsü olaylarında açık kuyruk kaydı temizlenir veya kontrollü yeniden eşleştirme yapılır.
+
+API isimleri uygulama başlamadan önce mevcut endpoint adları ve test düzeniyle uyumlu biçimde kesinleştirilecektir.
+
+## Arayüz gereksinimleri
+### Sürücü
+- Mevcut yolculuk ekranını kapatmadan ayrı, görsel olarak ikincil “Sıradaki yolculuk” kartı.
+- Alış adresi, tahmini bekleme/mesafe, araç sınıfı ve kabul/ret.
+- Mevcut yolculuk ekranı ve taksimetre tutarı girişinin önceliği değişmez.
+- İlk yolculuk kapatıldıktan sonra sıradaki yolculuk otomatik aktif ekrana alınır.
+
+### Yolcu
+- Sürücü eşleştiğinde kuyruk durumunu açıkça belirt.
+- “Sürücünüz şu anda başka bir yolcuyu indiriyor. Ardından doğrudan size gelecek.”
+- ETA tek bir değer gibi kesin sunulmaz; tahmini aralık ve son güncelleme zamanı gösterilir.
+- Gecikme, iptal veya yeniden eşleştirme durumları bildirilir.
+- Sürücünün mevcut yolcusuna ait kişisel bilgi, ad, telefon veya yolculuk ayrıntısı paylaşılmaz. Yalnızca gerekli tahmini varış bilgisi gösterilir.
+
+### Tanıtım sitesi
+- Mevcut tasarım dili ve responsive düzen korunur.
+- Özellik, sürücünün boş beklemesini azaltan ve yolcuyu tahmini varış konusunda bilgilendiren bir özellik olarak anlatılır.
+- İşlev canlıya alınmadan “kullanıma açıldı” veya “kesin ETA” iddiası kullanılmaz.
+
+## Kabul ve regresyon testleri
+- Aktif yolculuk yokken mevcut çağrı kabulü eskisi gibi çalışır.
+- Aktif yolculuk varken sıradan yeni çağrı kabulü engellenir; yalnız kuyruk endpoint'i tek bir çağrıya izin verir.
+- Aynı sürücünün ikinci kuyruk çağrısı reddedilir.
+- Aynı kuyruk çağrısı iki sürücü tarafından eşzamanlı kabul edilemez.
+- Kuyruk kabulü mevcut yolculuğun status, taksimetre, navigasyon, ödeme ve mesajlaşmasını değiştirmez.
+- İlk yolculuk pozitif taksimetre tutarı olmadan tamamlanamaz; tamamlanmadan kuyruk aktive edilemez.
+- İlk yolculuk tamamlanınca kuyruk işi bir kez ve yalnızca bir kez aktive olur.
+- Uygulama kapanıp açıldığında sürücü ve yolcu doğru kuyruk durumunu geri alır.
+- İlk yolculuk iptal, sürücü vardiyası kapanması, sürücü çevrimdışı olması, yolcu iptali, zaman aşımı ve ağ kesintisi senaryoları test edilir.
+- Yolcu A, yolcu B'nin sürücüsünün önceki yolcusuna ait kişisel veya konum geçmişi ayrıntılarını göremez.
+- Android yolcu/sürücü, iOS yolcu/sürücü ve web yolcu/sürücü gerçek cihaz testleri yapılır.
+- Mevcut ödeme, taksimetre, iptal/no-show, çağrı, vardiya, bildirim ve konum testleri regresyon olarak tekrar çalıştırılır.
+
+## Yayın kapısı
+Bu modül; backend ve istemci kodu tamamlanmadan, testler geçmeden, gerçek Android/iOS cihazlarında bildirim/konum/ETA akışı doğrulanmadan ve Cloudflare D1 migration planı onaylanmadan `main` dalına birleştirilmemeli ve canlıya alınmamalıdır.
