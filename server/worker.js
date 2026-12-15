@@ -3271,9 +3271,16 @@ function fareBounds(row, early, now) {
 const STALE_MS = 3 * 3600000;
 async function driverActiveRide(env, driverId) {
   const cut = Date.now() - STALE_MS;
+  const now = Date.now();
+  const staleRows = await env.DB.prepare(
+    `SELECT id FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding') AND updated < ?`
+  ).bind(driverId, cut).all();
   await env.DB.prepare(
     `UPDATE rides SET status = 'cancelled', updated = ? WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding') AND updated < ?`
-  ).bind(Date.now(), driverId, cut).run();
+  ).bind(now, driverId, cut).run();
+  for (const stale of (staleRows.results || [])) {
+    await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='current_ride_stale', updated=? WHERE current_ride_id=? AND status IN ('accepted','approaching')").bind(now, stale.id).run();
+  }
   return env.DB.prepare(
     `SELECT * FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving', 'arrived', 'riding') ORDER BY updated DESC LIMIT 1`
   ).bind(driverId).first();
@@ -6775,7 +6782,7 @@ async function api(request, env, url, ctx) {
     const targetId = str(body.id, 60);
     if (!targetId || targetId === current.id) return json({ ok:false, error:'Kuyruk çağrısı geçersiz' }, 400);
     const target = await env.DB.prepare("SELECT id, status, vehicle, passenger_id FROM rides WHERE id = ?").bind(targetId).first();
-    if (!target || target.status !== 'searching' || target.vehicle !== veh.class || target.passenger_id === qdrv.id) {
+    if (!target || target.status !== 'searching' || target.vehicle !== veh.class) {
       return json({ ok:false, error:'Bu çağrı artık kuyruk için uygun değil' }, 409);
     }
     const now = Date.now();
@@ -6784,11 +6791,11 @@ async function api(request, env, url, ctx) {
       `INSERT INTO ride_queue (id, driver_id, ride_id, current_ride_id, status, created, updated)
        SELECT ?, ?, ?, ?, 'accepted', ?, ?
        WHERE EXISTS (SELECT 1 FROM rides WHERE id = ? AND status = 'riding' AND driver_id = ? AND dist > 0 AND trip_km >= dist * 0.80)
-         AND EXISTS (SELECT 1 FROM rides WHERE id = ? AND status = 'searching' AND vehicle = ?)
+         AND EXISTS (SELECT 1 FROM rides WHERE id = ? AND status = 'searching' AND vehicle = ? AND updated > ?)
          AND NOT EXISTS (SELECT 1 FROM ride_queue WHERE driver_id = ? AND status IN ('accepted','approaching'))
          AND NOT EXISTS (SELECT 1 FROM ride_queue WHERE ride_id = ? AND status IN ('accepted','approaching'))
          AND NOT EXISTS (SELECT 1 FROM ride_queue WHERE current_ride_id = ? AND status IN ('accepted','approaching'))`
-    ).bind(queueId, qdrv.id, targetId, current.id, now, now, current.id, qdrv.id, targetId, veh.class, qdrv.id, targetId, current.id).run();
+    ).bind(queueId, qdrv.id, targetId, current.id, now, now, current.id, qdrv.id, targetId, veh.class, Date.now() - windowMs, qdrv.id, targetId, current.id).run();
     if (!ins.meta || !ins.meta.changes) {
       const prior = await env.DB.prepare("SELECT ride_id FROM ride_queue WHERE driver_id = ? AND status IN ('accepted','approaching')").bind(qdrv.id).first();
       if (prior && prior.ride_id === targetId) return json({ ok:true, already:true, queued:true });
@@ -7066,10 +7073,11 @@ async function api(request, env, url, ctx) {
       if (hgs > 0) tollList.push({ id: 'hgs', name: 'Otoyol (HGS)', amount: hgs, at: now, manual: true });
       const tolls = r2(tollList.reduce((a, x) => a + num(x.amount), 0));
       const total = r2(meter + r2(row.res_fee) + tolls);
-      await env.DB.prepare(
+      const completed = await env.DB.prepare(
         `UPDATE rides SET status = 'done', fare = ?, tip = 0, paid = 0, payment = '', early = ?, meter_max = ?,
-           drop_lat = ?, drop_lon = ?, drop_at = ?, tolls = ?, toll_json = ?, updated = ? WHERE id = ?`
-      ).bind(total, early ? 1 : 0, fb.max, dropLat, dropLon, now, tolls, tollList.length ? JSON.stringify(tollList) : '', now, id).run();
+           drop_lat = ?, drop_lon = ?, drop_at = ?, tolls = ?, toll_json = ?, updated = ? WHERE id = ? AND driver_id = ? AND status = 'riding'`
+      ).bind(total, early ? 1 : 0, fb.max, dropLat, dropLon, now, tolls, tollList.length ? JSON.stringify(tollList) : '', now, id, sdrv.id).run();
+      if (!completed.meta || !completed.meta.changes) return json({ ok:false, error:'Yolculuk zaten tamamlandı veya durumu değişti' }, 409);
       queuePassengerPush(ctx, env, id, 'done');
       // Kuyruktaki yolculuk ancak ilk yolculuğun ücret/taksimetre kaydı tamamlandıktan sonra devralınır.
       const queued = await env.DB.prepare(
@@ -7379,6 +7387,7 @@ async function api(request, env, url, ctx) {
       `UPDATE rides SET status = 'cancelled', cancel_by = 'passenger', cancel_reason = ?, updated = ? WHERE id = ? AND status = ?`
     ).bind(cf.fee ? 'yolcu_iptal_ucretli' : 'yolcu_iptal', Date.now(), id, row.status).run();
     if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu yolculuk artık iptal edilemez' }, 409);
+    await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='passenger_cancelled', updated=? WHERE ride_id=? AND status IN ('accepted','approaching')").bind(Date.now(), id).run();
     queuePassengerPush(ctx, env, id, 'cancelled');
     if (!cf.fee) return json({ ok: true, fee: 0 });
     const r = await createFeeCharge(env, row, pax, Object.assign({}, fc, { cancel_fee: cf.fee }),
