@@ -6672,7 +6672,7 @@ async function api(request, env, url, ctx) {
     const veh = await activeVehicle(env, fdrv.id);
     if (!veh) return json({ ok: true, rides: [], note: 'arac-yok' });
     const rows = await env.DB.prepare(
-      `SELECT * FROM rides WHERE status = 'searching' AND updated > ? AND vehicle = ? ORDER BY created DESC LIMIT 60`
+      `SELECT * FROM rides r WHERE r.status = 'searching' AND r.updated > ? AND r.vehicle = ? AND NOT EXISTS (SELECT 1 FROM ride_queue q WHERE q.ride_id = r.id AND q.status IN ('accepted','approaching')) ORDER BY r.created DESC LIMIT 60`
     ).bind(Date.now() - windowMs, veh.class).all();
     // Yakındaki sürücüye öncelik: çağrı her turda daha geniş bir alana açılır (3 → 6 → 10 → 20 km)
     const RADIUS = [3, 6, 10, 20];
@@ -6820,6 +6820,8 @@ async function api(request, env, url, ctx) {
       return json({ ok: true, verify: row.verify, nav: drv.nav, ride: publicRide(row, true, windowMs) });
     }
     if (row.status !== 'searching') return json({ ok: false, error: 'Bu çağrı artık müsait değil' }, 409);
+    const queuedReservation = await env.DB.prepare("SELECT id FROM ride_queue WHERE ride_id = ? AND status IN ('accepted','approaching') LIMIT 1").bind(id).first();
+    if (queuedReservation) return json({ ok:false, error:'Bu çağrı başka bir sürücünün kuyruk listesinde' }, 409);
     if (Date.now() - row.updated > windowMs) {
       return json({ ok: false, error: 'Çağrının süresi doldu, başka sürücüye yönlendirildi' }, 409);
     }
@@ -6829,7 +6831,7 @@ async function api(request, env, url, ctx) {
     const verify = String(Math.floor(1000 + Math.random() * 9000));
     const res = await env.DB.prepare(
       `UPDATE rides SET status = 'accepted', driver_id = ?, driver_name = ?, driver_plate = ?, driver_car = ?,
-        driver_rating = ?, verify = ?, drv_lat = ?, drv_lon = ?, drv_at = ?, updated = ? WHERE id = ? AND status = 'searching'`
+        driver_rating = ?, verify = ?, drv_lat = ?, drv_lon = ?, drv_at = ?, updated = ? WHERE id = ? AND status = 'searching' AND NOT EXISTS (SELECT 1 FROM ride_queue q WHERE q.ride_id = rides.id AND q.status IN ('accepted','approaching'))`
     ).bind(
       drv.id, drv.name, veh.plate, vehicleLabel(veh), sum.rating || 5, verify,
       drv.last_lat == null ? null : drv.last_lat, drv.last_lon == null ? null : drv.last_lon, drv.last_at || null,
