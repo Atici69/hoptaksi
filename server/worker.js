@@ -3295,10 +3295,11 @@ async function activateQueuedRide(env, ctx, driver, currentRideId, now) {
   const activated = await env.DB.prepare(
     `UPDATE rides SET status='accepted', driver_id=?, driver_name=?, driver_plate=?, driver_car=?,
       driver_rating=?, verify=?, drv_lat=?, drv_lon=?, drv_at=?, updated=?
-     WHERE id=? AND status='searching' AND vehicle=?`
+     WHERE id=? AND status='searching' AND vehicle=?
+       AND EXISTS (SELECT 1 FROM ride_queue WHERE id=? AND driver_id=? AND current_ride_id=? AND status IN ('accepted','approaching'))`
   ).bind(driver.id, driver.name, qveh.plate, vehicleLabel(qveh), qsum.rating || 5,
     qverify, driver.last_lat == null ? null : driver.last_lat, driver.last_lon == null ? null : driver.last_lon,
-    driver.last_at || null, now, qride.id, qride.vehicle).run();
+    driver.last_at || null, now, qride.id, qride.vehicle, queued.id, driver.id, currentRideId).run();
   if (!activated.meta || !activated.meta.changes) {
     await env.DB.prepare("UPDATE ride_queue SET status='cancelled', cancel_reason='target_unavailable', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(now, queued.id).run();
     return false;
