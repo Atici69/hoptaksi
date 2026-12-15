@@ -1,5 +1,7 @@
 name: Testler
 
+# Kuyruk çağrı akışı için genişletilmiş regresyon seti
+
 permissions:
   contents: read
 
