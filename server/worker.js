@@ -6815,6 +6815,28 @@ async function api(request, env, url, ctx) {
     return json({ ok: true });
   }
 
+  // --- sürücü: kabul edilmiş kuyruk çağrısını serbest bırak ---
+  if (path === '/api/ride/queue/cancel' && method === 'POST') {
+    const qdrv = await checkDriver(env, driverTokenOf(request, body));
+    if (!qdrv) return jsonC({ ok:false, error:'Sürücü girişi gerekli' }, 401, origin);
+    const targetId = str(body.id, 60);
+    const queued = await env.DB.prepare(
+      "SELECT * FROM ride_queue WHERE ride_id=? AND driver_id=? AND status IN ('accepted','approaching') LIMIT 1"
+    ).bind(targetId, qdrv.id).first();
+    if (!queued) return json({ ok:false, error:'Aktif kuyruk çağrısı bulunamadı' }, 409);
+    const current = await driverActiveRide(env, qdrv.id);
+    if (!current || current.id !== queued.current_ride_id || current.status !== 'riding') {
+      return json({ ok:false, error:'Kuyruk çağrısı artık bu yolculuğa bağlı değil' }, 409);
+    }
+    const now = Date.now();
+    const released = await env.DB.prepare(
+      "UPDATE ride_queue SET status='cancelled', cancel_reason='driver_cancelled', updated=? WHERE id=? AND status IN ('accepted','approaching')"
+    ).bind(now, queued.id).run();
+    if (!released.meta || !released.meta.changes) return json({ ok:false, error:'Kuyruk çağrısı zaten değişti' }, 409);
+    await env.DB.prepare("UPDATE rides SET updated=? WHERE id=? AND status='searching'").bind(now, targetId).run();
+    return json({ ok:true, released:true });
+  }
+
   // --- sürücü: devam eden yolculuk için tek kuyruk çağrısı ---
   if (path === '/api/ride/queue/accept' && method === 'POST') {
     const qdrv = await checkDriver(env, driverTokenOf(request, body));
