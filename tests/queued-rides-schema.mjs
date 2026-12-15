@@ -28,6 +28,7 @@ try { insert.run('q3','driver-b','next-a','current-b','accepted',2,2); } catch (
 try { insert.run('q6','driver-c','next-c','current-a','accepted',2,2); } catch (_) { duplicateCurrent=true; }
 check('Bir sürücü aynı anda yalnız bir bekleyen kuyruk işi alabilir', duplicateDriver);
 check('Bir çağrı aynı anda yalnız bir sürücüye atanabilir', duplicateRide);
+check('Aynı mevcut yolculuğa yalnız bir sonraki çağrı bağlanabilir', duplicateCurrent);
 insert.run('q4','driver-b','next-b','current-b','accepted',3,3);
 db.prepare("UPDATE ride_queue SET status='completed' WHERE id='q1'").run();
 insert.run('q5','driver-a','next-a','current-a','accepted',4,4);
