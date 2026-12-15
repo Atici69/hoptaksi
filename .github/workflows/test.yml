@@ -1,6 +1,6 @@
 name: Testler
 
-# Kuyruk çağrı akışı için genişletilmiş regresyon seti
+# Kuyruk çağrı akışı için genişletilmiş regresyon seti (iptal, timeout ve SQLite state)
 
 permissions:
   contents: read
