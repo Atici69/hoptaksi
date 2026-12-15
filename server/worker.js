@@ -6643,9 +6643,16 @@ async function api(request, env, url, ctx) {
       return json({ ok: false, error: authenticated ? 'Bu yolculuğu görüntüleme yetkin yok' : 'Yolculuk bilgisi için giriş yapmalısın', login: !authenticated }, authenticated ? 403 : 401);
     }
 
-    const queueState = await env.DB.prepare(
-      "SELECT status FROM ride_queue WHERE ride_id = ? AND status IN ('accepted','approaching') ORDER BY created DESC LIMIT 1"
+    let queueState = await env.DB.prepare(
+      "SELECT id, status, created FROM ride_queue WHERE ride_id = ? AND status IN ('accepted','approaching') ORDER BY created DESC LIMIT 1"
     ).bind(row.id).first();
+    if (queueState && Date.now() - num(queueState.created) >= STALE_MS) {
+      const expiredAt = Date.now();
+      await env.DB.prepare("UPDATE ride_queue SET status='expired', cancel_reason='queue_timeout', updated=? WHERE id=? AND status IN ('accepted','approaching')").bind(expiredAt, queueState.id).run();
+      await env.DB.prepare("UPDATE rides SET updated=? WHERE id=? AND status='searching'").bind(expiredAt, row.id).run();
+      queueState = null;
+      row.updated = expiredAt;
+    }
     let rebroadcast = false;
     if (row.status === 'searching' && !row.sched_at && !queueState) {
       const now = Date.now();
