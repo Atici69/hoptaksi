@@ -82,6 +82,8 @@ const pickIst = async (T) => {
 const steps = []; const ok = (n, c, info = '') => { steps.push([n, !!c]); console.log((c ? '  ✓ ' : '  ✗ ') + n + (c ? '' : '  → ' + info)); };
 try {
   const A = await admin();
+  // Önceki testlerin çağrı süresi ayarını E2E'den yalıt; bu senaryoda 20 saniye kullan.
+  await post('/api/settings', { acceptSec: 20, rounds: 4 }, A);
   const d = await post('/api/admin/drivers', { name: 'Deneme Sürücü', email: 'e2e@test.com', phone: '05320000099', password: 'sifre1234' }, A);
   await post('/api/admin/vehicle', { driver_id: d.id, plate: '34 EE 299', brand: 'Fiat', model: 'Egea', color: 'Sarı', class: 'standart' }, A);
   await post('/api/admin/driver/update', { id: d.id, fields: { nav: 'yandex' } }, A);
@@ -151,7 +153,7 @@ try {
   await P.shot('/tmp/e2e-3-yolcu-araniyor.png');
 
   console.log('— Eşleşme ve yolculuk');
-  await sleep(3500);
+  await D.send('Page.bringToFront'); await sleep(1500);
   ok('sürücüye çağrı gelir', (await D.text()).includes('Kabul et'));
   ok('çağrıda yolcuya uzaklık görünür', (await D.text()).includes('Yolcuya uzaklığın'));
   await D.shot('/tmp/e2e-4-surucu-cagri.png');
@@ -226,7 +228,7 @@ try {
 
   // Ödeme onayından sonra "Devam et" düğmesine basılmadan yeni çağrı otomatik alınmalı.
   const afterPaid = await postRide({ ...ride(11), client_phone: '05557770011' });
-  await sleep(6000);
+  await D.send('Page.bringToFront'); await sleep(2500);
   ok('ödeme sonrası özet ekranı açıkken yeni normal çağrı otomatik sürücüye gelir',
     (await D.ev('S.ride && S.ride.id')) === afterPaid.id,
     await D.ev('JSON.stringify({ride:S.ride&&S.ride.id,summary:!!S.summary,online:S.online})'));
