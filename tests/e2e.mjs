@@ -157,7 +157,7 @@ try {
   let targetRideVisible = false;
   for (let i = 0; i < 100; i++) {
     const currentDriverRideId = await D.ev('String(S.ride && S.ride.id || "")');
-    const acceptEnabled = await D.ev('!!document.querySelector(\\'[data-act="accept"]:not(:disabled)\\')');
+    const acceptEnabled = await D.ev("!!document.querySelector('[data-act=\"accept\"]:not(:disabled))");
     if (passengerRequestedRideId && currentDriverRideId === passengerRequestedRideId && acceptEnabled) {
       targetRideVisible = true;
       break;
