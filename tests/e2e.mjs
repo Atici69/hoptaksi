@@ -231,7 +231,7 @@ try {
   // Sürücünün GPS'i binme noktasına ulaştığında sunucu durumu "arrived" yapar.
   // E2E'de gerçek GPS hareketini, yolcunun seçtiği alınış koordinatına bir konum
   // güncellemesi göndererek deterministik biçimde simüle et.
-  const pickupPoint = await P.ev(`(function(){var p=PICKUP||{};var lat=typeof p.lat==='function'?p.lat():p.lat;var lon=typeof p.lon==='function'?p.lon():(typeof p.lng==='function'?p.lng():(p.lon!=null?p.lon:p.lng));return JSON.stringify({lat:Number(lat),lon:Number(lon)});})()`);
+  const pickupPoint = await P.ev(`(function(){var r=window.__e2eLastRidePoll&&window.__e2eLastRidePoll.data&&window.__e2eLastRidePoll.data.ride;if(r&&Number.isFinite(Number(r.pickup_lat))&&Number.isFinite(Number(r.pickup_lon))&&r.pickup_lat!==null&&r.pickup_lon!==null)return JSON.stringify({lat:Number(r.pickup_lat),lon:Number(r.pickup_lon)});var p=PICKUP||{};var lat=typeof p.lat==='function'?p.lat():p.lat;var lon=typeof p.lon==='function'?p.lon():(typeof p.lng==='function'?p.lng():(p.lon!=null?p.lon:p.lng));return JSON.stringify({lat:Number(lat),lon:Number(lon)});})()`);
   const driverToken = await D.ev('String(DTOKEN || "")');
   const arrival = await fetch(B + '/api/driver/location', {
     method:'POST',
@@ -240,7 +240,7 @@ try {
   }).then(async r=>({status:r.status,body:await r.json()}));
   ok('sürücü konumu binme noktasına ulaşınca sunucu varışı kaydeder',
     arrival.status===200 && arrival.body.ok && (await D.ev('S.ride && S.ride.status'))==='arrived',
-    JSON.stringify(arrival));
+    JSON.stringify({pickupPoint,response:arrival}));
   await P.send('Page.bringToFront'); await sleep(500);
   await P.shot('/tmp/e2e-5-yolcu-surucu-yolda.png');
   ok('yolcu ekranında yolculuğu başlat düğmesi yok', !(await P.ev(`!!document.querySelector('[data-act="start"]')`)));
