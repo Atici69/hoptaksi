@@ -156,18 +156,51 @@
   }
   function divIcon(opts) { return opts || {}; }
   function latLng(lat, lng) { return { lat: Number(lat), lng: Number(lng) }; }
-  function install() {
-    if (ready || !window.google || !google.maps) return;
-    ready = true;
-    window.L = { map: makeMap, marker: marker, polyline: polyline, divIcon: divIcon, latLng: latLng };
-    window.dispatchEvent(new Event('hero-google-ready'));
-    queued.splice(0).forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
+  var installPromise = null;
+  async function install() {
+    if (ready) return;
+    if (installPromise) return installPromise;
+    if (!window.google || !google.maps || typeof google.maps.importLibrary !== 'function') {
+      throw new Error('Google Maps kitaplığı kullanıma hazır değil.');
+    }
+    installPromise = (async function () {
+      var lib = await google.maps.importLibrary('maps');
+      ['Map','OverlayView','Polyline','LatLng','LatLngBounds','Point'].forEach(function (name) {
+        if (lib && lib[name]) google.maps[name] = lib[name];
+      });
+      if (!google.maps.Map || !google.maps.OverlayView || !google.maps.Polyline || !google.maps.LatLngBounds) {
+        throw new Error('Google Maps temel sınıfları yüklenemedi.');
+      }
+      ready = true;
+      window.L = { map: makeMap, marker: marker, polyline: polyline, divIcon: divIcon, latLng: latLng };
+      window.dispatchEvent(new Event('hero-google-ready'));
+      queued.splice(0).forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
+    })();
+    try { await installPromise; }
+    catch (e) { installPromise = null; throw e; }
   }
-  window.heroGoogleMapsReady = install;
+  window.heroGoogleMapsReady = function () {
+    install().catch(function (e) {
+      window.__heroMapsError = e && e.message ? e.message : 'Google Haritalar kitaplığı yüklenemedi.';
+      console.error('[HeroTaksi Maps]', window.__heroMapsError);
+      window.dispatchEvent(new CustomEvent('hero-google-error', { detail: window.__heroMapsError }));
+    });
+  };
   window.addEventListener('hero-google-error', function (e) {
-    var msg = e.detail || 'Google Haritalar yüklenemedi.';
-    document.querySelectorAll('#map,#lmap').forEach(function (el) { el.classList.add('nomap'); });
-    console.error(msg);
+    var msg = String(e.detail || 'Google Haritalar yüklenemedi.');
+    document.querySelectorAll('#map,#lmap').forEach(function (el) {
+      el.classList.add('nomap');
+      var notice = el.querySelector('.hero-map-error');
+      if (!notice) {
+        notice = document.createElement('div');
+        notice.className = 'hero-map-error';
+        notice.setAttribute('role', 'alert');
+        notice.style.cssText = 'position:absolute;z-index:20;left:12px;right:12px;top:50%;transform:translateY(-50%);padding:12px 14px;border-radius:12px;background:#fff;color:#302b3b;box-shadow:0 2px 14px rgba(0,0,0,.18);font:600 14px/1.4 system-ui,sans-serif;text-align:center;';
+        el.appendChild(notice);
+      }
+      notice.textContent = 'Harita yüklenemedi. ' + msg;
+    });
+    console.error('[HeroTaksi Maps]', msg);
   });
-  if (window.google && google.maps) install();
+  if (window.google && google.maps) window.heroGoogleMapsReady();
 })();
