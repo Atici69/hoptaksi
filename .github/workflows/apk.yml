@@ -3,7 +3,7 @@ name: APK derle (yolcu + sürücü)
 # PR doğrulaması imzasız yapılır; üretim anahtarları yalnız GitHub Actions Secrets'tan alınır.
 on:
   pull_request:
-    paths: ['android/**', 'android-sofor/**', 'tools/android-build.sh', '.github/workflows/apk.yml']
+    paths: ['index.html', 'sofor.html', 'android/**', 'android-sofor/**', 'tools/android-build.sh', '.github/workflows/apk.yml']
   workflow_run:
     workflows: ['Testler']
     types: [completed]
