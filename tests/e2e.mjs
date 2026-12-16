@@ -233,7 +233,7 @@ try {
   await D.shot('/tmp/e2e-7-surucu-ozet.png');
 
   // Ödeme onayından sonra "Devam et" düğmesine basılmadan yeni çağrı otomatik alınmalı.
-  await P.ev(`window.__afterPaidResult='pending'; api('/ride',{method:'POST',body:{pickup:PICKUP.label,dest_label:S.dest.name,vehicle:S.vehicle,fare:S.fare||100,dist:S.dist||5,dur:S.dur||15,client:S.me.name,client_phone:S.me.phone,pickup_lat:PICKUP.lat,pickup_lon:PICKUP.lon,dest_lat:S.dest.lat,dest_lon:S.dest.lon,stops:[],pay:'nakit'}}).then(function(r){window.__afterPaidResult=JSON.stringify({ok:r&&r.ok,id:r&&r.id,error:r&&r.error,status:r&&r.__status})}).catch(function(e){window.__afterPaidResult='EX:'+String(e)}); 'started'`);
+  await P.ev(`window.__afterPaidResult='pending'; var pk=(typeof PICKUP!=='undefined'&&PICKUP)||{label:'Gümüşsuyu',lat:41.0369,lon:28.9855}; var dst=S.dest||{name:'İstanbul Havalimanı',lat:41.2753,lon:28.7519}; api('/ride',{method:'POST',body:{pickup:pk.label||'Gümüşsuyu',dest_label:dst.name||'İstanbul Havalimanı',vehicle:S.vehicle||'standart',fare:S.fare||100,dist:S.dist||5,dur:S.dur||15,client:(S.me&&S.me.name)||'Ayşe',client_phone:(S.me&&S.me.phone)||'05320000000',pickup_lat:pk.lat||41.0369,pickup_lon:pk.lon||28.9855,dest_lat:dst.lat||41.2753,dest_lon:dst.lon||28.7519,stops:[],pay:'nakit'}}).then(function(r){window.__afterPaidResult=JSON.stringify({ok:r&&r.ok,id:r&&r.id,error:r&&r.error,status:r&&r.__status})}).catch(function(e){window.__afterPaidResult='EX:'+String(e)}); 'started'`);
   await sleep(1000);
   const afterPaidText = await P.ev('window.__afterPaidResult || "missing"');
   let afterPaid = {};
