@@ -2,6 +2,11 @@
 (function () {
   'use strict';
   function point(lat, lng) { return { lat: Number(lat), lng: Number(lng) }; }
+  // Google Maps JS API exposes LatLng as a constructor; the test mock must match it.
+  function LatLng(lat, lng) { this._lat = Number(lat); this._lng = Number(lng); }
+  LatLng.prototype.lat = function () { return this._lat; };
+  LatLng.prototype.lng = function () { return this._lng; };
+  LatLng.prototype.toJSON = function () { return point(this._lat, this._lng); };
   function value(v, k) { return typeof v[k] === 'function' ? v[k]() : Number(v[k]); }
   function LatLngBounds(sw, ne) {
     this.south = 90; this.west = 180; this.north = -90; this.east = -180;
@@ -55,7 +60,7 @@
   function Polyline(opts){this.map=opts.map;this.path=opts.path||[];}
   Polyline.prototype.setMap=function(map){this.map=map;};
   window.google={maps:{
-    Map:Map,OverlayView:OverlayView,Polyline:Polyline,LatLngBounds:LatLngBounds,
+    Map:Map,OverlayView:OverlayView,Polyline:Polyline,LatLng:LatLng,LatLngBounds:LatLngBounds,
     Point:function(x,y){this.x=x;this.y=y;},
     event:{addListener:addListener,removeListener:function(h){if(h&&h.remove)h.remove();},trigger:trigger},
     importLibrary:async function(name){
