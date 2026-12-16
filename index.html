@@ -3057,24 +3057,26 @@ function updateRoute(){
   showRoute(); if(!S.midStop) render();
   var key = wp.map(function(w){ return (+w.lon).toFixed(6)+','+(+w.lat).toFixed(6); }).join(';');
   S.routeKey = key;
-  if(window.google && google.maps && google.maps.DirectionsService){
-    var service = new google.maps.DirectionsService();
-    service.route({
-      origin: {lat:PICKUP.lat,lng:PICKUP.lon},
-      destination: {lat:S.dest.lat,lng:S.dest.lon},
-      waypoints: S.stops.map(function(st){return {location:{lat:st.lat,lng:st.lon},stopover:true};}),
-      optimizeWaypoints: false,
-      travelMode: google.maps.TravelMode.DRIVING
-    }, function(result, status){
-      var rt = result && result.routes && result.routes[0];
-      if(status!=='OK' || !rt || S.routeKey!==key || (S.phase!=='confirm' && !S.rideId)) return;
-      S.routePts = rt.overview_path.map(function(q){return {lat:q.lat(),lon:q.lng()};});
-      var meters=0, seconds=0;
-      (rt.legs||[]).forEach(function(leg){meters += leg.distance ? leg.distance.value : 0; seconds += leg.duration ? leg.duration.value : 0;});
-      if(meters>0) S.dist = meters/1000;
-      if(seconds>0) S.dur = Math.max(3,seconds/60*1.25) + S.stops.length*STOP_WAIT_MIN;
+  if(window.google && google.maps && google.maps.importLibrary){
+    google.maps.importLibrary('routes').then(function(lib){
+      return lib.Route.computeRoutes({
+        origin:{lat:PICKUP.lat,lng:PICKUP.lon},
+        destination:{lat:S.dest.lat,lng:S.dest.lon},
+        intermediates:S.stops.map(function(st){return {location:{lat:st.lat,lng:st.lon}};}),
+        travelMode:'DRIVE',
+        routingPreference:'TRAFFIC_AWARE',
+        fields:['path','distanceMeters','durationMillis']
+      });
+    }).then(function(result){
+      var rt=result && result.routes && result.routes[0];
+      if(!rt || !rt.path || S.routeKey!==key || (S.phase!=='confirm' && !S.rideId)) return;
+      S.routePts=rt.path.map(function(q){
+        return {lat:typeof q.lat==='function'?q.lat():q.lat,lon:typeof q.lng==='function'?q.lng():q.lng};
+      });
+      if(rt.distanceMeters>0) S.dist=rt.distanceMeters/1000;
+      if(rt.durationMillis>0) S.dur=Math.max(3,rt.durationMillis/60000*1.25)+S.stops.length*STOP_WAIT_MIN;
       showRoute(); if(!S.midStop) render();
-    });
+    }).catch(function(err){ console.warn('Google Routes hesaplanamadı',err); });
   }
 }
 
