@@ -216,7 +216,7 @@ try {
     headers:{'content-type':'application/json','x-passenger-token':passengerToken},
     body:JSON.stringify({id:passengerRideId})
   }).then(async r=>({status:r.status,body:await r.json()}));
-  ok('sunucu yolcunun eski başlatma isteğini reddeder', passengerStartAttempt.status===403 && (await P.ev('S.rideStatus'))==='arrived', JSON.stringify(passengerStartAttempt));
+  ok('sunucu yolcunun eski başlatma isteğini reddeder', passengerStartAttempt.status===403 && (await D.ev('S.ride && S.ride.status'))==='arrived', JSON.stringify(passengerStartAttempt));
   ok('kabulden sonra tek adım: "Yolculuğu başlat"', (await D.ev(`document.querySelector('[data-act="next"]').textContent`)).includes('Yolculuğu başlat'));
   await D.click('[data-act="next"]'); await sleep(1500);
   ok('sürücü yolculuğu başlatır', (await D.ev('S.ride && S.ride.status')) === 'riding');
