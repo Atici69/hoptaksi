@@ -151,20 +151,25 @@ try {
   await P.shot('/tmp/e2e-3-yolcu-araniyor.png');
 
   console.log('— Eşleşme ve yolculuk');
-  // Sabit bekleme + ekran görüntüsü, 20 saniyelik çağrı sayacını tüketebiliyordu.
-  // Gerçek kabul düğmesini bekle; metin kontrolü tek başına eski toast metniyle yanlış pozitif verebilir.
-  let acceptVisible = false;
-  for (let i = 0; i < 50; i++) {
-    acceptVisible = await D.ev('!!document.querySelector(\'[data-act="accept"]:not(:disabled)\')');
-    if (acceptVisible) break;
-    await sleep(200);
+  // Sürücü beslemesi birden fazla açık çağrı döndürebilir. İlk görünen çağrı
+  // yolcunun az önce oluşturduğu çağrı olmayabilir; yalnızca aynı ID'yi kabul et.
+  const passengerRequestedRideId = await P.ev('String(window.__e2eRideId || "")');
+  let targetRideVisible = false;
+  for (let i = 0; i < 100; i++) {
+    const currentDriverRideId = await D.ev('String(S.ride && S.ride.id || "")');
+    const acceptEnabled = await D.ev('!!document.querySelector(\\'[data-act="accept"]:not(:disabled)\\')');
+    if (passengerRequestedRideId && currentDriverRideId === passengerRequestedRideId && acceptEnabled) {
+      targetRideVisible = true;
+      break;
+    }
+    await sleep(250);
   }
-  ok('sürücüye çağrı gelir', acceptVisible, (await D.text()).slice(0, 300));
-  ok('çağrıda yolcuya uzaklık görünür', acceptVisible && (await D.text()).includes('Yolcuya uzaklığın'));
-  if (acceptVisible) {
+  ok('sürücüye yolcunun oluşturduğu aynı çağrı gelir', targetRideVisible,
+    'yolcu=' + passengerRequestedRideId + ' sürücü-ekranı=' + await D.ev('String(S.ride && S.ride.id || "")'));
+  ok('çağrıda yolcuya uzaklık görünür', targetRideVisible && (await D.text()).includes('Yolcuya uzaklığın'));
+  if (targetRideVisible) {
     await D.click('[data-act="accept"]'); await sleep(1500);
   }
-  const passengerRequestedRideId = await P.ev('String(window.__e2eRideId || "")');
   const driverAcceptedRideId = await D.ev('String(window.__e2eAcceptedRideId || "")');
   ok('sürücü yolcunun açtığı aynı çağrıyı kabul eder', !!passengerRequestedRideId && passengerRequestedRideId === driverAcceptedRideId,
     'yolcu=' + passengerRequestedRideId + ' sürücü=' + driverAcceptedRideId);
