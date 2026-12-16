@@ -281,9 +281,14 @@ try {
   // kimlik doğrulamalı /driver/location isteği aynen uygulama akışından geçer.
   await D.send('Page.bringToFront');
   let locationSamplesSent = 0;
+  // Başlangıç koordinatını sabit İstanbul noktası yerine uygulamanın gerçek
+  // son GPS fix'inden al; test örnekleri yolculuk başlangıcına yakın ve makul
+  // hızda ilerlesin (her 4,5 sn'de yaklaşık 15 m).
+  const tripOrigin = await D.ev('LAST && Number.isFinite(Number(LAST.lat)) && Number.isFinite(Number(LAST.lon)) ? {lat:Number(LAST.lat),lon:Number(LAST.lon)} : null');
+  if (!tripOrigin) throw new Error('E2E: sürüş başlangıcında LAST GPS konumu yok');
   for (let i = 1; i <= 3; i++) {
     const beforeSent = Number(await D.ev('Number(lastSent || 0)')) || 0;
-    const lat = 41.0369, lon = 28.9855 + i * 0.0012;
+    const lat = tripOrigin.lat + i * 0.00008, lon = tripOrigin.lon + i * 0.00008;
     const triggered = await D.ev(`(function(){
       if (typeof onFix !== 'function') return false;
       onFix({coords:{latitude:${lat},longitude:${lon},accuracy:10}});
