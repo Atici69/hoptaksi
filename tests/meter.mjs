@@ -64,8 +64,8 @@ check('sürücü tutar girmeden bitirir; sunucu rota tahminini kullanır', autoE
 check('otomatik hesaplanan tutar yolculuk kaydına yazılır', (await get('/api/ride?id=' + c.id)).ride.fare === autoEstimate.fare);
 
 console.log('\n— GPS ölçümüyle sürücünün tutar girmeden bitirmesi');
-const d = await startRide('05557771104');
-let td = d.t0, ld = P0.lon;
+const rideD = await startRide('05557771104');
+let td = rideD.t0, ld = P0.lon;
 for (let i = 0; i < 8; i++) {
   td += 30000; ld += 0.2 * DLON;
   await post('/api/driver/location', { lat:P0.lat, lon:ld, at:td }, H);
