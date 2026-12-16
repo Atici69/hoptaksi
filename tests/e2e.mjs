@@ -238,9 +238,18 @@ try {
     headers:{'content-type':'application/json','x-driver-token':driverToken},
     body:pickupPoint && JSON.stringify({...JSON.parse(pickupPoint),acc:10})
   }).then(async r=>({status:r.status,body:await r.json()}));
+  // Sunucu konumu kaydedip durumu "arrived" yapar; sürücü arayüzü bunu kendi
+  // periyodik yoklamasında alır. HTTP yanıtından hemen sonra eski istemci durumunu
+  // okumak yarış koşulu oluşturmasın: arayüzün sunucu durumunu almasını bekle.
+  let driverArrivalStatus = '';
+  for (let i = 0; i < 30; i++) {
+    driverArrivalStatus = await D.ev('String(S.ride && S.ride.status || "")');
+    if (driverArrivalStatus === 'arrived') break;
+    await sleep(500);
+  }
   ok('sürücü konumu binme noktasına ulaşınca sunucu varışı kaydeder',
-    arrival.status===200 && arrival.body.ok && (await D.ev('S.ride && S.ride.status'))==='arrived',
-    JSON.stringify({pickupPoint,response:arrival}));
+    arrival.status===200 && arrival.body.ok && driverArrivalStatus==='arrived',
+    JSON.stringify({pickupPoint,response:arrival,driverStatus:driverArrivalStatus}));
   await P.send('Page.bringToFront'); await sleep(500);
   await P.shot('/tmp/e2e-5-yolcu-surucu-yolda.png');
   ok('yolcu ekranında yolculuğu başlat düğmesi yok', !(await P.ev(`!!document.querySelector('[data-act="start"]')`)));
@@ -266,15 +275,37 @@ try {
   const tripScreen = await P.text();
   ok('yolcu ekranı yolculuk sürüyor gösterir', tripScreen.includes('Yolculuğun devam ediyor') && await P.ev(`document.body.classList.contains('riding')`), tripScreen.slice(0, 240));
   ok('yolculuk sırasında sürücü adı ve plakası görünür', (await P.text()).includes('Deneme Sürücü') && (await P.text()).includes('34 EE 299'));
-  // araç yol alıyor; sürücü uygulaması ön planda (ayrıntılı ölçüm testi: tests/meter.mjs)
+  // Araç yol alıyor; Chrome'un geolocation override'ı bazı headless sürümlerde
+  // watchPosition callback'ini yeniden tetiklemeyebiliyor. Gerçek uygulamanın GPS
+  // callback'i olan onFix'i örnek koordinatlarla çağır; böylece LAST/sendLoc ve
+  // kimlik doğrulamalı /driver/location isteği aynen uygulama akışından geçer.
   await D.send('Page.bringToFront');
+  let locationSamplesSent = 0;
   for (let i = 1; i <= 3; i++) {
-    await D.send('Emulation.setGeolocationOverride', { latitude: 41.0369, longitude: 28.9855 + i * 0.0012, accuracy: 10 });
-    await sleep(4500);
+    const beforeSent = Number(await D.ev('Number(lastSent || 0)')) || 0;
+    const lat = 41.0369, lon = 28.9855 + i * 0.0012;
+    const triggered = await D.ev(`(function(){
+      if (typeof onFix !== 'function') return false;
+      onFix({coords:{latitude:${lat},longitude:${lon},accuracy:10}});
+      return true;
+    })()`);
+    let delivered = false;
+    if (triggered) {
+      for (let j = 0; j < 24; j++) {
+        await sleep(250);
+        const sentAt = Number(await D.ev('Number(lastSent || 0)')) || 0;
+        if (sentAt > beforeSent) { delivered = true; break; }
+      }
+    }
+    if (delivered) locationSamplesSent++;
+    // sendLoc, yolculuk sırasında konumları en az 4 sn arayla gönderir.
+    if (i < 3) await sleep(4500);
   }
-  await sleep(3000);
-  const trip = await D.ev('JSON.stringify(S.ride.trip)');
-  ok('sistem yolculuk ölçümünü arka planda toplar', trip && trip !== 'null', trip);
+  await sleep(1000);
+  const trip = await D.ev('JSON.stringify(S.ride && S.ride.trip || null)');
+  ok('sistem yolculuk ölçümünü arka planda toplar',
+    locationSamplesSent === 3 && !!trip && trip !== 'null',
+    JSON.stringify({locationSamplesSent,trip}));
   await D.click('[data-act="next"]'); await sleep(1800);
   ok('sürücü tek dokunuşla yolculuğu bitirir', !!(await D.ev('S.summary')));
   await P.send('Page.bringToFront'); await sleep(3000);
