@@ -63,8 +63,8 @@ check('Cloudflare yayın akışı Google Maps anahtarını zorunlu secret olarak
   deploy.includes('if [ -z "$GOOGLE_MAPS_API_KEY" ]') &&
   deploy.includes('for NAME in GOOGLE_MAPS_API_KEY'));
 check('Android yolcu ve sürücü WebView harita hazır kontrolü Google Maps DOM öğesini tanır',
-  paxNative.includes("document.querySelector('.gm-style')") &&
-  drvNative.includes("document.querySelector('.gm-style')") &&
+  paxNative.includes("map.querySelector('.gm-style')") &&
+  drvNative.includes("map.querySelector('.gm-style')") &&
   !paxNative.includes('.leaflet-container') && !drvNative.includes('.leaflet-container') &&
   paxNative.includes("map.querySelector('canvas,img,[class*=tile]')") &&
   drvNative.includes("map.querySelector('canvas,img,[class*=tile]')") &&
