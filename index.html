@@ -3185,7 +3185,14 @@ function endMapPick(){
   if(pickupMarker) pickupMarker.setOpacity(1);
 }
 function confirmMapPick(){
-  var at = S.pickAt; if(!at) return;
+  var at = S.pickAt;
+  /* Harita sağlayıcısı ilk idle olayını geciktirirse iğnenin koordinatını onay anında hesapla. */
+  if(!at && map){
+    var pin = pinPoint(), centerAt = map.containerPointToLatLng([pin.x,pin.y]);
+    if(centerAt && Number.isFinite(centerAt.lat) && Number.isFinite(centerAt.lng))
+      at = {lat:centerAt.lat,lon:centerAt.lng};
+  }
+  if(!at) return;
   var label = (S.pickLabel && S.pickLabel.indexOf('…')<0) ? S.pickLabel : 'İşaretlenen nokta';
   endMapPick();
   S.searchFor = 'dest';
