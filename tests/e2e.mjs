@@ -231,7 +231,7 @@ try {
   // Sürücünün GPS'i binme noktasına ulaştığında sunucu durumu "arrived" yapar.
   // E2E'de gerçek GPS hareketini, yolcunun seçtiği alınış koordinatına bir konum
   // güncellemesi göndererek deterministik biçimde simüle et.
-  const pickupPoint = await P.ev('JSON.stringify({lat:PICKUP.lat,lon:PICKUP.lon})');
+  const pickupPoint = await P.ev(`(function(){var p=PICKUP||{};var lat=typeof p.lat==='function'?p.lat():p.lat;var lon=typeof p.lon==='function'?p.lon():(typeof p.lng==='function'?p.lng():(p.lon!=null?p.lon:p.lng));return JSON.stringify({lat:Number(lat),lon:Number(lon)});})()`);
   const driverToken = await D.ev('String(DTOKEN || "")');
   const arrival = await fetch(B + '/api/driver/location', {
     method:'POST',
