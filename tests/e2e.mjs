@@ -216,8 +216,8 @@ try {
   await P.shot('/tmp/e2e-5-yolcu-surucu-yolda.png');
   ok('yolcu ekranında yolculuğu başlat düğmesi yok', !(await P.ev(`!!document.querySelector('[data-act="start"]')`)));
   ok('yolcuya başlatma yetkisinin sürücüde olduğu açıklanır', (await P.text()).includes('sürücün yolculuğu başlatacak'));
-  const passengerToken = await P.ev('S.ptok');
-  const passengerRideId = await P.ev('S.rideId');
+  const passengerToken = await P.ev('String(window.__e2ePassengerToken || "")');
+  const passengerRideId = await P.ev('String(window.__e2eRideId || "")');
   const passengerStartAttempt = await fetch(B + '/api/ride/start', {
     method:'POST',
     headers:{'content-type':'application/json','x-passenger-token':passengerToken},
