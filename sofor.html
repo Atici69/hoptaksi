@@ -2415,8 +2415,8 @@ function openNav(){
 }
 
 var LMAP = null, LME = null, LAST = null;
-function mapHtml(pickup, dest, label, showNav){
-  return '<div class="map' + (showNav ? ' ride-map' : '') + '"><div class="lmap" id="lmap"></div>'
+function mapHtml(pickup, dest, label, showNav, largeMap){
+  return '<div class="map' + (largeMap ? ' ride-map' : '') + '"><div class="lmap" id="lmap"></div>'
     + '<div class="badge">' + esc(label || 'Harita') + '</div>'
     + (showNav ? '<button type="button" class="map-nav" data-act="navgo" aria-label="Navigasyonu aç"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 21 3l-8.5 18-2-7.5z"/><path d="m10.5 13.5 4-4"/></svg><span>Navigasyon</span></button>' : '')
     + '</div>';
@@ -2903,7 +2903,7 @@ function viewRide(){
   /* Aktif yolculuk: harita, küçük navigasyon ve tek ana işlem. */
   if(ridingNow){
     return '<div class="ride-active">'
-      + mapHtml(r.pickup, r.dest_label, 'Yolculuk · ' + km(r.dist), true)
+      + mapHtml(r.pickup, r.dest_label, 'Yolculuk · ' + km(r.dist), true, true)
       + (pendingStop ? '<button class="ride-stop-action" data-act="stopdone"' + (S.busy ? ' disabled' : '') + '>✓ ' + pendingStop + '. durağa ulaştım</button>' : '')
       + '<button class="btn lime finish-trip" data-act="next"' + (S.busy ? ' disabled' : '') + '>YOLCULUĞU BİTİR</button>'
       + '</div>';
@@ -2915,7 +2915,7 @@ function viewRide(){
   var hint = pendingStop ? pendingStop + '. durağa gidiyorsun · yolcu inip binince "durak bitti"ye bas' : step.hint;
   return '<div class="statusbar"><span class="pill lime">' + esc(chatT(pendingStop ? pendingStop + '. durak' : step.label).toLocaleUpperCase(LOC)) + '</span>'
     + '<span class="muted sm">' + (r.code ? '#' + esc(r.code) : '') + '</span></div>'
-    + mapHtml(r.pickup, r.dest_label, 'Yolculuk · ' + km(r.dist), true)
+    + mapHtml(r.pickup, r.dest_label, 'Yolculuk · ' + km(r.dist), true, false)
     + '<div class="card">'
     + '<div class="steps">' + [0,1,2].map(function(i){ return '<i class="' + (i <= step.idx ? 'on':'') + '"></i>'; }).join('') + '</div>'
     + '<div class="muted sm" style="margin-top:8px">' + esc(hint) + '</div>'
