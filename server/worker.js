@@ -7272,18 +7272,10 @@ async function api(request, env, url, ctx) {
     return json({ ok: true, status: next });
   }
 
-  // --- yolcu: yolculuğu başlat (sürücü geldiğinde, kendi çağrısı) ---
+  // --- Eski yolcu başlatma uç noktası: yolculuğu yalnızca sürücü başlatabilir ---
+  // Eski uygulama sürümleri bu adrese istek gönderse bile yolculuk durumunu değiştirmeyiz.
   if (path === '/api/ride/start' && method === 'POST') {
-    const id = str(body.id, 60);
-    const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
-    if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
-    const gateStart = await rideOwnerGate(env, request, body, row, 'start');
-    if (gateStart) return gateStart;
-    if (['accepted', 'arriving', 'arrived'].indexOf(row.status) < 0) {
-      return json({ ok: false, error: 'Yolculuk bu durumda başlatılamaz' }, 409);
-    }
-    await startTrip(env, row, Date.now());
-    return json({ ok: true, status: 'riding' });
+    return json({ ok: false, error: 'Yolculuğu yalnızca sürücü başlatabilir' }, 403);
   }
 
   // --- yolcu: ödeme + puan ---
