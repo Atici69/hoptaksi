@@ -120,8 +120,10 @@ try {
     await P.click('[data-act="mappick"]'); await sleep(1500);
     ok('haritadan seçim ekranı açılır', (await P.text()).includes('Alınış noktası burası'));
     await P.shot('/tmp/e2e-0-haritadan-sec.png');
+    const beforePick = await P.ev(`JSON.stringify({phase:window.S&&S.phase,at:window.S&&S.pickAt,hasMap:!!window.L,center:(window.__heroMapDebugCenter||null)})`);
     await P.click('[data-act="pickok"]'); await sleep(800);
-    ok('haritadan seçilen nokta alınış noktası olur', !(await P.text()).includes('Alınış noktasını seç') && !!(await P.ev(`!!document.querySelector('[data-act="search"]')`)));
+    const afterPick = await P.ev(`JSON.stringify({phase:window.S&&S.phase,at:window.S&&S.pickAt,search:!!document.querySelector('[data-act="search"]'),picker:!!document.querySelector('[data-act="pickok"]')})`);
+    ok('haritadan seçilen nokta alınış noktası olur', !(await P.text()).includes('Alınış noktasını seç') && !!(await P.ev(`!!document.querySelector('[data-act="search"]')`)), 'önce='+beforePick+' sonra='+afterPick);
   } else console.log('  (harita kütüphanesi yüklenemedi; haritadan seçim adımı atlandı)');
   await pickIst(P).catch(async e => { console.log((await P.text()).slice(0, 300)); throw e; }); await sleep(800);
   ok('üye girişi yokken çağrı engellenir, üyelik formu açılır', (await (async () => { await P.click('[data-act="order"]'); return !!(await P.ev(`!!document.getElementById('regEmail')`)); })()));
