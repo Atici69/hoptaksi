@@ -3665,10 +3665,13 @@ export default {
       if (path === '/api/maps-config') {
         if (request.method !== 'GET') return json({ ok: false, error: 'method not allowed' }, 405);
         const origin = request.headers.get('Origin');
-        if (origin) {
+        const fetchSite = request.headers.get('Sec-Fetch-Site');
+        if (origin && origin !== 'null') {
           let parsed;
           try { parsed = new URL(origin); } catch (e) { return json({ ok: false, error: 'origin denied' }, 403); }
           if (parsed.origin !== url.origin) return json({ ok: false, error: 'origin denied' }, 403);
+        } else if (!origin && fetchSite && fetchSite !== 'same-origin') {
+          return json({ ok: false, error: 'origin denied' }, 403);
         }
         if (!env.GOOGLE_MAPS_API_KEY) return json({ ok: false, code: 'MAPS_NOT_CONFIGURED', error: 'Google Maps anahtarı sunucuda tanımlı değil.' }, 503);
         return json({ ok: true, key: String(env.GOOGLE_MAPS_API_KEY) });
