@@ -17,8 +17,6 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <meta name="apple-mobile-web-app-title" content="HeroTaksi"/>
 <meta name="description" content="HeroTaksi — tek dokunuşla taksi çağır, sürücünü canlı izle."/>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -3060,16 +3058,27 @@ function updateRoute(){
   showRoute(); if(!S.midStop) render();
   var key = wp.map(function(w){ return (+w.lon).toFixed(6)+','+(+w.lat).toFixed(6); }).join(';');
   S.routeKey = key;
-  fetch('https://router.project-osrm.org/route/v1/driving/'+key+'?overview=full&geometries=geojson')
-    .then(function(r){ return r.json(); })
-    .then(function(d){
-      var rt = d.routes && d.routes[0];
-      if(!rt || S.routeKey!==key || (S.phase!=='confirm' && !S.rideId)) return;
-      S.routePts = rt.geometry.coordinates.map(function(c){ return {lat:c[1], lon:c[0]}; });
-      S.dist = rt.distance/1000;
-      S.dur = Math.max(3, rt.duration/60*1.25) + S.stops.length*STOP_WAIT_MIN;
+  if(window.google && google.maps && google.maps.importLibrary){
+    google.maps.importLibrary('routes').then(function(lib){
+      return lib.Route.computeRoutes({
+        origin:{lat:PICKUP.lat,lng:PICKUP.lon},
+        destination:{lat:S.dest.lat,lng:S.dest.lon},
+        intermediates:S.stops.map(function(st){return {location:{lat:st.lat,lng:st.lon}};}),
+        travelMode:'DRIVE',
+        routingPreference:'TRAFFIC_AWARE',
+        fields:['path','distanceMeters','durationMillis']
+      });
+    }).then(function(result){
+      var rt=result && result.routes && result.routes[0];
+      if(!rt || !rt.path || S.routeKey!==key || (S.phase!=='confirm' && !S.rideId)) return;
+      S.routePts=rt.path.map(function(q){
+        return {lat:typeof q.lat==='function'?q.lat():q.lat,lon:typeof q.lng==='function'?q.lng():q.lng};
+      });
+      if(rt.distanceMeters>0) S.dist=rt.distanceMeters/1000;
+      if(rt.durationMillis>0) S.dur=Math.max(3,rt.durationMillis/60000*1.25)+S.stops.length*STOP_WAIT_MIN;
       showRoute(); if(!S.midStop) render();
-    }).catch(function(){});
+    }).catch(function(err){ console.warn('Google Routes hesaplanamadı',err); });
+  }
 }
 
 /* ---------- konum ---------- */
