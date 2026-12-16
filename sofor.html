@@ -3539,5 +3539,30 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
   try{ new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true}); }catch(e){}
 })();
 </script>
+
+<style id="herotaksi-restore-approved-driver-header-nav">
+/* Restore the approved driver header and three-item bottom navigation. */
+#app>header{
+ position:relative!important;inset:auto!important;width:100%!important;min-height:70px!important;
+ display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;
+ padding:calc(10px + env(safe-area-inset-top)) 14px 10px!important;margin:0!important;
+ background:linear-gradient(112deg,#07152A,#102747)!important;color:#F4F7FC!important;
+ border:0!important;border-bottom:1px solid #263B57!important;border-radius:0 0 22px 22px!important;
+ box-shadow:0 8px 26px rgba(0,0,0,.28)!important;pointer-events:auto!important
+}
+#app>header>.brand{display:flex!important;visibility:visible!important;opacity:1!important;
+ align-items:center!important;flex:1 1 auto!important;min-width:0!important;pointer-events:auto!important}
+#app>header>.brand .wm{display:block!important;visibility:visible!important;opacity:1!important;
+ height:34px!important;width:auto!important;max-width:min(43vw,155px)!important;filter:none!important}
+#app>header>#onlineBox:not([hidden]){display:flex!important;visibility:visible!important;pointer-events:auto!important}
+#app>header>.kp-sos,#app>header>.kp-me{display:flex!important;visibility:visible!important;pointer-events:auto!important;flex:none!important}
+#app>header>.kp-me{width:48px!important;height:48px!important}
+#app>nav#nav{display:flex!important;visibility:visible!important;position:fixed!important;
+ left:0!important;right:0!important;bottom:0!important;z-index:900!important;
+ height:calc(72px + env(safe-area-inset-bottom))!important;padding-bottom:env(safe-area-inset-bottom)!important;
+ background:#101A2B!important;border-top:1px solid #34445D!important}
+#app>main{padding-top:14px!important;padding-bottom:calc(100px + env(safe-area-inset-bottom))!important}
+</style>
+
 </body>
 </html>
