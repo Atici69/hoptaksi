@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { check, summary } from './lib.mjs';
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const passenger = read('index.html'), driver = read('sofor.html');
-const loader = read('brand/google-maps-loader.js'), adapter = read('brand/google-maps-compat.js');
+const loader = read('brand/google-maps-loader.js'), adapter = read('brand/google-maps-compat.js'), mock = read('brand/google-maps-browser-mock.js');
 const worker = read('server/worker.js'), deploy = read('.github/workflows/cloudflare.yml');
 const paxNative = read('android/java/com/herotaksi/yolcu/Main.java');
 const drvNative = read('android-sofor/java/com/herotaksi/surucu/Main.java');
@@ -20,6 +20,9 @@ check('Harita anahtarı same-origin yapılandırma uç noktasından ve önbellek
   loader.includes("fetch('/api/maps-config'") && loader.includes("cache: 'no-store'") &&
   worker.includes("path === '/api/maps-config'") && worker.includes('parsed.origin !== url.origin') &&
   worker.includes('env.GOOGLE_MAPS_API_KEY'));
+check('Gerçek Google Maps anahtarı olmadan yalnızca test koşusunda yerel mock yüklenir',
+  loader.includes('window.__HERO_MAPS_TEST_MODE === true') && loader.includes('/brand/google-maps-browser-mock.js') &&
+  e2e.includes('window.__HERO_MAPS_TEST_MODE=true') && mock.includes('google.maps.importLibrary'));
 check('Google Maps API yalnızca callback ile hazır olduktan sonra harita adaptörü kurulur',
   loader.includes('callback=heroGoogleMapsReady') && adapter.includes('window.heroGoogleMapsReady = install') &&
   adapter.includes("window.dispatchEvent(new Event('hero-google-ready'))"));
