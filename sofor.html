@@ -1197,7 +1197,8 @@ header .brand .wm{display:block!important;width:auto!important;height:34px!impor
       <span class="switch"><i></i></span>
     </button>
     <button class="kp-sos" type="button" data-act="sos" aria-label="Acil durum"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M12 8v5M12 16.5v.01"/></svg></button>
-    <button class="kp-me" type="button" data-act="merkez" aria-label="Profil Menüsü" aria-expanded="false" aria-controls="merkez"><span id="kpRing" class="kp-ring"></span><span id="kpBadge" class="kp-badge" hidden></span></button>
+    <button class="kp-me" type="button" data-act="merkez" aria-label="Profil" aria-expanded="false" aria-controls="merkez"><span id="kpRing" class="kp-ring"></span><span id="kpBadge" class="kp-badge" hidden></span></button>
+    <button class="kp-menu" type="button" data-act="merkez" aria-label="Menüyü aç" aria-expanded="false" aria-controls="merkez"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   </header>
   <button id="kpShareOn" class="kp-shon" type="button" data-act="share" hidden><i aria-hidden="true"></i><span>Konum paylaşılıyor</span><span aria-hidden="true">›</span></button>
   <button class="kp-pull" type="button" data-act="merkez" aria-expanded="false" aria-controls="merkez" aria-label="Profil Menüsü"><span aria-hidden="true" class="kp-grip"></span></button>
@@ -3564,5 +3565,31 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
 #app>main{padding-top:14px!important;padding-bottom:calc(100px + env(safe-area-inset-bottom))!important}
 </style>
 
+
+<style id="herotaksi-approved-driver-header-v5">
+/* Approved driver layout: calm light header, independent avatar/menu, compact shift control. */
+#app>header{position:relative!important;inset:auto!important;width:100%!important;min-height:62px!important;display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:7px!important;padding:calc(9px + env(safe-area-inset-top)) 13px 9px!important;margin:0!important;background:#FFF9EA!important;color:#1F1B2E!important;border:0!important;border-bottom:1px solid #E9DFC8!important;border-radius:0 0 16px 16px!important;box-shadow:0 3px 12px rgba(50,40,20,.05)!important;overflow:visible!important;pointer-events:auto!important}
+#app>header>.brand{display:flex!important;visibility:visible!important;opacity:1!important;align-items:center!important;flex:1 1 auto!important;min-width:0!important;pointer-events:none!important}
+#app>header>.brand .wm{display:block!important;visibility:visible!important;opacity:1!important;height:34px!important;width:auto!important;max-width:min(43vw,150px)!important;filter:none!important}
+#app>header>#onlineBox:not([hidden]){position:absolute!important;display:flex!important;visibility:visible!important;align-items:center!important;gap:7px!important;left:13px!important;top:calc(100% + 8px)!important;z-index:35!important;width:auto!important;min-width:118px!important;height:34px!important;padding:4px 8px!important;background:rgba(255,255,255,.97)!important;color:#283345!important;border:1px solid #E5DDCB!important;border-radius:999px!important;box-shadow:0 3px 12px rgba(30,40,55,.10)!important;pointer-events:auto!important}
+#onlineBox .dot{width:7px!important;height:7px!important;flex:none!important;background:#9AA3AF!important;border-radius:50%!important;box-shadow:none!important}
+#onlineBox.on .dot{background:#20A36B!important;box-shadow:0 0 0 3px rgba(32,163,107,.12)!important}
+#onlineBox .lab{font-size:11.5px!important;font-weight:800!important;letter-spacing:0!important;white-space:nowrap!important;color:#596273!important}
+#onlineBox.on .lab{color:#187A53!important}
+#onlineBox .switch{width:27px!important;height:15px!important;margin-left:2px!important;flex:none!important;border:0!important;border-radius:99px!important;background:#E4E8ED!important;position:relative!important;transition:background .18s!important}
+#onlineBox .switch i{position:absolute!important;top:1.5px!important;left:1.5px!important;width:12px!important;height:12px!important;border-radius:50%!important;background:#8994A2!important;transform:none!important;transition:transform .18s,background .18s!important}
+#onlineBox.on .switch{background:rgba(32,163,107,.22)!important;border:0!important}
+#onlineBox.on .switch i{transform:translateX(12px)!important;background:#20A36B!important}
+#app>header>.kp-sos,#app>header>.kp-me,#app>header>.kp-menu{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;flex:none!important;align-items:center!important;justify-content:center!important;width:39px!important;height:39px!important;min-width:39px!important;padding:0!important;border:1px solid #E4DDCE!important;border-radius:50%!important;background:#fff!important;color:#1F2D43!important;box-shadow:0 2px 8px rgba(30,40,55,.08)!important}
+#app>header>.kp-sos svg{width:18px!important;height:18px!important}
+#app>header>.kp-me .kp-ring{width:31px!important;height:31px!important;display:flex!important;align-items:center!important;justify-content:center!important}
+#app>header>.kp-menu svg{width:19px!important;height:19px!important;fill:none!important;stroke:currentColor!important;stroke-width:2!important;stroke-linecap:round!important}
+#app>.kp-pull{display:none!important}
+#app>nav#nav{display:flex!important;visibility:visible!important;position:fixed!important;left:0!important;right:0!important;bottom:0!important;z-index:900!important;height:calc(66px + env(safe-area-inset-bottom))!important;padding:4px 8px env(safe-area-inset-bottom)!important;background:#101A2B!important;border:0!important;border-top:1px solid #293951!important;box-shadow:0 -8px 24px rgba(0,0,0,.16)!important}
+#app>nav#nav button{color:#A6B3C6!important;font-size:11px!important;font-weight:800!important}
+#app>nav#nav button.on{color:#FFD65A!important;background:rgba(255,214,90,.10)!important;border-radius:12px!important}
+#app>main{padding-top:18px!important;padding-bottom:calc(100px + env(safe-area-inset-bottom))!important}
+@media(max-width:380px){#app>header>.brand .wm{max-width:calc(100vw - 165px)!important;height:30px!important}#app>header{gap:5px!important;padding-left:10px!important;padding-right:10px!important}}
+</style>
 </body>
 </html>
