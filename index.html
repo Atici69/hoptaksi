@@ -674,6 +674,44 @@ html,body{background:#0B1322!important;color:#F4F7FC!important}
 .mk-ri,.mk-x,.mk-grp{background:#25354D!important;color:#F4F7FC!important}
 @media(min-width:600px){#sheet{max-width:560px;margin:0 auto;left:0;right:0}}
 </style>
+<style id="herotaksi-mobile-accessibility-v3">
+/* Mobile QA v3: safe areas, keyboard focus, compact-device fit */
+:root{--hero-focus:#FFE07A}
+button,[role="button"],a,input,select,textarea{ -webkit-tap-highlight-color:transparent }
+button:focus-visible,[role="button"]:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{
+ outline:3px solid var(--hero-focus)!important;outline-offset:3px!important
+}
+button,[role="button"]{touch-action:manipulation}
+input,select,textarea{font-size:16px}
+#kpHead button{min-width:44px;min-height:44px}
+#tabbar button{min-height:48px}
+#sheet{padding-bottom:max(14px,env(safe-area-inset-bottom))}
+#sheet .btn,.kp-call,.kp-acts .btn{min-height:52px}
+#sheet .kp-acts{gap:9px}
+#sheet .kp-acts .btn{min-width:0;overflow-wrap:anywhere}
+#sheet .searchbox{min-height:52px}
+#sheet .veh{min-width:0}
+#sheet .veh .vm{min-width:0}
+#sheet .veh .vm b,#sheet .veh .vm small{overflow-wrap:anywhere}
+#sheet .card,#sheet .receipt,#sheet .driver{max-width:100%;min-width:0}
+#sheet img{max-width:100%}
+@media(max-width:380px){
+ #kpHead{padding-left:11px!important;padding-right:11px!important}
+ #sheet{padding-left:12px!important;padding-right:12px!important}
+ #sheet .herohead h2{font-size:24px!important}
+ #sheet .kp-price b{font-size:26px!important}
+ #sheet .veh{padding:10px!important}
+ #sheet .kp-acts .btn{font-size:12.5px!important;padding-left:4px!important;padding-right:4px!important}
+}
+@media(max-height:700px){
+ #sheet .herohead{margin-bottom:8px}
+ #sheet .kp-quick{margin-top:7px}
+ #sheet .card,#sheet .receipt,#sheet .driver{padding:13px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" role="img" aria-label="Herotaksi açılıyor">
