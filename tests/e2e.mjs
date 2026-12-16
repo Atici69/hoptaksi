@@ -122,7 +122,7 @@ try {
     await P.shot('/tmp/e2e-0-haritadan-sec.png');
     const beforePick = await P.ev(`JSON.stringify({phase:window.S&&S.phase,at:window.S&&S.pickAt,hasMap:!!window.L,center:(window.__heroMapDebugCenter||null)})`);
     await P.click('[data-act="pickok"]'); await sleep(800);
-    const afterPick = await P.ev(`JSON.stringify({phase:window.S&&S.phase,at:window.S&&S.pickAt,search:!!document.querySelector('[data-act="search"]'),picker:!!document.querySelector('[data-act="pickok"]')})`);
+    const afterPick = await P.ev(`JSON.stringify({phase:window.S&&S.phase,at:window.S&&S.pickAt,search:!!document.querySelector('[data-act="search"]'),picker:!!document.querySelector('[data-act="pickok"]'),mapError:window.__heroMapsError||null,body:document.body.innerText.slice(0,500),pickButton:document.querySelector('[data-act="pickok"]')&&document.querySelector('[data-act="pickok"]').outerHTML})`); console.log('  ℹ haritadan seçim tanısı: '+afterPick+' · JS: '+P.logs.join(' | '));
     ok('haritadan seçilen nokta alınış noktası olur', !(await P.text()).includes('Alınış noktasını seç') && !!(await P.ev(`!!document.querySelector('[data-act="search"]')`)), 'önce='+beforePick+' sonra='+afterPick);
   } else console.log('  (harita kütüphanesi yüklenemedi; haritadan seçim adımı atlandı)');
   await pickIst(P).catch(async e => { console.log((await P.text()).slice(0, 300)); throw e; }); await sleep(800);
