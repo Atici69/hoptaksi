@@ -1462,6 +1462,8 @@ function initMap(){
   map = L.map('map',{zoomControl:false,attributionControl:true,zoomAnimation:true}).setView([41.03,28.98],10);
   map.attributionControl.setPrefix('');
   setTimeout(function(){ map.invalidateSize(); },300);
+  if(PICKUP && !pickupMarker) setPickup(PICKUP);
+  if(S.dest) updateRoute();
 }
 
 function dotIcon(alt){
@@ -1537,6 +1539,7 @@ function tl(n){ return n.toLocaleString('tr-TR') + ' ₺'; }
 
 /* ---------- harita çizim ---------- */
 function showRoute(){
+  try {
   if(!map) return;
   if(destMarker){ map.removeLayer(destMarker); destMarker=null; }
   if(routeLine){ map.removeLayer(routeLine); routeLine=null; }
@@ -1552,6 +1555,7 @@ function showRoute(){
     color:'#FFD21F', weight:5, opacity:.95, lineCap:'round'
   }).addTo(map);
   map.fitBounds(routeLine.getBounds(),{paddingTopLeft:[30,90],paddingBottomRight:[30,300]});
+  } catch(e) { console.error(e); toast('Rota çizilemedi'); }
 }
 function clearStopMarkers(){
   stopMarkers.forEach(function(m){ if(map) map.removeLayer(m); });
@@ -3082,6 +3086,7 @@ function updateRoute(){
 
 /* ---------- konum ---------- */
 function setPickup(p){
+  try {
   PICKUP = p;
   S.locHelp = null;
   if(map){
@@ -3089,6 +3094,7 @@ function setPickup(p){
     else pickupMarker = L.marker([p.lat,p.lon],{icon:dotIcon(false)}).addTo(map).bindTooltip('Alınış noktası',{direction:'top'});
     if(!S.dest) map.setView([p.lat,p.lon],15,{animate:true});
   }
+  } catch(e) { console.error(e); toast('Harita işaretçisi çizilemedi'); }
 }
 /* Android uygulamasında window.HeroLoc: izin durumu, izin isteme, ayarları açma */
 function nativeLoc(){ try{ return window.HeroLoc || null; }catch(e){ return null; } }
@@ -3932,6 +3938,7 @@ body.riding #tabbar{display:none!important}
  color:#A6B3C6!important;font-size:11px!important;font-weight:800!important;background:transparent!important}
 #tabbar button.on{color:#FFD65A!important;background:rgba(255,214,90,.1)!important}
 #sheet{padding-top:calc(78px + env(safe-area-inset-top))!important;padding-bottom:calc(78px + env(safe-area-inset-bottom))!important}
+#map .maperr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:14px;font-weight:700;color:#1F1B2E;background:#F4F1EA}
 </style>
 
 </body>
