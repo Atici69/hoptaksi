@@ -105,6 +105,12 @@ main{flex:1;overflow-y:auto;padding:12px 14px 96px;-webkit-overflow-scrolling:to
     repeating-linear-gradient(90deg,#E9E5DC 0 1px,transparent 1px 42px),
     repeating-linear-gradient(0deg,#E9E5DC 0 1px,transparent 1px 42px),
     linear-gradient(160deg,#F4F1EA,#ECE8DF)}
+.map.ride-map{height:min(58vh,520px);min-height:300px;margin-bottom:14px;border-radius:22px}
+.map-nav{position:absolute;right:10px;top:10px;z-index:500;display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:rgba(11,15,20,.88);color:#fff;font-size:11px;font-weight:800;box-shadow:0 3px 12px rgba(0,0,0,.22)}
+.map-nav svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
+.ride-active{display:flex;flex-direction:column;gap:10px}
+.ride-active .btn.finish-trip{margin:0;min-height:58px;font-size:16px;letter-spacing:.4px}
+.ride-stop-action{margin:0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--text);font-size:12px;font-weight:700}
 .map svg{position:absolute;inset:0;width:100%;height:100%}
 .map .badge{position:absolute;top:10px;left:10px;background:rgba(255,255,255,.92);border:1px solid var(--line);
   border-radius:99px;padding:6px 11px;font-size:12.5px;font-weight:700;letter-spacing:0;backdrop-filter:blur(6px)}
@@ -1812,22 +1818,9 @@ function advance(){
   if(!step || S.busy) return;
   if(step.next === 'done'){
     var id = S.ride.id;
-    var amt = Math.round(parseFloat(String(S.meter).replace(',', '.')));
-    if(!(amt > 0) || amt > 100000){
-      toast('Taksimetre tutarını yaz');
-      var mi = el('meterIn'); if(mi) mi.focus();
-      return;
-    }
-    var rg = meterRange(S.ride), early = rg.early, lo = rg.lo, hi = rg.hi;
-    /* üst sınırı sunucu son konumla birlikte kesin olarak kontrol eder */
-    if(lo && (amt < lo || (!S.ride.trip && amt > hi))){
-      toast('Tutar ' + tl(lo) + '–' + tl(hi) + ' aralığında olmalı');
-      return;
-    }
+    /* Ücret GPS ölçümü ve sunucu tarifesinden hesaplanır; sürücü yalnızca bitirir. */
     S.busy = true;
-    var hgs = Math.round(parseFloat(String(S.hgs || '0').replace(',', '.'))) || 0;
-    if(hgs < 0 || hgs > 5000){ toast('Otoyol (HGS) ücreti 0–5.000 ₺ arasında olmalı'); return; }
-    var fin = { id:id, status:'done', fare: amt, early: early ? 1 : 0, hgs: hgs };
+    var fin = { id:id, status:'done', early: S.ride.end_req ? 1 : 0, hgs: 0 };
     /* iniş noktası: taze konum yoksa önce konumu al (en çok 8 sn) */
     var send = function(){
       if(LAST && Date.now() - lastFix < 60000 && !(LAST.acc > 80)){ fin.lat = LAST.lat; fin.lon = LAST.lon; }
@@ -1848,20 +1841,15 @@ function advance(){
   }).catch(function(){ S.busy = false; toast('Bağlantı hatası'); });
 }
 function finishSend(fin){
-    var id = fin.id, amt = fin.fare;
     api('/ride/status', { method:'POST', body: fin }).then(function(r){
       S.busy = false;
       if(r && r.__status === 401){ needLogin(); return; }
       if(r && r.ok){
         var rd = {};
         for(var k in S.ride) rd[k] = S.ride[k];
-        rd.status = 'done'; rd.fare = amt; rd.tip = 0; rd.paid = 0;
+        rd.status = 'done'; rd.fare = r.fare; rd.tip = 0; rd.paid = 0;
         finishLocal(rd);
-      } else {
-        if(r && r.max){ S.ride.meterMax = r.max; S.ride.meterMin = r.min; if(r.trip) S.ride.trip = r.trip; }
-        var w = el('meterWarn'); if(w) w.textContent = (r && r.error) || 'Tutar gönderilemedi';
-        toast((r && r.error) || 'Tutar gönderilemedi');
-      }
+      } else toast((r && r.error) || 'Yolculuk bitirilemedi');
     }).catch(function(){ S.busy = false; toast('Bağlantı hatası'); });
 }
 
@@ -2427,9 +2415,11 @@ function openNav(){
 }
 
 var LMAP = null, LME = null, LAST = null;
-function mapHtml(pickup, dest, label){
-  return '<div class="map"><div class="lmap" id="lmap"></div>'
-    + '<div class="badge">' + esc(label || 'Harita') + '</div></div>';
+function mapHtml(pickup, dest, label, showNav){
+  return '<div class="map' + (showNav ? ' ride-map' : '') + '"><div class="lmap" id="lmap"></div>'
+    + '<div class="badge">' + esc(label || 'Harita') + '</div>'
+    + (showNav ? '<button type="button" class="map-nav" data-act="navgo" aria-label="Navigasyonu aç"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 21 3l-8.5 18-2-7.5z"/><path d="m10.5 13.5 4-4"/></svg><span>Navigasyon</span></button>' : '')
+    + '</div>';
 }
 function pinIcon(color, txt){
   return L.divIcon({ className:'', iconSize:[26,26], iconAnchor:[13,13],
@@ -2910,6 +2900,14 @@ function viewRide(){
   var net = netOf(fare);
   var ridingNow = r.status === 'riding';
   var pendingStop = ridingNow && (r.stop_idx || 0) < (r.stops || []).length ? (r.stop_idx || 0) + 1 : 0;
+  /* Aktif yolculuk: harita, küçük navigasyon ve tek ana işlem. */
+  if(ridingNow){
+    return '<div class="ride-active">'
+      + mapHtml(r.pickup, r.dest_label, 'Yolculuk · ' + km(r.dist), true)
+      + (pendingStop ? '<button class="ride-stop-action" data-act="stopdone"' + (S.busy ? ' disabled' : '') + '>✓ ' + pendingStop + '. durağa ulaştım</button>' : '')
+      + '<button class="btn lime finish-trip" data-act="next"' + (S.busy ? ' disabled' : '') + '>YOLCULUĞU BİTİR</button>'
+      + '</div>';
+  }
   var meterNum = Math.round(parseFloat(String(S.meter).replace(',', '.')));
   var rg = meterRange(r), early = rg.early, meterLo = rg.lo, meterHi = rg.hi;
   var meterOk = meterNum > 0 && meterNum <= 100000
@@ -2917,7 +2915,7 @@ function viewRide(){
   var hint = pendingStop ? pendingStop + '. durağa gidiyorsun · yolcu inip binince "durak bitti"ye bas' : step.hint;
   return '<div class="statusbar"><span class="pill lime">' + esc(chatT(pendingStop ? pendingStop + '. durak' : step.label).toLocaleUpperCase(LOC)) + '</span>'
     + '<span class="muted sm">' + (r.code ? '#' + esc(r.code) : '') + '</span></div>'
-    + mapHtml(r.pickup, r.dest_label, 'Yolculuk · ' + km(r.dist))
+    + mapHtml(r.pickup, r.dest_label, 'Yolculuk · ' + km(r.dist), true)
     + '<div class="card">'
     + '<div class="steps">' + [0,1,2].map(function(i){ return '<i class="' + (i <= step.idx ? 'on':'') + '"></i>'; }).join('') + '</div>'
     + '<div class="muted sm" style="margin-top:8px">' + esc(hint) + '</div>'
@@ -2942,7 +2940,7 @@ function viewRide(){
     + '</div>'
 
     + (ridingNow ? queuePanelHtml() : '')
-    + '<button class="btn lime" data-act="navgo" style="margin-bottom:8px">🧭 ' + (pendingStop ? pendingStop + '. durağa' : ridingNow ? 'Varışa' : 'Yolcuya') + ' yol tarifi · ' + esc(NAVN[ME.nav] || 'Harita') + '</button>'
+    + ''
     /* 📞 uygulama içi internet araması + 💬 mesaj: yolcu araca binene kadar; numara paylaşılmaz */
     + (ridingNow ? '' : '<div class="row"><button class="btn ghost" data-act="call" aria-label="Yolcuyu ara">' + bic('phone') + '<span>Ara</span></button>'
       + '<button class="btn ghost" data-act="msg">' + bic('chat') + '<span>Mesaj</span>' + chatBadge() + '</button></div>')
