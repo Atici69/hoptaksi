@@ -749,22 +749,22 @@ header{position:relative;z-index:45;display:flex;align-items:center;gap:8px;padd
 .kp-bar i{display:block;height:100%;border-radius:6px;background:var(--lime)}
 .kp-gedit{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--surf2);font-size:18px;color:var(--ink);cursor:pointer}
 /* Göreve çık */
-.kp-off{display:flex;flex-direction:column;align-items:center;gap:14px;padding:26px 0 8px}
-.kp-go{width:176px;height:176px;border-radius:50%;border:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;font:inherit;color:var(--ink);box-shadow:0 0 0 10px rgba(255,201,40,.32),0 0 0 22px rgba(255,201,40,.12),0 16px 40px rgba(38,42,51,.16)}
-.kp-go:active{transform:scale(.97)}
-.kp-go-in{width:76px;height:76px;border-radius:50%;background:var(--lime);display:flex;align-items:center;justify-content:center;color:var(--ink)}
-.kp-go b{font-size:19px;font-weight:800}
-.kp-cap{margin:4px 0 0;font-size:14px;font-weight:700;color:var(--muted)}
-/* Görevdesin */
-.kp-duty{display:flex;align-items:center;gap:14px;margin:10px 0 0;background:#fff;border-radius:24px;padding:14px;box-shadow:0 8px 26px rgba(38,42,51,.08)}
-.kp-hold{position:relative;flex:none;width:72px;height:72px;border-radius:50%;border:0;background:#3E9B37;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 0 0 7px rgba(62,155,55,.16),0 0 0 14px rgba(62,155,55,.06);touch-action:none;-webkit-user-select:none;user-select:none}
-.kp-hold::after{content:"";position:absolute;inset:-7px;border-radius:50%;background:conic-gradient(#E8553B var(--p,0%),transparent 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));opacity:0}
-.kp-hold.holding::after{opacity:1;animation:kpHold .9s linear forwards}
-@property --p{syntax:'<percentage>';inherits:false;initial-value:0%}
-@keyframes kpHold{to{--p:100%}}
-.kp-dt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.kp-dt b{font-size:18px;font-weight:800;color:var(--ink)}
-.kp-dt small{font-size:12.5px;font-weight:600;color:var(--muted);line-height:1.35}
+/* Sürücü durumu: tek dokunuşlu, yan yana iki seçenek */
+.kp-status{margin:12px 0 16px;padding:18px;background:linear-gradient(145deg,#fff 0%,#F7F9FD 100%);border:1px solid #E7ECF5;border-radius:24px;box-shadow:0 8px 26px rgba(23,43,99,.07)}
+.kp-status-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:5px}
+.kp-status-head b{font-size:18px;font-weight:850;color:var(--ink)}
+.kp-status-sub{font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:15px}
+.kp-status-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kp-status-btn{min-width:0;min-height:64px;padding:10px 8px;border-radius:18px;border:1.5px solid #DCE3EE;background:#F7F9FC;color:#263653;display:flex;align-items:center;justify-content:center;gap:7px;font:inherit;font-size:13px;font-weight:850;letter-spacing:.1px;cursor:pointer;transition:transform .15s,box-shadow .15s,background .15s}
+.kp-status-btn:active{transform:scale(.98)}
+.kp-status-btn svg{width:22px;height:22px;flex:none}
+.kp-status-btn.is-online{background:#12B76A;border-color:#12B76A;color:#fff;box-shadow:0 7px 16px rgba(18,183,106,.22)}
+.kp-status-btn.is-offline{background:#172B63;border-color:#172B63;color:#fff;box-shadow:0 7px 16px rgba(23,43,99,.18)}
+.kp-status-btn:not(.is-online):not(.is-offline){box-shadow:none}
+.kp-status-foot{display:flex;align-items:center;gap:8px;margin-top:13px;padding:10px 12px;border-radius:13px;background:#F0F8F2;color:#277746;font-size:12.5px;font-weight:750}
+.kp-status-foot.off{background:#F1F3F7;color:#657087}
+.kp-status-foot i{width:8px;height:8px;border-radius:50%;background:#20B66A;flex:none}
+.kp-status-foot.off i{background:#929BAA}
 .kp-wait{padding:0!important;margin:0}
 /* Yeni çağrı: önce elde kalacak para, kaydırarak kabul */
 .kp-net{font-size:38px!important;letter-spacing:-1px;line-height:1.05}
@@ -1791,7 +1791,9 @@ document.addEventListener('click', function(e){
   var v = t.getAttribute('data-v');
 
   if(act === 'online'){
-    if(S.online) endDriverShift();
+    if(v === 'online'){ if(!S.online) startDriverShift(); }
+    else if(v === 'offline'){ if(S.online) endDriverShift(); }
+    else if(S.online) endDriverShift();
     else startDriverShift();
   }
   else if(act === 'batteryok'){ kpSheetClose(); try{ HopNative.openBatterySettings(); }catch(e){} }
@@ -2490,24 +2492,31 @@ document.addEventListener('pointermove', function(e){ if(KP_SLIDE) kpSlideMove(e
 ['pointerup','pointercancel'].forEach(function(n){ document.addEventListener(n, function(){ if(KP_HOLD) kpHoldStop(true); if(KP_SLIDE) kpSlideEnd(); }); });
 document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && el('merkez') && !el('merkez').hidden) merkezOpen(false); });
 
+function driverStatusPanel(){
+  var on = !!S.online;
+  return '<section class="kp-status" aria-label="Sürücü çalışma durumu">'
+    + '<div class="kp-status-head"><b>Sürücü Durumu</b><span class="pill ' + (on?'lime':'') + '">' + (on?'ÇEVRİM İÇİ':'ÇEVRİM DIŞI') + '</span></div>'
+    + '<div class="kp-status-sub">Çağrı almak için durumunu seç</div>'
+    + '<div class="kp-status-actions">'
+    + '<button type="button" class="kp-status-btn ' + (on?'is-online':'') + '" data-act="online" data-v="online" aria-pressed="' + (on?'true':'false') + '">'
+    + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9a11 11 0 0 1 14 0M8 12a6.5 6.5 0 0 1 8 0M11 15a2 2 0 0 1 2 0M12 19h.01"/></svg>ÇEVRİM İÇİ</button>'
+    + '<button type="button" class="kp-status-btn ' + (!on?'is-offline':'') + '" data-act="online" data-v="offline" aria-pressed="' + (!on?'true':'false') + '">'
+    + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M9.5 9.5a4 4 0 0 1 5 5M5 9a11 11 0 0 1 3-2M16 7a11 11 0 0 1 3 2M8 12a6.5 6.5 0 0 1 1-.7M16 12a6.5 6.5 0 0 1 1 .7M11 15a2 2 0 0 1 2 0"/></svg>ÇEVRİM DIŞI</button>'
+    + '</div><div class="kp-status-foot ' + (!on?'off':'') + '"><i></i>' + (on?'Şu anda çağrı alabilirsiniz.':'Şu anda yeni çağrı almıyorsunuz.') + '</div></section>';
+}
 function viewReq(){
   if(S.summary) return viewSummary();
+  if(S.ride) return viewRide();
+  var status = driverStatusPanel();
   if(!S.online){
-    return '<div class="kp-off">'
-      + '<button class="kp-go" data-act="online" aria-label="Göreve çık: çağrı almaya başla">'
-      + '<span class="kp-go-in" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/></svg></span>'
-      + '<b>Göreve çık</b></button>'
-      + '<p class="kp-cap">Dokun, çağrılar başlasın</p></div>'
+    return status
       + kpGoalLine()
       + '<div class="card"><div class="krow"><span>Bugün</span><span class="v">' + S.stats.todayTrips + ' yolculuk · ' + tl(S.stats.todayEarnings) + '</span></div>'
       + '<div class="krow"><span>Puanın</span><span class="v">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + '</span></div>' + levelRow()
       + '<div class="krow"><span>Plaka</span><span class="v">' + esc(ME.plate) + '</span></div></div>';
   }
-  if(S.ride) return viewRide();
-  return mapHtml(null, null, 'Konumun')
-    + '<div class="kp-duty"><button class="kp-hold" data-act="offhold" aria-label="Görevi bırak (basılı tut)">'
-    + '<svg aria-hidden="true" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/></svg></button>'
-    + '<div class="kp-dt"><b>Görevdesin</b><small>' + (S.sound ? 'Çağrı gelince telefon çalar' : 'Ses kapalı, çağrı titreşimle gelir') + '</small><small>Bırakmak için düğmeyi basılı tut</small></div></div>'
+  return status
+    + mapHtml(null, null, 'Konumun')
     + kpGoalLine()
     + '<div class="wait kp-wait">'
     + (S.noVehicle ? '<div class="muted sm" style="color:var(--danger);margin-top:8px">Hesabına araç tanımlı değil; çağrı gelmez. Yöneticinden aracını eklemesini iste.</div>'
