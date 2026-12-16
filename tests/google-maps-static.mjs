@@ -4,7 +4,7 @@ import { check, summary } from './lib.mjs';
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const passenger = read('index.html'), driver = read('sofor.html');
 const loader = read('brand/google-maps-loader.js'), adapter = read('brand/google-maps-compat.js'), mock = read('brand/google-maps-browser-mock.js'), e2e = read('tests/e2e.mjs');
-const worker = read('server/worker.js'), deploy = read('.github/workflows/cloudflare.yml'), liveSmoke = read('tests/google-maps-live-smoke.mjs');
+const worker = read('server/worker.js'), deploy = read('.github/workflows/cloudflare.yml'), liveSmoke = read('tests/google-maps-live-smoke.mjs'), originTest = read('tests/maps-config-origin.mjs');
 const previewWorker = read('test-site/worker.js');
 const paxNative = read('android/java/com/herotaksi/yolcu/Main.java');
 const drvNative = read('android-sofor/java/com/herotaksi/surucu/Main.java');
@@ -31,6 +31,10 @@ check('Google Maps API yalnızca callback ile hazır olduktan sonra harita adapt
   adapter.includes("google.maps.importLibrary('maps')") && adapter.includes("google.maps.importLibrary('core')") &&
   adapter.includes('window.heroGoogleMapsReady = function') &&
   adapter.includes("window.dispatchEvent(new Event('hero-google-ready'))"));
+check('maps-config Origin davranışı için gerçek Worker regression testi vardır',
+  originTest.includes("Origin: 'null'") && originTest.includes('preview.example.test') &&
+  originTest.includes("Sec-Fetch-Site': 'cross-site'") &&
+  originTest.includes('MAPS_NOT_CONFIGURED'));
 check('Statik önizleme maps-config isteğini üretim Worker uç noktasına proxy eder',
   previewWorker.includes("url.pathname === '/api/maps-config'") &&
   previewWorker.includes('https://app.herotaksi.com.tr/api/maps-config') &&
