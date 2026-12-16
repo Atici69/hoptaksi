@@ -4,7 +4,7 @@ import { check, summary } from './lib.mjs';
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const passenger = read('index.html'), driver = read('sofor.html');
 const loader = read('brand/google-maps-loader.js'), adapter = read('brand/google-maps-compat.js'), mock = read('brand/google-maps-browser-mock.js'), e2e = read('tests/e2e.mjs');
-const worker = read('server/worker.js'), deploy = read('.github/workflows/cloudflare.yml');
+const worker = read('server/worker.js'), deploy = read('.github/workflows/cloudflare.yml'), liveSmoke = read('tests/google-maps-live-smoke.mjs');
 const paxNative = read('android/java/com/herotaksi/yolcu/Main.java');
 const drvNative = read('android-sofor/java/com/herotaksi/surucu/Main.java');
 console.log('— Google Maps web harita geçişi');
@@ -34,6 +34,10 @@ check('Google Maps API yetkilendirme hatası kullanıcıya görünür ve konsola
   loader.includes('window.gm_authFailure') && loader.includes('console.error') &&
   adapter.includes("notice.textContent = 'Harita yüklenemedi. ' + msg") &&
   adapter.includes("setAttribute('role', 'alert')"));
+check('Canlı Google Maps duman testi gerçek loader yolunu sınar ve anahtarı yazdırmaz',
+  liveSmoke.includes('/api/maps-config') && liveSmoke.includes('window.L') &&
+  liveSmoke.includes('HERO_MAPS_LIVE_URL') && liveSmoke.includes('API key value was not logged') &&
+  !/console\\.(log|error)\\([^\\n]*config\\.key/.test(liveSmoke));
 check('Yolcu rotası Google Routes Library ile hesaplanır; OSRM çağrısı kalmaz',
   passenger.includes("google.maps.importLibrary('routes')") &&
   passenger.includes('Route.computeRoutes') && passenger.includes("routingPreference:'TRAFFIC_AWARE'") && !passenger.includes('router.project-osrm.org') && !passenger.includes('DirectionsService'));
