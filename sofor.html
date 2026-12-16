@@ -7,7 +7,7 @@
 <script src="brand/hero-destek.js?v=1"></script>
 <script src="brand/hero-davet.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0B1322">
+<meta name="theme-color" content="#081426">
 <title>HeroTaksi Sürücü</title>
 <link rel="manifest" href="sofor.webmanifest">
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32">
@@ -1014,6 +1014,88 @@ input,select,textarea{background:#10264B!important;color:#F4F7FC!important;borde
 @media(prefers-color-scheme:light){html,body{color-scheme:dark!important}}
 </style>
 
+
+<style id="herotaksi-driver-final-approved-reference">
+/* Onaylanan sürücü referansı: koyu lacivert harita kokpiti */
+:root{
+ --bg:#081426!important;--surf:#111F34!important;--surf2:#192B43!important;
+ --line:#2A3C56!important;--text:#F3F6FC!important;--muted:#9EADC2!important;
+ --lime:#FFC928!important;--yellow:#FFC928!important;--lime-ink:#FFD65A!important;
+ --red:#F06464!important;--coral:#F06464!important;--coral-ink:#FF8D8D!important;
+ color-scheme:dark!important
+}
+html,body,#app{background:#081426!important;color:#F3F6FC!important}
+#app{height:100dvh!important;min-height:100dvh!important}
+#app>header{
+ position:relative!important;z-index:55!important;min-height:70px!important;
+ padding:calc(12px + env(safe-area-inset-top)) 15px 12px!important;
+ background:linear-gradient(112deg,#07152A,#102747)!important;
+ border:0!important;border-bottom:1px solid #263B57!important;
+ border-radius:0 0 22px 22px!important;box-shadow:0 8px 26px rgba(0,0,0,.28)!important
+}
+#app>header .wm{height:34px!important;width:auto!important;max-width:150px!important;filter:brightness(0) invert(1)!important}
+#app>header .kp-sos{background:rgba(240,100,100,.13)!important;color:#FF8989!important;border:1px solid rgba(240,100,100,.28)!important;border-radius:14px!important}
+#app>header .kp-me{background:#1C304B!important;border:1px solid #405675!important;color:#fff!important}
+main{
+ flex:1!important;min-height:0!important;overflow-y:auto!important;
+ padding:12px 14px calc(104px + env(safe-area-inset-bottom))!important;
+ background:#081426!important
+}
+main>.h1{color:#F4F7FC!important;font-size:23px!important;letter-spacing:-.4px!important}
+.map{
+ height:clamp(310px,calc(100dvh - 365px),560px)!important;min-height:290px!important;
+ margin:0 0 13px!important;border:1px solid #2D4564!important;border-radius:24px!important;
+ overflow:hidden!important;background:#0D1C31!important;
+ box-shadow:0 14px 34px rgba(0,0,0,.25)!important
+}
+.map .leaflet-tile{filter:brightness(.76) saturate(.72) contrast(1.06)!important}
+.map .badge{background:rgba(8,20,38,.92)!important;color:#EAF1FB!important;border:1px solid #3A5270!important;box-shadow:0 5px 16px rgba(0,0,0,.24)!important}
+.map .car{background:#FFC928!important;color:#101A2B!important;box-shadow:0 0 0 5px rgba(255,201,40,.18),0 8px 20px rgba(0,0,0,.3)!important}
+.card,.stat,.rescard,.kp-status,.kp-goal,.kp-gline,.gate .box{
+ background:#111F34!important;color:#F3F6FC!important;border:1px solid #2A3E5A!important;
+ border-radius:21px!important;box-shadow:0 10px 28px rgba(0,0,0,.2)!important
+}
+.card .muted,.stat span,.rescard .rr,.kp-status-sub,.kp-status-foot{color:#9EADC2!important}
+.krow+.krow{border-color:#2A3C56!important}
+.krow .v,.card b{color:#F4F7FC!important}
+.pill.lime{background:rgba(255,201,40,.14)!important;color:#FFD65A!important;border:1px solid rgba(255,201,40,.32)!important}
+.pill.grey{background:#1B2C44!important;color:#A9B7CB!important;border-color:#344B68!important}
+.kp-status-head b{color:#F4F7FC!important}
+.kp-status-btn{min-height:50px!important;border-radius:15px!important;background:#1A2B43!important;color:#C8D3E2!important;border:1px solid #354C69!important}
+.kp-status-btn.is-online{background:#159957!important;color:#fff!important;border-color:#159957!important;box-shadow:0 7px 18px rgba(21,153,87,.2)!important}
+.kp-status-btn.is-offline{background:#2B2430!important;color:#FF9A9A!important;border-color:#75404A!important}
+.kp-status-foot i{background:#1BB56A!important}
+.req{
+ background:linear-gradient(145deg,#172A43,#101D31)!important;color:#F4F7FC!important;
+ border:1px solid rgba(255,201,40,.42)!important;border-radius:23px!important;
+ box-shadow:0 16px 38px rgba(0,0,0,.3)!important
+}
+.req .route .txt div{color:#F4F7FC!important}
+.req .route .txt span,.req .muted{color:#A7B6CA!important}
+.req .btn.lime{background:linear-gradient(135deg,#20B56B,#159957)!important;color:#fff!important;border:0!important;box-shadow:0 7px 18px rgba(21,153,87,.24)!important}
+.req .btn.red,.req .btn.ghost[data-act*="reject"]{background:rgba(240,86,86,.14)!important;color:#FF9292!important;border:1px solid rgba(240,86,86,.35)!important}
+.btn,.kp-status-btn{font-weight:850!important}
+.btn.lime{background:linear-gradient(135deg,#FFD95C,#FFC21B)!important;color:#172033!important;border:0!important}
+.btn.ghost{background:#1A2B43!important;color:#E5EDF8!important;border:1px solid #354B68!important}
+.btn.red{background:rgba(240,86,86,.14)!important;color:#FF9292!important;border:1px solid rgba(240,86,86,.35)!important}
+.inp,input,textarea,select{background:#1A2B43!important;color:#F3F6FC!important;border-color:#354B68!important}
+nav{
+ position:fixed!important;z-index:80!important;left:12px!important;right:12px!important;
+ bottom:calc(8px + env(safe-area-inset-bottom))!important;
+ background:rgba(10,24,43,.97)!important;border:1px solid #304765!important;
+ border-radius:22px!important;box-shadow:0 12px 32px rgba(0,0,0,.35)!important;
+ backdrop-filter:blur(18px)!important
+}
+nav button{color:#9EADC2!important}
+nav button.on{background:rgba(255,201,40,.15)!important;color:#FFD65A!important}
+nav button.on svg{color:#FFD65A!important;background:transparent!important}
+.kp-home,.kp-chip,.kp-gline,.kp-goal{background:#172A43!important;color:#EAF1FB!important;border:1px solid #344B68!important}
+.kp-gline{display:none!important}
+.kp-ring{color:#FFC928!important}
+#kpSheet .kp-sh,.merkez .mk-panel{background:#101F34!important;color:#F3F6FC!important;border-color:#2B405D!important}
+@media(max-height:700px){.map{height:clamp(260px,calc(100dvh - 330px),420px)!important;min-height:250px!important}}
+@media(min-width:600px){#app{max-width:560px!important;margin:0 auto!important}nav{max-width:536px!important;left:50%!important;right:auto!important;width:calc(100% - 24px)!important;transform:translateX(-50%)!important}}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" role="img" aria-label="Herotaksi açılıyor">
@@ -2571,7 +2653,7 @@ function headerBlock(){
   el('onlineLab').textContent = on ? 'Çevrimiçi' : 'Çevrimdışı';
   el('onlineBox').setAttribute('aria-pressed', on ? 'true' : 'false');
   var g = kpGoal();
-  el('kpRing').innerHTML = kpRing(62, g ? kpEarned() / g : 0, kpAvatar());
+  el('kpRing').innerHTML = kpRing(62, 0, kpAvatar());
   var n = RES.mine.length + (S.supUnread || 0), b = el('kpBadge');
   b.hidden = !n; b.textContent = n ? String(n) : '';
   if(el('merkez') && !el('merkez').hidden) el('merkez').innerHTML = merkezHtml();
@@ -2766,26 +2848,24 @@ function viewReq(){
   if(S.summary) return viewSummary();
   if(S.ride) return viewRide();
   var status = driverStatusPanel();
+  var statsCard = '<div class="card kp-home-stats"><div class="krow"><span>Bugünkü yolculuk</span><span class="v">' + S.stats.todayTrips + '</span></div>'
+    + '<div class="krow"><span>Puanın</span><span class="v">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + '</span></div></div>';
+  var reservation = RES.mine.length
+    ? '<button class="card" data-act="tab" data-v="res" style="display:block;width:100%;text-align:left;border:1px solid var(--line);cursor:pointer;font:inherit;color:inherit">📅 <b>Sıradaki rezervasyonun:</b> ' + esc(resWhenD(RES.mine[0].sched_at)) + '<br><span class="muted sm">' + esc(RES.mine[0].pickup) + ' → ' + esc(RES.mine[0].dest_label) + '</span></button>'
+    : (RES.open.length ? '<button class="card" data-act="tab" data-v="res" style="display:block;width:100%;text-align:left;border:1px solid var(--line);cursor:pointer;font:inherit;color:inherit">📅 <b>' + RES.open.length + ' bekleyen rezervasyon var</b> · göz at ›</button>' : '');
   if(!S.online){
-    return status
-      + kpGoalLine()
-      + '<div class="card"><div class="krow"><span>Bugünkü yolculuk</span><span class="v">' + S.stats.todayTrips + '</span></div>'
-      + '<div class="krow"><span>Puanın</span><span class="v">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + '</span></div>' + levelRow()
-      + '<div class="krow"><span>Plaka</span><span class="v">' + esc(ME.plate) + '</span></div></div>';
+    return status + statsCard
+      + '<div class="card"><div class="krow"><span>Plaka</span><span class="v">' + esc(ME.plate) + '</span></div></div>'
+      + reservation;
   }
   return status
     + mapHtml(null, null, 'Konumun')
-    + kpGoalLine()
     + '<div class="wait kp-wait">'
     + (S.noVehicle ? '<div class="muted sm" style="color:var(--danger);margin-top:8px">Hesabına araç tanımlı değil; çağrı gelmez. Yöneticinden aracını eklemesini iste.</div>'
        : S.located === false ? '<div class="muted sm" style="color:var(--coral-ink);margin-top:8px">Konumun alınamıyor. Konum iznini aç; yakınındaki çağrılar önce sana gelsin.</div>' + locBtn() : '')
     + '</div>'
-    + (RES.mine.length ? '<button class="card" data-act="tab" data-v="res" style="display:block;width:100%;text-align:left;border:0;cursor:pointer;font:inherit;color:inherit">📅 <b>Sıradaki rezervasyonun:</b> ' + esc(resWhenD(RES.mine[0].sched_at)) + '<br><span class="muted sm">' + esc(RES.mine[0].pickup) + ' → ' + esc(RES.mine[0].dest_label) + '</span></button>'
-       : RES.open.length ? '<button class="card" data-act="tab" data-v="res" style="display:block;width:100%;text-align:left;border:0;cursor:pointer;font:inherit;color:inherit">📅 <b>' + RES.open.length + ' bekleyen rezervasyon var</b> · göz at ›</button>' : '')
-    + '<div class="card"><div class="krow"><span>Bugünkü yolculuk</span><span class="v">' + S.stats.todayTrips + '</span></div>'
-    + '<div class="krow"><span>Bu hafta net</span><span class="v">' + tl(S.stats.week ? S.stats.week.net : 0) + '</span></div>'
-    + '<div class="krow"><span>Puanın</span><span class="v">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + '</span></div>'
-    + '<button class="btn ghost" data-act="tab" data-v="earn">Kazanç detayı</button></div>';
+    + reservation
+    + statsCard;
 }
 
 /* Alış → ara duraklar → varış listesi */

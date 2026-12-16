@@ -276,9 +276,9 @@ body.riding #tabbar{display:none}
 .herohead h2{margin:0;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:26px;line-height:1.05;letter-spacing:-.2px}
 .herohead p{margin:6px 0 0;font-size:14.5px;font-weight:600;color:var(--muted)}
 .herotaxi{width:104px;height:70px;flex:none;animation:heroFly 3.2s ease-in-out infinite}
-.herotaxi .cape{animation:heroCape 1.6s ease-in-out infinite;transform-origin:44px 50px}
+
 @keyframes heroFly{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-7px) rotate(2deg)}}
-@keyframes heroCape{0%,100%{transform:skewX(0)}50%{transform:skewX(-9deg)}}
+
 /* arama ve kısayollar */
 .searchbox{background:var(--surf2);border:2px solid var(--line);border-radius:22px;min-height:58px;font-weight:700;font-size:16px;color:var(--muted)}
 .searchbox svg{color:var(--coral)}
@@ -307,7 +307,7 @@ body.riding #tabbar{display:none}
 .big{font-weight:800;font-size:24px;line-height:1.1}
 .chip.on{background:var(--lime);color:var(--ink);border-color:var(--lime)}
 .tagline{font-family:"Baloo 2",sans-serif;font-size:15px;font-weight:800;text-transform:none;background:var(--pastel-y);border:0;color:var(--ink);padding:6px 14px}
-@media (prefers-reduced-motion:reduce){.herotaxi,.herotaxi .cape{animation:none}}
+@media (prefers-reduced-motion:reduce){.herotaxi{animation:none}}
 
 /* mesajlaşma */
 .cbadge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:99px;background:#E8553B;color:#fff;font:800 12px "Nunito",sans-serif;vertical-align:middle}
@@ -791,6 +791,111 @@ body.riding #tabbar{display:none!important}
 @media(min-width:600px){#sheet{max-width:560px;margin:0 auto;left:0;right:0}}
 </style>
 <style id="hero-remove-slogan">#heroSplash .sp-slogan,.sp-slogan{display:none!important}</style>
+
+<style id="herotaksi-passenger-final-approved-reference">
+/* Onaylanan yolcu referansı: açık harita, lacivert üst bant, beyaz paneller */
+:root{
+ --bg:#F3F6FB!important;--surf:#FFFFFF!important;--surf2:#EEF3F9!important;
+ --line:#E1E8F1!important;--text:#14213D!important;--ink:#14213D!important;
+ --muted:#65758D!important;--lime:#FFC928!important;--yellow:#FFC928!important;
+ --lime-ink:#14213D!important;--red:#D94D5B!important;--coral:#D94D5B!important;
+ --coral-ink:#B83D4B!important;color-scheme:light!important
+}
+html,body{background:#F3F6FB!important;color:#14213D!important}
+#map{background:#EAF0F7!important}
+#map .leaflet-tile{filter:none!important}
+#brand{display:none!important}
+#kpHead{
+ display:flex!important;position:absolute!important;left:0!important;right:0!important;top:0!important;
+ z-index:700!important;align-items:center!important;min-height:68px!important;
+ padding:calc(10px + env(safe-area-inset-top)) 14px 10px!important;
+ background:linear-gradient(110deg,#071A3D,#12315F)!important;color:#fff!important;
+ border:0!important;border-radius:0 0 20px 20px!important;
+ box-shadow:0 7px 22px rgba(8,28,65,.22)!important
+}
+#kpHead .wm{display:block!important;height:34px!important;width:auto!important;max-width:150px!important;filter:brightness(0) invert(1)!important}
+#kpHead button{color:#fff!important}
+#kpHead .kp-sos{background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.2)!important;border-radius:13px!important}
+#kpHead .kp-me{background:rgba(255,255,255,.14)!important;border:1px solid rgba(255,255,255,.26)!important;color:#fff!important}
+#map{position:absolute!important;inset:0!important;background:#EAF0F7!important}
+#map .leaflet-container{background:#EAF0F7!important}
+#tabbar{
+ display:flex!important;position:absolute!important;left:0!important;right:0!important;
+ bottom:0!important;height:calc(72px + env(safe-area-inset-bottom))!important;
+ z-index:690!important;background:rgba(255,255,255,.98)!important;
+ border-top:1px solid #E1E8F1!important;box-shadow:0 -7px 22px rgba(15,35,70,.09)!important;
+ padding:0 8px env(safe-area-inset-bottom)!important;align-items:center!important
+}
+#tabbar button{color:#64748B!important;font-weight:800!important}
+#tabbar button.on,#tabbar button.active{color:#B98500!important;background:rgba(255,201,40,.13)!important}
+#tabbar svg{stroke:currentColor!important}
+body.riding #tabbar{display:none!important}
+#sheet,.sheet,.kp-sheet,.kp-panel,.kp-content{
+ background:#fff!important;color:#14213D!important;border-color:#E1E8F1!important;
+ box-shadow:0 12px 34px rgba(18,38,75,.13)!important
+}
+#sheet{
+ position:absolute!important;left:0!important;right:0!important;
+ bottom:calc(72px + env(safe-area-inset-bottom))!important;
+ max-height:min(56dvh,540px)!important;overflow-y:auto!important;
+ padding:10px 16px 18px!important;border-radius:25px 25px 0 0!important;
+ border:1px solid #E1E8F1!important;border-bottom:0!important
+}
+body.riding #sheet{
+ bottom:0!important;max-height:68dvh!important;border-radius:25px 25px 0 0!important;
+ padding-bottom:calc(18px + env(safe-area-inset-bottom))!important
+}
+body.tabpage #sheet{max-height:calc(100dvh - 150px - env(safe-area-inset-top))!important}
+#sheet .grab{width:42px!important;height:5px!important;border-radius:9px!important;background:#CBD5E1!important;margin:3px auto 13px!important}
+#sheet h1,#sheet h2,#sheet h3,#sheet b,#sheet strong{color:#14213D!important}
+#sheet p,#sheet small,.section-title,.muted{color:#65758D!important}
+#sheet .kp-from-row{gap:9px!important}
+#sheet .kp-from{background:#F5F8FC!important;border:1px solid #E1E8F1!important;border-radius:15px!important;color:#14213D!important;min-height:48px!important}
+#sheet .kp-where{font-size:23px!important;letter-spacing:-.45px!important;color:#14213D!important;margin:8px 0 12px!important}
+#sheet .searchbox{display:flex!important;align-items:center!important;gap:10px!important;width:100%!important;min-height:56px!important;padding:0 15px!important;border:1px solid #D9E2EE!important;border-radius:16px!important;background:#F7F9FC!important;color:#64748B!important;font-weight:750!important;box-shadow:0 4px 13px rgba(18,38,75,.05)!important}
+#sheet .searchbox svg{color:#1F5DA8!important}
+#sheet .kp-chip,#sheet .chip{background:#F3F6FA!important;color:#31476A!important;border:1px solid #E1E8F1!important;border-radius:14px!important}
+#sheet .kp-chip:active{background:#FFF3C4!important}
+#sheet .kp-price{background:#F4F7FB!important;border:1px solid #E1E8F1!important;border-radius:18px!important;color:#14213D!important}
+#sheet .kp-price b{color:#14213D!important;font-size:27px!important}
+#sheet .veh{background:#fff!important;border:1px solid #E1E8F1!important;border-radius:18px!important;color:#14213D!important;box-shadow:0 4px 14px rgba(18,38,75,.05)!important}
+#sheet .veh.on{background:#FFF8DF!important;border:1.5px solid #E8B820!important;box-shadow:0 5px 16px rgba(238,183,20,.13)!important}
+#sheet .veh .vm b,#sheet .veh .vp{color:#14213D!important}
+#sheet .veh .vm small,#sheet .veh .vp small{color:#65758D!important}
+#sheet .payrow{background:#F7F9FC!important;border:1px solid #E1E8F1!important;border-radius:15px!important;color:#14213D!important}
+#sheet .route .txt div{color:#14213D!important}
+#sheet .route .txt span{color:#65758D!important}
+#sheet .route .dots i{border-color:#2472C8!important;background:#2472C8!important}
+#sheet .route .dots u{background:#9BC3EA!important}
+#sheet .progress{background:#E5EDF6!important}
+#sheet .progress i{background:#2472C8!important}
+#sheet .eta{color:#14213D!important}
+#sheet .driver{background:#fff!important;border:1px solid #E1E8F1!important;border-radius:18px!important;color:#14213D!important}
+#sheet .driver .dn b{color:#14213D!important}
+#sheet .driver .dn small{color:#65758D!important}
+#sheet .plate b{background:#FFC928!important;color:#14213D!important}
+#sheet .tagline{background:#EEF4FB!important;border:1px solid #DCE7F3!important;color:#1F5DA8!important}
+#sheet .btn,#sheet .kp-call{
+ min-height:53px!important;border-radius:16px!important;font-weight:900!important;
+ background:linear-gradient(135deg,#FFD95C,#FFC21B)!important;color:#14213D!important;
+ border:0!important;box-shadow:0 7px 18px rgba(238,183,20,.2)!important
+}
+#sheet .btn.ghost,#sheet .kp-acts .btn:not(.lime){
+ background:#F1F5F9!important;color:#31476A!important;border:1px solid #E1E8F1!important;box-shadow:none!important
+}
+#sheet .btn.red,#sheet .kp-cancel{background:#FDEBEC!important;color:#B42332!important;border:1px solid #F5CDD1!important;box-shadow:none!important}
+#sheet input,#sheet select,#sheet textarea,#chatOv .cform input{background:#fff!important;color:#14213D!important;border:1px solid #D6E0EC!important}
+#chatOv .cpanel{background:#F3F6FB!important;color:#14213D!important}
+#chatOv .chead b{color:#14213D!important}
+#chatOv .cclose,#chatOv .cb,#chatOv .cquick button{background:#fff!important;color:#14213D!important;border:1px solid #E1E8F1!important}
+#chatOv .cmsg.me .cb{background:#FFF0B5!important;color:#14213D!important}
+.nbox,.mk-panel,.kp-sh{background:#fff!important;color:#14213D!important}
+.mk-row{color:#14213D!important;border-color:#E6ECF3!important}
+.mk-ri,.mk-x,.mk-grp{background:#F1F5F9!important;color:#31476A!important;border-color:#E1E8F1!important}
+.mk-close,.sh-head small,.mk-rv{color:#65758D!important}
+.mk-red .mk-rl{color:#B42332!important}
+@media(min-width:600px){#sheet{max-width:560px;margin:0 auto;left:0;right:0}}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" role="img" aria-label="Herotaksi açılıyor">
@@ -1537,7 +1642,7 @@ function locHelpHtml(){
 }
 
 var HERO_TAXI = '<svg class="herotaxi" viewBox="0 0 150 100" role="img" aria-label="HeroTaksi aracı">'
-  + '<path class="cape" d="M38 40 C10 34 2 58 4 78 C20 66 30 70 44 62 Z" fill="#E8553B"/>'
+  + ''
   + '<rect x="36" y="38" width="96" height="36" rx="14" fill="#FFC928" stroke="#1F1B2E" stroke-width="3.5"/>'
   + '<path d="M56 38 L66 20 H106 L118 38" fill="#FFE27A" stroke="#1F1B2E" stroke-width="3.5" stroke-linejoin="round"/>'
   + '<rect x="76" y="10" width="20" height="10" rx="3" fill="#1F1B2E"/>'
@@ -1784,12 +1889,12 @@ function driverAva(d, cls){
     : '<span class="'+cls+'">'+esc(initials(d.name))+'</span>';
 }
 function normalizePassengerLevel(name){return String(name||'').replace(/Acemi Kahraman/gi,'Başlangıç').replace(/Süper Kahraman/gi,'Premium').replace(/Ultra Kahraman/gi,'Elit').replace(/Efsane Kahraman/gi,'Efsane').replace(/Kahraman/gi,'Standart');}
-var LVICON = { 'Başlangıç':'🌱', 'Standart':'🦸', 'Premium':'⚡', 'Elit':'🔥', 'Efsane':'👑' };
+var LVICON = { 'Başlangıç':'🌱', 'Standart':'🚕', 'Premium':'⭐', 'Elit':'🏅', 'Efsane':'👑' };
 function driverCard(d){
   return '<div class="driver">'
     + driverAva(d, 'dava')
     + '<span class="dn"><b>'+esc(d.name)+'</b><small>★ '+Number(d.rating||4.9).toFixed(2)+' · doğrulanmış sürücü</small>'
-    + (d.level ? '<small class="lvtag"><span translate="no">'+esc(LVICON[d.level]||'🦸')+'</span> <span>'+esc(normalizePassengerLevel(d.level))+'</span></small>' : '')
+    + (d.level ? '<small class="lvtag"><span translate="no">'+esc(LVICON[normalizePassengerLevel(d.level)]||'🚕')+'</span> <span>'+esc(normalizePassengerLevel(d.level))+'</span></small>' : '')
     + '<small>'+esc(d.car || 'Taksi')+'</small></span>'
     + '<span class="plate"><b>'+esc(d.plate)+'</b><small>Plaka</small></span>'
     + '</div>';
