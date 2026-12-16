@@ -163,10 +163,10 @@ try {
   await sleep(3000);
   // Yolcu uygulaması gizli sekmede seyrek sorar; ekrana gelince hemen yeniler (gerçek kullanımdaki gibi öne getirilir)
   await P.send('Page.bringToFront');
-  // Headless Chrome sekme görünürlüğü her zaman güvenilir biçimde değiştirmeyebilir;
-  // gerçek uygulamadaki foreground yenilemesini açıkça tetikle.
+  // Headless Chrome'da sekme görünürlüğünü CDP ile deterministik biçimde öne al.
+  await P.send('Emulation.setPageVisibilityState', { visibilityState: 'visible' });
   await P.ev("document.dispatchEvent(new Event('visibilitychange'))");
-  await sleep(2500);
+  await sleep(3000);
   const passengerRefresh = await P.text();
   ok('yolcu ekranı sürücü kabulünü alır', passengerRefresh.includes('Deneme Sürücü') && passengerRefresh.includes('34 EE 299'), passengerRefresh.slice(0, 260));
   const pt = await P.text();
