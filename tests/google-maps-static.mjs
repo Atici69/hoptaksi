@@ -24,8 +24,8 @@ check('Google Maps API yalnızca callback ile hazır olduktan sonra harita adapt
   loader.includes('callback=heroGoogleMapsReady') && adapter.includes('window.heroGoogleMapsReady = install') &&
   adapter.includes("window.dispatchEvent(new Event('hero-google-ready'))"));
 check('Yolcu rotası Google DirectionsService ile hesaplanır; OSRM çağrısı kalmaz',
-  passenger.includes('new google.maps.DirectionsService()') &&
-  passenger.includes('google.maps.TravelMode.DRIVING') && !passenger.includes('router.project-osrm.org'));
+  passenger.includes("google.maps.importLibrary('routes')") &&
+  passenger.includes('Route.computeRoutes') && passenger.includes("routingPreference:'TRAFFIC_AWARE'") && !passenger.includes('router.project-osrm.org') && !passenger.includes('DirectionsService'));
 check('Google Maps adapter harita, marker, polyline ve konum takibini destekler',
   ['GoogleMap.prototype.setView','GoogleMap.prototype.fitBounds','GoogleMap.prototype.panTo',
    'GoogleMap.prototype.containerPointToLatLng','function HtmlOverlay','function GoogleLine'].every(x=>adapter.includes(x)));
