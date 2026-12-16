@@ -2841,17 +2841,14 @@ function viewReq(){
   var reservation = RES.mine.length
     ? '<button class="card" data-act="tab" data-v="res" style="display:block;width:100%;text-align:left;border:1px solid var(--line);cursor:pointer;font:inherit;color:inherit">📅 <b>Sıradaki rezervasyonun:</b> ' + esc(resWhenD(RES.mine[0].sched_at)) + '<br><span class="muted sm">' + esc(RES.mine[0].pickup) + ' → ' + esc(RES.mine[0].dest_label) + '</span></button>'
     : (RES.open.length ? '<button class="card" data-act="tab" data-v="res" style="display:block;width:100%;text-align:left;border:1px solid var(--line);cursor:pointer;font:inherit;color:inherit">📅 <b>' + RES.open.length + ' bekleyen rezervasyon var</b> · göz at ›</button>' : '');
-  if(!S.online){
-    return status + statsCard
-      + '<div class="card"><div class="krow"><span>Plaka</span><span class="v">' + esc(ME.plate) + '</span></div></div>'
-      + reservation;
-  }
   return status
     + mapHtml(null, null, 'Konumun')
     + '<div class="wait kp-wait">'
-    + (S.noVehicle ? '<div class="muted sm" style="color:var(--danger);margin-top:8px">Hesabına araç tanımlı değil; çağrı gelmez. Yöneticinden aracını eklemesini iste.</div>'
+    + (!S.online ? '<div class="muted sm" style="margin-top:8px">Çevrimdışısın · harita açık kalır; çağrı almak için çevrimiçi ol.</div>'
+       : S.noVehicle ? '<div class="muted sm" style="color:var(--danger);margin-top:8px">Hesabına araç tanımlı değil; çağrı gelmez. Yöneticinden aracını eklemesini iste.</div>'
        : S.located === false ? '<div class="muted sm" style="color:var(--coral-ink);margin-top:8px">Konumun alınamıyor. Konum iznini aç; yakınındaki çağrılar önce sana gelsin.</div>' + locBtn() : '')
     + '</div>'
+    + '<div class="card"><div class="krow"><span>Plaka</span><span class="v">' + esc(ME.plate) + '</span></div></div>'
     + reservation
     + statsCard;
 }
