@@ -75,4 +75,4 @@ check('GPS yolculuk ölçümü oluşur', !!(measured.trip && measured.trip.fare 
 const autoMeasured = await post('/api/ride/status', { id:rideD.id, status:'done', lat:P0.lat, lon:ld, at:td+30000 }, H);
 check('GPS ölçümüyle tek dokunuşta otomatik bitiş', autoMeasured.ok && autoMeasured.meter > 0, JSON.stringify(autoMeasured));
 check('GPS hesaplanan ücret yolculuğa kaydedilir', (await get('/api/ride?id=' + rideD.id)).ride.fare === autoMeasured.fare);
-summary();
+if (summary() > 0) process.exitCode = 1;
