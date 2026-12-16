@@ -1111,6 +1111,38 @@ nav button.on svg{color:#FFD65A!important;background:transparent!important}
 #app>header .kp-me:after{content:"";display:block;width:16px;height:2px;flex:none;background:#1F1B2E;border-radius:2px;box-shadow:0 -5px 0 #1F1B2E,0 5px 0 #1F1B2E}
 #app>.kp-pull{display:none!important}
 </style>
+
+<style id="herotaksi-approved-minimal-header-v4">
+/* Minimal üst alan: logo bandı yok; profil/avatar + hamburger */
+#app>header{
+ position:absolute!important;top:calc(8px + env(safe-area-inset-top))!important;
+ left:auto!important;right:10px!important;width:auto!important;z-index:700!important;
+ display:flex!important;justify-content:flex-end!important;gap:0!important;
+ padding:0!important;margin:0!important;background:transparent!important;
+ border:0!important;border-radius:0!important;box-shadow:none!important;
+ pointer-events:none!important
+}
+#app>header>.brand,#app>header>.kp-sos,#app>header>#onlineBox{display:none!important}
+#app>header>.kp-me{
+ pointer-events:auto!important;display:flex!important;align-items:center!important;
+ justify-content:space-between!important;gap:8px!important;width:82px!important;height:48px!important;
+ padding:5px 9px!important;border:1px solid #36547D!important;border-radius:26px!important;
+ background:#10264B!important;color:#F4F7FC!important;box-shadow:0 4px 16px rgba(0,0,0,.24)!important
+}
+#app>header>.kp-me:after{
+ content:"";display:block;width:16px;height:2px;flex:none;background:#F4F7FC;
+ border-radius:2px;box-shadow:0 -5px 0 #F4F7FC,0 5px 0 #F4F7FC
+}
+#app>main{padding-top:calc(64px + env(safe-area-inset-top))!important;padding-bottom:calc(24px + env(safe-area-inset-bottom))!important}
+#app>main .map{min-height:210px}
+#app>main .map.ride-map{height:min(58vh,520px);min-height:300px}
+#app>nav{display:none!important}
+#app .kp-status{margin-bottom:12px}
+#app .ride-active{gap:10px}
+#app .ride-active .map-nav{width:38px;height:38px;padding:0;justify-content:center;border-radius:50%}
+#app .ride-active .map-nav span{display:none}
+@media(max-height:700px){#app>main{padding-top:58px!important}#app>main .map.ride-map{min-height:240px}}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" role="img" aria-label="Herotaksi açılıyor">
