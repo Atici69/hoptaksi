@@ -43,7 +43,7 @@ body.pickmap #sheet{max-height:34vh}
 .leaflet-control-attribution{background:rgba(255,255,255,.85)!important;color:#9AA0A8!important;font-size:9px!important}
 .leaflet-control-attribution a{color:#737A85!important}
 /* yedek OSM karoları koyu temaya çevrilir; Positron vektör harita olduğu gibi (açık, sade) */
-.osm-base .leaflet-tile-pane{filter:saturate(.55) brightness(1.04) sepia(.06)}   /* WebGL yoksa yedek OSM: kahraman temasıyla uyumlu açık, yumuşak ton */
+.osm-base .leaflet-tile-pane{filter:saturate(.55) brightness(1.04) sepia(.06)}   /* WebGL yoksa yedek OSM: uyumlu açık, yumuşak ton */
 
 #brand{position:absolute;z-index:500;top:calc(14px + env(safe-area-inset-top));left:16px;
   display:flex;align-items:center;gap:7px;pointer-events:none}
@@ -1783,13 +1783,13 @@ function driverAva(d, cls){
     ? '<span class="'+cls+' hasph"><img src="'+esc(d.photo)+'" alt="'+esc(d.name)+'" onerror="this.parentNode.classList.remove(\'hasph\');this.remove()"></span>'
     : '<span class="'+cls+'">'+esc(initials(d.name))+'</span>';
 }
-function heroNeutralLevel(name){return String(name||'').replace(/Acemi Kahraman/gi,'Başlangıç').replace(/Süper Kahraman/gi,'Premium').replace(/Ultra Kahraman/gi,'Elit').replace(/Efsane Kahraman/gi,'Efsane').replace(/Kahraman/gi,'Standart');}
+function normalizePassengerLevel(name){return String(name||'').replace(/Acemi Kahraman/gi,'Başlangıç').replace(/Süper Kahraman/gi,'Premium').replace(/Ultra Kahraman/gi,'Elit').replace(/Efsane Kahraman/gi,'Efsane').replace(/Kahraman/gi,'Standart');}
 var LVICON = { 'Başlangıç':'🌱', 'Standart':'🦸', 'Premium':'⚡', 'Elit':'🔥', 'Efsane':'👑' };
 function driverCard(d){
   return '<div class="driver">'
     + driverAva(d, 'dava')
     + '<span class="dn"><b>'+esc(d.name)+'</b><small>★ '+Number(d.rating||4.9).toFixed(2)+' · doğrulanmış sürücü</small>'
-    + (d.level ? '<small class="lvtag"><span translate="no">'+esc(LVICON[d.level]||'🦸')+'</span> <span>'+esc(heroNeutralLevel(d.level))+'</span></small>' : '')
+    + (d.level ? '<small class="lvtag"><span translate="no">'+esc(LVICON[d.level]||'🦸')+'</span> <span>'+esc(normalizePassengerLevel(d.level))+'</span></small>' : '')
     + '<small>'+esc(d.car || 'Taksi')+'</small></span>'
     + '<span class="plate"><b>'+esc(d.plate)+'</b><small>Plaka</small></span>'
     + '</div>';
