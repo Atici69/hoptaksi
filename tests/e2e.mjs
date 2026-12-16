@@ -49,7 +49,7 @@ async function tab(url, geo = true) {
   });
   await send('Runtime.enable'); await send('Page.enable');
   // uygulama Türkçe sınanır (dil seçeneği ayrıca: tests/i18n.mjs)
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{localStorage.setItem('hero_lang','tr')}catch(e){}" });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{window.__HERO_MAPS_TEST_MODE=true;localStorage.setItem('hero_lang','tr')}catch(e){}" });
   if (geo) {
     await send('Browser.grantPermissions', { origin: B, permissions: ['geolocation'] });
     await send('Emulation.setGeolocationOverride', { latitude: 41.0369, longitude: 28.9855, accuracy: 10 });
