@@ -985,7 +985,8 @@ body.riding #tabbar{display:none!important}
 <header id="kpHead">
   <img class="wm" src="brand/herotaksi-logo-koyu.svg" alt="Herotaksi" width="140" height="36">
   <button class="kp-sos" type="button" data-act="sos" aria-label="Acil durum"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M12 8v5M12 16.5v.01"/></svg></button>
-  <button class="kp-me" type="button" data-act="merkez" aria-label="Profil Menüsü" aria-expanded="false" aria-controls="merkez"><span id="kpAva">🙂</span><span id="kpBadge" class="kp-badge" hidden></span></button>
+  <button class="kp-me" type="button" data-act="merkez" aria-label="Profil" aria-expanded="false" aria-controls="merkez"><span id="kpAva">🙂</span><span id="kpBadge" class="kp-badge" hidden></span></button>
+  <button class="kp-menu" type="button" data-act="merkez" aria-label="Menüyü aç" aria-expanded="false" aria-controls="merkez"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
 </header>
 <div id="merkez" class="merkez" hidden></div>
 <main id="sheet"></main>
@@ -3879,6 +3880,61 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
  padding-bottom:env(safe-area-inset-bottom)!important}
 #sheet{padding-top:calc(78px + env(safe-area-inset-top))!important;
  padding-bottom:calc(88px + env(safe-area-inset-bottom))!important}
+</style>
+
+
+<style id="herotaksi-approved-dual-header-v5">
+/* Approved passenger layout: full logo left, independent profile and hamburger right. */
+#brand{display:none!important}
+#kpHead{position:fixed!important;top:calc(8px + env(safe-area-inset-top))!important;left:14px!important;right:14px!important;width:auto!important;min-height:44px!important;z-index:900!important;display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important;padding:0!important;margin:0!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;pointer-events:none!important}
+#kpHead>.wm{display:block!important;visibility:visible!important;opacity:1!important;position:static!important;height:34px!important;width:auto!important;max-width:min(48vw,160px)!important;margin:0 auto 0 0!important;filter:none!important;flex:none!important;pointer-events:none!important}
+#kpHead>.kp-sos{display:none!important}
+#kpHead>.kp-me{pointer-events:auto!important;display:flex!important;align-items:center!important;justify-content:center!important;width:40px!important;height:40px!important;min-width:40px!important;padding:3px!important;border:1px solid #D8E1ED!important;border-radius:50%!important;background:#fff!important;color:#14213D!important;box-shadow:0 3px 12px rgba(20,40,80,.12)!important}
+#kpHead>.kp-me:after{content:none!important;display:none!important}
+#kpHead>.kp-me #kpAva{width:32px!important;height:32px!important;border-radius:50%!important;display:flex!important;align-items:center!important;justify-content:center!important;background:#EAF0F7!important;color:#14213D!important;font-size:13px!important;font-weight:800!important}
+#kpHead>.kp-menu{pointer-events:auto!important;display:flex!important;align-items:center!important;justify-content:center!important;width:40px!important;height:40px!important;min-width:40px!important;padding:0!important;border:1px solid #D8E1ED!important;border-radius:50%!important;background:#fff!important;color:#14213D!important;box-shadow:0 3px 12px rgba(20,40,80,.12)!important}
+#kpHead>.kp-menu svg{width:19px!important;height:19px!important;fill:none!important;stroke:currentColor!important;stroke-width:2!important;stroke-linecap:round!important}
+#tabbar{display:flex!important;position:fixed!important;left:0!important;right:0!important;bottom:0!important;z-index:850!important;height:calc(66px + env(safe-area-inset-bottom))!important;padding:4px 8px env(safe-area-inset-bottom)!important;background:#101A2B!important;border:0!important;border-top:1px solid #293951!important;border-radius:0!important;box-shadow:0 -8px 24px rgba(0,0,0,.16)!important;gap:0!important}
+#tabbar button{flex:1!important;min-width:0!important;color:#A6B3C6!important;font-size:11px!important;font-weight:800!important;background:transparent!important}
+#tabbar button.on{color:#FFD65A!important;background:rgba(255,214,90,.10)!important}
+body.riding #tabbar{display:none!important}
+@media(max-width:380px){#kpHead>.wm{max-width:calc(100vw - 145px)!important;height:30px!important}}
+</style>
+
+<style id="herotaksi-final-passenger-visibility-fix">
+/* Final approved passenger header: high-contrast logo, profile + separate menu. */
+#kpHead{
+ position:fixed!important;top:0!important;left:0!important;right:0!important;width:100%!important;
+ min-height:calc(66px + env(safe-area-inset-top))!important;
+ padding:calc(10px + env(safe-area-inset-top)) 14px 10px!important;
+ display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important;
+ background:linear-gradient(110deg,#071A3D,#12315F)!important;
+ border:0!important;border-bottom:1px solid #29466F!important;border-radius:0 0 18px 18px!important;
+ box-shadow:0 7px 22px rgba(8,28,65,.28)!important;pointer-events:auto!important;z-index:950!important
+}
+#kpHead>.wm{display:block!important;visibility:visible!important;opacity:1!important;filter:none!important;
+ height:36px!important;width:auto!important;max-width:min(48vw,165px)!important;
+ margin:0 auto 0 0!important;flex:none!important;pointer-events:none!important}
+#kpHead>.kp-sos{display:none!important}
+#kpHead>.kp-me,#kpHead>.kp-menu{display:flex!important;visibility:visible!important;opacity:1!important;
+ pointer-events:auto!important;align-items:center!important;justify-content:center!important;
+ width:42px!important;height:42px!important;min-width:42px!important;flex:none!important;padding:0!important;
+ border:1px solid rgba(255,255,255,.3)!important;border-radius:50%!important;background:#fff!important;
+ color:#10264B!important;box-shadow:0 3px 12px rgba(0,0,0,.18)!important}
+#kpHead>.kp-me:after{display:none!important;content:none!important}
+#kpHead>.kp-me #kpAva{width:32px!important;height:32px!important;border-radius:50%!important}
+#kpHead>.kp-menu svg{width:20px!important;height:20px!important;fill:none!important;stroke:currentColor!important;
+ stroke-width:2!important;stroke-linecap:round!important}
+#tabbar{display:flex!important;visibility:visible!important;position:fixed!important;left:0!important;right:0!important;
+ bottom:0!important;z-index:960!important;height:calc(66px + env(safe-area-inset-bottom))!important;
+ padding:4px 8px env(safe-area-inset-bottom)!important;background:#101A2B!important;
+ border:0!important;border-top:1px solid #293951!important;border-radius:0!important;
+ box-shadow:0 -8px 24px rgba(0,0,0,.2)!important}
+#tabbar button{display:flex!important;visibility:visible!important;flex:1 1 0!important;min-width:0!important;
+ flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;
+ color:#A6B3C6!important;font-size:11px!important;font-weight:800!important;background:transparent!important}
+#tabbar button.on{color:#FFD65A!important;background:rgba(255,214,90,.1)!important}
+#sheet{padding-top:calc(78px + env(safe-area-inset-top))!important;padding-bottom:calc(78px + env(safe-area-inset-bottom))!important}
 </style>
 
 </body>
