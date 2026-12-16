@@ -3164,15 +3164,28 @@ function startMapPick(forWhat){
   map.on('moveend', onPickMove);
 }
 function mapPointAtPin(){
-  if(!map) return null;
-  var p = pinPoint(), ll = null;
-  try { if(typeof map.containerPointToLatLng==='function') ll = map.containerPointToLatLng([p.x,p.y]); } catch(e) {}
-  var lat = Number(ll && ll.lat), lon = Number(ll && (ll.lng != null ? ll.lng : ll.lon));
-  if(!Number.isFinite(lat) || !Number.isFinite(lon)){
-    try { ll = typeof map.getCenter==='function' ? map.getCenter() : null; } catch(e) { ll = null; }
-    lat = Number(ll && ll.lat); lon = Number(ll && (ll.lng != null ? ll.lng : ll.lon));
+  function coordinates(value){
+    if(!value) return null;
+    var lat = value.lat, lon = value.lng != null ? value.lng : value.lon;
+    try { if(typeof lat==='function') lat=lat.call(value); } catch(e) { lat=null; }
+    try { if(typeof lon==='function') lon=lon.call(value); } catch(e) { lon=null; }
+    lat=Number(lat); lon=Number(lon);
+    return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat)<=90 && Math.abs(lon)<=180 ? {lat:lat,lon:lon} : null;
   }
-  return Number.isFinite(lat) && Number.isFinite(lon) ? {lat:lat,lon:lon} : null;
+  if(map){
+    var p=pinPoint(), ll=null, point=null;
+    try { if(typeof map.containerPointToLatLng==='function') ll=map.containerPointToLatLng([p.x,p.y]); } catch(e) {}
+    point=coordinates(ll);
+    if(point) return point;
+    try { ll=typeof map.getCenter==='function' ? map.getCenter() : null; } catch(e) { ll=null; }
+    point=coordinates(ll);
+    if(point) return point;
+    try { ll=map.gmap && typeof map.gmap.getCenter==='function' ? map.gmap.getCenter() : null; } catch(e) { ll=null; }
+    point=coordinates(ll);
+    if(point) return point;
+  }
+  /* Harita projeksiyonu henüz hazır değilse, seçici açılırken kullanılan gerçek GPS noktası korunur. */
+  return PICKUP && PICKUP.real ? coordinates(PICKUP) : null;
 }
 function onPickMove(){
   if(S.phase!=='pickmap') return;
