@@ -1148,6 +1148,17 @@ nav button.on svg{color:#FFD65A!important;background:transparent!important}
 #app>header>.kp-me .kp-ringsvg{width:38px!important;height:38px!important}
 #app>header>.kp-me .kp-ph{inset:3px!important;font-size:14px!important}
 </style>
+<style id="herotaksi-driver-bottom-nav-final">
+/* Sürücü: marka logosu görünür; üç öğeli sabit alt gezinme */
+header .brand{display:flex!important;align-items:center!important;flex:0 1 auto!important;min-width:0!important;margin-right:auto!important}
+header .brand .wm{display:block!important;width:auto!important;height:34px!important;max-width:min(42vw,150px)!important;object-fit:contain!important}
+#nav{display:flex!important;position:fixed!important;left:0!important;right:0!important;bottom:0!important;z-index:850!important;flex:0 0 auto!important;justify-content:space-around!important;gap:2px!important;overflow:visible!important;padding:7px 6px calc(7px + env(safe-area-inset-bottom))!important;margin:0!important;background:#101A2B!important;border:0!important;border-top:1px solid #293951!important;border-radius:0!important;box-shadow:0 -8px 24px rgba(0,0,0,.22)!important}
+#nav button{flex:1 1 0!important;min-width:0!important;display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:center!important;gap:3px!important;padding:5px 2px!important;border:0!important;border-radius:10px!important;background:transparent!important;color:#A6B3C6!important;font-size:10px!important;font-weight:800!important;white-space:normal!important;text-align:center!important}
+#nav button.on{background:rgba(255,214,90,.10)!important;color:#FFD65A!important;box-shadow:none!important}
+#nav button svg{width:19px!important;height:19px!important}
+#view{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important}
+@media(max-width:380px){header .brand .wm{max-width:36vw!important;height:30px!important}}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" role="img" aria-label="Herotaksi açılıyor">
@@ -3387,12 +3398,11 @@ function render(){
   el('app').classList.toggle('has-incoming', !!(S.ride && S.ride.status === 'searching'));
   if(el('lmap')) initMap(); else if(LMAP){ try{ LMAP.remove(); }catch(e){} LMAP = null; LME = null; }
   el('nav').innerHTML = [
-    {id:'req', label:'Çağrılar', ico:'req'},
-    {id:'res', label:'Rezervasyon', ico:'cal'},
-    {id:'earn', label:'Kazanç', ico:'earn'}
+    {id:'res', label:'Rezervasyonlarım', ico:'cal'},
+    {id:'hist', label:'Yolculuklarım', ico:'req'},
+    {id:'earn', label:'Kazançlarım', ico:'earn'}
   ].map(function(t){
-    var badge = (t.id==='req' && S.online && S.ride) ? '<span class="badge-n">1</span>'
-      : (t.id==='res' && RES.mine.length) ? '<span class="badge-n">' + RES.mine.length + '</span>' : '';
+    var badge = (t.id==='res' && RES.mine.length) ? '<span class="badge-n">' + RES.mine.length + '</span>' : '';
     return '<button class="' + (S.tab===t.id?'on':'') + '" data-act="tab" data-v="' + t.id + '">'
       + ic(t.ico) + '<span style="position:relative">' + t.label + badge + '</span></button>';
   }).join('');
