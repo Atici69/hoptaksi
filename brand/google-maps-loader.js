@@ -9,6 +9,13 @@
   function start() {
     if (started) return;
     started = true;
+    if (window.__HERO_MAPS_TEST_MODE === true) {
+      var mock = document.createElement('script');
+      mock.src = '/brand/google-maps-browser-mock.js';
+      mock.onerror = function () { fail('Google Maps test mock yüklenemedi.'); };
+      document.head.appendChild(mock);
+      return;
+    }
     fetch('/api/maps-config', { credentials: 'same-origin', cache: 'no-store', headers: { 'Accept': 'application/json' } })
       .then(function (r) { if (!r.ok) throw new Error('Harita yapılandırması alınamadı (' + r.status + ')'); return r.json(); })
       .then(function (cfg) {
