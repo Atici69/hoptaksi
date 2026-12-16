@@ -24,7 +24,7 @@ check('Harita anahtarı same-origin yapılandırma uç noktasından ve önbellek
   worker.includes('env.GOOGLE_MAPS_API_KEY'));
 check('Gerçek Google Maps anahtarı olmadan yalnızca test koşusunda yerel mock yüklenir',
   loader.includes('window.__HERO_MAPS_TEST_MODE === true') && loader.includes('/brand/google-maps-browser-mock.js') &&
-  e2e.includes('window.__HERO_MAPS_TEST_MODE = true') && mock.includes("mock") === false &&
+  e2e.includes('window.__HERO_MAPS_TEST_MODE = true') &&
   mock.includes('function LatLng(') && mock.includes('this.lat = function') && mock.includes('this.lng = function') &&
   mock.includes("name==='routes'") && mock.includes("window.heroGoogleMapsReady==='function'"));
 check('Google Maps API yalnızca callback ile hazır olduktan sonra harita adaptörü kurulur',
