@@ -56,9 +56,9 @@
   GoogleLine.prototype.remove = function () { this.line.setMap(null); };
   function GoogleMap(el, opts) {
     this.container = typeof el === 'string' ? document.getElementById(el) : el;
-    this.layers = new Set(); this.events = [];
+    this.layers = new Set(); this.events = []; this._center = { lat: 41.03, lng: 28.98 };
     this.gmap = new google.maps.Map(this.container, {
-      center: { lat: 41.03, lng: 28.98 }, zoom: 10, mapTypeId: 'roadmap',
+      center: this._center, zoom: 10, mapTypeId: 'roadmap',
       disableDefaultUI: true, clickableIcons: false, gestureHandling: 'greedy',
       keyboardShortcuts: true, fullscreenControl: false, streetViewControl: false,
       mapTypeControl: false, rotateControl: false, scaleControl: false,
@@ -75,14 +75,14 @@
     this._projection.onRemove = function () {};
     this._projection.setMap(this.gmap);
   }
-  GoogleMap.prototype.setView = function (p, z) { this.gmap.setCenter(ll(p)); if (z != null) this.gmap.setZoom(z); return this; };
+  GoogleMap.prototype.setView = function (p, z) { this._center = ll(p); this.gmap.setCenter(this._center); if (z != null) this.gmap.setZoom(z); return this; };
   GoogleMap.prototype.setZoom = function (z) { this.gmap.setZoom(z); return this; };
   GoogleMap.prototype.getZoom = function () { return this.gmap.getZoom() || 0; };
-  GoogleMap.prototype.getCenter = function () { return ll(this.gmap.getCenter()); };
+  GoogleMap.prototype.getCenter = function () { var c = null; try { c = this.gmap.getCenter(); } catch (e) {} return c ? ll(c) : { lat: this._center.lat, lng: this._center.lng }; };
   GoogleMap.prototype.getContainer = function () { return this.container; };
   GoogleMap.prototype.getSize = function () { return { x: this.container.clientWidth, y: this.container.clientHeight }; };
   GoogleMap.prototype.invalidateSize = function () { google.maps.event.trigger(this.gmap, 'resize'); return this; };
-  GoogleMap.prototype.panTo = function (p) { this.gmap.panTo(ll(p)); return this; };
+  GoogleMap.prototype.panTo = function (p) { this._center = ll(p); this.gmap.panTo(this._center); return this; };
   GoogleMap.prototype.panBy = function (p) { this.gmap.panBy(Number(p[0]) || 0, Number(p[1]) || 0); return this; };
   GoogleMap.prototype.fitBounds = function (value, opts) {
     var b = value && typeof value.getNorthEast === 'function' ? value : boundsFrom(value);
