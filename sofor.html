@@ -2411,7 +2411,7 @@ function sendLoc(force){
   }).then(function(){ locSending = false; }, function(){ locSending = false; });
 }
 
-/* ================= Kahraman kokpiti ================= */
+/* Arayüz kodu */
 /* Günlük kazanç hedefi: yalnızca bu telefonda saklanır; profil halkası hedefe göre dolar */
 function kpGoal(){ var g = parseInt(store.get('goal', 0), 10); return g >= 100 ? g : 0; }
 function kpEarned(){ return (S.stats && S.stats.todayEarnings) || 0; }
@@ -2548,7 +2548,7 @@ function merkezHtml(){
     + '<div class="mk-panel" role="dialog" aria-modal="true" aria-label="Profil Menüsü">'
     + '<div class="mk-hero"><span class="kp-ring kp-ring-l">' + kpRing(96, g ? kpEarned() / g : 0, kpAvatar()) + '</span>'
     + '<div class="mk-who"><b>' + esc(ME.name || '') + '</b>'
-    + (lv ? '<small class="mk-lv"><span translate="no">' + esc(lv.icon) + '</span> <span>' + esc(heroNeutralLevel(lv.name)) + '</span></small>' : '')
+    + (lv ? '<small class="mk-lv"><span translate="no">' + esc(lv.icon) + '</span> <span>' + esc(normalizeDriverLevel(lv.name)) + '</span></small>' : '')
     + '<small class="mk-meta">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + ' · <span>' + S.stats.todayTrips + '</span> <span>yolculuk bugün</span></small></div>'
     + '<button class="mk-x" data-act="merkez" aria-label="Kapat">✕</button></div>'
     + grp([
@@ -2556,7 +2556,7 @@ function merkezHtml(){
         row('tab','res','Rezervasyon','cal', RES.mine.length ? '<span>' + RES.mine.length + '</span> <span>üstlendiğin</span>' : (RES.open.length ? '<span>' + RES.open.length + '</span> <span>bekleyen</span>' : '')),
         row('tab','earn','Kazanç','earn', esc(tl(kpEarned()))),
         row('goal','','Günlük hedef','target', g ? '<span>' + esc(tl(kpEarned())) + '</span> / <span>' + esc(tl(g)) + '</span>' : 'Koy'),
-        row('tab','earn','Seviyem','star', lv && lv.next ? '<span>' + (lv.next.tripsLeft || 0) + '</span> <span>yolculuk kaldı</span>' : (lv ? esc(heroNeutralLevel(lv.name)) : ''))
+        row('tab','earn','Seviyem','star', lv && lv.next ? '<span>' + (lv.next.tripsLeft || 0) + '</span> <span>yolculuk kaldı</span>' : (lv ? esc(normalizeDriverLevel(lv.name)) : ''))
       ])
     + grp([
         row('davet','','Arkadaşlarını davet et','gift', '<span>250 ₺</span>'),
@@ -2605,7 +2605,7 @@ if(window.HeroDestek) HeroDestek.init({
   onChange: function(){ if(!NAV_D) navSync(); },
   onUnread: function(n){ S.supUnread = n; headerBlock(); }
 });
-/* ================= Davet: Kahraman ekibin (sürücü ve yolcu davet et) ================= */
+/* Arayüz kodu */
 if(window.HeroDavet) HeroDavet.init({
   side: 'd', api: function(p, o){ return api(p, o); }, toast: function(m){ toast(m); }, t: chatT,
   loggedIn: function(){ return !!DTOKEN; },
@@ -2895,23 +2895,23 @@ function viewIncoming(r){
 function payLabel(v){
   return v === 'nakit' ? 'Nakit (elden)' : v === 'kart' ? 'Kredi kartı (uygulamadan)' : v === 'bakiye' ? 'Hero Cüzdan (uygulamadan)' : '';
 }
-/* Kahraman seviyesi: son 90 günün yolculuk sayısı ve puanına göre (sunucu hesaplar) */
+/* Arayüz kodu */
 function levelRow(){
   var lv = S.stats.level;
   if(!lv) return '';
-  return '<div class="krow"><span>Seviyen</span><span class="v"><span translate="no">' + esc(lv.icon) + '</span> <span>' + esc(heroNeutralLevel(lv.name)) + '</span></span></div>';
+  return '<div class="krow"><span>Seviyen</span><span class="v"><span translate="no">' + esc(lv.icon) + '</span> <span>' + esc(normalizeDriverLevel(lv.name)) + '</span></span></div>';
 }
-function heroNeutralLevel(name){return String(name||'').replace(/Acemi Kahraman/gi,'Başlangıç').replace(/Süper Kahraman/gi,'Premium').replace(/Ultra Kahraman/gi,'Elit').replace(/Efsane Kahraman/gi,'Efsane').replace(/Kahraman/gi,'Standart');}
+function normalizeDriverLevel(name){return String(name||'').replace(/Acemi Kahraman/gi,'Başlangıç').replace(/Süper Kahraman/gi,'Premium').replace(/Ultra Kahraman/gi,'Elit').replace(/Efsane Kahraman/gi,'Efsane').replace(/Kahraman/gi,'Standart');}
 function viewLevel(){
   var lv = S.stats.level;
   if(!lv) return '';
-  var h = '<div class="card"><div class="lvl"><span class="ico" translate="no">' + esc(lv.icon) + '</span><span style="flex:1"><small class="muted sm">Sürücü seviyen</small><b>' + esc(heroNeutralLevel(lv.name)) + '</b></span></div>';
+  var h = '<div class="card"><div class="lvl"><span class="ico" translate="no">' + esc(lv.icon) + '</span><span style="flex:1"><small class="muted sm">Sürücü seviyen</small><b>' + esc(normalizeDriverLevel(lv.name)) + '</b></span></div>';
   var cur = (S.stats.levels || []).filter(function(x){ return x.key === lv.key; })[0];
   if(cur && cur.perk) h += '<div class="card" style="margin:10px 0 0;border-color:var(--lime-ink);font-weight:700;font-size:13px">🌙 <span>' + esc(cur.perk) + '</span></div>';
   if(lv.next){
     var nx = (S.stats.levels || []).filter(function(x){ return x.key === lv.next.key; })[0];
     h += '<div class="lvbar"><i style="width:' + Math.round(lv.progress * 100) + '%"></i></div>'
-      + '<div class="krow"><span>Sıradaki seviye</span><span class="v"><span translate="no">' + esc(lv.next.icon) + '</span> <span>' + esc(heroNeutralLevel(lv.next.name)) + '</span></span></div>'
+      + '<div class="krow"><span>Sıradaki seviye</span><span class="v"><span translate="no">' + esc(lv.next.icon) + '</span> <span>' + esc(normalizeDriverLevel(lv.next.name)) + '</span></span></div>'
       + '<div class="krow"><span>Kalan yolculuk</span><span class="v">' + (lv.next.tripsLeft || 0) + '</span></div>'
       + (lv.next.rating ? '<div class="krow"><span>Gereken puan</span><span class="v">★ ' + lv.next.rating.toFixed(1) + ' ' + (lv.next.ratingOk ? '✓' : '') + '</span></div>' : '');
     if(nx && nx.perk) h += '<div class="muted sm" style="margin-top:6px">🌙 <span>' + esc(nx.name) + '</span>: <span>' + esc(nx.perk) + '</span></div>';
