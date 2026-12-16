@@ -82,11 +82,9 @@ public class Main extends Activity {
 
     private static final String MAP_POLL_JS =
             "(function(){var n=0;var t=setInterval(function(){n++;"
-          + "var map=document.querySelector('.gm-style');"
-          + "var drawn=!!(map && map.querySelector('canvas,img,[class*=tile]'));"
-          + "if(map && drawn){clearInterval(t);"
-          + "try{window.HopTaksi.mapReady();}catch(e){}}"
-          + "else if(n>48){clearInterval(t);"
+          + "var c=document.querySelectorAll('.gm-style canvas').length;"
+          + "var has=!!document.querySelector('.gm-style');"
+          + "if(has && (c>=1 || n>40)){clearInterval(t);"
           + "try{window.HopTaksi.mapReady();}catch(e){}}"
           + "},250);})();";
 
