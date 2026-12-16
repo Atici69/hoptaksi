@@ -164,9 +164,16 @@
       throw new Error('Google Maps kitaplığı kullanıma hazır değil.');
     }
     installPromise = (async function () {
-      var lib = await google.maps.importLibrary('maps');
-      ['Map','OverlayView','Polyline','LatLng','LatLngBounds','Point'].forEach(function (name) {
-        if (lib && lib[name]) google.maps[name] = lib[name];
+      var loaded = await Promise.all([
+        google.maps.importLibrary('maps'),
+        google.maps.importLibrary('core')
+      ]);
+      var lib = loaded[0] || {}, core = loaded[1] || {};
+      ['Map','OverlayView','Polyline'].forEach(function (name) {
+        if (lib[name]) google.maps[name] = lib[name];
+      });
+      ['LatLng','LatLngBounds','Point'].forEach(function (name) {
+        if (core[name]) google.maps[name] = core[name];
       });
       if (!google.maps.Map || !google.maps.OverlayView || !google.maps.Polyline || !google.maps.LatLngBounds) {
         throw new Error('Google Maps temel sınıfları yüklenemedi.');
