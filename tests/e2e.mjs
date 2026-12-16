@@ -49,7 +49,7 @@ async function tab(url, geo = true) {
   });
   await send('Runtime.enable'); await send('Page.enable');
   // uygulama Türkçe sınanır (dil seçeneği ayrıca: tests/i18n.mjs)
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{window.__HERO_MAPS_TEST_MODE=true;localStorage.setItem('hero_lang','tr')}catch(e){}" });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: "try {\n  window.__HERO_MAPS_TEST_MODE = true;\n  localStorage.setItem('hero_lang', 'tr');\n  var __heroFetch = window.fetch.bind(window);\n  window.fetch = function(input, init) {\n    var url = typeof input === 'string' ? input : (input && input.url) || '';\n    var method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();\n    var body = init && init.body;\n    if (method === 'POST' && /\\/api\\/ride\\/accept(?:\\?|$)/.test(url)) {\n      try { window.__e2eAcceptedRideId = JSON.parse(body || '{}').id || ''; } catch (e) {}\n    }\n    var pending = __heroFetch(input, init);\n    if (method === 'POST' && /\\/api\\/ride(?:\\?|$)/.test(url)) {\n      pending.then(function(response) {\n        response.clone().json().then(function(data) {\n          if (data && data.ok && data.id) window.__e2eRideId = data.id;\n        }).catch(function() {});\n      }).catch(function() {});\n    }\n    if (method === 'GET' && /\\/api\\/ride\\?id=/.test(url)) {\n      pending.then(function(response) {\n        response.clone().json().then(function(data) {\n          window.__e2eLastRidePoll = { http: response.status, data: data };\n        }).catch(function() {});\n      }).catch(function() {});\n    }\n    return pending;\n  };\n} catch (e) {}" });
   if (geo) {
     await send('Browser.grantPermissions', { origin: B, permissions: ['geolocation'] });
     await send('Emulation.setGeolocationOverride', { latitude: 41.0369, longitude: 28.9855, accuracy: 10 });
@@ -164,8 +164,8 @@ try {
   if (acceptVisible) {
     await D.click('[data-act="accept"]'); await sleep(1500);
   }
-  const passengerRequestedRideId = await P.ev('String(S.rideId || "")');
-  const driverAcceptedRideId = await D.ev('String(S.ride && S.ride.id || "")');
+  const passengerRequestedRideId = await P.ev('String(window.__e2eRideId || "")');
+  const driverAcceptedRideId = await D.ev('String(window.__e2eAcceptedRideId || "")');
   ok('sürücü yolcunun açtığı aynı çağrıyı kabul eder', !!passengerRequestedRideId && passengerRequestedRideId === driverAcceptedRideId,
     'yolcu=' + passengerRequestedRideId + ' sürücü=' + driverAcceptedRideId);
   ok('sürücü çağrıyı kabul eder', ['accepted', 'arriving', 'arrived'].includes(await D.ev('S.ride && S.ride.status')), await D.ev('S.ride && S.ride.status')); // binme noktasındaysa hemen "geldi" olur
@@ -173,21 +173,20 @@ try {
   ok('yol tarifi seçilen navigasyonla (Yandex)', (await D.text()).includes('Yandex Navigasyon'));
   await sleep(3000);
   // Yolcu uygulaması gizli sekmede seyrek sorar; ekrana gelince hemen yeniler (gerçek kullanımdaki gibi öne getirilir)
+  // Sekmeyi gerçek görünür duruma getir; uygulamanın kendi visibilitychange/poll akışını kullan.
+  await P.send('Emulation.setPageVisibilityState', { visibilityState: 'visible' }).catch(() => {});
   await P.send('Page.bringToFront');
-  // Arka plandaki sekmede yolculuk yoklaması 10 sn aralığına düşer. Öne alındığında gerçek görünürlük olayıyla aynı kontrolü hemen tetikle.
   let pt = '';
   let passengerMatched = false;
   for (let i = 0; i < 15; i++) {
-    await P.ev('lastRideCheck=0; checkRide()');
     await sleep(1000);
     pt = await P.text();
     if (pt.includes('34 EE 299') && pt.includes('Deneme Sürücü')) { passengerMatched = true; break; }
   }
   ok('yolcu sürücüyü ve plakayı görür', passengerMatched, pt.slice(0, 300));
   ok('yolcu sürücünün fotoğrafını görür', await P.ev(`(function(){var i=document.querySelector('.dava img'); return !!(i && i.complete && i.naturalWidth > 0);})()`), await P.ev(`(document.querySelector('.dava')||{}).outerHTML`));
-  console.log('  ℹ yolcu kimliği/durum: ' + String(await P.ev(`JSON.stringify({rideId:S.rideId,rideStatus:S.rideStatus,phase:S.phase,ptok:!!S.ptok})`)));
-  console.log('  ℹ sürücü kimliği/durum: ' + String(await D.ev(`JSON.stringify({rideId:S.ride&&S.ride.id,status:S.ride&&S.ride.status,phase:S.phase})`)));
-  console.log('  ℹ yolcu API yanıtı: ' + String(await P.ev(`(async function(){try{var r=await api('/ride?id='+encodeURIComponent(S.rideId));return JSON.stringify({http:r&&r.__status,ok:r&&r.ok,error:r&&r.error,status:r&&r.ride&&r.ride.status,driver:r&&r.ride&&r.ride.driver&&{name:r.ride.driver.name,plate:r.ride.driver.plate,photo:!!r.ride.driver.photo}})}catch(e){return JSON.stringify({exception:String(e)})}})()`)));
+  console.log('  ℹ yolcu API yoklama tanısı: ' + String(await P.ev(`JSON.stringify(window.__e2eLastRidePoll || null)`)));
+  console.log('  ℹ yolculuk kimlikleri: ' + JSON.stringify({ passengerRequestedRideId, driverAcceptedRideId }));
   const live = await (await fetch(B + '/api/admin/driver?id=' + d.id, { headers: A, signal: AbortSignal.timeout(15000) })).json();
   ok('sürücünün canlı konumu sunucuya ve yolcuya gider', live.driver.last_lat != null && Math.abs(live.driver.last_lat - 41.0369) < 0.01, JSON.stringify([live.driver.last_lat, live.driver.last_lon]));
   console.log('— Mesajlaşma');
