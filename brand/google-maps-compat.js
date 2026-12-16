@@ -20,7 +20,7 @@
     this.overlay.onAdd = function () {
       self.node = document.createElement('div');
       self.node.className = 'hero-google-marker';
-      self.node.style.cssText = 'position:absolute;white-space:nowrap;transform:translate(-50%,-100%);pointer-events:auto;will-change:transform;opacity:' + self.opacity + ';';
+      self.node.style.cssText = 'position:absolute;white-space:nowrap;transform:translate(-50%,-100%);pointer-events:auto;will-change:transform;opacity:' + self.opacity + ';z-index:' + Number(self.opts.zIndexOffset || 1) + ';';
       self.node.innerHTML = self.icon.html || '';
       if (self.opts.title) self.node.title = String(self.opts.title);
       var panes = self.overlay.getPanes();
