@@ -214,7 +214,9 @@ try {
   ok('kabulden sonra tek adım: "Yolculuğu başlat"', (await D.ev(`document.querySelector('[data-act="next"]').textContent`)).includes('Yolculuğu başlat'));
   await D.click('[data-act="next"]'); await sleep(1500);
   ok('sürücü yolculuğu başlatır', (await D.ev('S.ride && S.ride.status')) === 'riding');
-  ok('yolculukta düğme "Bitir"', (await D.ev(`document.querySelector('[data-act="next"]').textContent`)).includes('Bitir'));
+  ok('yolculukta tek ana işlem "YOLCULUĞU BİTİR"', (await D.ev(`document.querySelectorAll('[data-act="next"]').length===1 && document.querySelector('[data-act="next"]').textContent`)).includes('YOLCULUĞU BİTİR'));
+  ok('yolculuk ekranında ücret ve HGS girişleri yok', !(await D.ev(`!!document.querySelector('#meterIn,#hgsIn,#tripLive,#tollLive')`)));
+  ok('navigasyon küçük harita köşesinde', await D.ev(`!!document.querySelector('.map-nav[data-act="navgo"]')`));
   await P.send('Page.bringToFront'); await sleep(2500);
   const tripScreen = await P.text();
   ok('yolcu ekranı yolculuk sürüyor gösterir', tripScreen.includes('Yolculuğun devam ediyor') && await P.ev(`document.body.classList.contains('riding')`), tripScreen.slice(0, 240));
@@ -226,16 +228,10 @@ try {
     await sleep(4500);
   }
   await sleep(3000);
-  const meterType = (v) => D.ev(`(function(){var i=document.getElementById('meterIn'); i.value='${v}'; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   const trip = await D.ev('JSON.stringify(S.ride.trip)');
-  ok('sürücü sistem ölçümünü görür', trip && trip !== 'null' && (await D.ev(`(document.getElementById('tripLive')||{}).textContent||''`)).includes('Sistem ölçümü'), trip);
-  await meterType(9999);
-  await D.click('[data-act="next"]'); await sleep(1500);
-  ok('ölçümün çok üstündeki tutar kabul edilmez', (await D.ev('S.ride && S.ride.status')) === 'riding' && !!(await D.ev(`(document.getElementById('meterWarn')||{}).textContent`)));
-  const est = await D.ev('S.ride.trip ? S.ride.trip.fare : S.ride.est');
-  await meterType(est);
-  await D.click('[data-act="next"]'); await sleep(1500);
-  ok('sürücü taksimetre tutarını girip bitirir', !!(await D.ev('S.summary')));
+  ok('sistem yolculuk ölçümünü arka planda toplar', trip && trip !== 'null', trip);
+  await D.click('[data-act="next"]'); await sleep(1800);
+  ok('sürücü tek dokunuşla yolculuğu bitirir', !!(await D.ev('S.summary')));
   await P.send('Page.bringToFront'); await sleep(3000);
   ok('yolcu tutarı görür', (await P.text()).includes('Taksimetre tutarı'));
   await P.shot('/tmp/e2e-6-yolcu-odeme.png');
