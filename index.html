@@ -1932,7 +1932,7 @@ function viewArrived(){
     + '<div class="kp-acts" style="margin:0 0 9px"><button class="btn ghost" data-act="msg">'+bic('chat')+'<span>Mesaj</span>'+chatBadge()+'</button>'
     + '<button class="btn ghost" data-act="call" aria-label="Sürücüyü ara">'+bic('phone')+'<span>Ara</span></button></div>'
     + noshowNote()
-    + '<button class="btn" data-act="start">Yolculuğa başla</button>'
+    + '<div class="sheetnote" style="margin:10px 0">Araca bindikten sonra sürücün yolculuğu başlatacak.</div>'
     + '<button class="kp-cancel" data-act="cancel">'+cancelLabel('İptal et')+'</button>';
 }
 /* yolcu iptali: sürücü geldiyse ya da yolun büyük kısmını gittiyse iptal ücreti yansır */
@@ -3317,15 +3317,6 @@ function startTripAnim(){
   }, function(){});
 }
 
-function startTrip(){
-  if(S.rideId){
-    api('/ride/start',{method:'POST', body:{id:S.rideId}}).catch(function(){});
-  }
-  S.phase = 'trip';
-  render();
-  startTripAnim();
-}
-
 function tripEntry(total){
   var now = new Date();
   return {
@@ -3522,7 +3513,6 @@ document.addEventListener('click', function(e){
   else if(act==='order'){ orderRide(); }
   else if(act==='retry'){ orderRide(); }
   else if(act==='cancel'){ cancelRide(); }
-  else if(act==='start'){ startTrip(); }
   else if(act==='star'){ S.star = parseInt(v,10); render(); }
   else if(act==='tip'){ S.tip = parseInt(v,10); render(); }
   else if(act==='paym'){ setPay(v==='bakiye' ? 'bakiye' : v==='nakit' ? 'nakit' : 'kart'); }
