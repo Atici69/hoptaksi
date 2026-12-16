@@ -26,7 +26,7 @@
         if (!cfg || !cfg.ok || !cfg.key) throw new Error('Google Maps API anahtarı sunucuda tanımlı değil.');
         var s = document.createElement('script');
         s.async = true; s.defer = true;
-        s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(cfg.key) + '&v=weekly&loading=async&callback=heroGoogleMapsReady';
+        s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(cfg.key) + '&v=weekly&loading=async&libraries=maps&callback=heroGoogleMapsReady';
         s.onerror = function () { fail('Google Haritalar API yüklenemedi. API anahtarını, faturalandırmayı ve API izinlerini kontrol edin.'); };
         document.head.appendChild(s);
       })
