@@ -2,12 +2,8 @@
 (function () {
   'use strict';
   function point(lat, lng) { return { lat: Number(lat), lng: Number(lng) }; }
-  // Google Maps JS API exposes LatLng as a constructor; the test mock must match it.
-  function LatLng(lat, lng) { this._lat = Number(lat); this._lng = Number(lng); }
-  LatLng.prototype.lat = function () { return this._lat; };
-  LatLng.prototype.lng = function () { return this._lng; };
-  LatLng.prototype.toJSON = function () { return point(this._lat, this._lng); };
   function value(v, k) { return typeof v[k] === 'function' ? v[k]() : Number(v[k]); }
+  function LatLng(lat, lng) { this._lat = Number(lat); this._lng = Number(lng); this.lat = function () { return this._lat; }; this.lng = function () { return this._lng; }; }
   function LatLngBounds(sw, ne) {
     this.south = 90; this.west = 180; this.north = -90; this.east = -180;
     if (sw) this.extend(sw); if (ne) this.extend(ne);
@@ -64,8 +60,6 @@
     Point:function(x,y){this.x=x;this.y=y;},
     event:{addListener:addListener,removeListener:function(h){if(h&&h.remove)h.remove();},trigger:trigger},
     importLibrary:async function(name){
-      if(name==='maps') return {Map:Map,OverlayView:OverlayView,Polyline:Polyline};
-      if(name==='core') return {LatLng:LatLng,LatLngBounds:LatLngBounds,Point:window.google.maps.Point};
       if(name==='routes') return {Route:{computeRoutes:async function(req){
         var pts=[req.origin].concat((req.intermediates||[]).map(function(x){return x.location;}),[req.destination]);
         return {routes:[{path:pts.map(function(p){return point(p.lat,p.lng);}),distanceMeters:5200,durationMillis:720000}]};
