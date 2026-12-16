@@ -19,13 +19,21 @@ check('Google Maps JS API anahtarı kaynak koduna gömülmez',
 check('Harita anahtarı same-origin yapılandırma uç noktasından ve önbelleksiz alınır',
   loader.includes("fetch('/api/maps-config'") && loader.includes("cache: 'no-store'") &&
   worker.includes("path === '/api/maps-config'") && worker.includes('parsed.origin !== url.origin') &&
+  worker.includes("origin !== 'null'") && worker.includes("request.headers.get('Sec-Fetch-Site')") &&
   worker.includes('env.GOOGLE_MAPS_API_KEY'));
 check('Gerçek Google Maps anahtarı olmadan yalnızca test koşusunda yerel mock yüklenir',
   loader.includes('window.__HERO_MAPS_TEST_MODE === true') && loader.includes('/brand/google-maps-browser-mock.js') &&
-  e2e.includes('window.__HERO_MAPS_TEST_MODE=true') && mock.includes('importLibrary:'));
+  e2e.includes('window.__HERO_MAPS_TEST_MODE=true') && mock.includes('importLibrary:') &&
+  mock.includes('function LatLng(') && mock.includes('LatLng.prototype.lat') && mock.includes('LatLng.prototype.lng'));
 check('Google Maps API yalnızca callback ile hazır olduktan sonra harita adaptörü kurulur',
-  loader.includes('callback=heroGoogleMapsReady') && adapter.includes('window.heroGoogleMapsReady = install') &&
+  loader.includes('callback=heroGoogleMapsReady') && loader.includes('libraries=maps') &&
+  adapter.includes("google.maps.importLibrary('maps')") && adapter.includes("google.maps.importLibrary('core')") &&
+  adapter.includes('window.heroGoogleMapsReady = function') &&
   adapter.includes("window.dispatchEvent(new Event('hero-google-ready'))"));
+check('Google Maps API yetkilendirme hatası kullanıcıya görünür ve konsola yazılır',
+  loader.includes('window.gm_authFailure') && loader.includes('console.error') &&
+  adapter.includes("notice.textContent = 'Harita yüklenemedi. ' + msg") &&
+  adapter.includes("setAttribute('role', 'alert')"));
 check('Yolcu rotası Google Routes Library ile hesaplanır; OSRM çağrısı kalmaz',
   passenger.includes("google.maps.importLibrary('routes')") &&
   passenger.includes('Route.computeRoutes') && passenger.includes("routingPreference:'TRAFFIC_AWARE'") && !passenger.includes('router.project-osrm.org') && !passenger.includes('DirectionsService'));
@@ -39,5 +47,8 @@ check('Cloudflare yayın akışı Google Maps anahtarını zorunlu secret olarak
 check('Android yolcu ve sürücü WebView harita hazır kontrolü Google Maps DOM öğesini tanır',
   paxNative.includes("document.querySelector('.gm-style')") &&
   drvNative.includes("document.querySelector('.gm-style')") &&
-  !paxNative.includes('.leaflet-container') && !drvNative.includes('.leaflet-container'));
+  !paxNative.includes('.leaflet-container') && !drvNative.includes('.leaflet-container') &&
+  paxNative.includes("map.querySelector('canvas,img,[class*=tile]')") &&
+  drvNative.includes("map.querySelector('canvas,img,[class*=tile]')") &&
+  !paxNative.includes('?6:0') && !drvNative.includes('?6:0'));
 process.exit(summary() ? 1 : 0);
