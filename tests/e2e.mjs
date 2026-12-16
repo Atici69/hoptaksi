@@ -151,12 +151,21 @@ try {
   await P.shot('/tmp/e2e-3-yolcu-araniyor.png');
 
   console.log('— Eşleşme ve yolculuk');
-  await sleep(3500);
-  ok('sürücüye çağrı gelir', (await D.text()).includes('Kabul et'));
-  ok('çağrıda yolcuya uzaklık görünür', (await D.text()).includes('Yolcuya uzaklığın'));
-  await D.shot('/tmp/e2e-4-surucu-cagri.png');
-  await D.click('[data-act="accept"]'); await sleep(1500);
+  // Sabit bekleme + ekran görüntüsü, 20 saniyelik çağrı sayacını tüketebiliyordu.
+  // Gerçek kabul düğmesini bekle; metin kontrolü tek başına eski toast metniyle yanlış pozitif verebilir.
+  let acceptVisible = false;
+  for (let i = 0; i < 50; i++) {
+    acceptVisible = await D.ev('!!document.querySelector(\'[data-act="accept"]:not(:disabled)\')');
+    if (acceptVisible) break;
+    await sleep(200);
+  }
+  ok('sürücüye çağrı gelir', acceptVisible, (await D.text()).slice(0, 300));
+  ok('çağrıda yolcuya uzaklık görünür', acceptVisible && (await D.text()).includes('Yolcuya uzaklığın'));
+  if (acceptVisible) {
+    await D.click('[data-act="accept"]'); await sleep(1500);
+  }
   ok('sürücü çağrıyı kabul eder', ['accepted', 'arriving', 'arrived'].includes(await D.ev('S.ride && S.ride.status')), await D.ev('S.ride && S.ride.status')); // binme noktasındaysa hemen "geldi" olur
+  await D.shot('/tmp/e2e-4-surucu-yolculuk.png');
   ok('yol tarifi seçilen navigasyonla (Yandex)', (await D.text()).includes('Yandex Navigasyon'));
   await sleep(3000);
   // Yolcu uygulaması gizli sekmede seyrek sorar; ekrana gelince hemen yeniler (gerçek kullanımdaki gibi öne getirilir)
