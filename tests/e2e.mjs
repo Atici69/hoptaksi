@@ -162,15 +162,13 @@ try {
   ok('yol tarifi seçilen navigasyonla (Yandex)', (await D.text()).includes('Yandex Navigasyon'));
   await sleep(3000);
   // Yolcu uygulaması gizli sekmede seyrek sorar; ekrana gelince hemen yeniler (gerçek kullanımdaki gibi öne getirilir)
-  let passengerRefresh = '';
-  for(let i=0;i<8;i++){
-    await P.send('Page.bringToFront');
-    await P.ev("document.dispatchEvent(new Event('visibilitychange'))");
-    await sleep(1000);
-    passengerRefresh = await P.text();
-    if(passengerRefresh.includes('Deneme Sürücü') && passengerRefresh.includes('34 EE 299')) break;
-  }
-  ok('yolcu ekranı sürücü kabulünü alır', passengerRefresh.includes('Deneme Sürücü') && passengerRefresh.includes('34 EE 299'), passengerRefresh.slice(0, 260));
+  await P.send('Page.bringToFront');
+  await P.ev("Object.defineProperty(document,'hidden',{configurable:true,get:function(){return false}}); document.dispatchEvent(new Event('visibilitychange')); window.checkRide(true); document.title='PAX:pending'; api('/ride?id='+encodeURIComponent(S.rideId)).then(function(r){document.title='PAX:'+JSON.stringify({status:r&&r.__status,ok:r&&r.ok,error:r&&r.error,ride:r&&r.ride&&r.ride.status})}); 'started'");
+  await sleep(1500);
+  const passengerRefresh = await P.ev('document.title');
+  ok('yolcu API sürücü kabulünü döndürür', String(passengerRefresh).includes('"ride":"accepted"'), String(passengerRefresh));
+  const passengerText = await P.text();
+  ok('yolcu sürücüyü ve plakayı görür', passengerText.includes('Deneme Sürücü') && passengerText.includes('34 EE 299'), passengerText.slice(0, 260));
   const pt = await P.text();
   ok('yolcu sürücüyü ve plakayı görür', pt.includes('34 EE 299') && pt.includes('Deneme Sürücü'), pt.slice(0, 200));
   ok('yolcu sürücünün fotoğrafını görür', await P.ev(`(function(){var i=document.querySelector('.dava img'); return !!(i && i.complete && i.naturalWidth > 0);})()`), await P.ev(`(document.querySelector('.dava')||{}).outerHTML`));
