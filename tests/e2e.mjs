@@ -228,6 +228,19 @@ try {
   await D.click('[data-act="msg"]'); await sleep(1200);
   ok('sürücü yolcunun cevabını görür', (await D.ev(`document.getElementById('chatList').innerText`)).includes('mavi montluyum'));
   await D.click('[data-chat="close"]');
+  // Sürücünün GPS'i binme noktasına ulaştığında sunucu durumu "arrived" yapar.
+  // E2E'de gerçek GPS hareketini, yolcunun seçtiği alınış koordinatına bir konum
+  // güncellemesi göndererek deterministik biçimde simüle et.
+  const pickupPoint = await P.ev('JSON.stringify({lat:PICKUP.lat,lon:PICKUP.lon})');
+  const driverToken = await D.ev('String(DTOKEN || "")');
+  const arrival = await fetch(B + '/api/driver/location', {
+    method:'POST',
+    headers:{'content-type':'application/json','x-driver-token':driverToken},
+    body:pickupPoint && JSON.stringify({...JSON.parse(pickupPoint),acc:10})
+  }).then(async r=>({status:r.status,body:await r.json()}));
+  ok('sürücü konumu binme noktasına ulaşınca sunucu varışı kaydeder',
+    arrival.status===200 && arrival.body.ok && (await D.ev('S.ride && S.ride.status'))==='arrived',
+    JSON.stringify(arrival));
   await P.send('Page.bringToFront'); await sleep(500);
   await P.shot('/tmp/e2e-5-yolcu-surucu-yolda.png');
   ok('yolcu ekranında yolculuğu başlat düğmesi yok', !(await P.ev(`!!document.querySelector('[data-act="start"]')`)));
@@ -239,7 +252,10 @@ try {
     headers:{'content-type':'application/json','x-passenger-token':passengerToken},
     body:JSON.stringify({id:passengerRideId})
   }).then(async r=>({status:r.status,body:await r.json()}));
-  ok('sunucu yolcunun eski başlatma isteğini reddeder', passengerStartAttempt.status===403 && (await D.ev('S.ride && S.ride.status'))==='arrived', JSON.stringify(passengerStartAttempt));
+  ok('sunucu yolcunun yolculuğu başlatma isteğini reddeder',
+    passengerStartAttempt.status===403 && passengerStartAttempt.body.error==='Yolculuğu yalnızca sürücü başlatabilir'
+      && (await D.ev('S.ride && S.ride.status'))==='arrived',
+    JSON.stringify(passengerStartAttempt));
   ok('kabulden sonra tek adım: "Yolculuğu başlat"', (await D.ev(`document.querySelector('[data-act="next"]').textContent`)).includes('Yolculuğu başlat'));
   await D.click('[data-act="next"]'); await sleep(1500);
   ok('sürücü yolculuğu başlatır', (await D.ev('S.ride && S.ride.status')) === 'riding');
