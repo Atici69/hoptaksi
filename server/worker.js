@@ -4886,11 +4886,22 @@ async function api(request, env, url, ctx) {
     ).bind(lat, lon, now, d.id).run();
     // Sürücü binme noktasına ARRIVE_M metre yaklaşınca yolculuk kendiliğinden "geldi" olur (sürücü uygulamasında ayrı adım yok);
     // yolcu "Kahramanın geldi" görür, "yolcu gelmedi" iptali ve yolcu iptal ücreti bu andan sayılır.
-    const near = await env.DB.prepare("SELECT id, pickup_lat, pickup_lon FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving') LIMIT 1").bind(d.id).first();
-    if (near && near.pickup_lat != null && haversineKm(lat, lon, near.pickup_lat, near.pickup_lon) * 1000 <= ARRIVE_M) {
-      const arrived = await env.DB.prepare("UPDATE rides SET status = 'arrived', arrived_at = ?, updated = ? WHERE id = ? AND status IN ('accepted', 'arriving')")
-        .bind(now, now, near.id).run();
-      if (arrived.meta && arrived.meta.changes) queuePassengerPush(ctx, env, near.id, 'arrived');
+    const near = await env.DB.prepare("SELECT id, status, pickup_lat, pickup_lon FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving') LIMIT 1").bind(d.id).first();
+    // Diagnostik yalnız izole CI test sunucusunda döner; gerçek sürücü/yolcu koordinatları
+    // veya yolculuk kimliği yanıta/loga eklenmez.
+    let arrivalDebug = { matched: !!near, status: near ? String(near.status || '') : null,
+      pickupPresent: !!near && near.pickup_lat != null && near.pickup_lon != null,
+      distanceM: null, withinThreshold: false, updateChanges: 0 };
+    if (near && near.pickup_lat != null && near.pickup_lon != null) {
+      const distanceM = Math.round(haversineKm(lat, lon, Number(near.pickup_lat), Number(near.pickup_lon)) * 1000);
+      arrivalDebug.distanceM = Number.isFinite(distanceM) ? distanceM : null;
+      arrivalDebug.withinThreshold = Number.isFinite(distanceM) && distanceM <= ARRIVE_M;
+      if (arrivalDebug.withinThreshold) {
+        const arrived = await env.DB.prepare("UPDATE rides SET status = 'arrived', arrived_at = ?, updated = ? WHERE id = ? AND status IN ('accepted', 'arriving')")
+          .bind(now, now, near.id).run();
+        arrivalDebug.updateChanges = Number(arrived.meta && arrived.meta.changes || 0);
+        if (arrivalDebug.updateChanges) queuePassengerPush(ctx, env, near.id, 'arrived');
+      }
     }
     // kabulde konum yoksa ilk konum başlangıç sayılır (yolcu iptal ücreti yüzdesi için)
     const ar = await env.DB.prepare("SELECT id, pickup_lat, pickup_lon FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving') AND accept_dist IS NULL LIMIT 1").bind(d.id).first();
@@ -4902,7 +4913,7 @@ async function api(request, env, url, ctx) {
       const tr = await env.DB.prepare(`SELECT * FROM rides WHERE driver_id = ? AND status = 'riding' LIMIT 1`).bind(d.id).first();
       if (tr && tr.board_at) await saveTripStep(env, tr, lat, lon, clockOf(env, body), true);
     }
-    return json({ ok: true });
+    return json(env.TRIP_TEST === '1' ? { ok: true, arrival_debug: arrivalDebug } : { ok: true });
   }
 
   // --- yolcu ↔ sürücü mesajları ---
