@@ -162,7 +162,7 @@ jobs:
         run: DB_PATH="$RUNNER_TEMP/t.db" node --check tests/identity.mjs && DB_PATH="$RUNNER_TEMP/t.db" node tests/identity.mjs
       - name: Uçtan uca (Chrome)
         if: ${{ !cancelled() }}
-        run: OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/e2e.mjs
+        run: DB_PATH="$RUNNER_TEMP/t.db" OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/e2e.mjs
       - name: Dil seçeneği (Türkçe · English · العربية)
         if: ${{ !cancelled() }}
         run: node tests/i18n.mjs
