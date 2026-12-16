@@ -233,10 +233,13 @@ try {
   await D.shot('/tmp/e2e-7-surucu-ozet.png');
 
   // Ödeme onayından sonra "Devam et" düğmesine basılmadan yeni çağrı otomatik alınmalı.
-  const afterPaidResult = await P.ev(`(async function(){var r=await api('/ride',{method:'POST',body:{pickup:PICKUP.label,dest_label:S.dest.name,vehicle:S.vehicle,fare:S.fare||100,dist:S.dist||5,dur:S.dur||15,client:S.me.name,client_phone:S.me.phone,pickup_lat:PICKUP.lat,pickup_lon:PICKUP.lon,dest_lat:S.dest.lat,dest_lon:S.dest.lon,stops:[],pay:'nakit'}});return r&&r.ok?'OK:'+String(r.id):'ERR:'+(r&&r.__status)+':'+(r&&r.error||'yanıt yok');})()`);
-  const afterPaidText = typeof afterPaidResult === 'string' ? afterPaidResult : String(afterPaidResult);
-  const afterPaidId = afterPaidText.startsWith('OK:') ? afterPaidText.slice(3) : '';
-  ok('ödeme sonrası deneme çağrısı oluşturulur', !!afterPaidId, afterPaidText);
+  await P.ev(`window.__afterPaidResult='pending'; api('/ride',{method:'POST',body:{pickup:PICKUP.label,dest_label:S.dest.name,vehicle:S.vehicle,fare:S.fare||100,dist:S.dist||5,dur:S.dur||15,client:S.me.name,client_phone:S.me.phone,pickup_lat:PICKUP.lat,pickup_lon:PICKUP.lon,dest_lat:S.dest.lat,dest_lon:S.dest.lon,stops:[],pay:'nakit'}}).then(function(r){window.__afterPaidResult=JSON.stringify({ok:r&&r.ok,id:r&&r.id,error:r&&r.error,status:r&&r.__status})}).catch(function(e){window.__afterPaidResult='EX:'+String(e)}); 'started'`);
+  await sleep(1000);
+  const afterPaidText = await P.ev('window.__afterPaidResult || "missing"');
+  let afterPaid = {};
+  try { afterPaid = JSON.parse(afterPaidText); } catch(e) {}
+  const afterPaidId = afterPaid.ok ? String(afterPaid.id||'') : '';
+  ok('ödeme sonrası deneme çağrısı oluşturulur', !!afterPaidId, String(afterPaidText));
   await sleep(6000);
   ok('ödeme sonrası özet ekranı açıkken yeni normal çağrı otomatik sürücüye gelir',
     !!afterPaidId && (await D.ev('S.ride && S.ride.id')) === afterPaidId,
