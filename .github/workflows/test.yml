@@ -53,118 +53,118 @@ jobs:
           SELFIE_ENCRYPTION_KEY="$(openssl rand -base64 32)" IDENTITY_ENCRYPTION_KEY="$(openssl rand -base64 32)" TRIP_TEST=1 TRANSLATE_TEST=1 SIPAY_TEST=1 IYZICO_TEST=1 SMTP_TEST_PORT=2525 RIDE_IP_LIMIT=1000 REG_IP_LIMIT=1000 APPLY_IP_LIMIT=1000 MAIL_OUTBOX="$RUNNER_TEMP/outbox.jsonl" ADMIN_PASSWORD=testpass123 DB_PATH="$RUNNER_TEMP/t.db" PORT=3911 nohup node app.cjs > "$RUNNER_TEMP/server.log" 2>&1 &
           sleep 3
       - name: İşlev ve güvenlik
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/func.mjs
       - name: Cloudflare Worker yönetici kimlik doğrulama regresyonu
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/worker-security-static.mjs
       - name: Sürücü vardiyası ve kimlik güvenliği
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node --check server/worker.js && node --check tests/driver-shifts-static.mjs && node tests/driver-shifts-static.mjs
       - name: Android arka plan çağrı ve bildirim güvenliği
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node --check tests/android-background-static.mjs && node tests/android-background-static.mjs
       - name: iOS arka plan çağrı ve konum güvenliği
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node --check tests/ios-background-static.mjs && node tests/ios-background-static.mjs
       - name: Sürücü vardiyası ve selfie entegrasyonu
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node --check tests/driver-shifts.mjs && node tests/driver-shifts.mjs
       - name: Otomatik selfie onayı (HeroTaksi yüz motoru)
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node --check tests/face-auto.mjs && node tests/face-auto.mjs
       - name: Sürücü güvenliği (acil durum, canlı konum paylaşımı)
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node --check tests/safety.mjs && node tests/safety.mjs
       - name: Ödeme kilidi (sürücü kabulünden sonra yöntem değişmez)
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node --check tests/pay-lock.mjs && node tests/pay-lock.mjs
       - name: Yönetici şifresi ve hız sınırı
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: APP_DIR="$RUNNER_TEMP/ht/app" TMPDIR="$RUNNER_TEMP" node tests/security.mjs
       - name: Sürücü hesaplaşması
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/settle.mjs
       - name: Sürücü hakedişleri (dönem, stopaj, devir, ödeme)
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/payouts.mjs
       - name: Yolcu ↔ sürücü mesajlaşma
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/chat.mjs
       - name: Yolcu ↔ sürücü uygulama içi sesli arama
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/call.mjs
       - name: Hero Destek (yolcu / sürücü destek talepleri)
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/support.mjs
       - name: Mesaj çevirisi (farklı dilde yolcu ve sürücü)
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/chattr.mjs
       - name: Rezervasyon testleri
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/reserve.mjs
       - name: Yönetici silme testleri
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/admindelete.mjs
       - name: Site sayacı testleri
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/sitestats.mjs
       - name: Çağrı dağıtımı
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/dispatch.mjs
       - name: Ara durak
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/stops.mjs
       - name: Sistem taksimetresi (yolculuk ölçümü)
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/meter.mjs
       - name: Köprü, tünel ve otoyol geçiş ücretleri
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node --check tests/tolls.mjs && node tests/tolls.mjs
       - name: Yolcu yönetimi, şikâyet ve bildirim
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/members.mjs
       - name: Kahraman seviyeleri ve yolcu puanı
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/levels.mjs
       - name: Ödeme (nakit · kredi kartı / Sipay)
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/payment.mjs
       - name: Ödeme (kredi kartı / iyzico, anahtarlar panelden)
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/iyzico.mjs
       - name: Yolcu bakiyesi ve yükleme kampanyaları
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/wallet.mjs
       - name: Davet kampanyası (sürücü ve yolcu davet kodları, ödüller, hakediş)
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node --check tests/referral.mjs && node tests/referral.mjs
       - name: Hesap silme (Google Play)
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/accountdelete.mjs
       - name: Yolcu gelmedi iptal ücreti ve cari hesap
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/noshow.mjs
       - name: Yolcu iptal ücreti (sürücü geldi / yolun %75'i)
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/paxcancel.mjs
       - name: E-posta gönderimi (SMTP · Natro)
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: SMTP_TEST_PORT=2525 node tests/mail.mjs
       - name: Üyelik ve şifre sıfırlama
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/auth.mjs
       - name: Sürücü başvurusu ve fotoğraf
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/apply.mjs
       - name: T.C. kimlik numarası (kayıt, maskeleme, doğrulama, silme)
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: DB_PATH="$RUNNER_TEMP/t.db" node --check tests/identity.mjs && DB_PATH="$RUNNER_TEMP/t.db" node tests/identity.mjs
       - name: Uçtan uca (Chrome)
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: DB_PATH="$RUNNER_TEMP/t.db" OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/e2e.mjs
       - name: Dil seçeneği (Türkçe · English · العربية)
-        if: ${{ !cancelled() }}
+        if: ${{ success() && !cancelled() }}
         run: node tests/i18n.mjs
       - name: Ekran görüntüleri
         if: always()
