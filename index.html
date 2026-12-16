@@ -1460,7 +1460,6 @@ function initMap(){
   if(!window.L){ if(!window.__heroPassengerMapWait){ window.__heroPassengerMapWait=true; window.addEventListener('hero-google-ready',function(){window.__heroPassengerMapWait=false;initMap();},{once:true}); } return; }
   /* konum gelene kadar İstanbul geneli gösterilir; varsayılan nokta gerçek konum gibi işaretlenmez */
   map = L.map('map',{zoomControl:false,attributionControl:true,zoomAnimation:true}).setView([41.03,28.98],10);
-  heroBaseLayer(map);
   map.attributionControl.setPrefix('');
   setTimeout(function(){ map.invalidateSize(); },300);
 }
