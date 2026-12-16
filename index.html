@@ -712,6 +712,83 @@ input,select,textarea{font-size:16px}
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 </style>
+
+<style id="hero-passenger-approved-reference">
+/* Yolcu uygulaması: onaylı açık renk referans tasarım */
+:root{
+ --bg:#F5F7FB!important;--surf:#FFFFFF!important;--surf2:#EEF2F8!important;
+ --line:#E2E8F0!important;--text:#14213D!important;--ink:#14213D!important;
+ --muted:#64748B!important;--lime:#FFC928!important;--yellow:#FFC928!important;
+ --lime-ink:#14213D!important;--red:#E34D59!important;--coral-ink:#D94B52!important;
+ --pastel-y:#FFF4C2!important;--pastel-c:#FDE8E8!important;
+ color-scheme:light!important;
+}
+html,body{background:#F5F7FB!important;color:#14213D!important}
+#map{background:#EAF0F7!important}
+#map .leaflet-tile{filter:none!important}
+#brand{display:none!important}
+#kpHead{
+ display:flex!important;position:absolute!important;left:0!important;right:0!important;top:0!important;
+ z-index:620!important;align-items:center!important;min-height:66px!important;
+ padding:calc(10px + env(safe-area-inset-top)) 14px 10px!important;
+ background:linear-gradient(110deg,#071A3D,#102C60)!important;
+ color:#fff!important;border:0!important;border-radius:0 0 18px 18px!important;
+ box-shadow:0 5px 18px rgba(8,28,65,.20)!important
+}
+#kpHead .wm{filter:brightness(0) invert(1)!important;max-width:145px!important}
+#kpHead button{color:#fff!important}
+#kpHead .kp-sos{background:rgba(255,255,255,.13)!important;border:1px solid rgba(255,255,255,.18)!important;border-radius:12px!important}
+#tabbar{
+ display:flex!important;position:absolute!important;left:0!important;right:0!important;bottom:0!important;
+ height:74px!important;z-index:610!important;background:rgba(255,255,255,.98)!important;
+ border-top:1px solid #E2E8F0!important;box-shadow:0 -5px 18px rgba(15,35,70,.08)!important;
+ padding-bottom:env(safe-area-inset-bottom)!important
+}
+#tabbar button{color:#52627D!important;font-weight:700!important}
+#tabbar button.active,#tabbar button.on{color:#C58C00!important}
+#tabbar svg{stroke:currentColor!important}
+#sheet,.sheet,.kp-sheet,.kp-panel,.kp-content{
+ background:#fff!important;color:#14213D!important;border-color:#E2E8F0!important;
+ box-shadow:0 12px 34px rgba(18,38,75,.12)!important
+}
+#sheet{border-radius:24px 24px 0 0!important}
+#sheet .card,#sheet .receipt,#sheet .driver,#sheet .veh,
+.kp-home,.kp-chip,details.kp-how,.ricon,.sh-n,.mk-ri,.mk-x{
+ background:#fff!important;color:#14213D!important;border:1px solid #E4EAF2!important;
+ box-shadow:0 3px 12px rgba(20,40,80,.06)!important
+}
+#sheet h1,#sheet h2,#sheet h3,#sheet b,#sheet strong,
+.kp-home b,.mk-rl,.mk-who b{color:#14213D!important}
+#sheet p,#sheet small,.kp-home small,.section-title{color:#64748B!important}
+#sheet input,#sheet select,#sheet textarea,#chatOv .cform input{
+ background:#fff!important;color:#14213D!important;border:1px solid #D8E1ED!important
+}
+#sheet .btn.lime,.kp-call,.kp-price .btn{
+ background:#FFC928!important;color:#14213D!important;border:0!important;
+ box-shadow:0 5px 14px rgba(238,183,20,.22)!important
+}
+#sheet .btn:not(.lime),.kp-acts .btn:not(.lime){
+ background:#EEF2F8!important;color:#14213D!important;border:1px solid #E0E7F0!important
+}
+#sheet .kp-price b,.kp-price b{color:#14213D!important}
+#kpHead .kp-sos{color:#fff!important}
+#chatOv .cpanel{background:#F5F7FB!important;color:#14213D!important}
+#chatOv .chead b{color:#14213D!important}
+#chatOv .cclose,#chatOv .cb,#chatOv .cquick button{
+ background:#fff!important;color:#14213D!important;border:1px solid #E2E8F0!important
+}
+#chatOv .cmsg.me .cb{background:#FFF0B5!important;color:#14213D!important}
+.nbox,.mk-panel,.kp-sh{background:#fff!important;color:#14213D!important}
+.mk-row{color:#14213D!important;border-color:#E6EBF2!important}
+.mk-ri,.mk-x,.mk-grp{background:#F1F4F9!important;color:#31476A!important;border-color:#E2E8F0!important}
+.mk-who b,.mk-rl,.sh-head b{color:#14213D!important}
+.mk-close,.sh-head small,.mk-rv{color:#64748B!important}
+.mk-red .mk-rl{color:#C2414B!important}
+.sh-btn.red{background:#FDE8E8!important;color:#B4232D!important}
+.kp-price b{color:#14213D!important}
+.map{border-color:#E2E8F0!important}
+@media(min-width:600px){#sheet{max-width:560px;margin:0 auto;left:0;right:0}}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" role="img" aria-label="Herotaksi açılıyor">
