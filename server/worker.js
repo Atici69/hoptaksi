@@ -7209,11 +7209,12 @@ async function api(request, env, url, ctx) {
       return json({ ok: false, error: 'Yolculuk bu duruma geçemez' }, 409);
     }
 
-    // Yolculuğu bitirirken tutar sürücünün yazdığı taksimetre tutarıdır; tahmini ücret kullanılmaz.
+    // Yolculuk tutarı sunucudaki GPS/tarife ölçümünden hesaplanır.
+    // Eski uygulamaların gönderdiği fare değeri geriye dönük uyumluluk için doğrulanır.
     if (next === 'done') {
-      const meter = Math.round(num(body.fare));
-      if (!(meter > 0) || meter > 100000) {
-        return json({ ok: false, error: 'Taksimetre tutarını yaz' }, 400);
+      const suppliedMeter = body.fare == null || body.fare === '' ? null : Math.round(num(body.fare));
+      if (suppliedMeter !== null && (!(suppliedMeter > 0) || suppliedMeter > 100000)) {
+        return json({ ok: false, error: 'Taksimetre tutarı geçersiz' }, 400);
       }
       if (row.status !== 'riding') {
         return json({ ok: false, error: 'Yolculuk başlamadan bitirilemez' }, 409);
@@ -7226,6 +7227,8 @@ async function api(request, env, url, ctx) {
       if (hasFinal && row.board_at) cur = await saveTripStep(env, row, flat, flon, now, true);
       const early = !!(body.early || row.end_req);
       const fb = fareBounds(cur, early, now);
+      const meter = suppliedMeter === null ? Math.round(fb.measured ? fb.measured.fare : fb.est) : suppliedMeter;
+      if (!(meter > 0) || meter > 100000) return json({ ok:false, error:'Yolculuk tutarı hesaplanamadı; konum ve tarife bilgisini kontrol et.' }, 400);
       if (meter < fb.min || meter > fb.max) {
         const m = fb.measured;
         const why = meter > fb.max
@@ -7272,18 +7275,10 @@ async function api(request, env, url, ctx) {
     return json({ ok: true, status: next });
   }
 
-  // --- yolcu: yolculuğu başlat (sürücü geldiğinde, kendi çağrısı) ---
+  // --- Eski yolcu başlatma uç noktası: yolculuğu yalnızca sürücü başlatabilir ---
+  // Eski uygulama sürümleri bu adrese istek gönderse bile yolculuk durumunu değiştirmeyiz.
   if (path === '/api/ride/start' && method === 'POST') {
-    const id = str(body.id, 60);
-    const row = await env.DB.prepare('SELECT * FROM rides WHERE id = ?').bind(id).first();
-    if (!row) return json({ ok: false, error: 'bulunamadı' }, 404);
-    const gateStart = await rideOwnerGate(env, request, body, row, 'start');
-    if (gateStart) return gateStart;
-    if (['accepted', 'arriving', 'arrived'].indexOf(row.status) < 0) {
-      return json({ ok: false, error: 'Yolculuk bu durumda başlatılamaz' }, 409);
-    }
-    await startTrip(env, row, Date.now());
-    return json({ ok: true, status: 'riding' });
+    return json({ ok: false, error: 'Yolculuğu yalnızca sürücü başlatabilir' }, 403);
   }
 
   // --- yolcu: ödeme + puan ---

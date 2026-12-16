@@ -11,11 +11,18 @@ const DLON = 1 / (111.32 * Math.cos(41.037 * Math.PI / 180));
 async function startRide(phone) {
   const PX = await passenger(phone);
   const r = await post('/api/ride', { ...ride(1), dest_lat: 41.037, dest_lon: 29.06, dest_label: 'Doğu' }, PX);
-  await post('/api/driver/location', { ...P0 }, H);
-  await post('/api/ride/accept', { id: r.id }, H);
-  for (const s of ['arriving', 'arrived', 'riding']) await post('/api/ride/status', { id: r.id, status: s }, H);
-  const g = (await get('/api/ride?id=' + r.id)).ride;
-  return { id: r.id, t0: g.board.at, PX };
+  if (!r.ok || !r.id) throw new Error('Ölçüm testi yolculuk oluşturamadı: ' + JSON.stringify(r));
+  const loc = await post('/api/driver/location', { ...P0 }, H);
+  if (!loc.ok) throw new Error('Ölçüm testi sürücü konumu kaydedemedi: ' + JSON.stringify(loc));
+  const accepted = await post('/api/ride/accept', { id: r.id }, H);
+  if (!accepted.ok) throw new Error('Ölçüm testi çağrıyı kabul edemedi: ' + JSON.stringify(accepted));
+  for (const s of ['arriving', 'arrived', 'riding']) {
+    const step = await post('/api/ride/status', { id: r.id, status: s }, H);
+    if (!step.ok) throw new Error('Ölçüm testi durum geçişi başarısız (' + s + '): ' + JSON.stringify(step));
+  }
+  const snapshot = await get('/api/ride?id=' + r.id);
+  if (!snapshot.ride || !snapshot.ride.board) throw new Error('Ölçüm testi biniş kaydını okuyamadı: ' + JSON.stringify(snapshot));
+  return { id: r.id, t0: snapshot.ride.board.at, PX };
 }
 console.log('— 6 km yolculuk + 4 dk bekleme');
 const a = await startRide('05557771101');
@@ -59,5 +66,22 @@ const c = await startRide('05557771103');
 const gc = (await get('/api/ride?id=' + c.id)).ride;
 check('ölçüm yokken tahmini sınır', gc.trip === null && gc.meterMax > 0);
 check('tahmini sınırın üstü yine kabul edilmez', !(await post('/api/ride/status', { id: c.id, status: 'done', fare: gc.meterMax + 1 }, H)).ok);
-check('tahmine uygun tutar kabul edilir', (await post('/api/ride/status', { id: c.id, status: 'done', fare: gc.est }, H)).ok);
-summary();
+const autoEstimate = await post('/api/ride/status', { id: c.id, status: 'done' }, H);
+check('sürücü tutar girmeden bitirir; sunucu rota tahminini kullanır', autoEstimate.ok && Math.abs(autoEstimate.meter - gc.est) <= 1, JSON.stringify(autoEstimate));
+check('otomatik hesaplanan tutar yolculuk kaydına yazılır', (await get('/api/ride?id=' + c.id)).ride.fare === autoEstimate.fare);
+
+console.log('\n— GPS ölçümüyle sürücünün tutar girmeden bitirmesi');
+const rideD = await startRide('05557771104');
+let td = rideD.t0, ld = P0.lon;
+for (let i = 0; i < 8; i++) {
+  td += 30000; ld += 0.2 * DLON;
+  await post('/api/driver/location', { lat:P0.lat, lon:ld, at:td }, H);
+}
+const measuredResponse = await get('/api/ride?id=' + rideD.id);
+const measured = measuredResponse.ride;
+check('GPS yolculuk kaydı okunur', !!measured, JSON.stringify(measuredResponse));
+check('GPS yolculuk ölçümü oluşur', !!(measured && measured.trip && measured.trip.fare > 0), JSON.stringify(measured && measured.trip));
+const autoMeasured = await post('/api/ride/status', { id:rideD.id, status:'done', lat:P0.lat, lon:ld, at:td+30000 }, H);
+check('GPS ölçümüyle tek dokunuşta otomatik bitiş', autoMeasured.ok && autoMeasured.meter > 0, JSON.stringify(autoMeasured));
+check('GPS hesaplanan ücret yolculuğa kaydedilir', (await get('/api/ride?id=' + rideD.id)).ride.fare === autoMeasured.fare);
+if (summary() > 0) process.exitCode = 1;
