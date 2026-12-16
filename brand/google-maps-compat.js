@@ -177,11 +177,12 @@
     var msg = e.detail || 'Google Haritalar yüklenemedi.';
     document.querySelectorAll('#map,#lmap').forEach(function (el) {
       el.classList.add('nomap');
-      var box = document.createElement('div');
-      box.className = 'maperr';
-      box.textContent = msg + ' Sayfayı yenileyip tekrar deneyin.';
+      var notice = document.createElement('div');
+      notice.className = 'maperr';
+      notice.textContent = 'Harita yüklenemedi. ' + msg;
+      notice.setAttribute('role', 'alert');
       el.innerHTML = '';
-      el.appendChild(box);
+      el.appendChild(notice);
     });
     console.error(msg);
   });
