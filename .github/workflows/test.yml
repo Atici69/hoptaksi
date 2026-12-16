@@ -30,6 +30,8 @@ jobs:
             exit 1
           fi
           echo "Dağıtım yalnızca yenilenmiş GitHub Actions Secrets kullanıyor."
+      - name: Google Maps geçişi statik güvenlik ve uyumluluk testleri
+        run: node --check brand/google-maps-loader.js && node --check brand/google-maps-compat.js && node --check tests/google-maps-static.mjs && node tests/google-maps-static.mjs
       - name: Natro SQLite / D1 batch atomikliği
         run: node tests/natro-d1.mjs
       - name: Kuyruk çağrı tek-slot şeması (yalıtılmış SQLite)
