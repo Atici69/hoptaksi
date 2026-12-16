@@ -82,9 +82,10 @@ public class Main extends Activity {
 
     private static final String MAP_POLL_JS =
             "(function(){var n=0;var t=setInterval(function(){n++;"
-          + "var c=document.querySelectorAll('.gm-style canvas').length;"
-          + "var has=!!document.querySelector('.gm-style');"
-          + "if(has && (c>=1 || n>40)){clearInterval(t);"
+          + "var map=document.getElementById('map')||document.getElementById('lmap');"
+          + "var has=!!(map&&map.querySelector('.gm-style'));"
+          + "var drawn=!!(map&&map.querySelector('canvas,img,[class*=tile]'));"
+          + "if(has && (drawn || n>40)){clearInterval(t);"
           + "try{window.HopTaksi.mapReady();}catch(e){}}"
           + "},250);})();";
 
