@@ -62,4 +62,17 @@ check('tahmini sınırın üstü yine kabul edilmez', !(await post('/api/ride/st
 const autoEstimate = await post('/api/ride/status', { id: c.id, status: 'done' }, H);
 check('sürücü tutar girmeden bitirir; sunucu rota tahminini kullanır', autoEstimate.ok && Math.abs(autoEstimate.meter - gc.est) <= 1, JSON.stringify(autoEstimate));
 check('otomatik hesaplanan tutar yolculuk kaydına yazılır', (await get('/api/ride?id=' + c.id)).ride.fare === autoEstimate.fare);
+
+console.log('\n— GPS ölçümüyle sürücünün tutar girmeden bitirmesi');
+const d = await startRide('05557771104');
+let td = d.t0, ld = P0.lon;
+for (let i = 0; i < 8; i++) {
+  td += 30000; ld += 0.2 * DLON;
+  await post('/api/driver/location', { lat:P0.lat, lon:ld, at:td }, H);
+}
+const measured = (await get('/api/ride?id=' + d.id)).ride;
+check('GPS yolculuk ölçümü oluşur', !!(measured.trip && measured.trip.fare > 0), JSON.stringify(measured.trip));
+const autoMeasured = await post('/api/ride/status', { id:d.id, status:'done', lat:P0.lat, lon:ld, at:td+30000 }, H);
+check('GPS ölçümüyle tek dokunuşta otomatik bitiş', autoMeasured.ok && autoMeasured.meter > 0, JSON.stringify(autoMeasured));
+check('GPS hesaplanan ücret yolculuğa kaydedilir', (await get('/api/ride?id=' + d.id)).ride.fare === autoMeasured.fare);
 summary();
