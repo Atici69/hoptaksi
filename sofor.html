@@ -1847,7 +1847,7 @@ function finishSend(fin){
       if(r && r.ok){
         var rd = {};
         for(var k in S.ride) rd[k] = S.ride[k];
-        rd.status = 'done'; rd.fare = r.fare; rd.tip = 0; rd.paid = 0;
+        rd.status = 'done'; rd.fare = (r.meter == null ? r.fare : r.meter); rd.tip = 0; rd.paid = 0;
         finishLocal(rd);
       } else toast((r && r.error) || 'Yolculuk bitirilemedi');
     }).catch(function(){ S.busy = false; toast('Bağlantı hatası'); });
