@@ -3857,5 +3857,29 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
   fetch('/api/visit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind:'p',id:id}),keepalive:true}).catch(function(){});
 }catch(e){} })();
 </script>
+
+<style id="herotaksi-restore-approved-passenger-header">
+/* Restore the approved passenger header and three-item bottom navigation. */
+#kpHead{
+ position:absolute!important;inset:0 0 auto 0!important;width:100%!important;min-height:66px!important;
+ display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;
+ padding:calc(10px + env(safe-area-inset-top)) 14px 10px!important;margin:0!important;
+ background:linear-gradient(110deg,#071A3D,#12315F)!important;color:#fff!important;
+ border:0!important;border-radius:0 0 20px 20px!important;box-shadow:0 7px 22px rgba(8,28,65,.22)!important;
+ pointer-events:auto!important
+}
+#kpHead>.wm{display:block!important;visibility:visible!important;opacity:1!important;position:static!important;
+ height:34px!important;width:auto!important;max-width:min(48vw,165px)!important;filter:none!important;
+ margin:0 auto 0 0!important;flex:none!important}
+#kpHead>.kp-sos,#kpHead>.kp-me{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+#kpHead>.kp-sos{width:42px!important;height:42px!important;flex:none!important}
+#kpHead>.kp-me{width:82px!important;height:48px!important;flex:none!important}
+#tabbar{display:flex!important;visibility:visible!important;position:fixed!important;left:0!important;right:0!important;
+ bottom:0!important;z-index:900!important;height:calc(72px + env(safe-area-inset-bottom))!important;
+ padding-bottom:env(safe-area-inset-bottom)!important}
+#sheet{padding-top:calc(78px + env(safe-area-inset-top))!important;
+ padding-bottom:calc(88px + env(safe-area-inset-bottom))!important}
+</style>
+
 </body>
 </html>
