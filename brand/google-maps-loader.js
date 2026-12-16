@@ -3,9 +3,13 @@
   'use strict';
   var started = false;
   function fail(message) {
-    window.__heroMapsError = message || 'Google Haritalar yüklenemedi.';
+    window.__heroMapsError = String(message || 'Google Haritalar yüklenemedi.');
+    console.error('[HeroTaksi Maps]', window.__heroMapsError);
     window.dispatchEvent(new CustomEvent('hero-google-error', { detail: window.__heroMapsError }));
   }
+  window.gm_authFailure = function () {
+    fail('Google Haritalar yetkilendirme hatası. API anahtarı, alan adı kısıtı, faturalandırma ve Maps JavaScript API ayarlarını kontrol edin.');
+  };
   function start() {
     if (started) return;
     started = true;
