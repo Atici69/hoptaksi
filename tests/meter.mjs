@@ -59,5 +59,7 @@ const c = await startRide('05557771103');
 const gc = (await get('/api/ride?id=' + c.id)).ride;
 check('ölçüm yokken tahmini sınır', gc.trip === null && gc.meterMax > 0);
 check('tahmini sınırın üstü yine kabul edilmez', !(await post('/api/ride/status', { id: c.id, status: 'done', fare: gc.meterMax + 1 }, H)).ok);
-check('tahmine uygun tutar kabul edilir', (await post('/api/ride/status', { id: c.id, status: 'done', fare: gc.est }, H)).ok);
+const autoEstimate = await post('/api/ride/status', { id: c.id, status: 'done' }, H);
+check('sürücü tutar girmeden bitirir; sunucu rota tahminini kullanır', autoEstimate.ok && Math.abs(autoEstimate.meter - gc.est) <= 1, JSON.stringify(autoEstimate));
+check('otomatik hesaplanan tutar yolculuk kaydına yazılır', (await get('/api/ride?id=' + c.id)).ride.fare === autoEstimate.fare);
 summary();
