@@ -64,6 +64,8 @@
     Point:function(x,y){this.x=x;this.y=y;},
     event:{addListener:addListener,removeListener:function(h){if(h&&h.remove)h.remove();},trigger:trigger},
     importLibrary:async function(name){
+      if(name==='maps') return {Map:Map,OverlayView:OverlayView,Polyline:Polyline};
+      if(name==='core') return {LatLng:LatLng,LatLngBounds:LatLngBounds,Point:window.google.maps.Point};
       if(name==='routes') return {Route:{computeRoutes:async function(req){
         var pts=[req.origin].concat((req.intermediates||[]).map(function(x){return x.location;}),[req.destination]);
         return {routes:[{path:pts.map(function(p){return point(p.lat,p.lng);}),distanceMeters:5200,durationMillis:720000}]};
