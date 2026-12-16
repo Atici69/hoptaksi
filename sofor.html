@@ -917,6 +917,45 @@ nav button.on svg{background:transparent!important}
 #chatOv .cform input{background:#25344B!important;color:#F4F7FC!important;border-color:#40516B!important}
 @media(min-width:600px){main{max-width:560px;width:100%;margin:0 auto}#app>header{padding-left:max(16px,calc((100% - 560px)/2))!important;padding-right:max(16px,calc((100% - 560px)/2))!important}}
 </style>
+<style id="herotaksi-mobile-accessibility-v3">
+/* Mobile QA v3: safe areas, keyboard focus, compact-device fit */
+:root{--hero-focus:#FFE07A}
+button,[role="button"],a,input,select,textarea{-webkit-tap-highlight-color:transparent}
+button:focus-visible,[role="button"]:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{
+ outline:3px solid var(--hero-focus)!important;outline-offset:3px!important
+}
+button,[role="button"]{touch-action:manipulation}
+input,select,textarea{font-size:16px}
+#app>header{padding-top:max(12px,env(safe-area-inset-top))}
+#app>header button,.kp-status-btn{min-height:48px}
+nav button{min-height:48px}
+main{padding-bottom:max(112px,calc(96px + env(safe-area-inset-bottom)))}
+.card,.stat,.req,.rescard,.kp-status{min-width:0;max-width:100%}
+.card .krow,.req .route{min-width:0}
+.card .krow>*{min-width:0;overflow-wrap:anywhere}
+.req .btn{min-height:52px}
+.kp-slide{min-height:64px}
+.kp-knob{width:52px;height:52px}
+@media(max-width:380px){
+ main{padding-left:11px!important;padding-right:11px!important}
+ main>.h1{font-size:21px!important}
+ .kp-status{padding:14px!important}
+ .kp-status-actions{gap:7px!important}
+ .kp-status-btn{padding-left:8px!important;padding-right:8px!important;font-size:13px!important}
+ .stat{padding:11px!important}
+ .stat b{font-size:22px!important}
+ .req{padding:14px!important}
+ .kp-net{font-size:33px!important}
+}
+@media(max-height:700px){
+ .map{height:180px!important;min-height:150px!important}
+ main{padding-top:11px!important}
+ .kp-status{padding:13px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" role="img" aria-label="Herotaksi açılıyor">
