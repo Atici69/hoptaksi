@@ -3166,26 +3166,31 @@ function startMapPick(forWhat){
 function mapPointAtPin(){
   function coordinates(value){
     if(!value) return null;
-    var lat = value.lat, lon = value.lng != null ? value.lng : value.lon;
-    try { if(typeof lat==='function') lat=lat.call(value); } catch(e) { lat=null; }
-    try { if(typeof lon==='function') lon=lon.call(value); } catch(e) { lon=null; }
-    lat=Number(lat); lon=Number(lon);
-    return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat)<=90 && Math.abs(lon)<=180 ? {lat:lat,lon:lon} : null;
+    var lat=value.lat, lon=value.lng!=null?value.lng:value.lon;
+    try{if(typeof lat==='function')lat=lat.call(value);}catch(e){lat=null;}
+    try{if(typeof lon==='function')lon=lon.call(value);}catch(e){lon=null;}
+    lat=Number(lat);lon=Number(lon);
+    return Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180?{lat:lat,lon:lon}:null;
   }
   if(map){
-    var p=pinPoint(), ll=null, point=null;
-    try { if(typeof map.containerPointToLatLng==='function') ll=map.containerPointToLatLng([p.x,p.y]); } catch(e) {}
+    var ll=null,point=null,p=null;
+    try{p=pinPoint();}catch(e){p=null;}
+    if(p&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y))){
+      try{if(typeof map.containerPointToLatLng==='function')ll=map.containerPointToLatLng([p.x,p.y]);}catch(e){ll=null;}
+      point=coordinates(ll);
+      if(point)return point;
+    }
+    /* Projection can be unavailable during the first Google Maps idle cycle.
+       A deliberate map-pick may safely use the visible map center as its coordinate. */
+    try{ll=typeof map.getCenter==='function'?map.getCenter():null;}catch(e){ll=null;}
     point=coordinates(ll);
-    if(point) return point;
-    try { ll=typeof map.getCenter==='function' ? map.getCenter() : null; } catch(e) { ll=null; }
+    if(point)return point;
+    try{ll=map.gmap&&typeof map.gmap.getCenter==='function'?map.gmap.getCenter():null;}catch(e){ll=null;}
     point=coordinates(ll);
-    if(point) return point;
-    try { ll=map.gmap && typeof map.gmap.getCenter==='function' ? map.gmap.getCenter() : null; } catch(e) { ll=null; }
-    point=coordinates(ll);
-    if(point) return point;
+    if(point)return point;
   }
-  /* Harita projeksiyonu henüz hazır değilse, seçici açılırken kullanılan gerçek GPS noktası korunur. */
-  return PICKUP && PICKUP.real ? coordinates(PICKUP) : null;
+  /* Preserve a genuine GPS fix if the map has not completed its first render. */
+  return PICKUP&&PICKUP.real?coordinates(PICKUP):null;
 }
 function onPickMove(){
   if(S.phase!=='pickmap') return;
