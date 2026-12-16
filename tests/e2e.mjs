@@ -162,12 +162,14 @@ try {
   ok('yol tarifi seçilen navigasyonla (Yandex)', (await D.text()).includes('Yandex Navigasyon'));
   await sleep(3000);
   // Yolcu uygulaması gizli sekmede seyrek sorar; ekrana gelince hemen yeniler (gerçek kullanımdaki gibi öne getirilir)
-  await P.send('Page.bringToFront');
-  // Headless Chrome'da sekme görünürlüğünü CDP ile deterministik biçimde öne al.
-  await P.send('Emulation.setPageVisibilityState', { visibilityState: 'visible' });
-  await P.ev("document.dispatchEvent(new Event('visibilitychange'))");
-  await sleep(3000);
-  const passengerRefresh = await P.text();
+  let passengerRefresh = '';
+  for(let i=0;i<8;i++){
+    await P.send('Page.bringToFront');
+    await P.ev("document.dispatchEvent(new Event('visibilitychange'))");
+    await sleep(1000);
+    passengerRefresh = await P.text();
+    if(passengerRefresh.includes('Deneme Sürücü') && passengerRefresh.includes('34 EE 299')) break;
+  }
   ok('yolcu ekranı sürücü kabulünü alır', passengerRefresh.includes('Deneme Sürücü') && passengerRefresh.includes('34 EE 299'), passengerRefresh.slice(0, 260));
   const pt = await P.text();
   ok('yolcu sürücüyü ve plakayı görür', pt.includes('34 EE 299') && pt.includes('Deneme Sürücü'), pt.slice(0, 200));
