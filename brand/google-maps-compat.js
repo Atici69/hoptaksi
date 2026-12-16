@@ -20,7 +20,16 @@
     this.overlay.onAdd = function () {
       self.node = document.createElement('div');
       self.node.className = 'hero-google-marker';
-      self.node.style.cssText = 'position:absolute;white-space:nowrap;transform:translate(-50%,-100%);pointer-events:auto;will-change:transform;opacity:' + self.opacity + ';z-index:' + Number(self.opts.zIndexOffset || 1) + ';';
+      var anchor = (self.icon && self.icon.iconAnchor) || null;
+      var size = (self.icon && self.icon.iconSize) || null;
+      var tx = '-50%', ty = '-100%';
+      if (Array.isArray(anchor) && Array.isArray(size) && Number(size[0]) > 0 && Number(size[1]) > 0) {
+        tx = (-(Number(anchor[0]) / Number(size[0])) * 100) + '%';
+        ty = (-(Number(anchor[1]) / Number(size[1])) * 100) + '%';
+      } else if (Array.isArray(anchor) && anchor.length === 2) {
+        tx = -Number(anchor[0]) + 'px'; ty = -Number(anchor[1]) + 'px';
+      }
+      self.node.style.cssText = 'position:absolute;white-space:nowrap;transform:translate(' + tx + ',' + ty + ');pointer-events:auto;will-change:transform;opacity:' + self.opacity + ';z-index:' + Number(self.opts.zIndexOffset || 1) + ';';
       self.node.innerHTML = self.icon.html || '';
       if (self.opts.title) self.node.title = String(self.opts.title);
       var panes = self.overlay.getPanes();
@@ -156,58 +165,28 @@
   }
   function divIcon(opts) { return opts || {}; }
   function latLng(lat, lng) { return { lat: Number(lat), lng: Number(lng) }; }
-  var installPromise = null;
-  async function install() {
-    if (ready) return;
-    if (installPromise) return installPromise;
-    if (!window.google || !google.maps || typeof google.maps.importLibrary !== 'function') {
-      throw new Error('Google Maps kitaplığı kullanıma hazır değil.');
-    }
-    installPromise = (async function () {
-      var loaded = await Promise.all([
-        google.maps.importLibrary('maps'),
-        google.maps.importLibrary('core')
-      ]);
-      var lib = loaded[0] || {}, core = loaded[1] || {};
-      ['Map','OverlayView','Polyline'].forEach(function (name) {
-        if (lib[name]) google.maps[name] = lib[name];
-      });
-      ['LatLng','LatLngBounds','Point'].forEach(function (name) {
-        if (core[name]) google.maps[name] = core[name];
-      });
-      if (!google.maps.Map || !google.maps.OverlayView || !google.maps.Polyline || !google.maps.LatLngBounds) {
-        throw new Error('Google Maps temel sınıfları yüklenemedi.');
-      }
-      ready = true;
-      window.L = { map: makeMap, marker: marker, polyline: polyline, divIcon: divIcon, latLng: latLng };
-      window.dispatchEvent(new Event('hero-google-ready'));
-      queued.splice(0).forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
-    })();
-    try { await installPromise; }
-    catch (e) { installPromise = null; throw e; }
+  function install() {
+    if (ready || !window.google || !google.maps) return;
+    ready = true;
+    window.L = { map: makeMap, marker: marker, polyline: polyline, divIcon: divIcon, latLng: latLng };
+    window.dispatchEvent(new Event('hero-google-ready'));
+    queued.splice(0).forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
   }
-  window.heroGoogleMapsReady = function () {
-    install().catch(function (e) {
-      window.__heroMapsError = e && e.message ? e.message : 'Google Haritalar kitaplığı yüklenemedi.';
-      console.error('[HeroTaksi Maps]', window.__heroMapsError);
-      window.dispatchEvent(new CustomEvent('hero-google-error', { detail: window.__heroMapsError }));
-    });
-  };
+  window.heroGoogleMapsReady = install;
   window.addEventListener('hero-google-error', function (e) {
-    var msg = String(e.detail || 'Google Haritalar yüklenemedi.');
+    var msg = e.detail || 'Google Haritalar yüklenemedi.';
     document.querySelectorAll('#map,#lmap').forEach(function (el) {
       el.classList.add('nomap');
-      var notice = el.querySelector('.hero-map-error');
-      if (!notice) {
-        notice = document.createElement('div');
-        notice.className = 'hero-map-error';
-        notice.setAttribute('role', 'alert');
-        notice.style.cssText = 'position:absolute;z-index:20;left:12px;right:12px;top:50%;transform:translateY(-50%);padding:12px 14px;border-radius:12px;background:#fff;color:#302b3b;box-shadow:0 2px 14px rgba(0,0,0,.18);font:600 14px/1.4 system-ui,sans-serif;text-align:center;';
-        el.appendChild(notice);
-      }
-      notice.textContent = 'Harita yüklenemedi. ' + msg;
+      var box = document.createElement('div');
+      box.className = 'maperr';
+      box.textContent = msg + ' Sayfayı yenileyip tekrar deneyin.';
+      el.innerHTML = '';
+      el.appendChild(box);
     });
-    console.error('[HeroTaksi Maps]', msg);
+    console.error(msg);
   });
-  if (window.google && google.maps) window.heroGoogleMapsReady();
+  window.gm_authFailure = function () {
+    window.dispatchEvent(new CustomEvent('hero-google-error', { detail: 'Google Haritalar yetkilendirme hatası (anahtar, faturalandırma veya referrer). Ayarları kontrol edin.' }));
+  };
+  if (window.google && google.maps) install();
 })();
