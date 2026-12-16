@@ -24,13 +24,15 @@ check('Harita anahtarı same-origin yapılandırma uç noktasından ve önbellek
   worker.includes('env.GOOGLE_MAPS_API_KEY'));
 check('Gerçek Google Maps anahtarı olmadan yalnızca test koşusunda yerel mock yüklenir',
   loader.includes('window.__HERO_MAPS_TEST_MODE === true') && loader.includes('/brand/google-maps-browser-mock.js') &&
-  e2e.includes('window.__HERO_MAPS_TEST_MODE = true') && mock.includes('importLibrary:') &&
-  mock.includes('function LatLng(') && mock.includes('LatLng.prototype.lat') && mock.includes('LatLng.prototype.lng') && mock.includes("name==='maps'") && mock.includes("name==='core'"));
+  e2e.includes('window.__HERO_MAPS_TEST_MODE = true') && mock.includes("mock") === false &&
+  mock.includes('function LatLng(') && mock.includes('this.lat = function') && mock.includes('this.lng = function') &&
+  mock.includes("name==='routes'") && mock.includes("window.heroGoogleMapsReady==='function'"));
 check('Google Maps API yalnızca callback ile hazır olduktan sonra harita adaptörü kurulur',
   loader.includes('callback=heroGoogleMapsReady') && loader.includes('libraries=maps') &&
-  adapter.includes("google.maps.importLibrary('maps')") && adapter.includes("google.maps.importLibrary('core')") &&
-  adapter.includes('window.heroGoogleMapsReady = function') &&
-  adapter.includes("window.dispatchEvent(new Event('hero-google-ready'))"));
+  adapter.includes('window.heroGoogleMapsReady = install') &&
+  adapter.includes('function install()') &&
+  adapter.includes("window.dispatchEvent(new Event('hero-google-ready'))") &&
+  adapter.includes('if (window.google && google.maps) install()'));
 check('maps-config Origin davranışı için gerçek Worker regression testi vardır',
   originTest.includes("Origin: 'null'") && originTest.includes('preview.example.test') &&
   originTest.includes("Sec-Fetch-Site': 'cross-site'") &&
@@ -41,8 +43,10 @@ check('Statik önizleme maps-config isteğini üretim Worker uç noktasına prox
   previewWorker.includes("headers.set('cache-control', 'no-store')"));
 check('Google Maps API yetkilendirme hatası kullanıcıya görünür ve konsola yazılır',
   loader.includes('window.gm_authFailure') && loader.includes('console.error') &&
-  adapter.includes("notice.textContent = 'Harita yüklenemedi. ' + msg") &&
-  adapter.includes("setAttribute('role', 'alert')"));
+  adapter.includes("window.addEventListener('hero-google-error'") &&
+  adapter.includes("box.className = 'maperr'") &&
+  adapter.includes('box.textContent = msg') &&
+  adapter.includes('el.appendChild(box)'));
 check('Canlı Google Maps duman testi gerçek loader yolunu sınar ve anahtarı yazdırmaz',
   liveSmoke.includes('/api/maps-config') && liveSmoke.includes('window.L') &&
   liveSmoke.includes('HERO_MAPS_LIVE_URL') && liveSmoke.includes('API key value was not logged') &&
@@ -61,7 +65,10 @@ check('Android yolcu ve sürücü WebView harita hazır kontrolü Google Maps DO
   paxNative.includes("document.querySelector('.gm-style')") &&
   drvNative.includes("document.querySelector('.gm-style')") &&
   !paxNative.includes('.leaflet-container') && !drvNative.includes('.leaflet-container') &&
-  paxNative.includes("map.querySelector('canvas,img,[class*=tile]')") &&
-  drvNative.includes("map.querySelector('canvas,img,[class*=tile]')") &&
+  paxNative.includes("document.querySelectorAll('.gm-style canvas').length") &&
+  drvNative.includes("document.querySelectorAll('.gm-style canvas').length") &&
+  paxNative.includes("try{window.HopTaksi.mapReady();}catch(e){}") &&
+  drvNative.includes("try{window.HopTaksi.mapReady();}catch(e){}") &&
+  !paxNative.includes('.leaflet-container') && !drvNative.includes('.leaflet-container') &&
   !paxNative.includes('?6:0') && !drvNative.includes('?6:0'));
 process.exit(summary() ? 1 : 0);
