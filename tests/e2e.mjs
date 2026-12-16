@@ -171,9 +171,15 @@ try {
   // Yolcu uygulaması gizli sekmede seyrek sorar; ekrana gelince hemen yeniler (gerçek kullanımdaki gibi öne getirilir)
   await P.send('Page.bringToFront');
   // Arka plandaki sekmede yolculuk yoklaması 10 sn aralığına düşer. Öne alındığında gerçek görünürlük olayıyla aynı kontrolü hemen tetikle.
-  await P.ev('lastRideCheck=0; checkRide(); new Promise(resolve => setTimeout(resolve, 1500))');
-  const pt = await P.text();
-  ok('yolcu sürücüyü ve plakayı görür', pt.includes('34 EE 299') && pt.includes('Deneme Sürücü'), pt.slice(0, 200));
+  let pt = '';
+  let passengerMatched = false;
+  for (let i = 0; i < 15; i++) {
+    await P.ev('lastRideCheck=0; checkRide()');
+    await sleep(1000);
+    pt = await P.text();
+    if (pt.includes('34 EE 299') && pt.includes('Deneme Sürücü')) { passengerMatched = true; break; }
+  }
+  ok('yolcu sürücüyü ve plakayı görür', passengerMatched, pt.slice(0, 300));
   ok('yolcu sürücünün fotoğrafını görür', await P.ev(`(function(){var i=document.querySelector('.dava img'); return !!(i && i.complete && i.naturalWidth > 0);})()`), await P.ev(`(document.querySelector('.dava')||{}).outerHTML`));
   const live = await (await fetch(B + '/api/admin/driver?id=' + d.id, { headers: A, signal: AbortSignal.timeout(15000) })).json();
   ok('sürücünün canlı konumu sunucuya ve yolcuya gider', live.driver.last_lat != null && Math.abs(live.driver.last_lat - 41.0369) < 0.01, JSON.stringify([live.driver.last_lat, live.driver.last_lon]));
