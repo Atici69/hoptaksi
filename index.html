@@ -3163,10 +3163,22 @@ function startMapPick(forWhat){
   }, 60);
   map.on('moveend', onPickMove);
 }
+function mapPointAtPin(){
+  if(!map) return null;
+  var p = pinPoint(), ll = null;
+  try { if(typeof map.containerPointToLatLng==='function') ll = map.containerPointToLatLng([p.x,p.y]); } catch(e) {}
+  var lat = Number(ll && ll.lat), lon = Number(ll && (ll.lng != null ? ll.lng : ll.lon));
+  if(!Number.isFinite(lat) || !Number.isFinite(lon)){
+    try { ll = typeof map.getCenter==='function' ? map.getCenter() : null; } catch(e) { ll = null; }
+    lat = Number(ll && ll.lat); lon = Number(ll && (ll.lng != null ? ll.lng : ll.lon));
+  }
+  return Number.isFinite(lat) && Number.isFinite(lon) ? {lat:lat,lon:lon} : null;
+}
 function onPickMove(){
   if(S.phase!=='pickmap') return;
-  var p = pinPoint(), ll = map.containerPointToLatLng([p.x, p.y]);
-  S.pickAt = {lat: ll.lat, lon: ll.lng};
+  var ll = mapPointAtPin();
+  if(!ll) return;
+  S.pickAt = ll;
   S.pickLabel = 'Adres bulunuyor…';
   var el=document.getElementById('pickLabel'); if(el) el.textContent=S.pickLabel;
   clearTimeout(pickTimer);
@@ -3186,13 +3198,9 @@ function endMapPick(){
 }
 function confirmMapPick(){
   var at = S.pickAt;
-  /* Harita sağlayıcısı ilk idle olayını geciktirirse iğnenin koordinatını onay anında hesapla. */
-  if(!at && map){
-    var pin = pinPoint(), centerAt = map.containerPointToLatLng([pin.x,pin.y]);
-    if(centerAt && Number.isFinite(centerAt.lat) && Number.isFinite(centerAt.lng))
-      at = {lat:centerAt.lat,lon:centerAt.lng};
-  }
-  if(!at) return;
+  /* İlk Google Maps projection/idle olayı gecikirse koordinatı yeniden al; projection hazır değilse harita merkezini kullan. */
+  if(!at || !Number.isFinite(Number(at.lat)) || !Number.isFinite(Number(at.lon))) at = mapPointAtPin();
+  if(!at) { toast('Harita konumu henüz hazır değil · biraz bekleyip tekrar dene'); return; }
   var label = (S.pickLabel && S.pickLabel.indexOf('…')<0) ? S.pickLabel : 'İşaretlenen nokta';
   endMapPick();
   S.searchFor = 'dest';
