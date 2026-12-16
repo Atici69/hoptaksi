@@ -70,9 +70,9 @@ for (let i = 0; i < 8; i++) {
   td += 30000; ld += 0.2 * DLON;
   await post('/api/driver/location', { lat:P0.lat, lon:ld, at:td }, H);
 }
-const measured = (await get('/api/ride?id=' + d.id)).ride;
+const measured = (await get('/api/ride?id=' + rideD.id)).ride;
 check('GPS yolculuk ölçümü oluşur', !!(measured.trip && measured.trip.fare > 0), JSON.stringify(measured.trip));
-const autoMeasured = await post('/api/ride/status', { id:d.id, status:'done', lat:P0.lat, lon:ld, at:td+30000 }, H);
+const autoMeasured = await post('/api/ride/status', { id:rideD.id, status:'done', lat:P0.lat, lon:ld, at:td+30000 }, H);
 check('GPS ölçümüyle tek dokunuşta otomatik bitiş', autoMeasured.ok && autoMeasured.meter > 0, JSON.stringify(autoMeasured));
-check('GPS hesaplanan ücret yolculuğa kaydedilir', (await get('/api/ride?id=' + d.id)).ride.fare === autoMeasured.fare);
+check('GPS hesaplanan ücret yolculuğa kaydedilir', (await get('/api/ride?id=' + rideD.id)).ride.fare === autoMeasured.fare);
 summary();
