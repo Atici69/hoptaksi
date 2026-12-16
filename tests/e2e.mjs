@@ -181,6 +181,7 @@ try {
   }
   ok('yolcu sürücüyü ve plakayı görür', passengerMatched, pt.slice(0, 300));
   ok('yolcu sürücünün fotoğrafını görür', await P.ev(`(function(){var i=document.querySelector('.dava img'); return !!(i && i.complete && i.naturalWidth > 0);})()`), await P.ev(`(document.querySelector('.dava')||{}).outerHTML`));
+  console.log('  ℹ yolcu sürücü tanısı: ' + await P.ev(`(async function(){var x={phase:S.phase,rideStatus:S.rideStatus,rideId:!!S.rideId,driver:S.driver&&{name:S.driver.name,plate:S.driver.plate,photo:!!S.driver.photo},card:(document.querySelector('.driver')||{}).innerText||'',photoHtml:(document.querySelector('.dava')||{}).outerHTML||''}; try{var r=await api('/ride?id='+encodeURIComponent(S.rideId));x.api=r&&r.ride?{ok:r.ok,status:r.ride.status,driver:r.ride.driver&&{name:r.ride.driver.name,plate:r.ride.driver.plate,photo:!!r.ride.driver.photo}}:{ok:r&&r.ok,error:r&&r.error};}catch(e){x.apiError=String(e)} return JSON.stringify(x)})()`));
   const live = await (await fetch(B + '/api/admin/driver?id=' + d.id, { headers: A, signal: AbortSignal.timeout(15000) })).json();
   ok('sürücünün canlı konumu sunucuya ve yolcuya gider', live.driver.last_lat != null && Math.abs(live.driver.last_lat - 41.0369) < 0.01, JSON.stringify([live.driver.last_lat, live.driver.last_lon]));
   console.log('— Mesajlaşma');
@@ -202,6 +203,7 @@ try {
   await sleep(300);
   ok('mesaj okununca rozet kalkar', !(await P.ev(`!!document.querySelector('[data-act="msg"] .cbadge')`)), await P.ev(`[...document.querySelectorAll('[data-act="msg"]')].map(b=>b.outerHTML).join(' | ') + ' · ov=' + !!document.querySelector('#chatOv.on')`));
   await D.send('Page.bringToFront'); await sleep(4000);
+  console.log('  ℹ sürücü mesaj sonrası tanı: ' + await D.ev(`JSON.stringify({status:S.ride&&S.ride.status,rideId:!!(S.ride&&S.ride.id),tab:S.tab,view:document.body.innerText.slice(0,260),msgButtons:[...document.querySelectorAll('[data-act="msg"]')].length,chatOpen:!!document.querySelector('#chatOv.on')})`));
   await D.click('[data-act="msg"]'); await sleep(1200);
   ok('sürücü yolcunun cevabını görür', (await D.ev(`document.getElementById('chatList').innerText`)).includes('mavi montluyum'));
   await D.click('[data-chat="close"]');
