@@ -896,6 +896,14 @@ body.tabpage #sheet{max-height:calc(100dvh - 150px - env(safe-area-inset-top))!i
 .mk-red .mk-rl{color:#B42332!important}
 @media(min-width:600px){#sheet{max-width:560px;margin:0 auto;left:0;right:0}}
 </style>
+<style>
+/* 2026-12-16: Üst bant kaldırıldı; profil + hamburger tek erişim noktası */
+#kpHead{position:absolute!important;top:calc(8px + env(safe-area-inset-top))!important;left:auto!important;right:10px!important;width:auto!important;display:flex!important;justify-content:flex-end!important;gap:0!important;padding:0!important;margin:0!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;pointer-events:none!important}
+#kpHead>.wm,#kpHead>.kp-sos{display:none!important}
+#kpHead>.kp-me{pointer-events:auto!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:7px!important;width:82px!important;height:48px!important;padding:5px 10px!important;border:1px solid rgba(255,255,255,.8)!important;border-radius:26px!important;background:#fff!important;color:#1F1B2E!important;box-shadow:0 4px 16px rgba(31,27,46,.16)!important}
+#kpHead>.kp-me:after{content:"";display:block;width:16px;height:2px;flex:none;background:#1F1B2E;border-radius:2px;box-shadow:0 -5px 0 #1F1B2E,0 5px 0 #1F1B2E}
+#kpHead>.kp-me .kp-badge{border-color:#fff!important}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" role="img" aria-label="Herotaksi açılıyor">
