@@ -233,13 +233,14 @@ try {
   await D.shot('/tmp/e2e-7-surucu-ozet.png');
 
   // Ödeme onayından sonra "Devam et" düğmesine basılmadan yeni çağrı otomatik alınmalı.
-  const afterPaid = await P.ev(`(async function(){var r=await api('/ride',{method:'POST',body:{pickup:PICKUP.label,dest_label:S.dest.name,vehicle:S.vehicle,fare:S.fare||100,dist:S.dist||5,dur:S.dur||15,client:S.me.name,client_phone:S.me.phone,pickup_lat:PICKUP.lat,pickup_lon:PICKUP.lon,dest_lat:S.dest.lat,dest_lon:S.dest.lon,stops:[],pay:'nakit'}});return r&&r.ok?{id:r.id}:{error:r&&r.error,status:r&&r.__status};})()`);
-  ok('ödeme sonrası deneme çağrısı oluşturulur', !!afterPaid.id, JSON.stringify(afterPaid));
+  const afterPaidResult = await P.ev(`(async function(){var r=await api('/ride',{method:'POST',body:{pickup:PICKUP.label,dest_label:S.dest.name,vehicle:S.vehicle,fare:S.fare||100,dist:S.dist||5,dur:S.dur||15,client:S.me.name,client_phone:S.me.phone,pickup_lat:PICKUP.lat,pickup_lon:PICKUP.lon,dest_lat:S.dest.lat,dest_lon:S.dest.lon,stops:[],pay:'nakit'}});return r&&r.ok?'OK:'+r.id:'ERR:'+(r&&r.__status)+':'+(r&&r.error||'yanıt yok');})()`);
+  const afterPaidId = String(afterPaidResult||'').startsWith('OK:') ? String(afterPaidResult).slice(3) : '';
+  ok('ödeme sonrası deneme çağrısı oluşturulur', !!afterPaidId, String(afterPaidResult));
   await sleep(6000);
   ok('ödeme sonrası özet ekranı açıkken yeni normal çağrı otomatik sürücüye gelir',
-    (await D.ev('S.ride && S.ride.id')) === afterPaid.id,
+    !!afterPaidId && (await D.ev('S.ride && S.ride.id')) === afterPaidId,
     await D.ev('JSON.stringify({ride:S.ride&&S.ride.id,summary:!!S.summary,online:S.online})'));
-  await P.ev(`api('/ride/cancel',{method:'POST',body:{id:${JSON.stringify(afterPaid.id)}}})`);
+  if(afterPaidId) await P.ev(`api('/ride/cancel',{method:'POST',body:{id:${JSON.stringify(afterPaidId)}}})`);
   await sleep(1200);
 
   console.log('— Sonrası');
