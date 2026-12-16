@@ -1,5 +1,6 @@
 // Headless Chrome + DevTools protokolü ile yolcu ve sürücü uygulamasında tam yolculuk
 import { spawn } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
 import { post, admin, JPEG } from './lib.mjs';
 const B = process.env.B || 'http://127.0.0.1:3911';
 const chromeErr = [];
@@ -80,6 +81,16 @@ const pickIst = async (T) => {
   await T.click('[data-act="pick"][data-id="ist"]');
 };
 const steps = []; const ok = (n, c, info = '') => { steps.push([n, !!c]); console.log((c ? '  ✓ ' : '  ✗ ') + n + (c ? '' : '  → ' + info)); };
+// Önceki entegrasyon senaryolarının bıraktığı açık çağrılar yeni sürücüye teklif edilmemeli.
+// E2E kendi çağrı-eşleşme akışını sınar; bu nedenle yalnızca yerel CI SQLite veritabanındaki
+// bekleyen test çağrılarını kapatıp senaryoyu temiz bir kuyrukla başlatır.
+if (process.env.DB_PATH) {
+  const db = new DatabaseSync(process.env.DB_PATH);
+  db.prepare("UPDATE rides SET status = 'cancelled', updated = ? WHERE status = 'searching'").run(Date.now());
+  db.close();
+} else {
+  throw new Error('E2E izolasyonu için DB_PATH tanımlı olmalı.');
+}
 try {
   const A = await admin();
   const d = await post('/api/admin/drivers', { name: 'Deneme Sürücü', email: 'e2e@test.com', phone: '05320000099', password: 'sifre1234' }, A);
