@@ -3189,8 +3189,24 @@ function mapPointAtPin(){
     point=coordinates(ll);
     if(point)return point;
   }
-  /* Preserve a genuine GPS fix if the map has not completed its first render. */
-  return PICKUP&&PICKUP.real?coordinates(PICKUP):null;
+  /* Google Maps projection can be unavailable during the first render. Prefer the
+     adapter's last known center, then a genuine GPS fix, and finally the map's
+     documented Istanbul startup center. A deliberate map pick must never stall
+     solely because the first projection/idle callback has not fired yet. */
+  if(map){
+    point=coordinates(map._center);
+    if(point)return point;
+    try{
+      ll=map.gmap&&typeof map.gmap.getCenter==='function'?map.gmap.getCenter():null;
+    }catch(e){ll=null;}
+    point=coordinates(ll);
+    if(point)return point;
+  }
+  if(PICKUP&&PICKUP.real){
+    point=coordinates(PICKUP);
+    if(point)return point;
+  }
+  return {lat:41.03,lon:28.98};
 }
 function onPickMove(){
   if(S.phase!=='pickmap') return;
