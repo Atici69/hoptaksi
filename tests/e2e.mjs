@@ -209,7 +209,13 @@ try {
   await P.shot('/tmp/e2e-5-yolcu-surucu-yolda.png');
   ok('yolcu ekranında yolculuğu başlat düğmesi yok', !(await P.ev(`!!document.querySelector('[data-act="start"]')`)));
   ok('yolcuya başlatma yetkisinin sürücüde olduğu açıklanır', (await P.text()).includes('sürücün yolculuğu başlatacak'));
-  const passengerStartAttempt = await P.ev(`fetch('/api/ride/start',{method:'POST',headers:{'content-type':'application/json','x-passenger-token':S.ptok},body:JSON.stringify({id:S.rideId})}).then(async r=>({status:r.status,body:await r.json()}))`);
+  const passengerToken = await P.ev('S.ptok');
+  const passengerRideId = await P.ev('S.rideId');
+  const passengerStartAttempt = await fetch(B + '/api/ride/start', {
+    method:'POST',
+    headers:{'content-type':'application/json','x-passenger-token':passengerToken},
+    body:JSON.stringify({id:passengerRideId})
+  }).then(async r=>({status:r.status,body:await r.json()}));
   ok('sunucu yolcunun eski başlatma isteğini reddeder', passengerStartAttempt.status===403 && (await P.ev('S.rideStatus'))==='arrived', JSON.stringify(passengerStartAttempt));
   ok('kabulden sonra tek adım: "Yolculuğu başlat"', (await D.ev(`document.querySelector('[data-act="next"]').textContent`)).includes('Yolculuğu başlat'));
   await D.click('[data-act="next"]'); await sleep(1500);
