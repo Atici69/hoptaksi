@@ -7,7 +7,7 @@
 <script src="brand/hero-destek.js?v=1"></script>
 <script src="brand/hero-davet.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1F1B2E">
+<meta name="theme-color" content="#0B1322">
 <title>HeroTaksi Sürücü</title>
 <link rel="manifest" href="sofor.webmanifest">
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32">
@@ -790,6 +790,72 @@ header .kp-sos{background:rgba(255,255,255,.1)!important;color:#FF8A70!important
 header .kp-me{background:#2A2540!important;box-shadow:none!important}
 .kp-pull{margin-top:6px!important}
 @media (max-width:360px){header .brand .wm{height:30px}}
+</style>
+<style id="herotaksi-premium-refresh">
+/* HeroTaksi premium cockpit refresh — shared driver/passenger visual system */
+:root{
+ --bg:#0B1322;--surf:#151F31;--surf2:#1D2A40;--line:#2B3A52;
+ --text:#F4F7FC;--ink:#F4F7FC;--muted:#A6B3C6;
+ --lime:#FFC928;--lime-dim:#E6AD13;--lime-ink:#FFD65A;--yellow:#FFC928;
+ --red:#FF7777;--coral-ink:#FF9991;--ok-ink:#7BD99A;
+ --pastel-y:rgba(255,201,40,.14);--pastel-c:rgba(255,119,119,.14);
+ color-scheme:dark;
+}
+html,body{background:var(--bg);color:var(--text)}
+header,#kpHead{background:#101A2B!important;border-color:#293951!important}
+.brand .word,#brand .word{color:#F4F7FC!important}
+.brand .word b{color:var(--lime-ink)!important}
+.sub{color:#A6B3C6!important}
+.online,.online.on{background:#1D2A40!important;border:1px solid #34445D!important;color:#F4F7FC}
+.online .lab{color:#F4F7FC!important}
+.online.on .lab{color:#FFD65A!important}
+.switch{background:#34445D!important;border-color:#465873!important}
+.switch i{background:#A6B3C6!important}
+.online.on .switch{background:rgba(255,201,40,.18)!important;border-color:#8C702A!important}
+.online.on .switch i{background:#FFC928!important}
+.card,.stat,.req,.gate .box,.rescard,.mk-hero,.mk-grp,.sh-btn{
+ background:#151F31!important;color:#F4F7FC!important;border-color:#2B3A52!important;
+ box-shadow:0 10px 28px rgba(0,0,0,.18)!important
+}
+.card .muted,.stat span,.rescard .rr,.mk-who small,.sh-btn small{color:#A6B3C6!important}
+.krow+.krow{border-color:#2B3A52!important}
+.btn{border-radius:17px}
+.btn.lime,.btn:not(.ghost):not(.red),.kp-call,.req .btn.lime{
+ background:linear-gradient(135deg,#FFD95C,#FFC21B)!important;color:#151B27!important;
+ border:0!important;box-shadow:0 8px 22px rgba(255,190,20,.18)!important
+}
+.btn.ghost,.btn.red{background:#202E43!important;color:#E9EFF8!important;border:1px solid #354760!important;box-shadow:none!important}
+.btn.red{color:#FF9991!important;background:rgba(255,119,119,.12)!important;border-color:rgba(255,119,119,.28)!important}
+.pill.lime,.pill.yel{background:rgba(255,201,40,.14)!important;color:#FFD65A!important;border:1px solid rgba(255,201,40,.28)!important}
+.pill.grey{background:#202E43!important;color:#A6B3C6!important;border-color:#354760!important}
+.inp,input,textarea,select,.gate input{background:#202E43!important;color:#F4F7FC!important;border:1px solid #354760!important}
+.inp::placeholder,input::placeholder,textarea::placeholder{color:#8F9DB2!important}
+nav,#tabbar{background:#101A2B!important;border-color:#293951!important;box-shadow:0 -8px 24px rgba(0,0,0,.22)!important}
+nav button,#tabbar button{color:#A6B3C6!important}
+nav button.on,#tabbar button.on{color:#FFD65A!important}
+nav button.on svg{background:rgba(255,201,40,.16)!important}
+#sheet,body.riding #sheet{background:#111C2E!important;border-color:#2B3A52!important;box-shadow:0 -14px 42px rgba(0,0,0,.35)!important}
+#sheet .grab{background:#52627A!important}
+#brand{background:#101A2B!important;border:1px solid #34445D}
+#kpHead{box-shadow:0 8px 28px rgba(0,0,0,.35)!important}
+.kp-home,.kp-chip,details.kp-how,.ricon,.sh-n,.mk-ri,.mk-x{
+ background:#202E43!important;color:#F4F7FC!important;border-color:#354760!important
+}
+.mk-panel,.kp-sh{background:#111C2E!important;color:#F4F7FC!important}
+.mk-row{color:#F4F7FC!important}
+.mk-row+.mk-row{border-color:#2B3A52!important}
+.mk-who b,.mk-rl,.sh-head b{color:#F4F7FC!important}
+.mk-close,.sh-head small,.mk-rv{color:#A6B3C6!important}
+.mk-red .mk-rl{color:#FF9991!important}
+.mk-red .mk-ri{background:rgba(255,119,119,.14)!important;color:#FF9991!important}
+.sh-btn.red{background:#A93432!important;color:#fff!important}
+.kp-price b{color:#FFD65A!important}
+.section-title{color:#A6B3C6!important}
+.map{border-color:#2B3A52!important}
+#map{background:#111C2E}
+@media(prefers-reduced-motion:no-preference){
+ .btn.lime:active,.kp-call:active{transform:translateY(1px)}
+}
 </style>
 </head>
 <body>
