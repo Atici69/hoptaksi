@@ -164,6 +164,10 @@ try {
   if (acceptVisible) {
     await D.click('[data-act="accept"]'); await sleep(1500);
   }
+  const passengerRequestedRideId = await P.ev('String(S.rideId || "")');
+  const driverAcceptedRideId = await D.ev('String(S.ride && S.ride.id || "")');
+  ok('sürücü yolcunun açtığı aynı çağrıyı kabul eder', !!passengerRequestedRideId && passengerRequestedRideId === driverAcceptedRideId,
+    'yolcu=' + passengerRequestedRideId + ' sürücü=' + driverAcceptedRideId);
   ok('sürücü çağrıyı kabul eder', ['accepted', 'arriving', 'arrived'].includes(await D.ev('S.ride && S.ride.status')), await D.ev('S.ride && S.ride.status')); // binme noktasındaysa hemen "geldi" olur
   await D.shot('/tmp/e2e-4-surucu-yolculuk.png');
   ok('yol tarifi seçilen navigasyonla (Yandex)', (await D.text()).includes('Yandex Navigasyon'));
