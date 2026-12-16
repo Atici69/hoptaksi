@@ -25,7 +25,7 @@ check('Harita anahtarı same-origin yapılandırma uç noktasından ve önbellek
 check('Gerçek Google Maps anahtarı olmadan yalnızca test koşusunda yerel mock yüklenir',
   loader.includes('window.__HERO_MAPS_TEST_MODE === true') && loader.includes('/brand/google-maps-browser-mock.js') &&
   e2e.includes('window.__HERO_MAPS_TEST_MODE = true') &&
-  mock.includes('function LatLng(') && mock.includes('this.lat = function') && mock.includes('this.lng = function') &&
+  mock.includes('function LatLng(') && mock.includes('LatLng.prototype.lat = function') && mock.includes('LatLng.prototype.lng = function') &&
   mock.includes("name==='routes'") && mock.includes("window.heroGoogleMapsReady==='function'"));
 check('Google Maps API yalnızca callback ile hazır olduktan sonra harita adaptörü kurulur',
   loader.includes('callback=heroGoogleMapsReady') && loader.includes('libraries=maps') &&
@@ -44,9 +44,10 @@ check('Statik önizleme maps-config isteğini üretim Worker uç noktasına prox
 check('Google Maps API yetkilendirme hatası kullanıcıya görünür ve konsola yazılır',
   loader.includes('window.gm_authFailure') && loader.includes('console.error') &&
   adapter.includes("window.addEventListener('hero-google-error'") &&
-  adapter.includes("box.className = 'maperr'") &&
-  adapter.includes('box.textContent = msg') &&
-  adapter.includes('el.appendChild(box)'));
+  adapter.includes("notice.className = 'maperr'") &&
+  adapter.includes("notice.textContent = 'Harita yüklenemedi. ' + msg") &&
+  adapter.includes("notice.setAttribute('role', 'alert')") &&
+  adapter.includes('el.appendChild(notice)'));
 check('Canlı Google Maps duman testi gerçek loader yolunu sınar ve anahtarı yazdırmaz',
   liveSmoke.includes('/api/maps-config') && liveSmoke.includes('window.L') &&
   liveSmoke.includes('HERO_MAPS_LIVE_URL') && liveSmoke.includes('API key value was not logged') &&
@@ -65,10 +66,21 @@ check('Android yolcu ve sürücü WebView harita hazır kontrolü Google Maps DO
   paxNative.includes("document.querySelector('.gm-style')") &&
   drvNative.includes("document.querySelector('.gm-style')") &&
   !paxNative.includes('.leaflet-container') && !drvNative.includes('.leaflet-container') &&
-  paxNative.includes("document.querySelectorAll('.gm-style canvas').length") &&
-  drvNative.includes("document.querySelectorAll('.gm-style canvas').length") &&
+  paxNative.includes("map.querySelector('canvas,img,[class*=tile]')") &&
+  drvNative.includes("map.querySelector('canvas,img,[class*=tile]')") &&
   paxNative.includes("try{window.HopTaksi.mapReady();}catch(e){}") &&
   drvNative.includes("try{window.HopTaksi.mapReady();}catch(e){}") &&
   !paxNative.includes('.leaflet-container') && !drvNative.includes('.leaflet-container') &&
   !paxNative.includes('?6:0') && !drvNative.includes('?6:0'));
+
+check('Yolcu haritası hazır olduğunda mevcut alınış ve varış noktalarını geri yükler; çizim hatalarını bildirir',
+  passenger.includes('if(PICKUP && !pickupMarker) setPickup(PICKUP)') &&
+  passenger.includes('if(S.dest) updateRoute()') &&
+  passenger.includes("toast('Rota çizilemedi')") &&
+  passenger.includes("toast('Harita işaretçisi çizilemedi')") &&
+  passenger.includes('#map .maperr{'));
+check('Sürücü haritası Google Maps yüklenme ve hata durumlarında koyu tema kullanır',
+  driver.includes('#lmap{background:#10264B!important}') &&
+  driver.includes('#lmap.nomap{background:radial-gradient(circle at 40% 30%,#10264B,#081426 70%)}') &&
+  driver.includes('#lmap .maperr{') && driver.includes('.kp-goal-empty{cursor:pointer}'));
 process.exit(summary() ? 1 : 0);
