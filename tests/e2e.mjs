@@ -181,8 +181,9 @@ try {
   }
   ok('yolcu sürücüyü ve plakayı görür', passengerMatched, pt.slice(0, 300));
   ok('yolcu sürücünün fotoğrafını görür', await P.ev(`(function(){var i=document.querySelector('.dava img'); return !!(i && i.complete && i.naturalWidth > 0);})()`), await P.ev(`(document.querySelector('.dava')||{}).outerHTML`));
-  console.log('  ℹ yolcu sürücü tanısı: ' + await P.ev(`(async function(){var x={phase:S.phase,rideStatus:S.rideStatus,rideId:S.rideId,driver:S.driver&&{name:S.driver.name,plate:S.driver.plate,photo:!!S.driver.photo},card:(document.querySelector('.driver')||{}).innerText||'',photoHtml:(document.querySelector('.dava')||{}).outerHTML||''}; try{var r=await api('/ride?id='+encodeURIComponent(S.rideId));x.api=r&&r.ride?{ok:r.ok,status:r.ride.status,driver:r.ride.driver&&{name:r.ride.driver.name,plate:r.ride.driver.plate,photo:!!r.ride.driver.photo}}:{ok:r&&r.ok,error:r&&r.error,status:r&&r.__status};}catch(e){x.apiError=String(e)} return JSON.stringify(x)})()`));
-  console.log('  ℹ sürücü kabul tanısı: ' + await D.ev(`JSON.stringify({rideId:S.ride&&S.ride.id,status:S.ride&&S.ride.status,phase:S.phase})`));
+  console.log('  ℹ yolcu kimliği/durum: ' + String(await P.ev(`JSON.stringify({rideId:S.rideId,rideStatus:S.rideStatus,phase:S.phase,ptok:!!S.ptok})`)));
+  console.log('  ℹ sürücü kimliği/durum: ' + String(await D.ev(`JSON.stringify({rideId:S.ride&&S.ride.id,status:S.ride&&S.ride.status,phase:S.phase})`)));
+  console.log('  ℹ yolcu API yanıtı: ' + String(await P.ev(`(async function(){try{var r=await api('/ride?id='+encodeURIComponent(S.rideId));return JSON.stringify({http:r&&r.__status,ok:r&&r.ok,error:r&&r.error,status:r&&r.ride&&r.ride.status,driver:r&&r.ride&&r.ride.driver&&{name:r.ride.driver.name,plate:r.ride.driver.plate,photo:!!r.ride.driver.photo}})}catch(e){return JSON.stringify({exception:String(e)})}})()`)));
   const live = await (await fetch(B + '/api/admin/driver?id=' + d.id, { headers: A, signal: AbortSignal.timeout(15000) })).json();
   ok('sürücünün canlı konumu sunucuya ve yolcuya gider', live.driver.last_lat != null && Math.abs(live.driver.last_lat - 41.0369) < 0.01, JSON.stringify([live.driver.last_lat, live.driver.last_lon]));
   console.log('— Mesajlaşma');
