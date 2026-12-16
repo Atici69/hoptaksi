@@ -3,7 +3,9 @@
   'use strict';
   function point(lat, lng) { return { lat: Number(lat), lng: Number(lng) }; }
   function value(v, k) { return typeof v[k] === 'function' ? v[k]() : Number(v[k]); }
-  function LatLng(lat, lng) { this._lat = Number(lat); this._lng = Number(lng); this.lat = function () { return this._lat; }; this.lng = function () { return this._lng; }; }
+  function LatLng(lat, lng) { this._lat = Number(lat); this._lng = Number(lng); }
+  LatLng.prototype.lat = function () { return this._lat; };
+  LatLng.prototype.lng = function () { return this._lng; };
   function LatLngBounds(sw, ne) {
     this.south = 90; this.west = 180; this.north = -90; this.east = -180;
     if (sw) this.extend(sw); if (ne) this.extend(ne);
