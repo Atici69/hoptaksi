@@ -301,8 +301,14 @@ try {
     // sendLoc, yolculuk sırasında konumları en az 4 sn arayla gönderir.
     if (i < 3) await sleep(4500);
   }
-  await sleep(1000);
-  const trip = await D.ev('JSON.stringify(S.ride && S.ride.trip || null)');
+  let trip = 'null';
+  // Konum POST'ları tamamlandıktan sonra sürücü ekranının periyodik API yoklaması
+  // ölçüm özetini alana kadar bekle; istemcinin eski S.ride nesnesini okumayalım.
+  for (let i = 0; i < 24; i++) {
+    trip = await D.ev('JSON.stringify(S.ride && S.ride.trip || null)');
+    if (trip && trip !== 'null') break;
+    await sleep(500);
+  }
   ok('sistem yolculuk ölçümünü arka planda toplar',
     locationSamplesSent === 3 && !!trip && trip !== 'null',
     JSON.stringify({locationSamplesSent,trip}));
