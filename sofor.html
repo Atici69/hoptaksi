@@ -232,7 +232,7 @@ nav svg{width:21px;height:21px;fill:currentColor}
 .rlinks button{font-size:13px;font-weight:700;color:var(--lime-ink);padding:0}
 .rlinks span{font-size:13px;font-weight:700}
 
-/* ================= HERO · kahraman teması (sürücü) =================
+/* Sürücü arayüzü */
    Koyu mürdüm başlık ve menü, krem zemin, beyaz kartlar, sarı ana düğme, mercan uyarılar. */
 :root{
   --bg:#FFF6E3; --surf:#FFFFFF; --surf2:#FFF6E3; --line:#F2E3BF;
@@ -694,8 +694,8 @@ nav svg{width:21px;height:21px;fill:currentColor}
 .sh-close{display:block;width:100%;margin-top:10px;min-height:46px;border:0;background:none;font:inherit;font-size:15px;font-weight:800;color:var(--muted);cursor:pointer}
 .kp-home{display:inline-flex;align-items:center;gap:6px;margin:2px 0 10px;padding:8px 14px 8px 10px;border:0;border-radius:999px;background:var(--surf2,#f3efe4);color:inherit;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
 .kp-home:active{transform:scale(.97)}
-/* ================= KAHRAMAN KOKPİTİ (açık tema) =================
-   Alt menü yok; her şey sağ üstteki profilden ya da "Kahraman Merkezi" tutamacından açılan merkezde.
+/* Sürücü ana ekranı */
+   Alt menü yok; her şey sağ üstteki profilden ya da "Profil Menüsü" tutamacından açılan merkezde.
    Tek büyük "Göreve çık" düğmesi, görevdeyken basılı tutarak bırakma, çağrıda kaydırarak kabul. */
 :root{--ink:#262A33;--text:#262A33;--muted:#6B7080;--bg:#FBF8F2;--surf:#FFFFFF;--surf2:#F5F2EC;--line:#EEE9DF;--lime:#FFC928;--lime-ink:#7A5A00}
 html,body{background:var(--bg)}
@@ -717,7 +717,7 @@ header{position:relative;z-index:45;display:flex;align-items:center;gap:8px;padd
 .kp-grip{width:44px;height:5px;border-radius:5px;background:#CFC8BB;transition:width .2s,background .2s}
 .kp-pull:active .kp-grip,.kp-pull:focus-visible .kp-grip{width:56px;background:#B8AF9F}
 .kp-pull-t{display:flex;align-items:center;gap:6px;background:#fff;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:800;color:var(--ink);box-shadow:0 4px 14px rgba(38,42,51,.10)}
-/* Kahraman Merkezi: üstten iner */
+/* Profil Menüsü: üstten iner */
 .merkez{position:fixed;inset:0;z-index:90}
 .merkez[hidden]{display:none}
 .mk-back{position:absolute;inset:0;background:rgba(38,42,51,.38);opacity:0;transition:opacity .2s}
@@ -956,11 +956,69 @@ main{padding-bottom:max(112px,calc(96px + env(safe-area-inset-bottom)))}
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 </style>
+<style id="hero-remove-slogan">#heroSplash .sp-slogan,.sp-slogan{display:none!important}</style>
+
+<style id="driver-approved-dark-reference">
+/* Sürücü uygulaması: onaylı koyu lacivert / sarı kokpit */
+:root{
+ --ink:#F4F7FC!important;--text:#F4F7FC!important;--muted:#A9B6CA!important;
+ --bg:#071A3D!important;--surf:#10264B!important;--surf2:#18345F!important;
+ --line:#29466F!important;--lime:#FFC928!important;--lime-ink:#17243B!important;
+ --danger:#E34D59!important;--coral-ink:#FF7C83!important;
+ color-scheme:dark!important;
+}
+html,body{background:#071A3D!important;color:#F4F7FC!important}
+header{background:#071A3D!important;color:#fff!important}
+.brand .word{color:#fff!important}
+.brand .word b{color:#FFC928!important}
+main{background:#071A3D!important;color:#F4F7FC!important}
+.kp-me{background:#10264B!important;box-shadow:0 4px 18px rgba(0,0,0,.28)!important}
+.kp-ph{background:#18345F!important;color:#fff!important}
+.kp-pull-t,.kp-home{background:#18345F!important;color:#F4F7FC!important}
+.kp-grip{background:#7186A5!important}
+.card,.kp-goal,.kp-status,.kp-wait,.mk-panel,.mk-hero,.mk-tile,
+.sh-btn,.sh-list,.sh-dur button,.kp-pull-t,.kp-home{
+ background:#10264B!important;color:#F4F7FC!important;
+ border:1px solid #29466F!important;box-shadow:0 8px 24px rgba(0,0,0,.20)!important
+}
+.card b,.card strong,.kp-status-head b,.kp-gt b,.mk-who b,.mk-tile b,
+.krow,.krow .v,.sh-btn b{color:#F4F7FC!important}
+.card .muted,.card small,.kp-status-sub,.kp-gt small,.mk-meta,
+.mk-tile small,.sh-btn small,.muted{color:#A9B6CA!important}
+.kp-status{background:linear-gradient(145deg,#10264B,#0D2143)!important;border-color:#29466F!important}
+.kp-status-btn{background:#18345F!important;color:#EAF0FA!important;border-color:#36547D!important}
+.kp-status-btn.is-online{background:#176B4A!important;color:#fff!important;border-color:#2FAE79!important}
+.kp-status-btn.is-offline{background:#18345F!important;color:#DCE5F2!important}
+.kp-status-foot{color:#A9B6CA!important}
+.pill{background:#18345F!important;color:#DCE5F2!important}
+.pill.lime,.kp-status .pill.lime{background:#FFC928!important;color:#17243B!important}
+.kp-gi,.mk-ic,.sh-n{background:#263F64!important;color:#FFC928!important}
+.kp-bar{background:#29466F!important}
+.kp-bar i{background:#FFC928!important}
+.kp-gedit,.mk-x{background:#18345F!important;color:#F4F7FC!important;border:1px solid #36547D!important}
+button.btn, .btn{background:#18345F!important;color:#F4F7FC!important;border:1px solid #36547D!important}
+button.btn.primary,.btn.primary,button.btn.lime,.btn.lime,
+.kp-status-btn.primary{background:#FFC928!important;color:#17243B!important;border:0!important}
+button.btn.ghost,.btn.ghost{background:#18345F!important;color:#F4F7FC!important;border-color:#36547D!important}
+.sh-btn.red,.sh-btn.red .sh-n{background:#9F2938!important;color:#fff!important}
+.sh-dur button.on{background:#176B4A!important;color:#fff!important}
+.mk-back{background:rgba(0,8,24,.72)!important}
+.mk-panel{background:#071A3D!important}
+.mk-row{color:#F4F7FC!important;border-color:#29466F!important}
+.mk-ri,.mk-x,.mk-grp{background:#18345F!important;color:#DCE5F2!important;border-color:#36547D!important}
+.mk-lv{color:#FFC928!important}
+input,select,textarea{background:#10264B!important;color:#F4F7FC!important;border-color:#36547D!important}
+#map,.leaflet-container{background:#10264B!important}
+.leaflet-control,.leaflet-control a{background:#10264B!important;color:#F4F7FC!important;border-color:#36547D!important}
+.kp-goal-empty{color:#F4F7FC!important}
+@media(prefers-color-scheme:light){html,body{color-scheme:dark!important}}
+</style>
+
 </head>
 <body>
 <div id="heroSplash" class="wait" role="img" aria-label="Herotaksi açılıyor">
 <div class="sp-logo"><svg class="sp-h" viewBox="-110 -95 220 190" aria-hidden="true"><path class="s1" d="M-62 -78 L-30 -84 L-44 84 L-78 78Z"/><path class="s2" d="M44 -84 L78 -78 L62 84 L30 78Z"/><path class="s3" d="M-96 6 C-40 -14 40 -16 104 -4 L96 22 C40 10 -36 12 -100 32Z"/></svg><div class="sp-word"><img src="brand/hero-word-koyu.svg" alt=""></div></div>
-<div class="sp-slogan">SÜRÜCÜ · KAHRAMAN YOLDA</div>
+<div class="sp-slogan"></div>
 <div class="sp-wheel" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#1F1B2E" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 12v8"/></svg></div><div class="sp-road" aria-hidden="true"><i></i></div>
 </div>
 <script>
@@ -994,10 +1052,10 @@ main{padding-bottom:max(112px,calc(96px + env(safe-area-inset-bottom)))}
       <span class="switch"><i></i></span>
     </button>
     <button class="kp-sos" type="button" data-act="sos" aria-label="Acil durum"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M12 8v5M12 16.5v.01"/></svg></button>
-    <button class="kp-me" type="button" data-act="merkez" aria-label="Kahraman Merkezi" aria-expanded="false" aria-controls="merkez"><span id="kpRing" class="kp-ring"></span><span id="kpBadge" class="kp-badge" hidden></span></button>
+    <button class="kp-me" type="button" data-act="merkez" aria-label="Profil Menüsü" aria-expanded="false" aria-controls="merkez"><span id="kpRing" class="kp-ring"></span><span id="kpBadge" class="kp-badge" hidden></span></button>
   </header>
   <button id="kpShareOn" class="kp-shon" type="button" data-act="share" hidden><i aria-hidden="true"></i><span>Konum paylaşılıyor</span><span aria-hidden="true">›</span></button>
-  <button class="kp-pull" type="button" data-act="merkez" aria-expanded="false" aria-controls="merkez" aria-label="Kahraman Merkezi"><span aria-hidden="true" class="kp-grip"></span></button>
+  <button class="kp-pull" type="button" data-act="merkez" aria-expanded="false" aria-controls="merkez" aria-label="Profil Menüsü"><span aria-hidden="true" class="kp-grip"></span></button>
   <div id="merkez" class="merkez" hidden></div>
   <main id="view"></main>
   <nav id="nav" aria-label="Ana işlemler"></nav>
@@ -2410,7 +2468,7 @@ function sendLoc(force){
   }).then(function(){ locSending = false; }, function(){ locSending = false; });
 }
 
-/* ================= Kahraman kokpiti ================= */
+/* Arayüz kodu */
 /* Günlük kazanç hedefi: yalnızca bu telefonda saklanır; profil halkası hedefe göre dolar */
 function kpGoal(){ var g = parseInt(store.get('goal', 0), 10); return g >= 100 ? g : 0; }
 function kpEarned(){ return (S.stats && S.stats.todayEarnings) || 0; }
@@ -2544,10 +2602,10 @@ function merkezHtml(){
   };
   var grp = function(rows){ return '<div class="mk-grp">' + rows.join('') + '</div>'; };
   return '<div class="mk-back" data-act="merkez" aria-hidden="true"></div>'
-    + '<div class="mk-panel" role="dialog" aria-modal="true" aria-label="Kahraman Merkezi">'
+    + '<div class="mk-panel" role="dialog" aria-modal="true" aria-label="Profil Menüsü">'
     + '<div class="mk-hero"><span class="kp-ring kp-ring-l">' + kpRing(96, g ? kpEarned() / g : 0, kpAvatar()) + '</span>'
     + '<div class="mk-who"><b>' + esc(ME.name || '') + '</b>'
-    + (lv ? '<small class="mk-lv"><span translate="no">' + esc(lv.icon) + '</span> <span>' + esc(lv.name) + '</span></small>' : '')
+    + (lv ? '<small class="mk-lv"><span translate="no">' + esc(lv.icon) + '</span> <span>' + esc(normalizeDriverLevel(lv.name)) + '</span></small>' : '')
     + '<small class="mk-meta">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + ' · <span>' + S.stats.todayTrips + '</span> <span>yolculuk bugün</span></small></div>'
     + '<button class="mk-x" data-act="merkez" aria-label="Kapat">✕</button></div>'
     + grp([
@@ -2555,10 +2613,10 @@ function merkezHtml(){
         row('tab','res','Rezervasyon','cal', RES.mine.length ? '<span>' + RES.mine.length + '</span> <span>üstlendiğin</span>' : (RES.open.length ? '<span>' + RES.open.length + '</span> <span>bekleyen</span>' : '')),
         row('tab','earn','Kazanç','earn', esc(tl(kpEarned()))),
         row('goal','','Günlük hedef','target', g ? '<span>' + esc(tl(kpEarned())) + '</span> / <span>' + esc(tl(g)) + '</span>' : 'Koy'),
-        row('tab','earn','Seviyem','star', lv && lv.next ? '<span>' + (lv.next.tripsLeft || 0) + '</span> <span>yolculuk kaldı</span>' : (lv ? esc(lv.name) : ''))
+        row('tab','earn','Seviyem','star', lv && lv.next ? '<span>' + (lv.next.tripsLeft || 0) + '</span> <span>yolculuk kaldı</span>' : (lv ? esc(normalizeDriverLevel(lv.name)) : ''))
       ])
     + grp([
-        row('davet','','Kahraman ekibin · davet et','gift', '<span>250 ₺</span>'),
+        row('davet','','Arkadaşlarını davet et','gift', '<span>250 ₺</span>'),
         row('destek','','Hero Destek','help', S.supUnread ? '<span>' + S.supUnread + '</span> <span>yeni yanıt</span>' : 'Ara · Yaz'),
         row('share','','Konum paylaşımı','share', sh ? '<span class="mk-on">Açık</span>' : 'Kapalı'),
         row('sos','','Acil durum','sos', '', 'mk-red'),
@@ -2584,14 +2642,14 @@ function merkezOpen(open){
 document.addEventListener('visibilitychange', function(){
   if(document.visibilityState === 'visible' && window.HopNative && typeof HopNative.clearNotifications === 'function'){ try{ HopNative.clearNotifications(); }catch(e){} }
 });
-/* Üst banttan aşağı çekince Kahraman Merkezi açılır */
+/* Üst banttan aşağı çekince Profil Menüsü açılır */
 (function(){
   var y0 = null;
   document.addEventListener('touchstart', function(e){ var h = e.target.closest && e.target.closest('header,.kp-pull'); y0 = h && el('merkez').hidden ? e.touches[0].clientY : null; }, { passive:true });
   document.addEventListener('touchmove', function(e){ if(y0 != null && e.touches[0].clientY - y0 > 40){ y0 = null; merkezOpen(true); } }, { passive:true });
   document.addEventListener('touchend', function(){ y0 = null; }, { passive:true });
 })();
-/* Geri tuşu: Kahraman Merkezi veya ana sayfa dışındaki bir sekme açıkken telefonun geri tuşu
+/* Geri tuşu: Profil Menüsü veya ana sayfa dışındaki bir sekme açıkken telefonun geri tuşu
    uygulamayı kapatmaz; önce merkezi kapatır, sonra ana sayfaya (Çağrılar) döner. */
 var NAV_IGNORE = 0;
 function navLayers(){ var m = el('merkez'); return (S.tab !== 'req' ? 1 : 0) + (m && !m.hidden ? 1 : 0) + (window.HeroDestek && HeroDestek.isOpen() ? 1 : 0) + (window.HeroDavet && HeroDavet.isOpen() ? 1 : 0); }
@@ -2604,7 +2662,7 @@ if(window.HeroDestek) HeroDestek.init({
   onChange: function(){ if(!NAV_D) navSync(); },
   onUnread: function(n){ S.supUnread = n; headerBlock(); }
 });
-/* ================= Davet: Kahraman ekibin (sürücü ve yolcu davet et) ================= */
+/* Arayüz kodu */
 if(window.HeroDavet) HeroDavet.init({
   side: 'd', api: function(p, o){ return api(p, o); }, toast: function(m){ toast(m); }, t: chatT,
   loggedIn: function(){ return !!DTOKEN; },
@@ -2711,7 +2769,7 @@ function viewReq(){
   if(!S.online){
     return status
       + kpGoalLine()
-      + '<div class="card"><div class="krow"><span>Bugün</span><span class="v">' + S.stats.todayTrips + ' yolculuk · ' + tl(S.stats.todayEarnings) + '</span></div>'
+      + '<div class="card"><div class="krow"><span>Bugünkü yolculuk</span><span class="v">' + S.stats.todayTrips + '</span></div>'
       + '<div class="krow"><span>Puanın</span><span class="v">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + '</span></div>' + levelRow()
       + '<div class="krow"><span>Plaka</span><span class="v">' + esc(ME.plate) + '</span></div></div>';
   }
@@ -2724,7 +2782,7 @@ function viewReq(){
     + '</div>'
     + (RES.mine.length ? '<button class="card" data-act="tab" data-v="res" style="display:block;width:100%;text-align:left;border:0;cursor:pointer;font:inherit;color:inherit">📅 <b>Sıradaki rezervasyonun:</b> ' + esc(resWhenD(RES.mine[0].sched_at)) + '<br><span class="muted sm">' + esc(RES.mine[0].pickup) + ' → ' + esc(RES.mine[0].dest_label) + '</span></button>'
        : RES.open.length ? '<button class="card" data-act="tab" data-v="res" style="display:block;width:100%;text-align:left;border:0;cursor:pointer;font:inherit;color:inherit">📅 <b>' + RES.open.length + ' bekleyen rezervasyon var</b> · göz at ›</button>' : '')
-    + '<div class="card"><div class="krow"><span>Bugün</span><span class="v">' + S.stats.todayTrips + ' yolculuk · ' + tl(S.stats.todayEarnings) + '</span></div>'
+    + '<div class="card"><div class="krow"><span>Bugünkü yolculuk</span><span class="v">' + S.stats.todayTrips + '</span></div>'
     + '<div class="krow"><span>Bu hafta net</span><span class="v">' + tl(S.stats.week ? S.stats.week.net : 0) + '</span></div>'
     + '<div class="krow"><span>Puanın</span><span class="v">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + '</span></div>'
     + '<button class="btn ghost" data-act="tab" data-v="earn">Kazanç detayı</button></div>';
@@ -2894,22 +2952,23 @@ function viewIncoming(r){
 function payLabel(v){
   return v === 'nakit' ? 'Nakit (elden)' : v === 'kart' ? 'Kredi kartı (uygulamadan)' : v === 'bakiye' ? 'Hero Cüzdan (uygulamadan)' : '';
 }
-/* Kahraman seviyesi: son 90 günün yolculuk sayısı ve puanına göre (sunucu hesaplar) */
+/* Arayüz kodu */
 function levelRow(){
   var lv = S.stats.level;
   if(!lv) return '';
-  return '<div class="krow"><span>Seviyen</span><span class="v"><span translate="no">' + esc(lv.icon) + '</span> <span>' + esc(lv.name) + '</span></span></div>';
+  return '<div class="krow"><span>Seviyen</span><span class="v"><span translate="no">' + esc(lv.icon) + '</span> <span>' + esc(normalizeDriverLevel(lv.name)) + '</span></span></div>';
 }
+function normalizeDriverLevel(name){return String(name||'').replace(/Acemi Kahraman/gi,'Başlangıç').replace(/Süper Kahraman/gi,'Premium').replace(/Ultra Kahraman/gi,'Elit').replace(/Efsane Kahraman/gi,'Efsane').replace(/Kahraman/gi,'Standart');}
 function viewLevel(){
   var lv = S.stats.level;
   if(!lv) return '';
-  var h = '<div class="card"><div class="lvl"><span class="ico" translate="no">' + esc(lv.icon) + '</span><span style="flex:1"><small class="muted sm">Kahraman seviyen</small><b>' + esc(lv.name) + '</b></span></div>';
+  var h = '<div class="card"><div class="lvl"><span class="ico" translate="no">' + esc(lv.icon) + '</span><span style="flex:1"><small class="muted sm">Sürücü seviyen</small><b>' + esc(normalizeDriverLevel(lv.name)) + '</b></span></div>';
   var cur = (S.stats.levels || []).filter(function(x){ return x.key === lv.key; })[0];
   if(cur && cur.perk) h += '<div class="card" style="margin:10px 0 0;border-color:var(--lime-ink);font-weight:700;font-size:13px">🌙 <span>' + esc(cur.perk) + '</span></div>';
   if(lv.next){
     var nx = (S.stats.levels || []).filter(function(x){ return x.key === lv.next.key; })[0];
     h += '<div class="lvbar"><i style="width:' + Math.round(lv.progress * 100) + '%"></i></div>'
-      + '<div class="krow"><span>Sıradaki seviye</span><span class="v"><span translate="no">' + esc(lv.next.icon) + '</span> <span>' + esc(lv.next.name) + '</span></span></div>'
+      + '<div class="krow"><span>Sıradaki seviye</span><span class="v"><span translate="no">' + esc(lv.next.icon) + '</span> <span>' + esc(normalizeDriverLevel(lv.next.name)) + '</span></span></div>'
       + '<div class="krow"><span>Kalan yolculuk</span><span class="v">' + (lv.next.tripsLeft || 0) + '</span></div>'
       + (lv.next.rating ? '<div class="krow"><span>Gereken puan</span><span class="v">★ ' + lv.next.rating.toFixed(1) + ' ' + (lv.next.ratingOk ? '✓' : '') + '</span></div>' : '');
     if(nx && nx.perk) h += '<div class="muted sm" style="margin-top:6px">🌙 <span>' + esc(nx.name) + '</span>: <span>' + esc(nx.perk) + '</span></div>';

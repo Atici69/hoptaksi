@@ -212,7 +212,8 @@ try {
   ok('sürücü yolculuğu başlatır', (await D.ev('S.ride && S.ride.status')) === 'riding');
   ok('yolculukta düğme "Bitir"', (await D.ev(`document.querySelector('[data-act="next"]').textContent`)).includes('Bitir'));
   await P.send('Page.bringToFront'); await sleep(2500);
-  ok('yolcu ekranı yolculuk sürüyor gösterir', (await P.text()).toLocaleUpperCase('tr').includes('YOLDASIN'));
+  const tripScreen = await P.text();
+  ok('yolcu ekranı yolculuk sürüyor gösterir', tripScreen.includes('Yolculuğun devam ediyor') && await P.ev(`document.body.classList.contains('riding')`), tripScreen.slice(0, 240));
   ok('yolculuk sırasında sürücü adı ve plakası görünür', (await P.text()).includes('Deneme Sürücü') && (await P.text()).includes('34 EE 299'));
   // araç yol alıyor; sürücü uygulaması ön planda (ayrıntılı ölçüm testi: tests/meter.mjs)
   await D.send('Page.bringToFront');
