@@ -42,7 +42,7 @@ check('Google Maps API yetkilendirme hatası kullanıcıya görünür ve konsola
 check('Canlı Google Maps duman testi gerçek loader yolunu sınar ve anahtarı yazdırmaz',
   liveSmoke.includes('/api/maps-config') && liveSmoke.includes('window.L') &&
   liveSmoke.includes('HERO_MAPS_LIVE_URL') && liveSmoke.includes('API key value was not logged') &&
-  !/console\\.(log|error)\\([^\\n]*config\\.key/.test(liveSmoke));
+  !liveSmoke.includes('console.log(config.key)') && !liveSmoke.includes('console.error(config.key)'));
 check('Yolcu rotası Google Routes Library ile hesaplanır; OSRM çağrısı kalmaz',
   passenger.includes("google.maps.importLibrary('routes')") &&
   passenger.includes('Route.computeRoutes') && passenger.includes("routingPreference:'TRAFFIC_AWARE'") && !passenger.includes('router.project-osrm.org') && !passenger.includes('DirectionsService'));
