@@ -2875,6 +2875,60 @@ async function buildPayout(env, d, cfg, period, opts = {}) {
   for (const x of refs) await env.DB.prepare("UPDATE settlements SET payout_id = ? WHERE id = ? AND dir = 'ref'").bind(id, x.id).run();
   return id;
 }
+
+// Sürücü cüzdanı: tekil ledger kaydı aynı hakedişin iki kez yazılmasını engeller.
+async function ensureDriverWallet(env, driverId) {
+  await env.DB.prepare('INSERT OR IGNORE INTO driver_wallets (driver_id, balance, created, updated) VALUES (?, 0, ?, ?)')
+    .bind(driverId, Date.now(), Date.now()).run();
+}
+async function creditPayoutToDriverWallet(env, payoutId) {
+  const p = await env.DB.prepare('SELECT * FROM payouts WHERE id = ?').bind(payoutId).first();
+  if (!p || p.status !== 'taslak') return { credited:false, carried:false };
+  const now = Date.now();
+  if (num(p.net) <= 0) {
+    await env.DB.prepare("UPDATE payouts SET status='devredildi', approved_at=?, updated=? WHERE id=? AND status='taslak'")
+      .bind(now, now, payoutId).run();
+    return { credited:false, carried:true };
+  }
+  await ensureDriverWallet(env, p.driver_id);
+  const note = p.no + ' · ' + periodLabel({start:p.period_start,end:p.period_end}) + ' hakedişi';
+  await env.DB.batch([
+    env.DB.prepare(`INSERT OR IGNORE INTO driver_wallet_tx
+      (id, driver_id, kind, amount, fee, net_amount, payout_id, title, note, created, applied)
+      VALUES (?, ?, 'hakediş', ?, 0, ?, ?, 'Günlük hakediş', ?, ?, 0)`)
+      .bind(crypto.randomUUID(), p.driver_id, r2(p.net), r2(p.net), payoutId, note, now),
+    env.DB.prepare(`UPDATE driver_wallets SET balance=ROUND(balance + ?,2), updated=?
+      WHERE driver_id=? AND EXISTS (SELECT 1 FROM driver_wallet_tx WHERE payout_id=? AND applied=0)`)
+      .bind(r2(p.net), now, p.driver_id, payoutId),
+    env.DB.prepare('UPDATE driver_wallet_tx SET applied=1 WHERE payout_id=? AND applied=0').bind(payoutId),
+    env.DB.prepare("UPDATE payouts SET status='cuzdana_aktarildi', approved_at=?, updated=? WHERE id=? AND status='taslak' AND EXISTS (SELECT 1 FROM driver_wallet_tx WHERE payout_id=? AND applied=1)")
+      .bind(now, now, payoutId, payoutId),
+    env.DB.prepare(`INSERT INTO settlements (id, driver_id, dir, amount, method, note, created, payout_id)
+      SELECT ?, ?, 'tax', ?, 'kesinti', ?, ?, ? WHERE ? > 0 AND EXISTS (SELECT 1 FROM payouts WHERE id=? AND status='cuzdana_aktarildi')`)
+      .bind(crypto.randomUUID(), p.driver_id, payoutTaxAmount(p), p.no + ' vergi kesintisi (Hero Cüzdan)', now, payoutId, payoutTaxAmount(p), payoutId),
+    env.DB.prepare(`INSERT INTO settlements (id, driver_id, dir, amount, method, note, created, payout_id)
+      SELECT ?, ?, 'adj', ?, 'duzeltme', ?, ?, ? WHERE ? != 0 AND EXISTS (SELECT 1 FROM payouts WHERE id=? AND status='cuzdana_aktarildi')`)
+      .bind(crypto.randomUUID(), p.driver_id, r2(p.adjust), p.no + ' düzeltme · ' + (p.adjust_note || ''), now, payoutId, r2(p.adjust), payoutId),
+    env.DB.prepare(`INSERT INTO notifications (id, uid, sender, sender_name, reason, title, body, created)
+      SELECT ?, ?, 'system', 'HeroTaksi', 'cuzdan', 'Hero Cüzdan bakiyene aktarıldı', ?, ?
+      WHERE EXISTS (SELECT 1 FROM payouts WHERE id=? AND status='cuzdana_aktarildi')`)
+      .bind(crypto.randomUUID(), p.driver_id, tlFmt(p.net) + ' tutarındaki ' + p.no + ' hakedişin Hero Cüzdan bakiyene eklendi.', now, payoutId)
+  ]);
+  const row = await env.DB.prepare('SELECT status FROM payouts WHERE id=?').bind(payoutId).first();
+  return { credited:!!(row && row.status==='cuzdana_aktarildi'), carried:!!(row && row.status==='devredildi') };
+}
+
+// İstanbul saatiyle hafta içi 09:00–17:00: bir saatlik işlem hedefi.
+// Mesai dışı, hafta sonu ve resmî tatil: ilk iş günü 09:00.
+function withdrawalProcessAt(cfg, now) {
+  const d = new Date(now + IST);
+  const dayStart = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - IST;
+  const hour = d.getUTCHours();
+  if (isBankDay(cfg, dayStart) && hour >= 9 && hour < 17) return now + 3600000;
+  if (isBankDay(cfg, dayStart) && hour < 9) return dayStart + 9 * 3600000;
+  return nextBankDay(cfg, dayStart + DAY) + 9 * 3600000;
+}
+
 // Sürücüye hakediş bildirimi: e-posta (Natro SMTP) ve SMS (Netgsm, panelde SMS açıksa).
 // kind: 'onay' (tutar kesinleşti, ödeme günü) · 'odendi' (bankaya gönderildi). Aynı bildirim bir kez gider.
 function tlFmt(v) { return num(v).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'; }
