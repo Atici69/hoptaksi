@@ -1378,6 +1378,7 @@ function loadMe(){
     ME.plate = r.vehicle ? r.vehicle.plate : ''; ME.car = r.vehicle ? r.vehicle.car : '';
     ME.rating = r.summary.rating || 0; ME.freeLeft = r.summary.freeLeft || 0; ME.rate = r.summary.rate || 10;
     loadDriverNotes();
+    loadVehicles();
     if(window.HopNative){ try{ HopNative.setPlate(ME.plate); }catch(e){} }
     loadSafety();
     api('/driver/identity/status').then(function(st){
@@ -1409,6 +1410,7 @@ var S = {
   trips: [],
   notes: [],
   noteUnread: 0,
+  vehicles: [],
   cdUntil: 0,
   cdRide: null,
   lastTrip: null,
@@ -1457,6 +1459,29 @@ function loadDriverNotes(){
     headerBlock();
     if(S.tab === 'notes') render();
   }).catch(function(){});
+}
+function loadVehicles(){
+  if(!DTOKEN) return Promise.resolve();
+  return api('/driver/vehicles').then(function(r){
+    if(r && r.__status === 401){ needLogin(); return; }
+    if(!r || !r.ok) return;
+    S.vehicles = r.vehicles || [];
+    if(S.tab === 'vehicles') render();
+  }).catch(function(){});
+}
+function readVehicleFile(file, kind){
+  return new Promise(function(resolve, reject){
+    if(!file){ resolve(null); return; }
+    if(file.size > 1024 * 1024){ reject(new Error(file.name + ' dosyası 1 MB sınırını aşıyor.')); return; }
+    if(!/^(image\\/(jpeg|png|webp)|application\\/pdf)$/.test(file.type)){ reject(new Error('Belgeler JPG, PNG, WEBP veya PDF olmalı.')); return; }
+    var reader = new FileReader();
+    reader.onload = function(){
+      var value = String(reader.result || '');
+      resolve({ kind:kind, name:file.name, mime:file.type, data:value.split(',').pop() });
+    };
+    reader.onerror = function(){ reject(new Error(file.name + ' okunamadı.')); };
+    reader.readAsDataURL(file);
+  });
 }
 function loadTrips(){
   return api('/driver/trips?limit=30').then(function(r){
@@ -2184,6 +2209,31 @@ document.addEventListener('click', function(e){
   else if(act === 'sos'){ merkezOpen(false); sosSheet(); }
   else if(act === 'destek'){ merkezOpen(false); if(window.HeroDestek) HeroDestek.open(); }
   else if(act === 'notes'){ merkezOpen(false); S.tab = 'notes'; loadDriverNotes(); render(); }
+  else if(act === 'vehicles'){ merkezOpen(false); S.tab = 'vehicles'; loadVehicles(); render(); }
+  else if(act === 'vehicle-activate'){
+    var vid = t.getAttribute('data-id') || '';
+    api('/driver/vehicles/activate', {method:'POST', body:{id:vid}}).then(function(r){
+      if(r && r.ok){ toast('Aktif araç değiştirildi'); loadMe(); loadVehicles(); }
+      else toast((r && r.error) || 'Araç değiştirilemedi');
+    }).catch(function(){ toast('Bağlantı hatası'); });
+  }
+  else if(act === 'vehicle-submit'){
+    var ruhsat = el('vRuhsat') && el('vRuhsat').files[0];
+    if(!ruhsat){ toast('Araç ruhsatını yükle.'); return; }
+    var selected = [{file:ruhsat,kind:'ruhsat'}];
+    var extra = el('vExtra') && el('vExtra').files[0];
+    if(extra) selected.push({file:extra,kind:(el('vExtraKind')||{}).value || 'diger'});
+    Promise.all(selected.map(function(x){ return readVehicleFile(x.file,x.kind); })).then(function(docs){
+      return api('/driver/vehicles',{method:'POST',body:{
+        plate:(el('vPlate').value||'').trim(),brand:(el('vBrand').value||'').trim(),model:(el('vModel').value||'').trim(),
+        color:(el('vColor').value||'').trim(),year:(el('vYear').value||'').trim(),class:(el('vClass').value||'standart'),
+        documents:docs.filter(Boolean)
+      }});
+    }).then(function(r){
+      if(r && r.ok){ toast('Araç başvurun incelemeye gönderildi'); loadVehicles().then(render); }
+      else toast((r && r.error) || 'Araç başvurusu gönderilemedi');
+    }).catch(function(e){ toast(e.message || 'Belge yüklenemedi'); });
+  }
   else if(act === 'note-read'){
     var nid = t.getAttribute('data-id') || '';
     api('/driver/notifications/read', {method:'POST', body:{id:nid}}).then(function(r){
@@ -2275,7 +2325,7 @@ document.addEventListener('click', function(e){
     var pv = function(id){ return (el(id) || {}).value || ''; };
     var m = el('pfMsg'); if(m){ m.style.color = 'var(--muted)'; m.textContent = 'Kaydediliyor…'; }
     t.disabled = true;
-    api('/driver/profile', { method:'POST', body:{ plate: pv('pfPlate'), email: pv('pfEmail').trim(), phone: pv('pfPhone'), password: pv('pfPw') } }).then(function(r){
+    api('/driver/profile', { method:'POST', body:{ email: pv('pfEmail').trim(), phone: pv('pfPhone'), password: pv('pfPw') } }).then(function(r){
       t.disabled = false;
       if(r && r.__status === 401){ needLogin(); return; }
       if(r && r.ok){
@@ -2713,6 +2763,7 @@ function merkezHtml(){
     help:'<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19a4 4 0 0 1-4 3h-2"/>',
     sound:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/>',
     bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
+    car:'<path d="M5 17h14l1-6-2-5H6l-2 5z"/><path d="M4 11h16M7 17v2M17 17v2"/><circle cx="7.5" cy="14" r="1"/><circle cx="16.5" cy="14" r="1"/>',
     out:'<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
     gift:'<rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6-.5 6-1.5S14 5 12 9"/>'
   };
@@ -2730,6 +2781,7 @@ function merkezHtml(){
     + '<small class="mk-meta">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + ' · <span>' + S.stats.todayTrips + '</span> <span>yolculuk bugün</span></small></div>'
     + '<button class="mk-x" data-act="merkez" aria-label="Kapat">✕</button></div>'
     + grp([
+        row('vehicles','','Araçlarım','car', (S.vehicles || []).filter(function(v){ return v.approval_status !== 'rejected'; }).length + '/3'),
         row('notes','','Bildirimler','bell', S.noteUnread ? '<span>' + S.noteUnread + '</span> <span>yeni</span>' : ''),
         row('davet','','Arkadaşlarını davet et','gift', '<span>250 ₺</span>'),
         row('destek','','Hero Destek','help', S.supUnread ? '<span>' + S.supUnread + '</span> <span>yeni yanıt</span>' : 'Ara · Yaz'),
@@ -3262,7 +3314,7 @@ function viewHist(){
 var PF = {};
 function pfVal(k, def){ return PF[k] != null ? PF[k] : (def || ''); }
 document.addEventListener('input', function(e){
-  var map = { pfPlate:'plate', pfEmail:'email', pfPhone:'phone' };
+  var map = { pfEmail:'email', pfPhone:'phone' };
   if(e.target && map[e.target.id]) PF[map[e.target.id]] = e.target.value;
 });
 function viewAcc(){
@@ -3290,13 +3342,13 @@ function viewAcc(){
     + '<div style="display:flex;align-items:center;gap:12px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--surf2)">'
     + (ME.photo ? '<img src="' + ME.photo + '" alt="Sürücü profil fotoğrafı" style="width:68px;height:68px;border-radius:50%;object-fit:cover;border:2px solid var(--line)">' : '<div aria-hidden="true" style="width:68px;height:68px;border-radius:50%;display:grid;place-items:center;background:var(--line);font-size:28px">🙂</div>')
     + '<div style="min-width:0"><b>Profil fotoğrafı</b><div class="muted sm" style="margin-top:4px">' + (ME.photo ? 'Profil fotoğrafın yönetici tarafından tanımlandı.' : 'Profil fotoğrafın henüz eklenmemiş. Fotoğrafını yönetici eklemelidir. Güvenlik nedeniyle buradan fotoğraf yükleyemez veya değiştiremezsin.') + '</div></div></div>'
-    + '<label for="pfPlate">Plaka</label><input id="pfPlate" maxlength="16" autocapitalize="characters" placeholder="34 T 1234" value="' + esc(pfVal('plate', ME.plate)) + '" style="text-transform:uppercase">'
+    + '<div class="muted sm">Plaka ve araç belgelerini Araçlarım bölümünden yönetebilirsin.</div>'
     + '<label for="pfEmail">E-posta (giriş için)</label><input id="pfEmail" type="email" maxlength="120" autocapitalize="off" spellcheck="false" value="' + esc(pfVal('email', ME.email)) + '">'
     + '<label for="pfPhone">Cep telefonu</label><input id="pfPhone" type="tel" maxlength="20" placeholder="05xx xxx xx xx" value="' + esc(pfVal('phone', ME.phone)) + '">'
     + '<label for="pfPw">Mevcut şifre <span style="font-weight:600">(yalnızca e-postayı değiştirirken)</span></label><input id="pfPw" type="password" maxlength="200" autocomplete="current-password">'
     + '<div class="muted sm" id="pfMsg" style="min-height:18px;margin-top:8px"></div>'
     + '<button class="btn lime" data-act="saveprofile" style="margin-top:4px">Kaydet</button>'
-    + '<div class="muted sm" style="margin-top:8px">Fotoğrafın, araç bilgilerin ve belgelerin yöneticin tarafından güncellenir.</div></div>'
+    + '<div class="muted sm" style="margin-top:8px">Araç ekleme, plaka değişikliği ve belge yükleme işlemleri Araçlarım bölümünden yapılır.</div></div>'
     + '<div class="card"><div class="krow"><span>Dil · Language · اللغة</span></div><div data-hero-lang></div></div>'
     + '<button class="btn ghost" data-act="logout">Çıkış yap</button>'
     + '<button class="btn ghost" data-act="delacc" style="margin-top:8px;color:var(--danger)">Hesabımı sil</button>'
@@ -3359,6 +3411,31 @@ function resAct(kind, id){
   }).catch(function(){ RES.busy = false; toast('Bağlantı hatası'); });
 }
 
+function viewDriverVehicles(){
+  var list = S.vehicles || [], used = list.filter(function(v){ return v.approval_status !== 'rejected'; }).length;
+  var statusName = function(v){ return v.approval_status === 'approved' ? 'Onaylı' : v.approval_status === 'rejected' ? 'Eksik belge / reddedildi' : 'İncelemede'; };
+  var h = '<div class="h1">Araçlarım</div><div class="muted sm" style="margin:-4px 0 12px">En fazla 3 araç kaydedebilirsin. Yeni araçlar yönetici onayından sonra kullanılabilir.</div>';
+  h += list.length ? '<div class="card" style="padding:6px 14px">' + list.map(function(v){
+    var approved = v.approval_status === 'approved';
+    return '<div style="padding:12px 0;border-bottom:1px solid var(--line)">'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b>' + esc(v.plate) + '</b><span class="pill ' + (approved ? 'lime' : v.approval_status === 'rejected' ? 'red' : 'grey') + '">' + statusName(v) + '</span></div>'
+      + '<div class="muted sm" style="margin-top:5px">' + esc([v.brand,v.model,v.color,v.year||''].filter(Boolean).join(' · ') || 'Araç bilgisi') + ' · ' + esc(v.class || 'standart') + '</div>'
+      + (v.active && approved ? '<div class="muted sm" style="margin-top:6px">Şu anda aktif aracın</div>' : approved ? '<button class="btn ghost" data-act="vehicle-activate" data-id="' + esc(v.id) + '">Bu aracı kullan</button>' : '')
+      + (v.review_note ? '<div class="muted sm" style="margin-top:7px;color:var(--danger)">' + esc(v.review_note) + '</div>' : '')
+      + '</div>';
+  }).join('') + '</div>' : '<div class="card muted sm">Henüz kayıtlı aracın yok.</div>';
+  h += '<div class="card"><div class="h2" style="font-weight:650">Yeni Araç Ekle</div>'
+    + '<div class="muted sm" style="margin:5px 0 10px">Ruhsat zorunlu başlangıç belgesidir. Diğer belgeleri de ekleyebilirsin; kesin belge kontrol listesi yönetici incelemesinde bildirilecektir.</div>'
+    + '<label>Plaka</label><input id="vPlate" class="inp" maxlength="16" placeholder="34 ABC 123" autocapitalize="characters">'
+    + '<div class="row"><div style="flex:1"><label>Marka</label><input id="vBrand" class="inp" maxlength="30" placeholder="Toyota"></div><div style="flex:1"><label>Model</label><input id="vModel" class="inp" maxlength="30" placeholder="Corolla"></div></div>'
+    + '<div class="row"><div style="flex:1"><label>Renk</label><input id="vColor" class="inp" maxlength="20" placeholder="Beyaz"></div><div style="flex:1"><label>Yıl</label><input id="vYear" class="inp" type="number" min="0" max="2100" placeholder="2024"></div></div>'
+    + '<label>Araç sınıfı</label><select id="vClass" class="inp"><option value="standart">Standart</option><option value="konfor">Konfor</option><option value="xl">XL</option><option value="luks">Lüks</option></select>'
+    + '<label>Ruhsat belgesi (zorunlu)</label><input id="vRuhsat" class="inp" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">'
+    + '<label>Ek belge (isteğe bağlı)</label><div class="row"><select id="vExtraKind" class="inp" style="flex:1"><option value="ibb_taksi_ruhsati">Taksi ruhsatı</option><option value="sigorta">Sigorta</option><option value="muayene">Muayene</option><option value="src">SRC</option><option value="psikoteknik">Psikoteknik</option><option value="diger">Diğer</option></select><input id="vExtra" class="inp" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" style="flex:1"></div>'
+    + '<button class="btn lime" data-act="vehicle-submit">Araç başvurusunu gönder</button>'
+    + '<div class="muted sm" style="margin-top:8px">' + used + '/3 araç kaydı kullanılıyor.</div></div>';
+  return h;
+}
 function viewDriverNotes(){
   var notes = S.notes || [];
   return '<div class="h1">Bildirimler</div>'
@@ -3381,6 +3458,7 @@ function render(){
   else if(S.tab === 'hist') v = viewHist();
   else if(S.tab === 'res') v = viewRes();
   else if(S.tab === 'notes') v = viewDriverNotes();
+  else if(S.tab === 'vehicles') v = viewDriverVehicles();
   else v = viewAcc();
   if(S.tab !== 'req') v = '<button class="kp-home" data-act="tab" data-v="req"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Ana sayfa</span></button>' + v;
   el('view').innerHTML = v;
