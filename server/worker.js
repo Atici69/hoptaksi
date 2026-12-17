@@ -576,6 +576,23 @@ async function ensureFull(env) {
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_payouts_drv ON payouts(driver_id)').run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_payout ON rides(payout_id)').run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS driver_wallets (
+    driver_id TEXT PRIMARY KEY, balance REAL NOT NULL DEFAULT 0, updated INTEGER
+  )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS driver_wallet_tx (
+    id TEXT PRIMARY KEY, driver_id TEXT NOT NULL, kind TEXT NOT NULL, delta REAL NOT NULL,
+    balance_after REAL NOT NULL, source_type TEXT DEFAULT '', source_id TEXT DEFAULT '',
+    idempotency_key TEXT UNIQUE, note TEXT DEFAULT '', created INTEGER
+  )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS driver_withdrawals (
+    id TEXT PRIMARY KEY, driver_id TEXT NOT NULL, request_amount REAL NOT NULL,
+    fee_amount REAL NOT NULL DEFAULT 10, transfer_amount REAL NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending', due_at INTEGER, iban TEXT DEFAULT '',
+    payee_name TEXT DEFAULT '', idempotency_key TEXT UNIQUE, bank_ref TEXT DEFAULT '',
+    failure_reason TEXT DEFAULT '', created INTEGER, updated INTEGER, processed_at INTEGER
+  )`).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_driver_wallet_tx ON driver_wallet_tx(driver_id, created)').run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_driver_withdrawals ON driver_withdrawals(status, due_at, created)').run();
   // ---- iptal ücreti (yolcu gelmedi) ve yolcu cari hesabı ----
   for (const col of ['arrived_at INTEGER', "cancel_by TEXT DEFAULT ''", "cancel_reason TEXT DEFAULT ''", 'no_show INTEGER DEFAULT 0',
     'extra_due REAL DEFAULT 0', "debt_ids TEXT DEFAULT ''"]) {
@@ -2687,21 +2704,81 @@ function periodLabel(p) {
   return trDate(p.start) + ' – ' + trDate(p.end - 1);
 }
 
-// Kapanan son dönem için tüm sürücülere taslak hakediş keser (zamanlayıcı her çalıştığında; aynı dönem bir kez)
+// Günlük 03:00 kapanışında net hakedişi sürücünün Hero Cüzdanına aktarır.
+// Bankaya transfer yapılmaz; sürücü cüzdanından ayrıca para çekme talebi açar.
+async function creditPayoutToWallet(env, payout, now) {
+  if (!payout || payout.status !== 'taslak') return { skipped: true };
+  const net = r2(payout.net);
+  if (net <= 0) {
+    await env.DB.prepare("UPDATE payouts SET status = 'devredildi', approved_at = ?, updated = ? WHERE id = ? AND status = 'taslak'")
+      .bind(now, now, payout.id).run();
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO notifications (id, uid, role, sender, sender_name, reason, title, body, created) VALUES (?, ?, 'd', 'system', 'HeroTaksi', 'wallet_carry', ?, ?, ?)"
+    ).bind('wallet-carry:' + payout.id, payout.driver_id, 'Dönem bakiyen sonraki döneme devretti',
+      'Bu dönemin net hakedişi sıfır veya eksi olduğu için cüzdana aktarım yapılmadı; tutar sonraki döneme devredildi.', now).run();
+    return { carried: true, net };
+  }
+  await env.DB.prepare('INSERT OR IGNORE INTO driver_wallets (driver_id, balance, updated) VALUES (?, 0, ?)')
+    .bind(payout.driver_id, now).run();
+  const key = 'payout:' + payout.id;
+  const tx = await env.DB.prepare('SELECT id FROM driver_wallet_tx WHERE idempotency_key = ?').bind(key).first();
+  if (tx) return { already: true, net };
+  const wallet = await env.DB.prepare('SELECT balance FROM driver_wallets WHERE driver_id = ?').bind(payout.driver_id).first();
+  const after = r2(num(wallet && wallet.balance) + net);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE driver_wallets SET balance = balance + ?, updated = ? WHERE driver_id = ? AND NOT EXISTS (SELECT 1 FROM driver_wallet_tx WHERE idempotency_key = ?)')
+      .bind(net, now, payout.driver_id, key),
+    env.DB.prepare(
+      "INSERT OR IGNORE INTO driver_wallet_tx (id, driver_id, kind, delta, balance_after, source_type, source_id, idempotency_key, note, created) SELECT ?, ?, 'earning_credit', ?, balance, 'payout', ?, ?, ?, ? FROM driver_wallets WHERE driver_id = ? AND NOT EXISTS (SELECT 1 FROM driver_wallet_tx WHERE idempotency_key = ?)"
+    ).bind(crypto.randomUUID(), payout.driver_id, net, payout.id, key, payout.no + ' dönem net hakedişi', now, payout.driver_id, key),
+    env.DB.prepare("UPDATE payouts SET status = 'odendi', approved_at = ?, paid_at = ?, pay_method = 'cuzdan', pay_ref = 'Hero Cüzdan', note = 'Net hakediş Hero Cüzdan bakiyesine aktarıldı.', updated = ? WHERE id = ? AND status = 'taslak' AND EXISTS (SELECT 1 FROM driver_wallet_tx WHERE idempotency_key = ?)")
+      .bind(now, now, now, payout.id, key),
+    env.DB.prepare("INSERT OR IGNORE INTO settlements (id, driver_id, dir, amount, method, note, created, payout_id) VALUES (?, ?, 'out', ?, 'cuzdan', ?, ?, ?)")
+      .bind('wallet-payout:' + payout.id, payout.driver_id, net, payout.no + ' Hero Cüzdan aktarımı', now, payout.id),
+    env.DB.prepare("INSERT OR IGNORE INTO notifications (id, uid, role, sender, sender_name, reason, title, body, created) VALUES (?, ?, 'd', 'system', 'HeroTaksi', 'wallet_credit', ?, ?, ?)")
+      .bind('wallet-credit:' + payout.id, payout.driver_id, 'Hakedişin Hero Cüzdanına aktarıldı',
+        payout.no + ' numaralı dönem için ' + tlFmt(net) + ' net kazanç Hero Cüzdan bakiyene eklendi. Bankaya aktarım yapılmadı.', now)
+  ]);
+  return { credited: true, amount: net, balance: after };
+}
+function driverWithdrawalDueAt(cfg, now) {
+  const local = new Date(now + IST);
+  const dayStart = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - IST;
+  const hour = local.getUTCHours() + local.getUTCMinutes() / 60;
+  if (isBankDay(cfg, dayStart) && hour >= 9 && hour < 17) return now + 3600000;
+  let due = dayStart + (hour < 9 ? 9 * 3600000 : DAY + 9 * 3600000);
+  for (let i = 0; i < 30 && !isBankDay(cfg, due); i++) due += DAY;
+  return due;
+}
+// Günlük kapanış güvenli biçimde yeniden çalıştırılabilir: dönem ve payout kimliği başına tek cüzdan kaydı.
 async function autoPayoutDrafts(env) {
   const cfg = await payoutCfg(env);
   if (cfg.period !== 'gunluk') return { skipped: 'dönem günlük değil' };
   const period = prevPeriod(cfg, periodOf(cfg, Date.now()));
-  const mark = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('oto-hakedis-' + period.start, Date.now()).run();
-  if (!(mark.meta && mark.meta.changes)) return { skipped: 'zaten kesildi' };
+  await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)')
+    .bind('oto-hakedis-' + period.start, Date.now()).run();
   const drivers = (await env.DB.prepare('SELECT * FROM drivers ORDER BY name ASC').all()).results || [];
-  let created = 0;
+  let created = 0, credited = 0, carried = 0, skipped = 0;
   for (const d of drivers) {
-    const draft = await env.DB.prepare("SELECT id FROM payouts WHERE driver_id = ? AND status = 'taslak'").bind(d.id).first();
-    if (draft) continue; // onay bekleyen taslak var; yolculuklar bir sonraki hakedişe girer
-    if (await buildPayout(env, d, cfg, period, { cutoff: period.end })) created++;
+    const done = await env.DB.prepare("SELECT id FROM payouts WHERE driver_id = ? AND period_start = ? AND period_end = ? AND status IN ('odendi','devredildi')")
+      .bind(d.id, period.start, period.end).first();
+    if (done) continue;
+    let draft = await env.DB.prepare("SELECT * FROM payouts WHERE driver_id = ? AND status = 'taslak'").bind(d.id).first();
+    let id = null;
+    if (draft) {
+      if (num(draft.period_start) !== period.start || num(draft.period_end) !== period.end) { skipped++; continue; }
+      id = await buildPayout(env, d, cfg, period, { id: draft.id, cutoff: period.end, adjust: num(draft.adjust), adjust_note: draft.adjust_note || '' });
+    } else {
+      id = await buildPayout(env, d, cfg, period, { cutoff: period.end });
+    }
+    if (!id) continue;
+    created++;
+    const payout = await env.DB.prepare('SELECT * FROM payouts WHERE id = ?').bind(id).first();
+    const result = await creditPayoutToWallet(env, payout, Date.now());
+    if (result.credited) credited++;
+    if (result.carried) carried++;
   }
-  return { period: periodLabel(period), created };
+  return { period: periodLabel(period), created, credited, carried, skipped };
 }
 
 const RIDE_TS = 'CASE WHEN drop_at > 0 THEN drop_at ELSE updated END';
