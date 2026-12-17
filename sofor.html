@@ -3027,22 +3027,8 @@ function driverStatusPanel(){
 function viewReq(){
   if(S.summary) return viewSummary();
   if(S.ride) return viewRide();
-  var status = driverStatusPanel();
-  var statsCard = '<div class="card kp-home-stats"><div class="krow"><span>Bugünkü yolculuk</span><span class="v">' + S.stats.todayTrips + '</span></div>'
-    + '<div class="krow"><span>Puanın</span><span class="v">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + '</span></div></div>';
-  var reservation = RES.mine.length
-    ? '<button class="card" data-act="tab" data-v="res" style="display:block;width:100%;text-align:left;border:1px solid var(--line);cursor:pointer;font:inherit;color:inherit">📅 <b>Sıradaki rezervasyonun:</b> ' + esc(resWhenD(RES.mine[0].sched_at)) + '<br><span class="muted sm">' + esc(RES.mine[0].pickup) + ' → ' + esc(RES.mine[0].dest_label) + '</span></button>'
-    : (RES.open.length ? '<button class="card" data-act="tab" data-v="res" style="display:block;width:100%;text-align:left;border:1px solid var(--line);cursor:pointer;font:inherit;color:inherit">📅 <b>' + RES.open.length + ' bekleyen rezervasyon var</b> · göz at ›</button>' : '');
-  return status
-    + mapHtml(null, null, 'Konumun')
-    + '<div class="wait kp-wait">'
-    + (!S.online ? '<div class="muted sm" style="margin-top:8px">Çevrimdışısın · harita açık kalır; çağrı almak için çevrimiçi ol.</div>'
-       : S.noVehicle ? '<div class="muted sm" style="color:var(--danger);margin-top:8px">Hesabına araç tanımlı değil; çağrı gelmez. Yöneticinden aracını eklemesini iste.</div>'
-       : S.located === false ? '<div class="muted sm" style="color:var(--coral-ink);margin-top:8px">Konumun alınamıyor. Konum iznini aç; yakınındaki çağrılar önce sana gelsin.</div>' + locBtn() : '')
-    + '</div>'
-    + '<div class="card"><div class="krow"><span>Plaka</span><span class="v">' + esc(ME.plate) + '</span></div></div>'
-    + reservation
-    + statsCard;
+  /* Boşta ana ekran: çalışma durumu, harita ve sabit alt gezinme bandı. */
+  return driverStatusPanel() + mapHtml(null, null, 'Konumun');
 }
 
 /* Alış → ara duraklar → varış listesi */
@@ -3889,8 +3875,13 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
   background:#1A2B43!important;color:#DCE5F2!important;border:1px solid #354C69!important
 }
 #app>main .map:not(.ride-map){
-  height:clamp(340px,calc(100dvh - 285px),660px)!important;
-  min-height:300px!important;margin-top:0!important
+  height:clamp(380px,calc(100dvh - 220px),720px)!important;
+  min-height:340px!important;margin:0!important;flex:none!important
+}
+#app .kp-wait,#app .kp-home-stats{display:none!important}
+#app>main{padding-bottom:calc(78px + env(safe-area-inset-bottom))!important}
+@media(max-height:700px){
+  #app>main .map:not(.ride-map){height:clamp(320px,calc(100dvh - 190px),560px)!important;min-height:300px!important}
 }
 /* Profil fotoğrafının üstünden geçen halka/çerçeve kaldırıldı; fotoğraf tek parça görünür. */
 #app>header>.kp-me{
