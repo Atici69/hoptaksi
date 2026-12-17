@@ -942,6 +942,40 @@ body.tabpage #sheet{max-height:calc(100dvh - 150px - env(safe-area-inset-top))!i
 body.riding #tabbar{display:none!important}
 @media(max-width:380px){#kpHead>.wm{max-width:calc(100vw - 135px)!important;height:30px!important}}
 </style>
+
+<style id="herotaksi-minimal-approved-header">
+/* Sade onaylı üst düzen: şeritsiz başlık, görünür marka, kompakt profil ve menü. */
+#brand{display:none!important}
+#kpHead{
+ position:absolute!important;left:12px!important;right:12px!important;top:calc(9px + env(safe-area-inset-top))!important;
+ z-index:950!important;display:flex!important;align-items:center!important;justify-content:flex-end!important;
+ gap:8px!important;min-height:46px!important;padding:0!important;margin:0!important;
+ background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+ pointer-events:none!important
+}
+#kpHead>.hiro-brand{position:absolute!important;left:0!important;top:0!important;display:flex!important;
+ align-items:center!important;gap:7px!important;max-width:calc(100vw - 130px)!important;pointer-events:none!important}
+.hiro-mark{width:31px!important;height:31px!important;flex:none!important;fill:#FFC928!important;filter:drop-shadow(0 1px 2px rgba(0,0,0,.12))}
+.hiro-word{font-family:"Nunito",Arial,sans-serif!important;font-size:17px!important;font-weight:800!important;
+ letter-spacing:-.35px!important;color:#14213D!important;white-space:nowrap!important;text-shadow:none!important}
+#kpHead>.wm,#kpHead>.kp-sos{display:none!important}
+#kpHead>.kp-me,#kpHead>.kp-menu{
+ display:flex!important;align-items:center!important;justify-content:center!important;pointer-events:auto!important;
+ flex:none!important;width:40px!important;height:40px!important;min-width:40px!important;padding:0!important;
+ border:1px solid rgba(20,33,61,.12)!important;border-radius:50%!important;
+ background:rgba(255,255,255,.94)!important;color:#14213D!important;box-shadow:0 2px 9px rgba(20,33,61,.09)!important
+}
+#kpHead>.kp-me:after{display:none!important;content:none!important}
+#kpHead>.kp-me #kpAva{width:31px!important;height:31px!important;border-radius:50%!important}
+#kpHead>.kp-menu svg{width:19px!important;height:19px!important;fill:none!important;stroke:currentColor!important;
+ stroke-width:2!important;stroke-linecap:round!important}
+#sheet{padding-top:calc(72px + env(safe-area-inset-top))!important}
+.herohead h2{font-size:20px!important;font-weight:700!important;line-height:1.18!important}
+#sheet .big{font-size:19px!important;font-weight:700!important}
+#sheet .btn{font-size:14px!important;font-weight:750!important;min-height:48px!important;padding:13px 16px!important}
+#tabbar{height:calc(62px + env(safe-area-inset-bottom))!important}
+#tabbar button{font-size:10.5px!important;font-weight:700!important}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" role="img" aria-label="Herotaksi açılıyor">
@@ -974,9 +1008,8 @@ body.riding #tabbar{display:none!important}
 
 <div id="map"></div>
 <div id="mappin">📍</div>
-<div id="brand"><img class="wm" src="brand/herotaksi-logo-koyu.svg" alt="Herotaksi" width="140" height="36"></div>
 <header id="kpHead">
-  <img class="wm" src="brand/herotaksi-logo-koyu.svg" alt="Herotaksi" width="140" height="36">
+  <div class="hiro-brand" aria-label="Hero Taksi"><svg class="hiro-mark" viewBox="-110 -95 220 190" aria-hidden="true"><path d="M-62 -78 L-30 -84 L-44 84 L-78 78Z"/><path d="M44 -84 L78 -78 L62 84 L30 78Z"/><path d="M-96 6 C-40 -14 40 -16 104 -4 L96 22 C40 10 -36 12 -100 32Z"/></svg><span class="hiro-word">Hero Taksi</span></div>
   <button class="kp-sos" type="button" data-act="sos" aria-label="Acil durum"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M12 8v5M12 16.5v.01"/></svg></button>
   <button class="kp-me" type="button" data-act="merkez" aria-label="Profil" aria-expanded="false" aria-controls="merkez"><span id="kpAva">🙂</span><span id="kpBadge" class="kp-badge" hidden></span></button>
   <button class="kp-menu" type="button" data-act="merkez" aria-label="Menüyü aç" aria-expanded="false" aria-controls="merkez"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
@@ -3911,9 +3944,9 @@ body.riding #tabbar{display:none!important}
  min-height:calc(66px + env(safe-area-inset-top))!important;
  padding:calc(10px + env(safe-area-inset-top)) 14px 10px!important;
  display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important;
- background:linear-gradient(110deg,#071A3D,#12315F)!important;
- border:0!important;border-bottom:1px solid #29466F!important;border-radius:0 0 18px 18px!important;
- box-shadow:0 7px 22px rgba(8,28,65,.28)!important;pointer-events:auto!important;z-index:950!important
+ background:transparent!important;
+ border:0!important;border-radius:0!important;box-shadow:none!important;
+ pointer-events:auto!important;z-index:950!important
 }
 #kpHead>.wm{display:block!important;visibility:visible!important;opacity:1!important;filter:none!important;
  height:36px!important;width:auto!important;max-width:min(48vw,165px)!important;
