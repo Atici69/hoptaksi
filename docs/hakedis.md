@@ -1,9 +1,13 @@
 # Sürücü ödemeleri (hakediş)
 
+> **Güncel model:** Yeni günlük net kazançlar İstanbul saatiyle 03:00'te yalnızca sürücü uygulamasındaki **Hero Cüzdan** bakiyesine aktarılır. Bankaya günlük otomatik ödeme yapılmaz; sürücü istediği tutarı para çekme talebiyle gönderir. Her çekim tutarının içinden 10 TL masraf kesilir. Güncel kurallar ve entegrasyon sınırı için [docs/driver-wallet.md](driver-wallet.md) belgesine bak.
+>
+> Aşağıdaki banka hakedişi akışı geçmiş kayıtlar ve geçiş dönemi mutabakatı içindir. Eski onaylanmış banka ödemelerini yeni cüzdan kredileriyle karıştırma; çifte ödeme riskine karşı ayrı mutabakat gerekir.
+
 Yönetim paneli › **Sürücü ödemeleri**. BiTaksi gibi platformlardaki dönemlik ödeme düzeni esas alındı: sürücü kartla ödenen
 yolculukların parasını her yolculukta değil, dönem kapanınca tek seferde alır.
 
-## Akış
+## Eski banka hakedişi akışı (geçmiş kayıtlar)
 
 1. **Dönem kapanır.** Varsayılan **günlük**: İstanbul saatiyle gece 03:00'ten ertesi gece 03:00'e 24 saatlik dilim.
    Dilimde tamamlanan yolculukların kazancı **ertesi gün** sürücünün bankasına gönderilir. Hafta sonu banka ödemesi
