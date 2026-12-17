@@ -2713,21 +2713,34 @@ async function autoPayoutDrafts(env) {
   // Hero Cüzdan kapanışı her gün 03:00'te; eski rapor dönemi ayarından bağımsızdır.
   cfg.period = 'gunluk';
   const period = prevPeriod(cfg, periodOf(cfg, Date.now()));
-  const mark = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('oto-hakedis-' + period.start, Date.now()).run();
-  if (!(mark.meta && mark.meta.changes)) return { skipped: 'zaten kesildi' };
   const drivers = (await env.DB.prepare('SELECT * FROM drivers ORDER BY name ASC').all()).results || [];
-  let created = 0, credited = 0, carried = 0;
+  let created = 0, credited = 0, carried = 0, skipped = 0;
   for (const d of drivers) {
-    const draft = await env.DB.prepare("SELECT id FROM payouts WHERE driver_id = ? AND status = 'taslak'").bind(d.id).first();
-    if (draft) continue;
-    const id = await buildPayout(env, d, cfg, period, { cutoff: period.end });
-    if (!id) continue;
-    created++;
-    const result = await creditPayoutToDriverWallet(env, id);
-    if (result && result.credited) credited++;
-    else if (result && result.carried) carried++;
+    const markName = 'oto-hakedis-' + period.start + '-' + d.id;
+    const mark = await env.DB.prepare('SELECT name FROM migrations WHERE name = ?').bind(markName).first();
+    if (mark) { skipped++; continue; }
+    const existing = await env.DB.prepare('SELECT id,status FROM payouts WHERE driver_id = ? AND period_start = ? AND period_end = ? ORDER BY created DESC LIMIT 1')
+      .bind(d.id, period.start, period.end).first();
+    let id = existing && existing.id;
+    if (!existing) {
+      id = await buildPayout(env, d, cfg, period, { cutoff: period.end });
+      if (id) created++;
+    }
+    if (id && (!existing || existing.status === 'taslak')) {
+      const result = await creditPayoutToDriverWallet(env, id);
+      if (result && result.credited) credited++;
+      else if (result && result.carried) carried++;
+    } else if (existing && existing.status === 'cuzdana_aktarildi') {
+      credited++;
+    } else if (existing && existing.status === 'devredildi') {
+      carried++;
+    } else if (existing) {
+      skipped++;
+    }
+    // Sürücü bazında işaretle: tek sürücüde hata olursa tekrar denemede diğerleri etkilenmez.
+    await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind(markName, Date.now()).run();
   }
-  return { period: periodLabel(period), created, credited, carried };
+  return { period: periodLabel(period), created, credited, carried, skipped };
 }
 
 const RIDE_TS = 'CASE WHEN drop_at > 0 THEN drop_at ELSE updated END';
