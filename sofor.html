@@ -1417,7 +1417,8 @@ var S = {
   meter: '',
   profileOpen: false,
   shiftRemainingMs: null,
-  shiftWarned: false
+  shiftWarned: false,
+  wallet: null
 };
 /* Sürücü akışı 3 adım: Kabul et → Yolculuğu başlat → Bitir (taksimetre tutarı).
    "Yolcuya geldim" adımı yok: sürücü binme noktasına ~100 m yaklaşınca sunucu kendiliğinden "geldi" işaretler
@@ -1447,6 +1448,16 @@ function loadStats(){
 function loadPayouts(){
   return api('/driver/payouts').then(function(r){
     if(r && r.ok){ S.stats.pay = r; if(S.tab==='earn') render(); }
+  }).catch(function(){});
+}
+function loadWallet(){
+  if(!DTOKEN) return Promise.resolve();
+  return api('/driver/wallet').then(function(r){
+    if(r && r.__status === 401){ needLogin(); return; }
+    if(!r || !r.ok) return;
+    S.wallet = r;
+    if(S.tab === 'wallet') render();
+    var m = el('merkez'); if(m && !m.hidden) m.innerHTML = merkezHtml();
   }).catch(function(){});
 }
 function loadDriverNotes(){
@@ -2210,6 +2221,19 @@ document.addEventListener('click', function(e){
   else if(act === 'destek'){ merkezOpen(false); if(window.HeroDestek) HeroDestek.open(); }
   else if(act === 'notes'){ merkezOpen(false); S.tab = 'notes'; loadDriverNotes(); render(); }
   else if(act === 'vehicles'){ merkezOpen(false); S.tab = 'vehicles'; loadVehicles(); render(); }
+  else if(act === 'wallet'){ merkezOpen(false); S.tab = 'wallet'; loadWallet(); render(); }
+  else if(act === 'walletwithdraw'){
+    var amount = Number((el('walletWithdrawAmount') || {}).value || 0);
+    if(!Number.isFinite(amount) || amount <= 10){ toast('10 TL üzerinde bir tutar gir'); return; }
+    if(amount > Number((S.wallet || {}).balance || 0)){ toast('Cüzdan bakiyen yetersiz'); return; }
+    if(!confirm(tl2(amount) + ' cüzdandan düşülsün mü? Banka hesabına ' + tl2(amount - 10) + ' gönderilecek.')) return;
+    t.disabled = true;
+    api('/driver/wallet/withdraw',{method:'POST',body:{amount:amount}}).then(function(r){
+      t.disabled = false;
+      if(r && r.ok){ toast('Talebin alındı · bankaya ' + tl2(r.withdrawal.net_amount) + ' gönderilecek'); loadWallet(); }
+      else toast((r && r.error) || 'Talep oluşturulamadı');
+    }).catch(function(){ t.disabled = false; toast('Bağlantı hatası'); });
+  }
   else if(act === 'vehicle-activate'){
     var vid = t.getAttribute('data-id') || '';
     api('/driver/vehicles/activate', {method:'POST', body:{id:vid}}).then(function(r){
@@ -2764,6 +2788,7 @@ function merkezHtml(){
     sound:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/>',
     bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
     car:'<path d="M5 17h14l1-6-2-5H6l-2 5z"/><path d="M4 11h16M7 17v2M17 17v2"/><circle cx="7.5" cy="14" r="1"/><circle cx="16.5" cy="14" r="1"/>',
+    wallet:'<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 9h18M16 15h2"/>',
     out:'<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
     gift:'<rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6-.5 6-1.5S14 5 12 9"/>'
   };
@@ -2781,6 +2806,7 @@ function merkezHtml(){
     + '<small class="mk-meta">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + ' · <span>' + S.stats.todayTrips + '</span> <span>yolculuk bugün</span></small></div>'
     + '<button class="mk-x" data-act="merkez" aria-label="Kapat">✕</button></div>'
     + grp([
+        row('wallet','','Hero Cüzdan','wallet', S.wallet ? esc(tl2(S.wallet.balance)) : ''),
         row('vehicles','','Araçlarım','car', (S.vehicles || []).filter(function(v){ return v.approval_status !== 'rejected'; }).length + '/3'),
         row('notes','','Bildirimler','bell', S.noteUnread ? '<span>' + S.noteUnread + '</span> <span>yeni</span>' : ''),
         row('davet','','Arkadaşlarını davet et','gift', '<span>250 ₺</span>'),
@@ -2798,7 +2824,7 @@ function merkezHtml(){
 }
 function merkezOpen(open){
   var m = el('merkez'); if(!m) return;
-  if(open){ m.innerHTML = merkezHtml(); m.hidden = false; requestAnimationFrame(function(){ m.classList.add('on'); var x = m.querySelector('.mk-x'); if(x) x.focus(); }); }
+  if(open){ if(!S.wallet) loadWallet(); m.innerHTML = merkezHtml(); m.hidden = false; requestAnimationFrame(function(){ m.classList.add('on'); var x = m.querySelector('.mk-x'); if(x) x.focus(); }); }
   else { m.classList.remove('on'); m.hidden = true; m.innerHTML = ''; }
   document.querySelectorAll('[data-act="merkez"][aria-controls]').forEach(function(b){ b.setAttribute('aria-expanded', open ? 'true' : 'false'); });
   navSync();
@@ -3241,9 +3267,9 @@ function perLbl(a, b){
 }
 function dmy(ms){ return ms ? new Date(ms).toLocaleDateString(LOC, {day:'2-digit', month:'2-digit', year:'numeric', timeZone:'Europe/Istanbul'}) : '—'; }
 function viewPayouts(P){
-  var c = P.current || {}, ST = { onaylandi:'Ödeme bekliyor', devredildi:'Sonraki döneme devretti', odendi:'Ödendi', tahsil_edildi:'Borç kapandı' };
+  var c = P.current || {}, ST = { onaylandi:'Eski hakediş kaydı', cuzdana_aktarildi:'Hero Cüzdan’a aktarıldı', devredildi:'Sonraki döneme devretti', odendi:'Ödendi', tahsil_edildi:'Borç kapandı' };
   var PM = { iban:'IBAN', papara:'Papara', nakit:'Elden', mahsup:'Mahsup' };
-  var h = '<div class="card"><span class="pill lime">Sıradaki ödeme · ' + dmy(c.due) + '</span>' + (c.due_note ? '<div class="muted sm" style="margin-top:6px">' + String(c.due_note).replace(/[<>&"]/g,'') + ' nedeniyle ödeme ilk iş gününe kaydı.</div>' : '')
+  var h = '<div class="card"><span class="pill lime">Günlük kapanış · 03:00</span>'
     + '<div class="big" style="margin-top:8px;color:' + (c.net < 0 ? 'var(--danger)' : 'var(--ink)') + '">' + tl2(c.net) + '</div>'
     + '<div class="muted sm">' + perLbl(c.start, c.end) + ' dönemi · ' + (c.trips||0) + ' yolculuk · tahmini</div>'
     + '<div class="krow" style="margin-top:8px"><span>Kartla ödenen (HeroTaksi\'de)</span><span class="v">' + tl2(c.card) + '</span></div>'
@@ -3253,7 +3279,7 @@ function viewPayouts(P){
     + (c.fees ? '<div class="krow"><span>Yolcu gelmedi iptal ücretleri (' + c.fees_n + ')</span><span class="v">+' + tl2(c.fees) + '</span></div>' : '')
     + (c.fees_held ? '<div class="krow"><span>Yolcudan aldığın önceki iptal ücretleri</span><span class="v" style="color:var(--danger)">−' + tl2(c.fees_held) + '</span></div>' : '')
     + (c.carry_in ? '<div class="krow"><span>Önceki dönemden devir</span><span class="v">' + tl2(c.carry_in) + '</span></div>' : '')
-    + '<div class="muted sm" style="margin-top:8px">' + (c.net < 0 ? 'Nakit yolculukların komisyonu kart hakedişinden fazla; fark sonraki hakedişten düşülür.' : 'Dönem kapanınca kesinleşir, ' + dmy(c.due) + ' tarihinde hesabına gönderilir.') + (P.min_payout ? ' ' + tl(P.min_payout) + ' altındaki tutar sonraki döneme devreder.' : '') + '</div></div>';
+    + '<div class="muted sm" style="margin-top:8px">' + (c.net < 0 ? 'Nakit yolculukların komisyonu kart hakedişinden fazla; fark sonraki döneme devreder.' : 'Bu tutar 03:00 kapanışında kesinleşir ve Hero Cüzdan bakiyene aktarılır. Banka çekimini istediğin zaman başlatabilirsin.') + '</div></div>';
   var list = P.payouts || [];
   h += '<div class="card"><div class="muted sm" style="margin-bottom:4px">Hakedişlerim</div>'
     + (list.length ? list.map(function(p){
@@ -3286,6 +3312,29 @@ function last7(){
   return out;
 }
 
+function viewWallet(){
+  if(!S.wallet) loadWallet();
+  var w = S.wallet || {balance:0,tx:[],withdrawals:[]};
+  var h = '<div class="h1">Hero Cüzdan</div>'
+    + '<div class="card"><div class="muted sm">Çekilebilir bakiye</div><div class="big" style="font-size:30px;margin:8px 0;color:var(--lime-ink)">' + tl2(w.balance || 0) + '</div>'
+    + '<div class="muted sm">Her gün saat 03:00’te kapanan 24 saatlik sürücü cari ekstren, kesintiler sonrası bu bakiyeye aktarılır.</div></div>'
+    + '<div class="card"><b>Bankaya para çek</b><div class="muted sm" style="margin:6px 0 12px">Çekmek istediğin toplam cüzdan tutarını yaz. Her işlemde 10 TL banka masrafı bu tutardan düşülür. Örneğin 1.500 TL çekimde bankana 1.490 TL gönderilir.</div>'
+    + '<label for="walletWithdrawAmount" class="muted sm">Çekim tutarı (₺)</label><input id="walletWithdrawAmount" type="number" min="10.01" max="100000" step="0.01" placeholder="Örn. 1500" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surf);color:var(--ink)">'
+    + '<div id="walletNetPreview" class="muted sm" style="margin:8px 0">Banka hesabına geçecek net tutar: —</div>'
+    + '<button class="btn lime" data-act="walletwithdraw" style="width:100%">Para çek</button>'
+    + '<div class="muted sm" style="margin-top:8px">Hafta içi 09:00–17:00 arasında talepler en geç 1 saat içinde işleme alınır. Mesai dışında, hafta sonu ve resmî tatilde ilk iş günü 09:00’da işleme alınır.</div></div>';
+  var ws = w.withdrawals || [];
+  h += '<div class="card"><b>Para çekme işlemlerim</b>' + (ws.length ? ws.map(function(x){
+    return '<div class="krow" style="border-top:1px solid var(--line);padding-top:10px;margin-top:8px"><span><b>' + tl2(x.amount) + '</b><small class="muted sm" style="display:block">Masraf ' + tl2(x.fee) + ' · Bankaya ' + tl2(x.net_amount) + '</small><small class="muted sm">' + new Date(x.requested_at).toLocaleString('tr-TR') + '</small></span><span class="v">' + esc(x.status === 'bekliyor' ? 'Sırada' : x.status === 'odendi' ? 'Gönderildi' : x.status === 'reddedildi' ? 'Reddedildi' : x.status) + '</span></div>';
+  }).join('') : '<div class="muted sm" style="margin-top:8px">Henüz para çekme talebin yok.</div>') + '</div>';
+  var tx = w.tx || [];
+  h += '<div class="card"><b>Cüzdan hareketleri</b>' + (tx.length ? tx.map(function(x){
+    var plus = Number(x.amount) > 0;
+    return '<div class="krow" style="border-top:1px solid var(--line);padding-top:10px;margin-top:8px"><span>' + esc(x.title || x.kind) + '<small class="muted sm" style="display:block">' + esc(x.note || '') + ' · ' + new Date(x.created).toLocaleDateString('tr-TR') + '</small></span><span class="v" style="color:' + (plus ? 'var(--ok)' : 'var(--danger)') + '">' + (plus ? '+' : '') + tl2(x.amount) + '</span></div>';
+  }).join('') : '<div class="muted sm" style="margin-top:8px">Henüz cüzdan hareketi yok.</div>') + '</div>';
+  return h;
+}
+
 function viewHist(){
   if(!S.trips.length){
     return '<div class="h1">Yolculuklar</div>'
@@ -3316,6 +3365,12 @@ function pfVal(k, def){ return PF[k] != null ? PF[k] : (def || ''); }
 document.addEventListener('input', function(e){
   var map = { pfEmail:'email', pfPhone:'phone' };
   if(e.target && map[e.target.id]) PF[map[e.target.id]] = e.target.value;
+});
+document.addEventListener('input', function(e){
+  if(e.target && e.target.id === 'walletWithdrawAmount'){
+    var n = Number(e.target.value), p = el('walletNetPreview');
+    if(p) p.textContent = Number.isFinite(n) && n > 10 ? 'Banka hesabına geçecek net tutar: ' + tl2(n - 10) + ' · banka masrafı 10 TL' : 'Banka hesabına geçecek net tutar: —';
+  }
 });
 function viewAcc(){
   var st = S.stats;
@@ -3459,6 +3514,7 @@ function render(){
   else if(S.tab === 'res') v = viewRes();
   else if(S.tab === 'notes') v = viewDriverNotes();
   else if(S.tab === 'vehicles') v = viewDriverVehicles();
+  else if(S.tab === 'wallet') v = viewWallet();
   else v = viewAcc();
   if(S.tab !== 'req') v = '<button class="kp-home" data-act="tab" data-v="req"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Ana sayfa</span></button>' + v;
   el('view').innerHTML = v;
