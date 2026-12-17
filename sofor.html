@@ -1243,7 +1243,7 @@ function needLogin(){
   DTOKEN = ''; store.set('dtok', '');
   if(window.HopNative){ try{ HopNative.clearToken(); }catch(e){} }
   stopPoll();
-  S.notes = []; S.noteUnread = 0; S.tab = 'req';
+  S.notes = []; S.noteUnread = 0; S.vehicles = []; S.tab = 'req';
   S.ride = null; S.verify = null; render();
   gate(true, 'Oturumun sona erdi. Yeniden giriş yap.');
 }
@@ -1473,7 +1473,7 @@ function readVehicleFile(file, kind){
   return new Promise(function(resolve, reject){
     if(!file){ resolve(null); return; }
     if(file.size > 1024 * 1024){ reject(new Error(file.name + ' dosyası 1 MB sınırını aşıyor.')); return; }
-    if(!/^(image\\/(jpeg|png|webp)|application\\/pdf)$/.test(file.type)){ reject(new Error('Belgeler JPG, PNG, WEBP veya PDF olmalı.')); return; }
+    if(!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type)){ reject(new Error('Belgeler JPG, PNG, WEBP veya PDF olmalı.')); return; }
     var reader = new FileReader();
     reader.onload = function(){
       var value = String(reader.result || '');
