@@ -62,8 +62,8 @@ check('Sürücü menüsünde yüzen logo seçeneği kaldırılmıştır',
   !/row\('bubble'/.test(driver.slice(driver.indexOf('function merkezHtml'), driver.indexOf('function merkezOpen'))));
 check('Sürücü ve yolcu açılışlarında yalnızca logo ve panel adı gösterilir',
   /Sürücü Paneli/.test(driver) && /Yolcu Paneli/.test(passenger) &&
-  !/sp-road|sp-wheel/.test(driver.slice(driver.indexOf('<div id="heroSplash"'), driver.indexOf('</div>\\n<script'))) &&
-  !/sp-road|sp-wheel/.test(passenger.slice(passenger.indexOf('<div id="heroSplash"'), passenger.indexOf('</div>\\n<script'))));
+  !/sp-road|sp-wheel|sp-slogan/.test(driver.slice(driver.indexOf('<div id="heroSplash"'), driver.indexOf('<script>', driver.indexOf('<div id="heroSplash"')))) &&
+  !/sp-road|sp-wheel|sp-slogan/.test(passenger.slice(passenger.indexOf('<div id="heroSplash"'), passenger.indexOf('<script>', passenger.indexOf('<div id="heroSplash"')))));
 check('Her iki native splash panel adıyla en az 1,5 saniye görünür',
   /SPLASH_MIN_MS = 1500/.test(readFileSync(new URL('../android-sofor/java/com/herotaksi/surucu/Main.java', import.meta.url), 'utf8')) &&
   /SPLASH_MIN_MS = 1500/.test(readFileSync(new URL('../android/java/com/herotaksi/yolcu/Main.java', import.meta.url), 'utf8')));
