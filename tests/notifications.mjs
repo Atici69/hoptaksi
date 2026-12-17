@@ -19,7 +19,8 @@ const P = await post('/api/p/register', {
   kvkk: true, terms: true, noticeVersion: '2026-12-09-v1'
 });
 const PH = { 'x-passenger-token': P.token };
-check('test yolcusu oluşturulur', !!P.id && !!P.token);
+const passengerId = P.passenger && P.passenger.id;
+check('test yolcusu oluşturulur', !!passengerId && !!P.token);
 
 const dn = await post('/api/admin/driver/notify', {
   id: D.id, title: 'Sürücü duyurusu', body: 'Bu sürücüye özel bildirimdir.'
@@ -35,7 +36,7 @@ const dAfter = await get('/api/driver/notifications', DH);
 check('okunan sürücü bildirimi listeden kaybolur', dAfter.ok && dAfter.unread === 0 && dAfter.notifications.length === 0, JSON.stringify(dAfter));
 
 const pn = await post('/api/admin/passenger/notify', {
-  id: P.id, title: 'Yolcu duyurusu', body: 'Bu yolcuya özel bildirimdir.'
+  id: passengerId, title: 'Yolcu duyurusu', body: 'Bu yolcuya özel bildirimdir.'
 }, A);
 check('yönetici yolcuya bildirim gönderebilir', pn.ok && pn.sent === 1, JSON.stringify(pn));
 const plist = await get('/api/p/notifications', PH);
