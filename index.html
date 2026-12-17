@@ -1216,16 +1216,18 @@ function showNote(n){
     + '</div></div>';
 }
 function readNote(id){
-  api('/p/notifications/read', {method:'POST', body: id ? {id:id} : {}}).then(function(){ loadNotes(); }).catch(function(){});
-  S.notes.forEach(function(n){ if(!id || n.id === id) n.read_at = n.read_at || Date.now(); });
-  S.unread = S.notes.filter(function(n){ return !n.read_at; }).length;
+  S.notes = S.notes.filter(function(n){ return id && n.id !== id; });
+  S.unread = S.notes.length;
+  var nl = document.getElementById('noteList'); if(nl) nl.innerHTML = notesHtml();
   renderTabs();
+  api('/p/notifications/read', {method:'POST', body: id ? {id:id} : {}}).then(function(){ loadNotes(); }).catch(function(){ loadNotes(); });
 }
 function notesHtml(){
-  if(!S.notes.length) return '<div class="muted sm" style="padding:6px 0">Henüz bildirim yok. HeroTaksi ve sürücülerinden gelen mesajlar burada görünür.</div>';
+  if(!S.notes.length) return '<div class="muted sm" style="padding:6px 0">Okunmamış bildirimin yok.</div>';
   return S.notes.slice(0, 20).map(function(n){
-    return '<div class="note' + (n.read_at ? '' : ' unread') + '"><b>' + esc(n.title) + '</b><p>' + esc(n.body) + '</p>'
-      + '<small>' + esc(noteFrom(n)) + ' · ' + noteWhen(n.created) + '</small></div>';
+    return '<button type="button" class="note unread" data-act="noteopen" data-id="' + esc(n.id) + '" style="display:block;width:100%;text-align:left;border:0;background:transparent;color:inherit;padding:10px 2px">'
+      + '<b>' + esc(n.title) + '</b><p>' + esc(n.body) + '</p>'
+      + '<small>' + esc(noteFrom(n)) + ' · ' + noteWhen(n.created) + ' · Aç</small></button>';
   }).join('');
 }
 
@@ -3575,6 +3577,7 @@ document.addEventListener('click', function(e){
   else if(act==='pickgps'){ S.mapFor='pickup'; locate(false); }
   else if(act==='pickcancel'){ endMapPick(); if(S.midStop){ endMidStop(); return; } S.searchFor='dest'; S.phase = S.dest ? 'confirm' : 'idle'; render(); }
   else if(['authmode','login','register','forgot','smssend','smsverify','saveme','delid','chpw','logout'].indexOf(act)>-1){ authAct(act, v); }
+  else if(act==='noteopen'){ var nn=S.notes.filter(function(n){return n.id===id;})[0]; if(nn) showNote(nn); }
   else if(act==='noteok'){ document.getElementById('noteOvBox').innerHTML=''; readNote(id); }
   else if(act==='noteall'){ document.getElementById('noteOvBox').innerHTML=''; S.tab='acc'; if(!S.rideId) S.phase='idle'; render(); }
   else if(act==='noteread'){ readNote(''); render(); }
