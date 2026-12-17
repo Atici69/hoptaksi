@@ -563,7 +563,7 @@
         <div class="kpis">
           <div class="kpi"><div class="lbl">Ödenecek (onaylı)</div><div class="val" id="pk-pay">—</div><div class="delta" id="pk-pay-d"></div></div>
           <div class="kpi"><div class="lbl">Onay bekleyen taslak</div><div class="val" id="pk-draft">—</div><div class="delta">kontrol edip onayla</div></div>
-          <div class="kpi"><div class="lbl">Bu ay ödenen</div><div class="val" id="pk-paid">—</div><div class="delta">sürücülere aktarılan</div></div>
+          <div class="kpi"><div class="lbl">Bu ay cüzdana aktarılan</div><div class="val" id="pk-paid">—</div><div class="delta">sürücülere aktarılan</div></div>
           <div class="kpi"><div class="lbl">Bu ay kesilen stopaj</div><div class="val" id="pk-tax">—</div><div class="delta">muhtasar beyannamesine</div></div>
         </div>
 
@@ -629,7 +629,7 @@
             <label class="pw-week">Ödeme günü (dönem bitince)<select name="pay_weekday"><option value="0">Pazartesi</option><option value="1">Salı</option><option value="2">Çarşamba</option><option value="3">Perşembe</option><option value="4">Cuma</option><option value="5">Cumartesi</option><option value="6">Pazar</option></select></label>
             <label class="pw-month">Ödeme günü (sonraki ayın)<input name="pay_day" type="number" min="1" max="28"></label>
             <div class="full hint pw-day">Günlük: İstanbul saatiyle 03:00'te önceki 24 saatlik dönem kapanır ve netleşen tutar sürücünün Hero Cüzdanına aktarılır. Bankaya otomatik gönderim yapılmaz; sürücü istediği tutarda para çekme talebi açar. Her çekim tutarından 10 TL banka masrafı kesilir. Hafta içi mesai saatlerinde hedef en geç 1 saat; mesai dışında, hafta sonu ve resmî tatilde ilk iş günü 09:00'dır.</div>
-            <label>En düşük ödeme tutarı (₺)<input name="min_payout" type="number" min="0" step="1"></label>
+            <label>Eski banka hakedişi alt sınırı (₺)<input name="min_payout" type="number" min="0" step="1"></label>
             <label>Gelir vergisi stopajı (%)<input name="stopaj_rate" type="number" min="0" max="50" step="0.01"></label>
             <label>Ücretlere dahil KDV (%) <small style="font-weight:400">· gerçek usul / şirket matrahı için</small><input name="fare_kdv" type="number" min="0" max="50" step="0.01"></label>
             <label>Komisyon KDV oranı (%)<input name="comm_kdv" type="number" min="0" max="50" step="0.01"></label>
@@ -1182,6 +1182,7 @@ function pPeriod(p){
   return pDate(p.period_start) + ' – ' + pDate(p.period_end - 1);
 }
 function pStatus(p){
+  if(p.pay_method === 'cuzdan') return '<span class="pill ok">Hero Cüzdanına aktarıldı</span>';
   var s = HKST[p.status] || [p.status, 'off'];
   var late = p.status === 'onaylandi' && p.due_date && p.due_date < Date.now() - 86400000;
   return '<span class="pill ' + (late ? 'off' : s[1]) + '">' + (late ? 'Ödeme gecikti' : s[0]) + '</span>';
