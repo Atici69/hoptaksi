@@ -6072,9 +6072,16 @@ async function api(request, env, url, ctx) {
     if (path === '/api/admin/payout/approve' && method === 'POST') {
       const ids = (Array.isArray(body.ids) ? body.ids : [body.id]).map(x => str(x, 60)).filter(Boolean).slice(0, 500);
       const cfg = await payoutCfg(env), now = Date.now(), out = [];
+      const selected = [];
       for (const id of ids) {
         const p = await payoutById(id);
-        if (!p || p.status !== 'taslak') continue;
+        if (p && p.status === 'taslak') selected.push(p);
+      }
+      if (selected.some(p => Number(p.period_end) - Number(p.period_start) === DAY)) {
+        return jsonC({ ok:false, error:'Günlük 03:00 hakedişleri banka onayına gönderilmez; kapanışta Hero Cüzdan bakiyesine otomatik aktarılır. Banka çekimi sürücü talebiyle yapılır.' },409,origin);
+      }
+      for (const p of selected) {
+        const id = p.id;
         const status = num(p.net) > 0 && num(p.net) >= cfg.min_payout ? 'onaylandi' : 'devredildi';
         const d = await env.DB.prepare('SELECT * FROM drivers WHERE id = ?').bind(p.driver_id).first();
         const to = d ? payTo(d) : { method: p.pay_to_method, name: p.pay_to_name, account: p.pay_to_account };
