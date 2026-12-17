@@ -5898,9 +5898,10 @@ async function api(request, env, url, ctx) {
     }
     if (path === '/api/admin/payouts/config' && method === 'POST') {
       const cur = await payoutCfg(env);
+      if (body.period != null && body.period !== 'gunluk') return jsonC({ ok: false, error: 'Hero Cüzdan iş kuralı gereği hakediş dönemi günlük 03:00 olmalıdır.' }, 400, origin);
       const n = (v, lo, hi, def) => { const x = Number(v); return v == null || v === '' || !Number.isFinite(x) ? def : Math.min(hi, Math.max(lo, x)); };
       const c = {
-        period: PAYOUT_PERIODS.includes(body.period) ? body.period : cur.period,
+        period: 'gunluk',
         pay_weekday: body.pay_weekday != null ? clampInt(body.pay_weekday, 0, 6, cur.pay_weekday) : cur.pay_weekday,
         pay_day: body.pay_day != null ? clampInt(body.pay_day, 1, 28, cur.pay_day) : cur.pay_day,
         min_payout: n(body.min_payout, 0, 100000, cur.min_payout),
