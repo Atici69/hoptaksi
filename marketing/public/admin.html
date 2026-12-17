@@ -1811,11 +1811,16 @@ $('lostList').addEventListener('click', async function(e){
 function renderVehicles(){
   var list = DRV.data.vehicles || [];
   $('vehList').innerHTML = list.length ? list.map(function(v){
-    return '<div class="item" data-id="' + esc(v.id) + '"><div><b>' + esc(v.plate) + '</b> ' + (v.active ? '<span class="pill ok">Kullanımda</span>' : '')
-      + '<small>' + esc([v.brand, v.model, v.color, v.year || ''].filter(Boolean).join(' · ') || '—') + ' · ' + esc(CLS[v.class] || v.class) + '</small></div>'
-      + '<div class="acts">' + (v.active ? '' : '<button class="linkbtn" data-a="use" type="button">Kullanımda yap</button>')
+    var status = v.approval_status || 'approved';
+    var label = status === 'approved' ? 'Onaylı' : status === 'rejected' ? 'Reddedildi' : 'İncelemede';
+    var badge = status === 'approved' ? 'background:#E8F3E9;color:#25633A' : status === 'rejected' ? 'background:#FCEBE8;color:#A33D32' : 'background:#FFF3D7;color:#855A12';
+    return '<div class="item" data-id="' + esc(v.id) + '"><div><b>' + esc(v.plate) + '</b> <span class="pill" style="' + badge + '">' + label + '</span> ' + (v.active && status === 'approved' ? '<span class="pill ok">Kullanımda</span>' : '')
+      + '<small>' + esc([v.brand, v.model, v.color, v.year || ''].filter(Boolean).join(' · ') || '—') + ' · ' + esc(CLS[v.class] || v.class) + '</small>'
+      + (v.review_note ? '<small style="color:var(--danger)">İnceleme notu: ' + esc(v.review_note) + '</small>' : '') + '</div>'
+      + '<div class="acts">' + (status === 'pending' ? '<button class="linkbtn" data-a="approve" type="button">Onayla</button><button class="linkbtn" data-a="reject" type="button" style="color:var(--danger)">Eksik / Reddet</button>' : '')
+      + (status === 'approved' && !v.active ? '<button class="linkbtn" data-a="use" type="button">Kullanımda yap</button>' : '')
       + '<button class="linkbtn" data-a="edit" type="button">Düzenle</button><button class="linkbtn" data-a="del" type="button" style="color:var(--danger)">Sil</button></div></div>';
-  }).join('') : '<div style="color:var(--muted);font-size:14px">Araç yok. Sürücü çağrı kabul edebilmek için en az bir araca ihtiyaç duyar.</div>';
+  }).join('') : '<div style="color:var(--muted);font-size:14px">Araç yok. Sürücü çağrı kabul edebilmek için en az bir onaylı araca ihtiyaç duyar.</div>';
   var sel = $('fDoc').vehicle_id, keep = sel.value;
   sel.innerHTML = '<option value="">Sürücüye ait (araçtan bağımsız)</option>' + list.map(function(v){ return '<option value="' + esc(v.id) + '">' + esc(v.plate) + '</option>'; }).join('');
   sel.value = keep;
@@ -1833,6 +1838,12 @@ $('vehList').addEventListener('click', async function(e){
   var id = b.closest('.item').dataset.id, v = DRV.data.vehicles.filter(function(x){ return x.id === id; })[0];
   try{
     if(b.dataset.a === 'edit'){ vehForm(v); $('fVeh').plate.focus(); return; }
+    if(b.dataset.a === 'approve'){ await apost('/api/admin/vehicle/review', { vehicle_id:id, status:'approved' }); }
+    if(b.dataset.a === 'reject'){
+      var note = prompt('Eksik belge veya ret nedenini yaz', v.review_note || '');
+      if(note === null) return;
+      await apost('/api/admin/vehicle/review', { vehicle_id:id, status:'rejected', note:note });
+    }
     if(b.dataset.a === 'del'){ if(!confirm(v.plate + ' aracı ve araca bağlı belgeler silinsin mi?')) return; await apost('/api/admin/vehicle/delete', { id: id }); }
     if(b.dataset.a === 'use'){ await apost('/api/admin/vehicle', Object.assign({}, v, { driver_id: DRV.cur, active: true })); }
     await refreshDriver();
