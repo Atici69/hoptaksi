@@ -1099,6 +1099,49 @@ header .brand .wm{display:block!important;width:auto!important;height:34px!impor
 #view{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important}
 @media(max-width:380px){header .brand .wm{max-width:36vw!important;height:30px!important}}
 </style>
+
+<style id="herotaksi-minimal-approved-header">
+/* Sade onaylı üst düzen: şeritsiz başlık, görünür marka, sürücü fotoğrafı ve menü. */
+#app>header{
+ position:relative!important;min-height:54px!important;display:flex!important;align-items:center!important;
+ justify-content:flex-end!important;gap:8px!important;padding:calc(7px + env(safe-area-inset-top)) 13px 5px!important;
+ margin:0!important;background:transparent!important;color:#F4F7FC!important;border:0!important;
+ border-radius:0!important;box-shadow:none!important;overflow:visible!important;z-index:950!important
+}
+#app>header>.brand{position:absolute!important;left:13px!important;top:calc(8px + env(safe-area-inset-top))!important;
+ display:flex!important;align-items:center!important;visibility:visible!important;opacity:1!important;
+ max-width:calc(100vw - 125px)!important;min-width:0!important;pointer-events:none!important}
+#app>header>.brand .hiro-brand{display:flex!important;align-items:center!important;gap:7px!important}
+#app>header>.brand .hiro-mark{width:31px!important;height:31px!important;fill:#FFC928!important}
+#app>header>.brand .hiro-word{font-family:"Nunito",Arial,sans-serif!important;font-size:17px!important;
+ font-weight:800!important;letter-spacing:-.35px!important;color:#F4F7FC!important;white-space:nowrap!important}
+#app>header>.brand .wm{display:none!important}
+#app>header>.kp-sos{display:none!important}
+#app>header>.kp-me,#app>header>.kp-menu{
+ display:flex!important;align-items:center!important;justify-content:center!important;visibility:visible!important;
+ opacity:1!important;pointer-events:auto!important;flex:none!important;width:40px!important;height:40px!important;
+ min-width:40px!important;padding:0!important;border:1px solid rgba(255,255,255,.18)!important;
+ border-radius:50%!important;background:rgba(17,31,52,.82)!important;color:#F4F7FC!important;
+ box-shadow:0 2px 9px rgba(0,0,0,.12)!important
+}
+#app>header>.kp-me .kp-ring{width:36px!important;height:36px!important;position:relative!important;display:block!important}
+#app>header>.kp-me .kp-ringsvg{position:absolute!important;inset:0!important;width:36px!important;height:36px!important}
+#app>header>.kp-me .kp-ph{position:absolute!important;inset:4px!important;display:flex!important;
+ align-items:center!important;justify-content:center!important;border-radius:50%!important;overflow:hidden!important;
+ background:#263B56!important;color:#fff!important}
+#app>header>.kp-me .kp-ph img{width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}
+#app>header>.kp-me .kp-ph b{font-size:13px!important}
+#app>header>.kp-menu svg{width:19px!important;height:19px!important;fill:none!important;stroke:currentColor!important;
+ stroke-width:2!important;stroke-linecap:round!important}
+#app>main>.h1{font-size:19px!important;font-weight:700!important;letter-spacing:-.2px!important}
+#app>main .btn{font-size:14px!important;font-weight:750!important;min-height:46px!important}
+#app>nav#nav{height:calc(62px + env(safe-area-inset-bottom))!important}
+#app>nav#nav button{font-size:10.5px!important;font-weight:700!important}
+@media(max-width:380px){
+ #app>header>.brand .hiro-word{font-size:15.5px!important}
+ #app>header>.brand .hiro-mark{width:28px!important;height:28px!important}
+}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" role="img" aria-label="Herotaksi açılıyor">
@@ -1131,7 +1174,7 @@ header .brand .wm{display:block!important;width:auto!important;height:34px!impor
 
 <div id="app">
   <header>
-    <div class="brand"><img class="wm" src="brand/herotaksi-logo-koyu.svg" alt="Herotaksi Sürücü" width="150" height="38"></div>
+    <div class="brand"><div class="hiro-brand" aria-label="Hero Taksi"><svg class="hiro-mark" viewBox="-110 -95 220 190" aria-hidden="true"><path d="M-62 -78 L-30 -84 L-44 84 L-78 78Z"/><path d="M44 -84 L78 -78 L62 84 L30 78Z"/><path d="M-96 6 C-40 -14 40 -16 104 -4 L96 22 C40 10 -36 12 -100 32Z"/></svg><span class="hiro-word">Hero Taksi</span></div></div>
     <button class="online" id="onlineBox" data-act="online" hidden>
       <span class="dot"></span><span class="lab" id="onlineLab">Çevrimdışı</span>
       <span class="switch"><i></i></span>
@@ -3535,9 +3578,9 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
  position:relative!important;inset:auto!important;left:auto!important;right:auto!important;top:auto!important;
  width:100%!important;min-height:66px!important;display:flex!important;align-items:center!important;
  justify-content:flex-end!important;gap:7px!important;padding:calc(9px + env(safe-area-inset-top)) 13px 9px!important;
- margin:0!important;background:linear-gradient(112deg,#07152A,#102747)!important;color:#F4F7FC!important;
- border:0!important;border-bottom:1px solid #263B57!important;border-radius:0 0 18px 18px!important;
- box-shadow:0 8px 24px rgba(0,0,0,.25)!important;overflow:visible!important;pointer-events:auto!important;z-index:950!important
+ margin:0!important;background:transparent!important;color:#F4F7FC!important;
+ border:0!important;border-radius:0!important;box-shadow:none!important;
+ overflow:visible!important;pointer-events:auto!important;z-index:950!important
 }
 #app>header>.brand{display:flex!important;visibility:visible!important;opacity:1!important;align-items:center!important;
  flex:1 1 auto!important;min-width:0!important;margin-right:auto!important;pointer-events:none!important}
