@@ -114,30 +114,40 @@ check('şoför kartı yalnız belge yüklenerek de başvuru tamamlanır', (await
 check('başvuru reddedilir', (await post('/api/admin/application/update', { id: ap2.id, status: 'reddedildi', note: 'Şoför kartı okunmuyor' }, A)).ok);
 check('reddedilen başvuruda not saklanır', (await get('/api/admin/application?id=' + ap2.id, A)).application.admin_note === 'Şoför kartı okunmuyor');
 
-console.log('— Sürücü: plaka, e-posta, telefon güncelleme');
+console.log('— Sürücü: araç başvurusu, e-posta, telefon güncelleme');
 const pem = 'profil' + T + '@test.com';
 const pd = await post('/api/admin/drivers', { name: 'Profil Sürücü', email: pem, phone: '05321230000', password: 'sifre1234' }, A);
 const pl = await post('/api/driver/login', { email: pem, password: 'sifre1234' });
 const PH = { 'x-driver-token': pl.token };
 check('girişsiz güncellenemez', (await post('/api/driver/profile', { plate: '34 A 1' })).status === 401);
-check('profil üzerinden geçersiz plaka ekleme reddedilir', [400,409].includes((await post('/api/driver/profile', { plate: 'XYZ' }, PH)).status));
+check('kötü plaka reddedilir', (await post('/api/driver/profile', { plate: 'XYZ' }, PH)).status === 400);
 const np = '34 PR ' + String(T).slice(-4);
-const plateAttempt = await post('/api/driver/profile', { plate: np.toLowerCase() }, PH);
-check('araçsız sürücü profilden plaka ekleyemez; ruhsatlı Araçlarım başvurusu gerekir', plateAttempt.status === 409, JSON.stringify(plateAttempt));
-const u1 = await post('/api/driver/profile', { email: pem, phone: '0532 999 88 77' }, PH);
-check('araçsız sürücü telefonunu güncelleyebilir', u1.ok && u1.phone === '05329998877', JSON.stringify(u1));
-check('araç başvurusu tamamlanana kadar aktif araç yok', (await get('/api/driver/me', PH)).vehicle == null);
+check('geçerli plaka profil alanından belgesiz değiştirilemez', (await post('/api/driver/profile', { plate: np }, PH)).status === 409);
+const u1 = await post('/api/driver/vehicles', {
+  plate: np, brand: 'Toyota', model: 'Corolla', class: 'standart',
+  documents: [{ kind: 'ruhsat', name: 'ruhsat.jpg', mime: 'image/jpeg', data: JPEG }]
+}, PH);
+check('ruhsatlı araç başvurusu incelemeye alınır', u1.ok && u1.approval_status === 'pending', JSON.stringify(u1));
+check('onay bekleyen araç aktif araç olarak kullanılamaz', !(await get('/api/driver/me', PH)).vehicle);
+const vehicleApproval = await post('/api/admin/vehicle/review', { vehicle_id: u1.id, status: 'approved' }, A);
+check('yönetici araç başvurusunu onaylar', vehicleApproval.ok && vehicleApproval.approval_status === 'approved');
+check('onaylanan plaka sürücü bilgisinde görünür', (await get('/api/driver/me', PH)).vehicle.plate === np);
+const phoneUpdate = await post('/api/driver/profile', { email: pem, phone: '0532 999 88 77' }, PH);
+check('araçtan bağımsız telefon güncellenir', phoneUpdate.ok && phoneUpdate.phone === '05329998877', JSON.stringify(phoneUpdate));
 const sharedDriver = await post('/api/admin/drivers', { name:'İkinci Plaka Sürücüsü', email:'ikinci'+pem, phone:'05321112222', password:'sifre1234' }, A);
-const sharedVehicle = await post('/api/admin/vehicle', { driver_id:sharedDriver.id, plate:'34 TK 4321', class:'standart' }, A);
+const sharedVehicle = await post('/api/admin/vehicle', { driver_id:sharedDriver.id, plate:np, brand:'Toyota', model:'Corolla', class:'standart' }, A);
 check('aynı plakaya ikinci sürücü yönetim tarafından atanabilir', sharedVehicle.ok, JSON.stringify(sharedVehicle));
 const thirdDriver = await post('/api/admin/drivers', { name:'Üçüncü Plaka Sürücüsü', email:'ucuncu'+pem, phone:'05321113333', password:'sifre1234' }, A);
-check('aynı plakaya üçüncü sürücü atanamaz', (await post('/api/admin/vehicle', { driver_id:thirdDriver.id, plate:'34 TK 4321', class:'standart' }, A)).status === 409);
+const thirdVehicle = await post('/api/admin/vehicle', { driver_id:thirdDriver.id, plate:np, class:'standart' }, A);
+check('aynı plakaya üçüncü sürücü atanamaz', thirdVehicle.status === 409);
 check('şifresiz e-posta değiştirilemez', (await post('/api/driver/profile', { email: 'yeni' + pem }, PH)).status === 400);
 check('başka sürücünün e-postası alınamaz', (await post('/api/driver/profile', { email: em, password: 'sifre1234' }, PH)).status === 409);
 const u2 = await post('/api/driver/profile', { email: 'yeni' + pem, password: 'sifre1234' }, PH);
 check('mevcut şifreyle e-posta değişir', u2.ok && u2.email === 'yeni' + pem);
 check('yeni e-postayla giriş yapılır', (await post('/api/driver/login', { email: 'yeni' + pem, password: 'sifre1234' })).ok);
-const pn = (await get('/api/admin/driver?id=' + pd.id, A)).driver.note;
-check('e-posta ve telefon değişiklikleri yönetici notuna düşer; engellenen plaka değişikliği kaydedilmez', pn.includes('yeni' + pem) && pn.includes('05329998877') && !pn.includes(np), pn);
+const detail = await get('/api/admin/driver?id=' + pd.id, A);
+const pn = detail.driver.note;
+check('araç başvurusu yönetici panelinde ayrı araç kaydı olarak görünür', detail.vehicles.some(v => v.plate === np && v.approval_status === 'approved'));
+check('profil değişiklikleri yönetici notuna düşer', pn.includes('yeni' + pem) && pn.includes('05329998877'), pn);
 
 process.exit(summary() ? 1 : 0);
