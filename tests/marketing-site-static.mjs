@@ -12,7 +12,8 @@ check('Ana sayfa kurumsal HeroTaksi başlığı ve açıklaması içerir',
 check('Eski kahraman mottosu ve pelerinli çizgi film dili kaldırılmıştır',
   !/kahraman|pelerin|VIIIN|vscene|vcar|Baloo 2/i.test(html));
 check('Ana sayfada gerçek dışı ekran maketleri ve eski simülasyonlar bulunmaz',
-  !/HeroSimFill|simP|simD|#ekranlar|#izle/.test(html));
+  !/HeroSimFill|simP|simD|#ekranlar|#izle|CANLI TAKİP/.test(html) &&
+  !/viewBox="0 0 560 300"/.test(html));
 check('Yolcu ve sürücü uygulaması için resmî indirme adresleri korunur',
   html.includes('https://app.herotaksi.com.tr/herotaksi.apk?k=site') &&
   html.includes('https://app.herotaksi.com.tr/herotaksi-surucu.apk?k=site'));
