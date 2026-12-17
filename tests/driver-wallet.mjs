@@ -3,8 +3,8 @@ import { admin, mkDriver, post, get, check, summary } from './lib.mjs';
 const A = await admin();
 const D = await mkDriver(A, Math.floor(Date.now() % 90000), false);
 const iban = 'TR' + '0'.repeat(24);
-const bank = await post('/api/admin/driver', {
-  id: D.id, payout_method: 'iban', payout_name: 'Test Sürücü', iban: iban
+const bank = await post('/api/admin/driver/update', {
+  id: D.id, fields: { payout_method: 'iban', payout_name: 'Test Sürücü', iban: iban }
 }, A);
 check('sürücü için banka hesabı tanımlanır', bank.ok, JSON.stringify(bank));
 
