@@ -3750,7 +3750,7 @@ export default {
       }
     } catch (e) { /* vardiya bakımını sonraki turda yinele */ }
     try { await env.DB.prepare('DELETE FROM driver_identity_checks WHERE created < ?').bind(Date.now() - 7 * 86400000).run(); } catch (e) { /* selfie saklama süresi */ }
-    if (event && event.cron !== '5 0 * * *') return;
+    if (event && event.cron !== '0 0 * * *') return;
     try { await env.DB.prepare('DELETE FROM site_events WHERE ts < ?').bind(Date.now() - 400 * 86400000).run(); } catch (e) { /* yoksay */ }
     try {   // seviyeler her gün yeniden hesaplanır (90 günlük pencere kaydıkça düşenler de güncellenir)
       const ds = (await env.DB.prepare("SELECT id FROM drivers WHERE status != 'deleted'").all()).results || [];
