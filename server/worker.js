@@ -88,7 +88,7 @@ let schemaReady = false, schemaRun = null;
 // bir sonraki istek yine baştan başlar (2026-12-14 kesintisi). Bu yüzden: tam kurulum dağıtım başına bir kez yapılır, bittiğinde
 // migrations tablosuna sürüm yazılır; sonraki istekler tek sorguyla geçer. Kurulum ctx.waitUntil ile istemciden bağımsız sürer.
 // ŞEMAYA (ensureFull, ensureWallet, ensureReferral) SÜTUN / TABLO EKLEYİNCE BU SÜRÜMÜ DEĞİŞTİR.
-const SCHEMA_VERSION = 'sema-2026-12-16-queue1';
+const SCHEMA_VERSION = 'sema-2026-12-17-driver-wallet1';
 async function ensure(env, ctx) {
   if (schemaReady) return;
   try {
@@ -575,6 +575,26 @@ async function ensureFull(env) {
     )`
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_payouts_drv ON payouts(driver_id)').run();
+  // Sürücü Hero Cüzdanı: günlük hakedişler burada birikir; banka çekimi sürücünün isteğiyle açılır.
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS driver_wallets (
+    driver_id TEXT PRIMARY KEY, balance REAL NOT NULL DEFAULT 0, created INTEGER, updated INTEGER
+  )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS driver_wallet_tx (
+    id TEXT PRIMARY KEY, driver_id TEXT NOT NULL, kind TEXT NOT NULL, amount REAL NOT NULL DEFAULT 0,
+    fee REAL DEFAULT 0, net_amount REAL DEFAULT 0, payout_id TEXT DEFAULT '', withdrawal_id TEXT DEFAULT '',
+    title TEXT DEFAULT '', note TEXT DEFAULT '', created INTEGER, applied INTEGER DEFAULT 0
+  )`).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_driver_wallet_tx ON driver_wallet_tx(driver_id, created)').run();
+  await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_driver_wallet_tx_payout ON driver_wallet_tx(payout_id) WHERE payout_id != ''").run();
+  await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_driver_wallet_tx_withdrawal ON driver_wallet_tx(withdrawal_id, kind) WHERE withdrawal_id != ''").run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS driver_withdrawals (
+    id TEXT PRIMARY KEY, driver_id TEXT NOT NULL, amount REAL NOT NULL, fee REAL NOT NULL DEFAULT 10,
+    net_amount REAL NOT NULL, status TEXT NOT NULL DEFAULT 'bekliyor', process_after INTEGER NOT NULL,
+    pay_method TEXT DEFAULT 'iban', pay_name TEXT DEFAULT '', pay_account TEXT DEFAULT '',
+    requested_at INTEGER NOT NULL, paid_at INTEGER, pay_ref TEXT DEFAULT '', admin_note TEXT DEFAULT '', updated INTEGER NOT NULL
+  )`).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_driver_withdrawals_status ON driver_withdrawals(status, process_after)').run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_driver_withdrawals_driver ON driver_withdrawals(driver_id, requested_at)').run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_rides_payout ON rides(payout_id)').run();
   // ---- iptal ücreti (yolcu gelmedi) ve yolcu cari hesabı ----
   for (const col of ['arrived_at INTEGER', "cancel_by TEXT DEFAULT ''", "cancel_reason TEXT DEFAULT ''", 'no_show INTEGER DEFAULT 0',
@@ -2610,7 +2630,7 @@ function nextBankDay(cfg, ms) {
   for (let i = 0; i < 30 && !isBankDay(cfg, d); i++) d += DAY;
   return d;
 }
-const PAYOUT_STATUS = ['taslak', 'onaylandi', 'devredildi', 'odendi', 'tahsil_edildi', 'iptal'];
+const PAYOUT_STATUS = ['taslak', 'onaylandi', 'cuzdana_aktarildi', 'devredildi', 'odendi', 'tahsil_edildi', 'iptal'];
 const TAX_TYPES = ['basit', 'gercek', 'sirket', 'muaf'];
 const IST = 3 * 3600 * 1000; // Türkiye saati (UTC+3, yaz saati yok)
 const DAY = 86400000;
@@ -2690,18 +2710,37 @@ function periodLabel(p) {
 // Kapanan son dönem için tüm sürücülere taslak hakediş keser (zamanlayıcı her çalıştığında; aynı dönem bir kez)
 async function autoPayoutDrafts(env) {
   const cfg = await payoutCfg(env);
-  if (cfg.period !== 'gunluk') return { skipped: 'dönem günlük değil' };
+  // Hero Cüzdan kapanışı her gün 03:00'te; eski rapor dönemi ayarından bağımsızdır.
+  cfg.period = 'gunluk';
   const period = prevPeriod(cfg, periodOf(cfg, Date.now()));
-  const mark = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('oto-hakedis-' + period.start, Date.now()).run();
-  if (!(mark.meta && mark.meta.changes)) return { skipped: 'zaten kesildi' };
   const drivers = (await env.DB.prepare('SELECT * FROM drivers ORDER BY name ASC').all()).results || [];
-  let created = 0;
+  let created = 0, credited = 0, carried = 0, skipped = 0;
   for (const d of drivers) {
-    const draft = await env.DB.prepare("SELECT id FROM payouts WHERE driver_id = ? AND status = 'taslak'").bind(d.id).first();
-    if (draft) continue; // onay bekleyen taslak var; yolculuklar bir sonraki hakedişe girer
-    if (await buildPayout(env, d, cfg, period, { cutoff: period.end })) created++;
+    const markName = 'oto-hakedis-' + period.start + '-' + d.id;
+    const mark = await env.DB.prepare('SELECT name FROM migrations WHERE name = ?').bind(markName).first();
+    if (mark) { skipped++; continue; }
+    const existing = await env.DB.prepare('SELECT id,status FROM payouts WHERE driver_id = ? AND period_start = ? AND period_end = ? ORDER BY created DESC LIMIT 1')
+      .bind(d.id, period.start, period.end).first();
+    let id = existing && existing.id;
+    if (!existing) {
+      id = await buildPayout(env, d, cfg, period, { cutoff: period.end });
+      if (id) created++;
+    }
+    if (id && (!existing || existing.status === 'taslak')) {
+      const result = await creditPayoutToDriverWallet(env, id);
+      if (result && result.credited) credited++;
+      else if (result && result.carried) carried++;
+    } else if (existing && existing.status === 'cuzdana_aktarildi') {
+      credited++;
+    } else if (existing && existing.status === 'devredildi') {
+      carried++;
+    } else if (existing) {
+      skipped++;
+    }
+    // Sürücü bazında işaretle: tek sürücüde hata olursa tekrar denemede diğerleri etkilenmez.
+    await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind(markName, Date.now()).run();
   }
-  return { period: periodLabel(period), created };
+  return { period: periodLabel(period), created, credited, carried, skipped };
 }
 
 const RIDE_TS = 'CASE WHEN drop_at > 0 THEN drop_at ELSE updated END';
