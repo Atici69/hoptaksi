@@ -1217,6 +1217,24 @@ html,body,#app{background:#F3F0E9!important;color:#34332F!important;font-family:
 .wallet-empty{padding:14px;color:var(--muted);font-size:12px}
 .vehicle-plate{display:inline-flex;align-items:center;min-height:36px;padding:5px 12px;border:2px solid #e2b52b;border-radius:9px;background:#fff7d6!important;color:#182235!important;font-size:17px;font-weight:950;letter-spacing:1px;opacity:1!important;text-shadow:none!important;box-shadow:0 2px 7px rgba(0,0,0,.12)}
 .card .vehicle-plate{color:#182235!important}
+
+/* Kazançlarım: tüm metinlerde yüksek kontrast */
+.earnings-view{color:#262A33!important}
+.earnings-view .card{background:#fff!important;color:#262A33!important}
+.earnings-view .card .h1,
+.earnings-view .card .big,
+.earnings-view .card .krow,
+.earnings-view .card .krow span,
+.earnings-view .card .krow b,
+.earnings-view .card .v{color:#262A33!important}
+.earnings-view .card .muted,
+.earnings-view .card .sm{color:#596171!important;opacity:1!important}
+.earnings-view .card .pill.lime{background:#FFF0C2!important;color:#604500!important}
+.earnings-view .card .krow+.krow{border-top-color:#E5E7EB!important}
+.earnings-view .bars span{color:#596171!important}
+.earnings-view .bars i{background:#E8EAF0!important}
+.earnings-view .bars i.hi{background:linear-gradient(180deg,#FFD35C,#D99A00)!important}
+.earnings-view .btn.ghost{background:#F1F3F6!important;color:#262A33!important}
 </style>
 </head>
 <body>
@@ -3291,7 +3309,7 @@ function viewEarn(){
       + '<div class="krow"><span>Bahşiş (komisyonsuz)</span><span class="v">+' + tl(w.tips || 0) + '</span></div>'
       + (w.freeRides ? '<div class="krow"><span>Komisyonsuz yolculuk</span><span class="v">' + w.freeRides + '</span></div>' : '')
       + (w.card ? '<div class="krow"><span>Kartla ödenen (Hero Cüzdanına aktarılır)</span><span class="v">' + tl(w.card) + '</span></div>' : '')
-      + '<div class="krow"><span>Komisyon (%' + w.rate + ' · ücret üzerinden)</span><span class="v" style="color:var(--danger)">−' + tl(w.commission) + '</span></div>'
+      + '<div class="krow"><span>Komisyon (%' + w.rate + ' · ücret üzerinden)</span><span class="v" style="color:#B23A26">−' + tl(w.commission) + '</span></div>'
       + '<div class="krow" style="border-top:1px solid var(--line);margin-top:8px;padding-top:9px"><span><b>Net kazanç</b></span><span class="v" style="color:var(--lime-ink);font-weight:700">' + tl(w.net) + '</span></div>'
       + '<div class="muted sm" style="margin-top:8px">' + (w.freeLeft > 0 ? 'İlk ' + (w.freeRides + w.freeLeft) + ' yolculuğun komisyonsuz · ' + w.freeLeft + ' hakkın kaldı.' : 'Komisyon sabit %' + w.rate + '. Bahşişten komisyon alınmaz.') + '</div>'
       + '</div>';
@@ -3300,10 +3318,10 @@ function viewEarn(){
   }
   if(st.pay) head += viewPayouts(st.pay);
   if(st.balance){
-    head += '<div class="card"><div class="krow"><span><b>Hesap bakiyen</b></span><span class="v" style="font-weight:700;color:' + (st.balance > 0 ? 'var(--lime)' : 'var(--danger)') + '">' + (st.balance > 0 ? '' : '−') + tl(Math.abs(st.balance)) + '</span></div>'
+    head += '<div class="card"><div class="krow"><span><b>Hesap bakiyen</b></span><span class="v" style="font-weight:700;color:' + (st.balance > 0 ? '#276749' : '#B23A26') + '">' + (st.balance > 0 ? '' : '−') + tl(Math.abs(st.balance)) + '</span></div>'
       + '<div class="muted sm">' + (st.balance > 0 ? 'Uygulamadan (kart ya da Hero Cüzdan) ödenen yolculuklardan sana aktarılacak tutar (komisyon düşülmüş).' : 'Nakit yolculuklardan HeroTaksi\'ye ödenecek komisyon.') + '</div></div>';
   }
-  return head
+  return '<div class="earnings-view">' + head
     + '<div class="card"><div class="muted sm" style="margin-bottom:4px">Bugün · brüt</div>'
     + '<div class="krow"><span>' + st.todayTrips + ' yolculuk</span><span class="v">' + tl(st.todayEarnings) + '</span></div></div>'
     + '<div class="card"><div class="muted sm" style="margin-bottom:4px">Tüm zamanlar</div>'
@@ -3315,7 +3333,7 @@ function viewEarn(){
         var h = Math.round((d.amount / max) * 76);
         return '<div><i class="' + (d.amount>0?'hi':'') + '" style="height:' + Math.max(4,h) + 'px"></i><span>' + d.label + '</span></div>';
       }).join('') + '</div></div>'
-    + '<button class="btn ghost" data-act="refresh">Yenile</button>';
+    + '<button class="btn ghost" data-act="refresh">Yenile</button></div>';
 }
 
 function neg2(n){ return Number(n||0) ? '−' + tl2(n) : tl2(0); }
