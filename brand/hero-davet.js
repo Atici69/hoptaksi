@@ -131,7 +131,7 @@
 
   function html() {
     var d = D.data, side = C.side;
-    var head = '<div class="hv-top"><button class="hv-ib" data-hv="close" aria-label="' + esc(t('Geri')) + '">' + SV(IC.back) + '</button><b>' + esc(t(side === 'd' ? 'Kahraman ekibin' : 'Arkadaşını gezdir')) + '</b></div>';
+    var head = '<div class="hv-top"><button class="hv-ib" data-hv="close" aria-label="' + esc(t('Geri')) + '">' + SV(IC.back) + '</button><b>' + esc(t(side === 'd' ? 'Davet Et, Kazan' : 'Arkadaşını gezdir')) + '</b></div>';
     if (!d) return head + '<div class="hv-body"><div class="hv-load">' + sp(D.err || 'Yükleniyor…') + '</div></div>';
     var R = d.rules, b = '';
     b += '<div class="hv-hero">'
@@ -140,7 +140,7 @@
         : '<h2>' + sp('Arkadaşını getir,') + ' <em>' + sp('ikiniz de kazanın') + '</em></h2><p>' + sp('Arkadaşın Hero\'ya kodunla üye olsun. İlk iki kartlı yolculuğunda ikinize de Hero Cüzdan hediyesi.') + '</p>')
       + '</div><div class="hv-wrap">';
     // bilet
-    b += '<div class="hv-tk"><div class="hv-tk-a"><small>' + sp(side === 'd' ? 'Kahraman biletin · davet kodun' : 'Davet kodun') + '</small>'
+    b += '<div class="hv-tk"><div class="hv-tk-a"><small>' + sp(side === 'd' ? 'Davet Et, Kazan · davet kodun' : 'Davet kodun') + '</small>'
       + '<div class="hv-code"><b translate="no">' + esc(d.code) + '</b><button class="hv-mini" data-hv="copy" aria-label="' + esc(t('Kodu kopyala')) + '">' + SV(IC.copy) + '</button></div></div>'
       + '<div class="hv-tk-b"><div class="hv-link" translate="no">' + esc(d.link.replace(/^https:\/\//, '')) + '</div>'
       + (side === 'd'
