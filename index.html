@@ -976,12 +976,23 @@ body.riding #tabbar{display:none!important}
 #tabbar{height:calc(62px + env(safe-area-inset-bottom))!important}
 #tabbar button{font-size:10.5px!important;font-weight:700!important}
 </style>
+<style id="hero-passenger-soft-splash">
+#heroSplash{background:#F1EDE4!important;transition:opacity .28s ease!important}
+#heroSplash .sp-logo{transform:none!important;align-items:center!important}
+#heroSplash .sp-h{width:82px!important;height:82px!important;animation:none!important}
+#heroSplash .sp-h path{fill:#B98520!important;animation:none!important}
+#heroSplash .sp-word{height:auto!important;margin:0 0 0 -8px!important;max-width:220px!important;animation:none!important}
+#heroSplash .sp-word img{height:48px!important;animation:none!important}
+#heroSplash .sp-label{margin-top:18px!important;color:#687486!important;font:500 13px/1.4 Inter,"Segoe UI",system-ui,sans-serif!important;letter-spacing:.08em!important}
+#heroSplash .sp-slogan,#heroSplash .sp-wheel,#heroSplash .sp-road{display:none!important}
+#heroSplash *{animation:none!important}
+@media(max-width:380px){#heroSplash .sp-h{width:70px!important;height:70px!important}#heroSplash .sp-word img{height:42px!important}}
+</style>
 </head>
 <body>
-<div id="heroSplash" class="wait" role="img" aria-label="Herotaksi açılıyor">
-<div class="sp-logo"><svg class="sp-h" viewBox="-110 -95 220 190" aria-hidden="true"><path class="s1" d="M-62 -78 L-30 -84 L-44 84 L-78 78Z"/><path class="s2" d="M44 -84 L78 -78 L62 84 L30 78Z"/><path class="s3" d="M-96 6 C-40 -14 40 -16 104 -4 L96 22 C40 10 -36 12 -100 32Z"/></svg><div class="sp-word"><img src="brand/hero-word-koyu.svg" alt=""></div></div>
-<div class="sp-slogan"></div>
-<div class="sp-road" aria-hidden="true"><i></i></div>
+<div id="heroSplash" class="wait" role="img" aria-label="HeroTaksi yolcu paneli açılıyor">
+<div class="sp-logo"><svg class="sp-h" viewBox="-110 -95 220 190" aria-hidden="true"><path class="s1" d="M-62 -78 L-30 -84 L-44 84 L-78 78Z"/><path class="s2" d="M44 -84 L78 -78 L62 84 L30 78Z"/><path class="s3" d="M-96 6 C-40 -14 40 -16 104 -4 L96 22 C40 10 -36 12 -100 32Z"/></svg><div class="sp-word"><img src="brand/hero-word-koyu.svg" alt="HeroTaksi"></div></div>
+<div class="sp-label">Yolcu Paneli</div>
 </div>
 <script>
 (function(){
@@ -993,7 +1004,7 @@ body.riding #tabbar{display:none!important}
   /* Animasyon sayfa tamamen yüklenince başlar: APK'nın yerel açılış perdesi o ana kadar önünde durur,
      önceden başlarsa perdenin arkasında oynayıp biterdi. */
   var started = false;
-  var go = function(){ if(started || !sp) return; started = true; sp.classList.remove('wait'); setTimeout(bye, quick ? 700 : 2600); };
+  var go = function(){ if(started || !sp) return; started = true; sp.classList.remove('wait'); setTimeout(bye, quick ? 700 : 1500); };
   /* APK'da yerel perdeyi kaldırmasını sayfa kendisi ister (eski sürümler haritanın eski karolarını bekliyordu),
      perde kaybolurken animasyon başlar. Tarayıcıda hemen başlar. */
   var ready = function(){
@@ -1218,8 +1229,9 @@ function showNote(n){
 }
 function readNote(id){
   api('/p/notifications/read', {method:'POST', body: id ? {id:id} : {}}).then(function(){ loadNotes(); }).catch(function(){});
-  S.notes.forEach(function(n){ if(!id || n.id === id) n.read_at = n.read_at || Date.now(); });
-  S.unread = S.notes.filter(function(n){ return !n.read_at; }).length;
+  S.notes = S.notes.filter(function(n){ return id && n.id !== id; });
+  S.unread = S.notes.length;
+  var nl = document.getElementById('noteList'); if(nl) nl.innerHTML = notesHtml();
   renderTabs();
 }
 function notesHtml(){
