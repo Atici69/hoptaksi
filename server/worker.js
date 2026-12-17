@@ -4966,6 +4966,8 @@ async function api(request, env, url, ctx) {
     const notes = [];
     let plate = veh ? veh.plate : '';
     if (body.plate != null && String(body.plate).replace(/\s+/g, '').toUpperCase() !== String(plate).replace(/\s+/g, '').toUpperCase()) {
+      const requestedPlate = str(body.plate, 16).toUpperCase().replace(/\s+/g, ' ').trim();
+      if (!/^\d{2} ?[A-Z]{1,3} ?\d{2,4}$/.test(requestedPlate)) return json({ ok: false, error: 'Plaka biçimi geçersiz.' }, 400);
       return json({ ok: false, error: 'Plaka değişikliği Araçlarım bölümünden ruhsat belgesiyle yeni araç başvurusu olarak yapılmalı.' }, 409);
     }
     if (body.plate != null) {
