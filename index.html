@@ -1022,6 +1022,18 @@ html,body,#app{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Rob
 #heroSplash .sp-road,#heroSplash .sp-slogan{display:none!important}
 @keyframes heroPassengerIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 </style>
+<style id="herotaxi-site-interaction">
+/* Ana yolcu ekranı: net çağrı aksiyonu ve hafif etkileşim geri bildirimi */
+.btn[data-act="order"]{background:linear-gradient(135deg,#ffb21b,#f07816)!important;color:#241a0b!important;border:0!important;box-shadow:0 10px 24px rgba(240,120,22,.32)!important;transition:transform .16s ease,box-shadow .16s ease,filter .16s ease}
+.btn[data-act="order"]:hover,.btn[data-act="order"]:focus-visible{filter:saturate(1.12);transform:translateY(-2px);box-shadow:0 14px 28px rgba(240,120,22,.38)!important}
+.btn[data-act="order"]:active{transform:translateY(1px) scale(.99)}
+.card,.veh,.kp-chip,.kp-home,details.kp-how{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.veh:active,.kp-chip:active,.kp-home:active{transform:scale(.985)}
+.veh:focus-visible,.btn:focus-visible,.kp-home:focus-visible{outline:3px solid rgba(240,120,22,.55);outline-offset:3px}
+details.kp-how[open]{box-shadow:0 8px 22px rgba(40,35,25,.08)}
+@media (hover:hover){.card:hover{box-shadow:0 10px 24px rgba(40,35,25,.10)}}
+@media(prefers-reduced-motion:reduce){.btn[data-act="order"],.card,.veh,.kp-chip,.kp-home,details.kp-how{transition:none}}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" aria-label="Hero Taksi Yolcu Paneli açılıyor">
