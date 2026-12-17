@@ -1513,7 +1513,11 @@ function loadVehicles(){
 function loadDriverNotes(){
   if(!DTOKEN) return Promise.resolve();
   return api('/driver/notifications').then(function(r){
-    if(r && r.ok){ S.notes = r.notifications || []; if(S.tab==='notifications') render(); }
+    if(r && r.ok){
+      S.notes = r.notifications || [];
+      if(S.tab==='notifications') render();
+      if(el('merkez') && !el('merkez').hidden) el('merkez').innerHTML = merkezHtml();
+    }
   }).catch(function(){});
 }
 function readDriverNote(id){
@@ -3891,4 +3895,37 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
 @media(max-height:700px){
  #app>main .map:not(.ride-map){height:clamp(300px,calc(100dvh - 250px),520px)!important;min-height:280px!important}
 }
+</style>
+
+<style id="herotaksi-driver-final-soft-override">
+:root{--ink:#354052!important;--text:#354052!important;--fg:#354052!important;--bg:#F1EDE4!important;--surf:#F4F0E7!important;--surf2:#ECE7DC!important;--line:#E3DCCE!important;--muted:#758092!important;--accent:#B98520!important;--lime:#C4932D!important;--lime-ink:#8B651C!important;--danger:#C45E55!important;--ok:#39866B!important}
+html,body,#app,#app>main{background:#F1EDE4!important;color:#354052!important}
+body{font-family:Inter,"Segoe UI",system-ui,sans-serif!important}
+#app>header{background:#F7F3EA!important;color:#354052!important;border-bottom:1px solid #E2DBCE!important;box-shadow:0 2px 10px rgba(62,55,42,.05)!important}
+header .hiro-brand{display:flex!important;align-items:center!important;gap:8px!important}
+header .hiro-mark{width:35px!important;height:35px!important;fill:#B98520!important;filter:none!important}
+header .hiro-word{color:#354052!important;font-size:16px!important;font-weight:600!important;letter-spacing:-.02em!important}
+#app>header>.online,#app>header>.kp-sos,#app>header>.kp-me,#app>header>.kp-menu{color:#465266!important}
+#app>header>.kp-sos,#app>header>.kp-menu{background:#EAE4D8!important;border:1px solid #DDD5C7!important;box-shadow:none!important}
+.card,.rescard,.mk-panel,.mk-grp,.mk-row,.route-card,.sheet,.panel{background:#FBF9F4!important;color:#354052!important;border-color:#E3DCCE!important;box-shadow:0 5px 18px rgba(62,55,42,.045)!important}
+.card{border-radius:17px!important}
+.h1{font-size:20px!important;font-weight:600!important;letter-spacing:-.02em!important;color:#344052!important}
+.h2,.section-title,.reshead{font-size:15px!important;font-weight:600!important;color:#465266!important;letter-spacing:0!important}
+.muted,.mk-tile small,.mk-meta{color:#758092!important;font-weight:400!important}
+.mk-panel{background:#F8F5ED!important;border:1px solid #E2DBCE!important}
+.mk-hero{background:#F0EBDD!important;border-bottom:1px solid #E2DBCE!important}
+.mk-row{min-height:48px!important;border-radius:12px!important;font-size:13px!important;color:#354052!important}
+.mk-rl{font-weight:500!important}
+.mk-ri{background:#EEE8DC!important;color:#8B651C!important}
+.mk-rv{color:#758092!important;font-size:11px!important}
+#app>nav#nav{background:#E8E2D7!important;border-top:1px solid #DCD4C6!important;box-shadow:0 -5px 18px rgba(62,55,42,.07)!important}
+#app>nav#nav button{color:#6E7887!important;font-size:11px!important;font-weight:600!important}
+#app>nav#nav button.on{color:#8B651C!important;background:rgba(196,147,45,.12)!important}
+.btn,.mk-row,button,input,select,textarea{font-family:inherit!important}
+.btn{font-size:14px!important;font-weight:600!important;border-radius:14px!important}
+input,select,textarea{background:#FFFEFA!important;border-color:#DDD6C9!important;color:#354052!important;border-radius:11px!important}
+#heroSplash{background:#F1EDE4!important}
+#heroSplash .sp-h path{fill:#B98520!important}
+#heroSplash .sp-label{color:#687486!important;font:500 13px/1.4 Inter,"Segoe UI",system-ui,sans-serif!important}
+#heroSplash .sp-road,#heroSplash .sp-wheel,#heroSplash .sp-slogan{display:none!important}
 </style>
