@@ -503,10 +503,13 @@ async function ensureFull(env) {
       title TEXT DEFAULT '',
       body TEXT DEFAULT '',
       read_at INTEGER,
-      created INTEGER
+      created INTEGER,
+      role TEXT NOT NULL DEFAULT 'p'
     )`
   ).run();
+  try { await env.DB.prepare("ALTER TABLE notifications ADD COLUMN role TEXT NOT NULL DEFAULT 'p'").run(); } catch (e) { /* column exists */ }
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_notif_uid ON notifications(uid, created)').run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_notif_role_uid ON notifications(role, uid, created)').run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_notif_ride ON notifications(ride_id)').run();
   // APNs device registrations are bound to authenticated passenger/driver sessions.
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS push_devices (
@@ -1570,7 +1573,7 @@ async function erasePassenger(env, id, reason) {
   // Gizlilik metninde belirtildiği gibi mesaj içeriği ve çevirileri silinir; muhasebe için yolculuk kaydı kalır.
   await env.DB.prepare("DELETE FROM ride_msg_tr WHERE msg_id IN (SELECT id FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE passenger_id = ?))").bind(id).run();
   await env.DB.prepare("DELETE FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE passenger_id = ?)").bind(id).run();
-  await env.DB.prepare('DELETE FROM notifications WHERE uid = ?').bind(id).run();
+  await env.DB.prepare("DELETE FROM notifications WHERE uid = ? AND role = 'd'").bind(id).run();
   try { await env.DB.prepare('UPDATE pax_perks SET rides_left = 0, updated = ? WHERE passenger_id = ?').bind(now, id).run(); } catch (e) { /* yoksay */ }
   try { await env.DB.prepare("DELETE FROM resets WHERE uid = ? AND kind != 'd'").bind(id).run(); } catch (e) { /* yoksay */ }
   return (res.meta && res.meta.changes) || 0;
@@ -3721,6 +3724,7 @@ export default {
   // Zamanlayıcı (Cloudflare cron, Natro'da sunucu içi saat): günlük dilim 03:00'te kapanınca taslak hakedişleri keser
   async scheduled(event, env, ctx) {
     await ensure(env, ctx);
+    try { await env.DB.prepare('DELETE FROM notifications WHERE created < ?').bind(Date.now() - 3 * 86400000).run(); } catch (e) { /* bildirim saklama süresi; sonraki cron turunda yinelenir */ }
     try { await reserveTick(env, true, ctx); } catch (e) { /* rezervasyon turu sonraki istekte yinelenir */ }
     // Kuyrukta üç saatten uzun bekleyen çağrıyı zamanlayıcı da serbest bırakır; uygulamaların açık olması gerekmez.
     try {
@@ -4350,17 +4354,18 @@ async function api(request, env, url, ctx) {
 
     // Uygulama içi bildirimler (yönetici ve sürücüden gelenler)
     if (path === '/api/p/notifications' && method === 'GET') {
+      const cutoff = Date.now() - 3 * 86400000;
       const rows = await env.DB.prepare(
         `SELECT id, sender, sender_name, ride_id, reason, title, body, read_at, created FROM notifications
-         WHERE uid = ? ORDER BY created DESC LIMIT 50`
-      ).bind(u.id).all();
-      const un = await env.DB.prepare('SELECT COUNT(*) AS n FROM notifications WHERE uid = ? AND read_at IS NULL').bind(u.id).first();
+         WHERE uid = ? AND role = 'p' AND read_at IS NULL AND created >= ? ORDER BY created DESC LIMIT 50`
+      ).bind(u.id, cutoff).all();
+      const un = await env.DB.prepare("SELECT COUNT(*) AS n FROM notifications WHERE uid = ? AND role = 'p' AND read_at IS NULL AND created >= ?").bind(u.id, cutoff).first();
       return json({ ok: true, notifications: rows.results || [], unread: (un && un.n) || 0 });
     }
     if (path === '/api/p/notifications/read' && method === 'POST') {
       const now = Date.now(), nid = str(body.id, 60);
-      if (nid) await env.DB.prepare('UPDATE notifications SET read_at = ? WHERE id = ? AND uid = ? AND read_at IS NULL').bind(now, nid, u.id).run();
-      else await env.DB.prepare('UPDATE notifications SET read_at = ? WHERE uid = ? AND read_at IS NULL').bind(now, u.id).run();
+      if (nid) await env.DB.prepare("UPDATE notifications SET read_at = ? WHERE id = ? AND uid = ? AND role = 'p' AND read_at IS NULL").bind(now, nid, u.id).run();
+      else await env.DB.prepare("UPDATE notifications SET read_at = ? WHERE uid = ? AND role = 'p' AND read_at IS NULL").bind(now, u.id).run();
       return json({ ok: true });
     }
 
@@ -4770,6 +4775,24 @@ async function api(request, env, url, ctx) {
       if (!a.ok) return json(a, 400);
     }
     return json({ ok: true, ref: await refSummary(env, d.id, 'd', d.name, d.created, hasRide) });
+  }
+  if (path === '/api/driver/notifications' && method === 'GET') {
+    const d = await checkDriver(env, driverTokenOf(request, {}));
+    if (!d) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const cutoff = Date.now() - 3 * 86400000;
+    const rows = await env.DB.prepare(
+      "SELECT id, sender, sender_name, reason, title, body, created FROM notifications WHERE uid = ? AND role = 'd' AND read_at IS NULL AND created >= ? ORDER BY created DESC LIMIT 50"
+    ).bind(d.id, cutoff).all();
+    const un = await env.DB.prepare("SELECT COUNT(*) AS n FROM notifications WHERE uid = ? AND role = 'd' AND read_at IS NULL AND created >= ?").bind(d.id, cutoff).first();
+    return json({ ok: true, notifications: rows.results || [], unread: (un && un.n) || 0 });
+  }
+  if (path === '/api/driver/notifications/read' && method === 'POST') {
+    const d = await checkDriver(env, driverTokenOf(request, body));
+    if (!d) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const now = Date.now(), nid = str(body.id, 60);
+    if (nid) await env.DB.prepare("UPDATE notifications SET read_at = ? WHERE id = ? AND uid = ? AND role = 'd' AND read_at IS NULL").bind(now, nid, d.id).run();
+    else await env.DB.prepare("UPDATE notifications SET read_at = ? WHERE uid = ? AND role = 'd' AND read_at IS NULL").bind(now, d.id).run();
+    return json({ ok: true });
   }
   if (path === '/api/driver/me' && method === 'GET') {
     const d = await checkDriver(env, driverTokenOf(request, {}));
@@ -6429,7 +6452,7 @@ async function api(request, env, url, ctx) {
          WHERE c.passenger_id = ? ORDER BY c.created DESC`
       ).bind(id).all();
       const notes = await env.DB.prepare(
-        'SELECT id, sender, sender_name, ride_id, reason, title, body, read_at, created FROM notifications WHERE uid = ? ORDER BY created DESC LIMIT 100'
+        "SELECT id, sender, sender_name, ride_id, reason, title, body, read_at, created FROM notifications WHERE uid = ? AND role = 'p' ORDER BY created DESC LIMIT 100"
       ).bind(id).all();
       const sum = await env.DB.prepare(
         `SELECT COUNT(*) AS rides, COALESCE(SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END), 0) AS done,
@@ -6527,6 +6550,25 @@ async function api(request, env, url, ctx) {
         } catch (err) { mailed = false; }
       }
       return jsonC({ ok: true, sent: 1, mailed }, 200, origin);
+    }
+
+    if (path === '/api/admin/driver/notify' && method === 'POST') {
+      const title = str(body.title, 80), text = str(body.body, 1000);
+      if (title.length < 2) return jsonC({ ok: false, error: 'Başlık yaz' }, 400, origin);
+      if (text.length < 3) return jsonC({ ok: false, error: 'Mesajı yaz' }, 400, origin);
+      const now = Date.now();
+      if (body.all) {
+        const r = await env.DB.prepare(
+          "INSERT INTO notifications (id, uid, role, sender, sender_name, reason, title, body, created) SELECT lower(hex(randomblob(16))), id, 'd', 'admin', 'HeroTaksi', 'duyuru', ?, ?, ? FROM drivers WHERE status = 'active'"
+        ).bind(title, text, now).run();
+        return jsonC({ ok: true, sent: (r.meta && r.meta.changes) || 0 }, 200, origin);
+      }
+      const d = await env.DB.prepare("SELECT id FROM drivers WHERE id = ? AND status != 'deleted'").bind(str(body.id, 60)).first();
+      if (!d) return jsonC({ ok: false, error: 'Sürücü bulunamadı' }, 404, origin);
+      await env.DB.prepare(
+        "INSERT INTO notifications (id, uid, role, sender, sender_name, reason, title, body, created) VALUES (?, ?, 'd', 'admin', 'HeroTaksi', 'duyuru', ?, ?, ?)"
+      ).bind(crypto.randomUUID(), d.id, title, text, now).run();
+      return jsonC({ ok: true, sent: 1 }, 200, origin);
     }
 
     if (path === '/api/admin/complaints' && method === 'GET') {
