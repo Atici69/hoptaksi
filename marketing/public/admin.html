@@ -561,9 +561,9 @@
     <section id="sec-odemeler" class="hidden">
       <div id="payList">
         <div class="kpis">
-          <div class="kpi"><div class="lbl">Ödenecek (onaylı)</div><div class="val" id="pk-pay">—</div><div class="delta" id="pk-pay-d"></div></div>
+          <div class="kpi"><div class="lbl">Eski onaylı hakedişler</div><div class="val" id="pk-pay">—</div><div class="delta" id="pk-pay-d"></div></div>
           <div class="kpi"><div class="lbl">Onay bekleyen taslak</div><div class="val" id="pk-draft">—</div><div class="delta">kontrol edip onayla</div></div>
-          <div class="kpi"><div class="lbl">Bu ay ödenen</div><div class="val" id="pk-paid">—</div><div class="delta">sürücülere aktarılan</div></div>
+          <div class="kpi"><div class="lbl">Bu ay cüzdana aktarılan / ödenen</div><div class="val" id="pk-paid">—</div><div class="delta">sürücülere aktarılan</div></div>
           <div class="kpi"><div class="lbl">Bu ay kesilen stopaj</div><div class="val" id="pk-tax">—</div><div class="delta">muhtasar beyannamesine</div></div>
         </div>
 
@@ -597,7 +597,7 @@
           </div>
           <div class="filters">
             <select id="pfStatus" aria-label="Durum">
-              <option value="">Tümü (iptal hariç)</option><option value="taslak">Taslak</option><option value="onaylandi">Ödeme bekliyor</option>
+              <option value="">Tümü (iptal hariç)</option><option value="taslak">Taslak</option><option value="onaylandi">Ödeme bekliyor</option><option value="cuzdana_aktarildi">Hero Cüzdan’a aktarıldı</option>
               <option value="devredildi">Devretti</option><option value="odendi">Ödendi</option><option value="tahsil_edildi">Tahsil edildi</option>
               <option value="iptal">İptal</option><option value="hepsi">Hepsi</option>
             </select>
@@ -1167,7 +1167,7 @@ $('fFees').addEventListener('submit', async function(e){
 
 /* ===================== Sürücü ödemeleri (hakediş) ===================== */
 var PAY = { list: [], periods: [], cfg: null, cur: null, data: null };
-var HKST = { taslak:['Taslak','warn'], onaylandi:['Ödeme bekliyor','warn'], devredildi:['Devretti','off'], odendi:['Ödendi','ok'], tahsil_edildi:['Tahsil edildi','ok'], iptal:['İptal','off'] };
+var HKST = { taslak:['Taslak','warn'], onaylandi:['Ödeme bekliyor','warn'], cuzdana_aktarildi:['Hero Cüzdan’a aktarıldı','ok'], devredildi:['Devretti','off'], odendi:['Ödendi','ok'], tahsil_edildi:['Tahsil edildi','ok'], iptal:['İptal','off'] };
 var PMETH = { iban:'Havale / EFT', papara:'Papara', nakit:'Elden nakit', mahsup:'Mahsup' };
 var TAXL = { basit:'Basit usul', gercek:'Gerçek usul (şahıs)', sirket:'Şirket', muaf:'Stopajdan muaf' };
 var WDAY = ['pazartesi','salı','çarşamba','perşembe','cuma','cumartesi','pazar'];
@@ -1270,7 +1270,7 @@ function renderPayList(){
       + '<td><b>' + esc(p.no) + '</b></td><td>' + esc(p.driver_name) + '</td><td>' + pPeriod(p) + '</td>'
       + '<td class="num">' + num(p.trips) + '</td><td class="num">' + tl(p.card) + '</td><td class="num">' + tl(p.commission) + '</td><td class="num">' + tl(p.stopaj) + '</td>'
       + '<td class="num"><b' + (p.net < 0 ? ' style="color:var(--danger)"' : '') + '>' + tl(p.net) + '</b></td>'
-      + '<td style="white-space:nowrap">' + (p.paid_at ? pDate(p.paid_at) + ' <small style="color:var(--ok)">✓</small>' : pDate(p.due_date)) + '</td><td>' + pStatus(p) + '</td></tr>';
+      + '<td style="white-space:nowrap">' + (p.status === 'cuzdana_aktarildi' ? pDate(p.approved_at || p.updated) + ' <small style="color:var(--ok)">cüzdana</small>' : p.paid_at ? pDate(p.paid_at) + ' <small style="color:var(--ok)">✓</small>' : pDate(p.due_date)) + '</td><td>' + pStatus(p) + '</td></tr>';
   }).join('');
 }
 function selIds(){ return Array.prototype.map.call(document.querySelectorAll('#tblPay .psel:checked'), function(x){ return x.value; }); }
