@@ -1383,11 +1383,12 @@ async function openPayout(id){
 function stmtRow(label, v, cls, sub){ return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + label + '</td><td class="num' + (v < 0 ? ' neg' : '') + '">' + (sub ? '' : tl(v)) + '</td></tr>'; }
 function renderPayout(){
   var D = PAY.data, p = D.payout;
+  var dailyWallet = Number(p.period_end) - Number(p.period_start) === 86400000;
   $('pdNo').textContent = p.no;
   $('pdWho').innerHTML = '<b>' + esc(p.driver_name) + '</b>' + (p.tax_title && p.tax_title !== p.driver_name ? ' · ' + esc(p.tax_title) : '')
     + (p.tax_no ? ' · VKN/TCKN ' + esc(p.tax_no) : '') + (p.tax_office ? ' · ' + esc(p.tax_office) + ' VD' : '');
   $('pdMeta').textContent = 'Dönem ' + pPeriod(p) + (p.cutoff && p.cutoff < p.period_end ? ' (' + fdate(p.cutoff) + ' itibarıyla erken kesildi)' : '')
-    + ' · planlanan ödeme ' + pDate(p.due_date) + ' · ' + (TAXL[p.tax_type] || p.tax_type);
+    + (dailyWallet ? ' · günlük 03:00 Hero Cüzdan kapanışı' : ' · planlanan ödeme ' + pDate(p.due_date)) + ' · ' + (TAXL[p.tax_type] || p.tax_type);
   $('pdStatus').innerHTML = pStatus(p);
   $('pdNet').textContent = tl(p.net); $('pdNet').style.color = p.net < 0 ? 'var(--danger)' : 'var(--lime)';
   $('pdNetLbl').textContent = p.net < 0 ? 'sürücü HeroTaksi\'ye borçlu' : 'sürücüye ödenecek net tutar';
@@ -1415,12 +1416,12 @@ function renderPayout(){
     + (p.note ? '<br><small style="color:var(--muted)">Not: ' + esc(p.note) + '</small>' : '');
   var today = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10), a = '';
   if(p.status === 'taslak'){
-    a = '<h3>Taslak</h3><p class="hint" style="margin:-8px 0 12px">Onaylamadan önce tutarları kontrol et. Sürücünün vergi ya da IBAN bilgisini değiştirdiysen yeniden hesapla.</p>'
+    a = '<h3>' + (dailyWallet ? 'Günlük cüzdan kapanışı' : 'Taslak') + '</h3><p class="hint" style="margin:-8px 0 12px">' + (dailyWallet ? 'Bu 24 saatlik dönem 03:00’te kapanınca pozitif net tutar otomatik olarak Hero Cüzdan’a aktarılır. Günlük hakediş için manuel banka onayı kapalıdır.' : 'Onaylamadan önce tutarları kontrol et. Sürücünün vergi ya da IBAN bilgisini değiştirdiysen yeniden hesapla.') + '</p>'
       + '<form id="fAdj" class="fgrid" autocomplete="off"><label>Düzeltme (₺, eksi olabilir)<input name="amount" type="number" step="0.01" value="' + (p.adjust || '') + '"></label>'
       + '<label>Gerekçe<input name="note" maxlength="200" value="' + esc(p.adjust_note || '') + '" placeholder="Örn. köprü / otopark ücreti"></label>'
       + '<div class="factions"><button class="btn sm" type="submit">Düzeltmeyi uygula</button><button class="linkbtn" type="button" id="pdRecalc">Yeniden hesapla</button><span class="fmsg"></span></div></form>'
-      + '<div class="factions" style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"><button class="btn primary" type="button" id="pdApprove">Onayla</button><button class="linkbtn" type="button" id="pdCancel" style="color:var(--danger)">İptal et</button></div>'
-      + '<p class="hint" style="margin:10px 0 0">' + (p.net > 0 && p.net >= PAY.cfg.min_payout ? 'Onaylanınca ödeme listesine girer.' : 'Net tutar ' + (p.net < 0 ? 'eksi' : 'en düşük ödeme tutarının (' + tl(PAY.cfg.min_payout) + ') altında') + '; onaylanınca sonraki döneme devreder.') + '</p>';
+      + '<div class="factions" style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px">' + (dailyWallet ? '' : '<button class="btn primary" type="button" id="pdApprove">Onayla</button>') + '<button class="linkbtn" type="button" id="pdCancel" style="color:var(--danger)">İptal et</button></div>'
+      + '<p class="hint" style="margin:10px 0 0">' + (dailyWallet ? '03:00 kapanışında Hero Cüzdan bakiyesine aktarılır.' : (p.net > 0 && p.net >= PAY.cfg.min_payout ? 'Onaylanınca ödeme listesine girer.' : 'Net tutar ' + (p.net < 0 ? 'eksi' : 'en düşük ödeme tutarının (' + tl(PAY.cfg.min_payout) + ') altında') + '; onaylanınca sonraki döneme devreder.')) + '</p>';
   } else if(p.status === 'onaylandi'){
     a = '<h3>Ödemeyi kaydet</h3><form id="fPaid" class="fgrid" autocomplete="off">'
       + '<label>Ödeme tarihi<input name="date" type="date" max="' + today + '" value="' + today + '" required></label>'
