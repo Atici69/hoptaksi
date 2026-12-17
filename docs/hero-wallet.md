@@ -16,7 +16,7 @@ Hero Cüzdan, sürücünün platform içindeki cari hesabıdır. Günlük hakedi
 
 ## Önemli operasyon notu
 
-Bu sürüm banka transferini doğrudan bir banka API'si üzerinden otomatik yapmaz. Uygulama; talebi, 10 TL masrafı, net gönderim tutarını, işlem hedefini, yönetim kuyruğunu ve durum bildirimlerini yönetir. Gerçek havale/EFT, yetkili yönetici tarafından bankacılık kanalında yapılır ve ardından panelden kapatılır. Banka entegrasyonu eklenmeden sürücüye otomatik transfer yapıldığı söylenmemelidir.
+Banka transferi bu sürümde doğrudan bir banka API'si üzerinden otomatik yapılmaz. Uygulama; talebi, 10 TL masrafı, net gönderim tutarını, işlem hedefini, yönetim kuyruğunu ve durum bildirimlerini yönetir. Gerçek havale/EFT, yetkili yönetici tarafından bankacılık kanalında yapılır ve ardından panelden kapatılır. Banka entegrasyonu eklenmeden sürücüye otomatik transfer yapıldığı söylenmemelidir.
 
 ## Sürücü uygulaması
 
