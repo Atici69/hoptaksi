@@ -66,6 +66,9 @@ jobs:
       - name: Android arka plan çağrı ve bildirim güvenliği
         if: ${{ success() && !cancelled() }}
         run: node --check tests/android-background-static.mjs && node tests/android-background-static.mjs
+      - name: Yolcu ve sürücü bildirimleri (okundu ve 3 günlük saklama)
+        if: ${{ success() && !cancelled() }}
+        run: node --check tests/notifications.mjs && node tests/notifications.mjs
       - name: iOS arka plan çağrı ve konum güvenliği
         if: ${{ success() && !cancelled() }}
         run: node --check tests/ios-background-static.mjs && node tests/ios-background-static.mjs
