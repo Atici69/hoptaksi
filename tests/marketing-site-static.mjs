@@ -25,7 +25,7 @@ check('Kurumsal ana sayfa mobil kırılımlar ve erişilebilir gezinme içerir',
   /aria-label="Ana menü"/.test(html) &&
   /prefers-reduced-motion/.test(html));
 check('Ana sayfa yalnız mevcut marka varlıklarını kullanır; harici stok fotoğraf URLsi içermez',
-  !/https?:\/\/(?!app\.herotaksi\.com\.tr)[^"' ]+\.(?:jpg|jpeg|png|webp)/i.test(html) &&
+  !/https?:\/\/(?!((app\.)?herotaksi\.com\.tr))[^"' ]+\.(?:jpg|jpeg|png|webp)/i.test(html) &&
   html.includes('/brand/herotaksi-logo.svg'));
 check('Cloudflare yayın paketi yenilenen marketing/public içeriğini site köküne kopyalar',
   workflow.includes('cp -r marketing/public/. _cf/site/'));
