@@ -561,9 +561,9 @@
     <section id="sec-odemeler" class="hidden">
       <div id="payList">
         <div class="kpis">
-          <div class="kpi"><div class="lbl">Ödenecek (onaylı)</div><div class="val" id="pk-pay">—</div><div class="delta" id="pk-pay-d"></div></div>
+          <div class="kpi"><div class="lbl">Eski onaylı hakedişler</div><div class="val" id="pk-pay">—</div><div class="delta" id="pk-pay-d"></div></div>
           <div class="kpi"><div class="lbl">Onay bekleyen taslak</div><div class="val" id="pk-draft">—</div><div class="delta">kontrol edip onayla</div></div>
-          <div class="kpi"><div class="lbl">Bu ay ödenen</div><div class="val" id="pk-paid">—</div><div class="delta">sürücülere aktarılan</div></div>
+          <div class="kpi"><div class="lbl">Bu ay cüzdana aktarılan / ödenen</div><div class="val" id="pk-paid">—</div><div class="delta">sürücülere aktarılan</div></div>
           <div class="kpi"><div class="lbl">Bu ay kesilen stopaj</div><div class="val" id="pk-tax">—</div><div class="delta">muhtasar beyannamesine</div></div>
         </div>
 
@@ -578,6 +578,15 @@
           </div>
         </div>
 
+        <div class="panel" id="driverWalletQueue">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <h3 style="margin:0">Hero Cüzdan para çekme talepleri</h3>
+            <button class="btn ghost sm" type="button" id="walletQueueRefresh">Yenile</button>
+          </div>
+          <p class="hint">Sürücü talebiyle cüzdandan düşülen tutar, 10 TL masraf sonrası bankaya gönderilir. Banka transferini mevcut bankacılık kanalından yaptıktan sonra “Gönderildi” işaretle. Mesai içi hedef en geç 1 saat; mesai dışı talepler ilk iş günü 09:00’da sıraya alınır.</p>
+          <div id="walletWithdrawalRows"><div class="hint">Yükleniyor…</div></div>
+        </div>
+
         <div class="panel">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
             <h3 style="margin:0">Hakedişler</h3>
@@ -588,7 +597,7 @@
           </div>
           <div class="filters">
             <select id="pfStatus" aria-label="Durum">
-              <option value="">Tümü (iptal hariç)</option><option value="taslak">Taslak</option><option value="onaylandi">Ödeme bekliyor</option>
+              <option value="">Tümü (iptal hariç)</option><option value="taslak">Taslak</option><option value="onaylandi">Eski ödeme bekliyor</option><option value="cuzdana_aktarildi">Hero Cüzdan’a aktarıldı</option>
               <option value="devredildi">Devretti</option><option value="odendi">Ödendi</option><option value="tahsil_edildi">Tahsil edildi</option>
               <option value="iptal">İptal</option><option value="hepsi">Hepsi</option>
             </select>
@@ -1158,7 +1167,7 @@ $('fFees').addEventListener('submit', async function(e){
 
 /* ===================== Sürücü ödemeleri (hakediş) ===================== */
 var PAY = { list: [], periods: [], cfg: null, cur: null, data: null };
-var HKST = { taslak:['Taslak','warn'], onaylandi:['Ödeme bekliyor','warn'], devredildi:['Devretti','off'], odendi:['Ödendi','ok'], tahsil_edildi:['Tahsil edildi','ok'], iptal:['İptal','off'] };
+var HKST = { taslak:['Taslak','warn'], onaylandi:['Eski ödeme bekliyor','warn'], cuzdana_aktarildi:['Hero Cüzdan’a aktarıldı','ok'], devredildi:['Devretti','off'], odendi:['Ödendi','ok'], tahsil_edildi:['Tahsil edildi','ok'], iptal:['İptal','off'] };
 var PMETH = { iban:'Havale / EFT', papara:'Papara', nakit:'Elden nakit', mahsup:'Mahsup' };
 var TAXL = { basit:'Basit usul', gercek:'Gerçek usul (şahıs)', sirket:'Şirket', muaf:'Stopajdan muaf' };
 var WDAY = ['pazartesi','salı','çarşamba','perşembe','cuma','cumartesi','pazar'];
@@ -1201,7 +1210,7 @@ async function loadPayouts(){
   $('pk-paid').textContent = tl(k.paidMonth);
   $('pk-tax').textContent = tl(k.stopajMonth);
   $('payBadge').textContent = k.drafts || ''; $('payBadge').classList.toggle('hidden', !k.drafts);
-  $('payCycle').textContent = cycleText(d.config) + ' · içinde bulunulan dönem ' + d.current.label + ', ödemesi ' + pDate(d.current.due) + '.';
+  $('payCycle').textContent = 'Hero Cüzdan otomatik kapanışı: her gün İstanbul saatiyle 03:00’te önceki 24 saatlik dönem kapanır ve net hakediş sürücünün cüzdanına aktarılır. Banka çekimi sürücünün talebiyle yapılır.';
   var gp = $('genPeriod'), keep = gp.value;
   gp.innerHTML = PAY.periods.map(function(p, i){
     return '<option value="' + p.start + '">' + p.label + (p.open ? ' (açık dönem)' : i === 1 ? ' (son kapanan)' : '') + ' · ödeme ' + pDate(p.due) + (p.due_note ? ' (' + esc(p.due_note) + ' nedeniyle)' : '') + '</option>';
@@ -1214,7 +1223,42 @@ async function loadPayouts(){
   fillPayCfg(d.config);
   if(!PAY.holLoaded){ PAY.holLoaded = true; loadHolidays(); }
   renderPayList();
+  loadWalletWithdrawals();
 }
+async function loadWalletWithdrawals(){
+  var box = $('walletWithdrawalRows'); if(!box) return;
+  try{
+    var d = await aget('/api/admin/driver-wallet/withdrawals'), rows = d.withdrawals || [];
+    box.innerHTML = rows.length ? rows.map(function(w){
+      return '<div class="item" data-wallet-id="' + esc(w.id) + '"><div style="min-width:220px;flex:1">'
+        + '<b>' + esc(w.driver_name || 'Sürücü') + '</b> <span class="pill warn">' + esc(w.status) + '</span>'
+        + '<small>Talep: ' + tl(w.amount) + ' · Masraf: ' + tl(w.fee) + ' · Bankaya net: <b>' + tl(w.net_amount) + '</b></small>'
+        + '<small>Hesap sahibi: ' + esc(w.pay_name || '—') + ' · IBAN: <b style="color:var(--text)">' + esc(w.pay_account || '—') + '</b></small>'
+        + '<small>İşlem hedefi: ' + pDate(w.process_after) + ' ' + pTime(w.process_after) + ' · Talep: ' + pDate(w.requested_at) + ' ' + pTime(w.requested_at) + '</small></div>'
+        + '<div class="acts" style="min-width:180px"><input data-wallet-ref placeholder="Dekont / işlem no" maxlength="80" aria-label="Dekont numarası">'
+        + '<button class="btn sm" type="button" data-wallet-paid>Gönderildi</button><button class="linkbtn" type="button" data-wallet-reject style="color:var(--danger)">Reddet</button></div></div>';
+    }).join('') : '<div class="hint">Bekleyen para çekme talebi yok.</div>';
+  }catch(e){ box.innerHTML = '<div class="hint">Talepler yüklenemedi: ' + esc(e.message) + '</div>'; }
+}
+$('walletQueueRefresh').addEventListener('click', loadWalletWithdrawals);
+$('walletWithdrawalRows').addEventListener('click', async function(e){
+  var row = e.target.closest('[data-wallet-id]'); if(!row) return;
+  var id = row.getAttribute('data-wallet-id');
+  try{
+    if(e.target.closest('[data-wallet-paid]')){
+      var ref = row.querySelector('[data-wallet-ref]').value.trim();
+      if(!confirm('Banka transferini gerçekten tamamladın mı? Bu işlem yalnızca talebi “Gönderildi” olarak kapatır; parayı bankaya otomatik göndermez.')) return;
+      await apost('/api/admin/driver-wallet/withdrawal/paid',{id:id,pay_ref:ref});
+      await loadWalletWithdrawals(); alert('Talep kapatıldı ve sürücüye bildirim gönderildi.');
+    }else if(e.target.closest('[data-wallet-reject]')){
+      var reason = prompt('Ret nedeni (tutar sürücünün Hero Cüzdanına iade edilir):','IBAN veya hesap bilgisi kontrol edilmeli');
+      if(reason == null) return;
+      await apost('/api/admin/driver-wallet/withdrawal/reject',{id:id,reason:reason});
+      await loadWalletWithdrawals(); alert('Talep reddedildi, tutar sürücü cüzdanına iade edildi.');
+    }
+  }catch(err){ alert(err.message); }
+});
+
 function renderPayList(){
   var q = ($('pfQ').value || '').toLowerCase();
   var rows = PAY.list.filter(function(p){ return !q || (p.driver_name + ' ' + p.no).toLowerCase().indexOf(q) !== -1; });
