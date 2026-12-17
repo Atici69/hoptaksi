@@ -57,6 +57,8 @@ async function tab(url, geo = true) {
   } else {
     await send('Browser.resetPermissions');
     await send('Emulation.setGeolocationOverride', {});   // konum yok
+    // Önceki test sekmelerinden kalan son konum/pickup bilgisi bu senaryoya taşınmasın.
+    await send('Storage.clearDataForOrigin', { origin: B, storageTypes: 'all' });
   }
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await send('Page.navigate', { url }); await sleep(2500);

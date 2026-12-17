@@ -563,17 +563,29 @@
         <div class="kpis">
           <div class="kpi"><div class="lbl">Ödenecek (onaylı)</div><div class="val" id="pk-pay">—</div><div class="delta" id="pk-pay-d"></div></div>
           <div class="kpi"><div class="lbl">Onay bekleyen taslak</div><div class="val" id="pk-draft">—</div><div class="delta">kontrol edip onayla</div></div>
-          <div class="kpi"><div class="lbl">Bu ay ödenen</div><div class="val" id="pk-paid">—</div><div class="delta">sürücülere aktarılan</div></div>
+          <div class="kpi"><div class="lbl">Bu ay cüzdana aktarılan</div><div class="val" id="pk-paid">—</div><div class="delta">sürücülere aktarılan</div></div>
           <div class="kpi"><div class="lbl">Bu ay kesilen stopaj</div><div class="val" id="pk-tax">—</div><div class="delta">muhtasar beyannamesine</div></div>
         </div>
 
+        <div class="panel" id="driverWalletQueue">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <h3 style="margin:0">Hero Cüzdan · Para çekme talepleri</h3>
+            <button class="btn ghost sm" id="walletWithdrawRefresh" type="button">Yenile</button>
+          </div>
+          <p class="hint" style="margin:8px 0 12px">Sürücünün cüzdanından talep tutarının tamamı rezerve edilir; bankaya 10 TL masraf düşülmüş net tutar gider. Bu kuyruk bankada transfer başlatmaz: transferi banka panelinden tamamladıktan sonra referansı kaydet. Başarısız işlemde tutar sürücü cüzdanına otomatik iade edilir.</p>
+          <div class="hscroll"><table class="table" style="min-width:900px">
+            <thead><tr><th>Sürücü</th><th>Talep</th><th>Masraf</th><th>Bankaya</th><th>IBAN / Alıcı</th><th>İşlem hedefi</th><th>Durum</th><th>İşlem</th></tr></thead>
+            <tbody id="walletWithdrawRows"><tr><td colspan="8">Yükleniyor…</td></tr></tbody>
+          </table></div>
+        </div>
+
         <div class="panel">
-          <h3>Hakediş kes</h3>
+          <h3>Eski hakediş kayıtları</h3>
           <p class="hint" style="margin:-8px 0 14px" id="payCycle">—</p>
           <div class="pbar">
             <select id="genPeriod" aria-label="Dönem"></select>
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)"><input type="checkbox" id="genEarly"> Dönem bitmeden kes (bugüne kadarki yolculuklar)</label>
-            <button class="btn primary sm" type="button" id="genBtn">Tüm sürücüler için taslak oluştur</button>
+            <button class="btn primary sm" type="button" id="genBtn" disabled>Günlük cüzdan aktarımı otomatik</button>
             <span class="fmsg" id="genMsg"></span>
           </div>
         </div>
@@ -616,8 +628,8 @@
             <label>Ödeme dönemi<select name="period"><option value="gunluk">Günlük (03:00–03:00, ertesi gün ödeme)</option><option value="haftalik">Haftalık (pazartesi–pazar)</option><option value="iki_haftalik">İki haftada bir</option><option value="aylik">Aylık</option></select></label>
             <label class="pw-week">Ödeme günü (dönem bitince)<select name="pay_weekday"><option value="0">Pazartesi</option><option value="1">Salı</option><option value="2">Çarşamba</option><option value="3">Perşembe</option><option value="4">Cuma</option><option value="5">Cumartesi</option><option value="6">Pazar</option></select></label>
             <label class="pw-month">Ödeme günü (sonraki ayın)<input name="pay_day" type="number" min="1" max="28"></label>
-            <div class="full hint pw-day">Günlük: İstanbul saatiyle 03:00'ten ertesi gün 03:00'e kadar tamamlanan yolculuklar bir hakediş olur. Ödeme ertesi gün bankaya gönderilir; cuma, cumartesi ve pazar günlerinin ödemesi pazartesi yapılır. Taslaklar her gün 03:05'te otomatik kesilir, onayı sen verirsin.</div>
-            <label>En düşük ödeme tutarı (₺)<input name="min_payout" type="number" min="0" step="1"></label>
+            <div class="full hint pw-day">Günlük: İstanbul saatiyle 03:00'te önceki 24 saatlik dönem kapanır ve netleşen tutar sürücünün Hero Cüzdanına aktarılır. Bankaya otomatik gönderim yapılmaz; sürücü istediği tutarda para çekme talebi açar. Her çekim tutarından 10 TL banka masrafı kesilir. Hafta içi mesai saatlerinde hedef en geç 1 saat; mesai dışında, hafta sonu ve resmî tatilde ilk iş günü 09:00'dır.</div>
+            <label>Eski banka hakedişi alt sınırı (₺)<input name="min_payout" type="number" min="0" step="1"></label>
             <label>Gelir vergisi stopajı (%)<input name="stopaj_rate" type="number" min="0" max="50" step="0.01"></label>
             <label>Ücretlere dahil KDV (%) <small style="font-weight:400">· gerçek usul / şirket matrahı için</small><input name="fare_kdv" type="number" min="0" max="50" step="0.01"></label>
             <label>Komisyon KDV oranı (%)<input name="comm_kdv" type="number" min="0" max="50" step="0.01"></label>
@@ -1170,6 +1182,7 @@ function pPeriod(p){
   return pDate(p.period_start) + ' – ' + pDate(p.period_end - 1);
 }
 function pStatus(p){
+  if(p.pay_method === 'cuzdan') return '<span class="pill ok">Hero Cüzdanına aktarıldı</span>';
   var s = HKST[p.status] || [p.status, 'off'];
   var late = p.status === 'onaylandi' && p.due_date && p.due_date < Date.now() - 86400000;
   return '<span class="pill ' + (late ? 'off' : s[1]) + '">' + (late ? 'Ödeme gecikti' : s[0]) + '</span>';
@@ -1182,11 +1195,49 @@ function downloadCsv(name, csv){
 }
 function cycleText(c){
   if(!c) return '';
-  if(c.period === 'gunluk') return 'Günlük dönem (03:00–03:00) · ödeme ertesi gün, cuma–pazar kazancı pazartesi';
+  if(c.period === 'gunluk') return 'Günlük dönem (03:00–03:00) · net hakediş 03:00 kapanışında Hero Cüzdanına aktarılır';
   return c.period === 'aylik' ? 'Aylık dönem · ödeme sonraki ayın ' + c.pay_day + '. günü'
     : (c.period === 'iki_haftalik' ? 'İki haftalık dönem' : 'Haftalık dönem (pazartesi–pazar)') + ' · ödeme dönem bitince ' + WDAY[c.pay_weekday];
 }
 
+async function loadDriverWithdrawals(){
+  var tb = $('walletWithdrawRows'); if(!tb) return;
+  try{
+    var d = await aget('/api/admin/driver-withdrawals');
+    var rows = d.withdrawals || [];
+    tb.innerHTML = rows.length ? rows.map(function(x){
+      var pending = x.status === 'pending' || x.status === 'processing';
+      var late = pending && x.due_at && x.due_at < Date.now();
+      var st = x.status === 'pending' ? 'Bekliyor' : x.status === 'processing' ? 'İşlemde' : x.status === 'paid' ? 'Ödendi' : 'Başarısız / iade';
+      return '<tr><td><b>' + esc(x.driver_name || '—') + '</b></td><td class="num">' + tl(x.request_amount) + '</td>'
+        + '<td class="num">' + tl(x.fee_amount) + '</td><td class="num"><b>' + tl(x.transfer_amount) + '</b></td>'
+        + '<td><small>' + esc(x.payee_name || '') + '<br>' + esc(x.iban || '') + '</small></td>'
+        + '<td' + (late ? ' style="color:var(--danger);font-weight:700"' : '') + '><small>' + (x.due_at ? new Date(x.due_at).toLocaleString('tr-TR') : '—') + (late ? ' · GECİKTİ' : '') + '</small></td>'
+        + '<td>' + st + (x.bank_ref ? '<small>Ref: ' + esc(x.bank_ref) + '</small>' : '') + (x.failure_reason ? '<small style="color:var(--danger)">' + esc(x.failure_reason) + '</small>' : '') + '</td>'
+        + '<td>' + (pending ? (x.status === 'pending' ? '<button class="linkbtn" data-wact="processing" data-id="' + esc(x.id) + '">İşleme al</button>' : '')
+          + '<button class="linkbtn" data-wact="paid" data-id="' + esc(x.id) + '">Ödendi</button><button class="linkbtn" data-wact="failed" data-id="' + esc(x.id) + '" style="color:var(--danger)">Başarısız / iade</button>' : '—') + '</td></tr>';
+    }).join('') : '<tr><td colspan="8" style="color:var(--muted)">Para çekme talebi yok.</td></tr>';
+  }catch(e){ tb.innerHTML = '<tr><td colspan="8" style="color:var(--danger)">' + esc(e.message) + '</td></tr>'; }
+}
+$('walletWithdrawRefresh').addEventListener('click', loadDriverWithdrawals);
+$('walletWithdrawRows').addEventListener('click', async function(e){
+  var b = e.target.closest('button[data-wact]'); if(!b) return;
+  var id = b.dataset.id, action = b.dataset.wact;
+  try{
+    if(action === 'processing') await apost('/api/admin/driver-withdrawal/processing', {id:id});
+    if(action === 'paid'){
+      var ref = prompt('Banka transfer referansını / dekont numarasını gir');
+      if(ref === null) return;
+      await apost('/api/admin/driver-withdrawal/paid', {id:id, bank_ref:ref});
+    }
+    if(action === 'failed'){
+      var reason = prompt('Transfer neden başarısız? Tutar sürücünün cüzdanına iade edilir.');
+      if(reason === null) return;
+      await apost('/api/admin/driver-withdrawal/failed', {id:id, reason:reason});
+    }
+    await loadDriverWithdrawals();
+  }catch(err){ alert(err.message); }
+});
 async function loadPayouts(){
   var q = [];
   if($('pfStatus').value) q.push('status=' + $('pfStatus').value);
@@ -1201,7 +1252,7 @@ async function loadPayouts(){
   $('pk-paid').textContent = tl(k.paidMonth);
   $('pk-tax').textContent = tl(k.stopajMonth);
   $('payBadge').textContent = k.drafts || ''; $('payBadge').classList.toggle('hidden', !k.drafts);
-  $('payCycle').textContent = cycleText(d.config) + ' · içinde bulunulan dönem ' + d.current.label + ', ödemesi ' + pDate(d.current.due) + '.';
+  $('payCycle').textContent = cycleText(d.config) + '. Bankaya otomatik günlük ödeme yapılmaz; sürücü kendi cüzdanından tutar girerek para çekme talebi açar.';
   var gp = $('genPeriod'), keep = gp.value;
   gp.innerHTML = PAY.periods.map(function(p, i){
     return '<option value="' + p.start + '">' + p.label + (p.open ? ' (açık dönem)' : i === 1 ? ' (son kapanan)' : '') + ' · ödeme ' + pDate(p.due) + (p.due_note ? ' (' + esc(p.due_note) + ' nedeniyle)' : '') + '</option>';
@@ -1214,6 +1265,7 @@ async function loadPayouts(){
   fillPayCfg(d.config);
   if(!PAY.holLoaded){ PAY.holLoaded = true; loadHolidays(); }
   renderPayList();
+  loadDriverWithdrawals();
 }
 function renderPayList(){
   var q = ($('pfQ').value || '').toLowerCase();
@@ -1226,11 +1278,11 @@ function renderPayList(){
       + '<td><b>' + esc(p.no) + '</b></td><td>' + esc(p.driver_name) + '</td><td>' + pPeriod(p) + '</td>'
       + '<td class="num">' + num(p.trips) + '</td><td class="num">' + tl(p.card) + '</td><td class="num">' + tl(p.commission) + '</td><td class="num">' + tl(p.stopaj) + '</td>'
       + '<td class="num"><b' + (p.net < 0 ? ' style="color:var(--danger)"' : '') + '>' + tl(p.net) + '</b></td>'
-      + '<td style="white-space:nowrap">' + (p.paid_at ? pDate(p.paid_at) + ' <small style="color:var(--ok)">✓</small>' : pDate(p.due_date)) + '</td><td>' + pStatus(p) + '</td></tr>';
+      + '<td style="white-space:nowrap">' + (p.paid_at ? pDate(p.paid_at) + ' <small style="color:var(--ok)">✓</small>' : pDate(p.due_date)) + '</td><td>' + (p.pay_method === 'cuzdan' ? 'Hero Cüzdanına aktarıldı' : pStatus(p)) + '</td></tr>';
   }).join('');
 }
 function selIds(){ return Array.prototype.map.call(document.querySelectorAll('#tblPay .psel:checked'), function(x){ return x.value; }); }
-function updSel(){ var n = selIds().length; $('payApproveSel').disabled = !n; $('payApproveSel').textContent = n ? n + ' taslağı onayla' : 'Seçilenleri onayla'; }
+function updSel(){ $('payApproveSel').disabled = true; $('payApproveSel').textContent = 'Yeni kazançlar otomatik cüzdana aktarılır'; }
 ['pfStatus','pfPeriod'].forEach(function(id){ $(id).addEventListener('change', loadPayouts); });
 $('pfQ').addEventListener('input', renderPayList);
 $('paySelAll').addEventListener('change', function(e){ document.querySelectorAll('#tblPay .psel').forEach(function(x){ x.checked = e.target.checked; }); updSel(); });
@@ -1811,11 +1863,16 @@ $('lostList').addEventListener('click', async function(e){
 function renderVehicles(){
   var list = DRV.data.vehicles || [];
   $('vehList').innerHTML = list.length ? list.map(function(v){
-    return '<div class="item" data-id="' + esc(v.id) + '"><div><b>' + esc(v.plate) + '</b> ' + (v.active ? '<span class="pill ok">Kullanımda</span>' : '')
-      + '<small>' + esc([v.brand, v.model, v.color, v.year || ''].filter(Boolean).join(' · ') || '—') + ' · ' + esc(CLS[v.class] || v.class) + '</small></div>'
-      + '<div class="acts">' + (v.active ? '' : '<button class="linkbtn" data-a="use" type="button">Kullanımda yap</button>')
+    var status = v.approval_status || 'approved';
+    var label = status === 'approved' ? 'Onaylı' : status === 'rejected' ? 'Reddedildi' : 'İncelemede';
+    var badge = status === 'approved' ? 'background:#E8F3E9;color:#25633A' : status === 'rejected' ? 'background:#FCEBE8;color:#A33D32' : 'background:#FFF3D7;color:#855A12';
+    return '<div class="item" data-id="' + esc(v.id) + '"><div><b>' + esc(v.plate) + '</b> <span class="pill" style="' + badge + '">' + label + '</span> ' + (v.active && status === 'approved' ? '<span class="pill ok">Kullanımda</span>' : '')
+      + '<small>' + esc([v.brand, v.model, v.color, v.year || ''].filter(Boolean).join(' · ') || '—') + ' · ' + esc(CLS[v.class] || v.class) + '</small>'
+      + (v.review_note ? '<small style="color:var(--danger)">İnceleme notu: ' + esc(v.review_note) + '</small>' : '') + '</div>'
+      + '<div class="acts">' + (status === 'pending' ? '<button class="linkbtn" data-a="approve" type="button">Onayla</button><button class="linkbtn" data-a="reject" type="button" style="color:var(--danger)">Eksik / Reddet</button>' : '')
+      + (status === 'approved' && !v.active ? '<button class="linkbtn" data-a="use" type="button">Kullanımda yap</button>' : '')
       + '<button class="linkbtn" data-a="edit" type="button">Düzenle</button><button class="linkbtn" data-a="del" type="button" style="color:var(--danger)">Sil</button></div></div>';
-  }).join('') : '<div style="color:var(--muted);font-size:14px">Araç yok. Sürücü çağrı kabul edebilmek için en az bir araca ihtiyaç duyar.</div>';
+  }).join('') : '<div style="color:var(--muted);font-size:14px">Araç yok. Sürücü çağrı kabul edebilmek için en az bir onaylı araca ihtiyaç duyar.</div>';
   var sel = $('fDoc').vehicle_id, keep = sel.value;
   sel.innerHTML = '<option value="">Sürücüye ait (araçtan bağımsız)</option>' + list.map(function(v){ return '<option value="' + esc(v.id) + '">' + esc(v.plate) + '</option>'; }).join('');
   sel.value = keep;
@@ -1833,6 +1890,12 @@ $('vehList').addEventListener('click', async function(e){
   var id = b.closest('.item').dataset.id, v = DRV.data.vehicles.filter(function(x){ return x.id === id; })[0];
   try{
     if(b.dataset.a === 'edit'){ vehForm(v); $('fVeh').plate.focus(); return; }
+    if(b.dataset.a === 'approve'){ await apost('/api/admin/vehicle/review', { vehicle_id:id, status:'approved' }); }
+    if(b.dataset.a === 'reject'){
+      var note = prompt('Eksik belge veya ret nedenini yaz', v.review_note || '');
+      if(note === null) return;
+      await apost('/api/admin/vehicle/review', { vehicle_id:id, status:'rejected', note:note });
+    }
     if(b.dataset.a === 'del'){ if(!confirm(v.plate + ' aracı ve araca bağlı belgeler silinsin mi?')) return; await apost('/api/admin/vehicle/delete', { id: id }); }
     if(b.dataset.a === 'use'){ await apost('/api/admin/vehicle', Object.assign({}, v, { driver_id: DRV.cur, active: true })); }
     await refreshDriver();

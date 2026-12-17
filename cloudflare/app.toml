@@ -29,6 +29,6 @@ binding = "DB"
 database_name = "herotaksi-db"
 database_id = "D1_ID_PLACEHOLDER"
 
-# Günlük hakediş: 00:00 UTC = 03:00 İstanbul — 03:00'te kapanan dilim için taslak hakedişler kesilir
+# Günlük Hero Cüzdan kapanışı: 00:00 UTC = 03:00 İstanbul — önceki 24 saatin net hakedişi sürücü cüzdanına aktarılır
 [triggers]
 crons = ["*/5 * * * *", "0 0 * * *"]
