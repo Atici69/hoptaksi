@@ -1193,6 +1193,31 @@ html,body,#app{background:#F3F0E9!important;color:#34332F!important;font-family:
 #heroSplash .sp-wheel,#heroSplash .sp-road,#heroSplash .sp-slogan{display:none!important}
 @keyframes heroSoftIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 </style>
+<style id="hero-wallet-vehicle-polish">
+.wallet-balance{padding:20px;border-radius:22px;background:linear-gradient(135deg,#fff3c4,#ffe08a);color:#202638;margin:10px 0 14px;box-shadow:0 10px 24px rgba(30,40,60,.10)}
+.wallet-eyebrow{font-size:11px;font-weight:900;letter-spacing:1.1px;color:#65501a}
+.wallet-amount{font-size:34px;line-height:1.15;font-weight:900;letter-spacing:-1px;color:#172033;margin:7px 0}
+.wallet-caption{font-size:12px;line-height:1.45;font-weight:650;color:#5c5135}
+.wallet-withdraw{padding:17px!important}
+.wallet-section-title{font-size:18px;font-weight:850;margin-bottom:7px;color:var(--text)}
+.wallet-bank{font-size:12px;line-height:1.55;color:var(--muted);margin:10px 0}
+.wallet-bank b{color:var(--text)}
+.wallet-submit{width:100%;margin-top:5px}
+.wallet-details{margin:12px 0;border:1px solid var(--line);border-radius:15px;background:var(--surf);overflow:hidden}
+.wallet-details summary{list-style:none;cursor:pointer;padding:15px;font-size:14px;font-weight:800;color:var(--text);display:flex;justify-content:space-between;align-items:center}
+.wallet-details summary::-webkit-details-marker{display:none}
+.wallet-details summary span{border-radius:99px;background:var(--surf2);padding:3px 9px;font-size:12px;color:var(--muted)}
+.wallet-details[open] summary{border-bottom:1px solid var(--line)}
+.wallet-list{margin:0!important;border:0!important;border-radius:0!important;padding:4px 14px!important}
+.wallet-list-row{padding:11px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}
+.wallet-list-row:last-child{border-bottom:0}
+.wallet-list-row b{display:block;color:var(--text);font-size:14px}
+.wallet-list-row small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.wallet-list-meta{text-align:right;color:var(--muted);font-size:11px;line-height:1.55}
+.wallet-empty{padding:14px;color:var(--muted);font-size:12px}
+.vehicle-plate{display:inline-flex;align-items:center;min-height:36px;padding:5px 12px;border:2px solid #e2b52b;border-radius:9px;background:#fff7d6!important;color:#182235!important;font-size:17px;font-weight:950;letter-spacing:1px;opacity:1!important;text-shadow:none!important;box-shadow:0 2px 7px rgba(0,0,0,.12)}
+.card .vehicle-plate{color:#182235!important}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" aria-label="Hero Taksi Sürücü Paneli açılıyor">
@@ -3496,24 +3521,21 @@ function viewDriverWallet(){
   var money = function(v){ return tl(Number(v || 0)); };
   var status = function(x){ return x === 'pending' ? 'İşlem bekliyor' : x === 'processing' ? 'İşlemde' : x === 'paid' ? 'Tamamlandı' : x === 'failed' ? 'Başarısız · iade edildi' : x; };
   var h = '<div class="h1">Hero Cüzdan</div>'
-    + '<div class="card" style="background:#F5F1E8!important"><div class="muted sm">Kullanılabilir bakiye</div><div style="font-size:30px;font-weight:750;letter-spacing:-.6px;margin:5px 0">' + money(w.balance) + '</div><div class="muted sm">Netleşen günlük kazançların İstanbul saatiyle her gün 03.00 kapanışında buraya aktarılır. Para otomatik olarak bankaya gönderilmez.</div></div>'
-    + '<div class="card"><div class="h2">Para Çek</div><div class="muted sm">Çekmek istediğin toplam tutarı yaz. Bu tutarın içinden 10 TL banka masrafı kesilir; kalan tutar IBAN hesabına gönderilir.</div>'
-    + '<label>Çekim tutarı (cüzdanından düşecek)</label><input id="walletAmount" class="inp" type="number" min="10.01" step="0.01" max="' + Number(w.balance || 0) + '" placeholder="Örn. 1500">'
-    + '<div class="muted sm" style="margin:8px 0">Örnek: 1.500 TL talepte cüzdanından 1.500 TL düşer; 10 TL masraf kesilir ve bankana 1.490 TL gönderilir.</div>'
-    + '<div class="muted sm">Kayıtlı hesap: ' + esc((w.bank_account && w.bank_account.name) || '—') + ' · ' + esc((w.bank_account && w.bank_account.iban_masked) || 'IBAN tanımlı değil') + '</div>'
-    + '<button class="btn lime" data-act="wallet-withdraw" ' + (S.walletBusy ? 'disabled' : '') + ' style="margin-top:10px">Para çekme talebi oluştur</button></div>';
-  h += '<div class="h2" style="margin:18px 2px 8px">Para çekme taleplerim</div>';
-  h += (w.withdrawals || []).length ? '<div class="card" style="padding:6px 14px">' + w.withdrawals.map(function(x){
-    return '<div style="padding:11px 0;border-bottom:1px solid var(--line)"><b>' + money(x.request_amount) + '</b> · <span class="muted sm">' + status(x.status) + '</span>'
-      + '<div class="muted sm" style="margin-top:4px">Bankaya: ' + money(x.transfer_amount) + ' · Masraf: ' + money(x.fee_amount) + '</div>'
-      + '<div class="muted sm">' + new Date(x.created).toLocaleString('tr-TR') + (x.due_at ? ' · Hedef: ' + new Date(x.due_at).toLocaleString('tr-TR') : '') + '</div>'
-      + (x.bank_ref ? '<div class="muted sm">Referans: ' + esc(x.bank_ref) + '</div>' : '')
-      + (x.failure_reason ? '<div class="muted sm" style="color:var(--danger)">' + esc(x.failure_reason) + '</div>' : '') + '</div>';
-  }).join('') + '</div>' : '<div class="card muted sm">Henüz para çekme talebin yok.</div>';
-  h += '<div class="h2" style="margin:18px 2px 8px">Cüzdan hareketleri</div>';
-  h += (w.transactions || []).length ? '<div class="card" style="padding:6px 14px">' + w.transactions.map(function(x){
-    return '<div style="padding:10px 0;border-bottom:1px solid var(--line)"><b>' + (Number(x.delta) >= 0 ? '+' : '') + money(x.delta) + '</b><div class="muted sm">' + esc(x.note || x.kind) + ' · ' + new Date(x.created).toLocaleString('tr-TR') + '</div></div>';
-  }).join('') + '</div>' : '<div class="card muted sm">Henüz cüzdan hareketi yok.</div>';
+    + '<section class="wallet-balance"><div class="wallet-eyebrow">KULLANILABİLİR BAKİYE</div><div class="wallet-amount">' + money(w.balance) + '</div><div class="wallet-caption">Günlük net hakedişlerin her gün 03.00 kapanışında bakiyene aktarılır.</div></section>'
+    + '<section class="card wallet-withdraw"><div class="wallet-section-title">Para çek</div>'
+    + '<div class="muted sm">Çekmek istediğin tutarı gir. 10 TL işlem masrafı düşülür, kalan tutar kayıtlı banka hesabına gönderilir.</div>'
+    + '<label for="walletAmount">Çekim tutarı (TL)</label><input id="walletAmount" class="inp" type="number" min="10.01" step="0.01" max="' + Number(w.balance || 0) + '" placeholder="Örn. 1500">'
+    + '<div class="wallet-bank">Kayıtlı hesap: <b>' + esc((w.bank_account && w.bank_account.name) || '—') + '</b><br><span>' + esc((w.bank_account && w.bank_account.iban_masked) || 'IBAN tanımlı değil') + '</span></div>'
+    + '<button class="btn lime wallet-submit" data-act="wallet-withdraw" ' + (S.walletBusy ? 'disabled' : '') + '>' + (S.walletBusy ? 'Talep oluşturuluyor…' : 'Para çekme talebi oluştur') + '</button></section>';
+  h += '<details class="wallet-details"><summary>Para çekme taleplerim <span>' + (w.withdrawals || []).length + '</span></summary>';
+  h += (w.withdrawals || []).length ? '<div class="card wallet-list">' + w.withdrawals.map(function(x){
+    return '<div class="wallet-list-row"><div><b>' + money(x.request_amount) + '</b><small>' + status(x.status) + '</small></div><div class="wallet-list-meta">Bankaya: ' + money(x.transfer_amount) + ' · Masraf: ' + money(x.fee_amount) + '<br>' + new Date(x.created).toLocaleString('tr-TR') + (x.due_at ? ' · Hedef: ' + new Date(x.due_at).toLocaleString('tr-TR') : '') + (x.bank_ref ? '<br>Referans: ' + esc(x.bank_ref) : '') + (x.failure_reason ? '<br>' + esc(x.failure_reason) : '') + '</div></div>';
+  }).join('') + '</div>' : '<div class="wallet-empty">Henüz para çekme talebin yok.</div>';
+  h += '</details><details class="wallet-details"><summary>Cüzdan hareketleri <span>' + (w.transactions || []).length + '</span></summary>';
+  h += (w.transactions || []).length ? '<div class="card wallet-list">' + w.transactions.map(function(x){
+    return '<div class="wallet-list-row"><div><b>' + (Number(x.delta) >= 0 ? '+' : '') + money(x.delta) + '</b><small>' + esc(x.note || x.kind) + '</small></div><div class="wallet-list-meta">' + new Date(x.created).toLocaleString('tr-TR') + '</div></div>';
+  }).join('') + '</div>' : '<div class="wallet-empty">Henüz cüzdan hareketi yok.</div>';
+  h += '</details>';
   return h;
 }
 function viewDriverVehicles(){
@@ -3523,8 +3545,8 @@ function viewDriverVehicles(){
   h += list.length ? '<div class="card" style="padding:6px 14px">' + list.map(function(v){
     var approved = v.approval_status === 'approved';
     return '<div style="padding:12px 0;border-bottom:1px solid var(--line)">'
-      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b>' + esc(v.plate) + '</b><span class="pill ' + (approved ? 'lime' : v.approval_status === 'rejected' ? 'red' : 'grey') + '">' + statusName(v) + '</span></div>'
-      + '<div class="muted sm" style="margin-top:5px">' + esc([v.brand,v.model,v.color,v.year||''].filter(Boolean).join(' · ') || 'Araç bilgisi') + ' · ' + esc(v.class || 'standart') + '</div>'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><strong class="vehicle-plate">' + esc(v.plate || 'Plaka bilgisi yok') + '</strong><span class="pill ' + (approved ? 'lime' : v.approval_status === 'rejected' ? 'red' : 'grey') + '">' + statusName(v) + '</span></div>'
+      + '<div class="muted sm" style="margin-top:7px">' + esc([v.brand,v.model,v.color,v.year||''].filter(Boolean).join(' · ') || 'Araç bilgisi') + ' · ' + esc(v.class || 'standart') + '</div>'
       + (v.active && approved ? '<div class="muted sm" style="margin-top:6px">Şu anda aktif aracın</div>' : approved ? '<button class="btn ghost" data-act="vehicle-activate" data-id="' + esc(v.id) + '">Bu aracı kullan</button>' : '')
       + (v.review_note ? '<div class="muted sm" style="margin-top:7px;color:var(--danger)">' + esc(v.review_note) + '</div>' : '')
       + '</div>';
