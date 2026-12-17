@@ -2865,15 +2865,11 @@ document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && el('m
 
 function driverStatusPanel(){
   var on = !!S.online;
-  return '<section class="kp-status" aria-label="Sürücü çalışma durumu">'
-    + '<div class="kp-status-head"><b>Sürücü Durumu</b><span class="pill ' + (on?'lime':'') + '">' + (on?'ÇEVRİM İÇİ':'ÇEVRİM DIŞI') + '</span></div>'
-    + '<div class="kp-status-sub">Çağrı almak için durumunu seç</div>'
+  return '<section class="kp-status kp-status-compact" aria-label="Sürücü çalışma durumu">'
     + '<div class="kp-status-actions">'
-    + '<button type="button" class="kp-status-btn ' + (on?'is-online':'') + '" data-act="online" data-v="online" aria-pressed="' + (on?'true':'false') + '">'
-    + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9a11 11 0 0 1 14 0M8 12a6.5 6.5 0 0 1 8 0M11 15a2 2 0 0 1 2 0M12 19h.01"/></svg>ÇEVRİM İÇİ</button>'
-    + '<button type="button" class="kp-status-btn ' + (!on?'is-offline':'') + '" data-act="online" data-v="offline" aria-pressed="' + (!on?'true':'false') + '">'
-    + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M9.5 9.5a4 4 0 0 1 5 5M5 9a11 11 0 0 1 3-2M16 7a11 11 0 0 1 3 2M8 12a6.5 6.5 0 0 1 1-.7M16 12a6.5 6.5 0 0 1 1 .7M11 15a2 2 0 0 1 2 0"/></svg>ÇEVRİM DIŞI</button>'
-    + '</div><div class="kp-status-foot ' + (!on?'off':'') + '"><i></i>' + (on?'Şu anda çağrı alabilirsiniz.':'Şu anda yeni çağrı almıyorsunuz.') + '</div></section>';
+    + '<button type="button" class="kp-status-btn ' + (on?'is-online':'') + '" data-act="online" data-v="online" aria-pressed="' + (on?'true':'false') + '">Çevrimiçi</button>'
+    + '<button type="button" class="kp-status-btn ' + (!on?'is-offline':'') + '" data-act="online" data-v="offline" aria-pressed="' + (!on?'true':'false') + '">Çevrimdışı</button>'
+    + '</div></section>';
 }
 function viewReq(){
   if(S.summary) return viewSummary();
@@ -3648,5 +3644,56 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
  #app>header>.brand .hiro-word{font-size:16px!important}
  #app>header>.brand .hiro-mark{width:30px!important;height:30px!important}
  #app .kp-home-stats .krow{padding:12px 11px!important}
+}
+</style>
+
+
+<style id="herotaksi-driver-home-compact-status-map-avatar-v1">
+/* Ana ekran: yalnız iki çalışma durumu seçeneği, daha geniş harita. */
+#app .kp-status-compact{
+  margin:2px 0 9px!important;padding:7px!important;
+  border-radius:17px!important;background:#10264B!important;
+  border:1px solid #2A3E5A!important;box-shadow:0 5px 16px rgba(0,0,0,.16)!important
+}
+#app .kp-status-compact .kp-status-actions{
+  display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;margin:0!important
+}
+#app .kp-status-compact .kp-status-btn{
+  min-height:43px!important;padding:8px 10px!important;border-radius:12px!important;
+  font-size:14px!important;font-weight:900!important;letter-spacing:.1px!important
+}
+#app .kp-status-compact .kp-status-btn.is-online{
+  background:#FFC928!important;color:#17243B!important;border:0!important
+}
+#app .kp-status-compact .kp-status-btn.is-offline{
+  background:#1A2B43!important;color:#DCE5F2!important;border:1px solid #354C69!important
+}
+#app>main .map:not(.ride-map){
+  height:clamp(340px,calc(100dvh - 285px),660px)!important;
+  min-height:300px!important;margin-top:0!important
+}
+/* Profil fotoğrafının üstünden geçen halka/çerçeve kaldırıldı; fotoğraf tek parça görünür. */
+#app>header>.kp-me{
+  width:44px!important;height:44px!important;padding:4px!important;
+  border:0!important;border-radius:50%!important;background:transparent!important;
+  box-shadow:none!important;overflow:visible!important
+}
+#app>header>.kp-me .kp-ring{
+  display:block!important;position:relative!important;width:36px!important;height:36px!important;
+  overflow:hidden!important;border-radius:50%!important
+}
+#app>header>.kp-me .kp-ring .kp-ringsvg{display:none!important}
+#app>header>.kp-me .kp-ring .kp-ph{
+  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+  border:0!important;border-radius:50%!important;overflow:hidden!important;
+  background:#18345F!important;box-shadow:none!important
+}
+#app>header>.kp-me .kp-ring .kp-ph img{
+  display:block!important;width:100%!important;height:100%!important;
+  object-fit:cover!important;border:0!important;border-radius:50%!important
+}
+#app>header>.kp-me:after{content:none!important;display:none!important}
+@media(max-height:700px){
+ #app>main .map:not(.ride-map){height:clamp(300px,calc(100dvh - 250px),520px)!important;min-height:280px!important}
 }
 </style>
