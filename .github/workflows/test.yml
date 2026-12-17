@@ -69,6 +69,9 @@ jobs:
       - name: Yolcu ve sürücü bildirimleri (okundu ve 3 günlük saklama)
         if: ${{ success() && !cancelled() }}
         run: node --check tests/notifications.mjs && node tests/notifications.mjs
+      - name: Sürücü çoklu araç ve belge onayı
+        if: ${{ success() && !cancelled() }}
+        run: node --check tests/vehicles.mjs && node tests/vehicles.mjs
       - name: iOS arka plan çağrı ve konum güvenliği
         if: ${{ success() && !cancelled() }}
         run: node --check tests/ios-background-static.mjs && node tests/ios-background-static.mjs
