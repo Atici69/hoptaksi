@@ -567,8 +567,20 @@
           <div class="kpi"><div class="lbl">Bu ay kesilen stopaj</div><div class="val" id="pk-tax">—</div><div class="delta">muhtasar beyannamesine</div></div>
         </div>
 
+        <div class="panel" id="driverWalletQueue">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <h3 style="margin:0">Hero Cüzdan · Para çekme talepleri</h3>
+            <button class="btn ghost sm" id="walletWithdrawRefresh" type="button">Yenile</button>
+          </div>
+          <p class="hint" style="margin:8px 0 12px">Sürücünün cüzdanından talep tutarının tamamı rezerve edilir; bankaya 10 TL masraf düşülmüş net tutar gider. Bu kuyruk bankada transfer başlatmaz: transferi banka panelinden tamamladıktan sonra referansı kaydet. Başarısız işlemde tutar sürücü cüzdanına otomatik iade edilir.</p>
+          <div class="hscroll"><table class="table" style="min-width:900px">
+            <thead><tr><th>Sürücü</th><th>Talep</th><th>Masraf</th><th>Bankaya</th><th>IBAN / Alıcı</th><th>İşlem hedefi</th><th>Durum</th><th>İşlem</th></tr></thead>
+            <tbody id="walletWithdrawRows"><tr><td colspan="8">Yükleniyor…</td></tr></tbody>
+          </table></div>
+        </div>
+
         <div class="panel">
-          <h3>Hakediş kes</h3>
+          <h3>Eski hakediş kayıtları</h3>
           <p class="hint" style="margin:-8px 0 14px" id="payCycle">—</p>
           <div class="pbar">
             <select id="genPeriod" aria-label="Dönem"></select>
@@ -1187,6 +1199,44 @@ function cycleText(c){
     : (c.period === 'iki_haftalik' ? 'İki haftalık dönem' : 'Haftalık dönem (pazartesi–pazar)') + ' · ödeme dönem bitince ' + WDAY[c.pay_weekday];
 }
 
+async function loadDriverWithdrawals(){
+  var tb = $('walletWithdrawRows'); if(!tb) return;
+  try{
+    var d = await aget('/api/admin/driver-withdrawals');
+    var rows = d.withdrawals || [];
+    tb.innerHTML = rows.length ? rows.map(function(x){
+      var pending = x.status === 'pending' || x.status === 'processing';
+      var late = pending && x.due_at && x.due_at < Date.now();
+      var st = x.status === 'pending' ? 'Bekliyor' : x.status === 'processing' ? 'İşlemde' : x.status === 'paid' ? 'Ödendi' : 'Başarısız / iade';
+      return '<tr><td><b>' + esc(x.driver_name || '—') + '</b></td><td class="num">' + tl(x.request_amount) + '</td>'
+        + '<td class="num">' + tl(x.fee_amount) + '</td><td class="num"><b>' + tl(x.transfer_amount) + '</b></td>'
+        + '<td><small>' + esc(x.payee_name || '') + '<br>' + esc(x.iban || '') + '</small></td>'
+        + '<td' + (late ? ' style="color:var(--danger);font-weight:700"' : '') + '><small>' + (x.due_at ? new Date(x.due_at).toLocaleString('tr-TR') : '—') + (late ? ' · GECİKTİ' : '') + '</small></td>'
+        + '<td>' + st + (x.bank_ref ? '<small>Ref: ' + esc(x.bank_ref) + '</small>' : '') + (x.failure_reason ? '<small style="color:var(--danger)">' + esc(x.failure_reason) + '</small>' : '') + '</td>'
+        + '<td>' + (pending ? (x.status === 'pending' ? '<button class="linkbtn" data-wact="processing" data-id="' + esc(x.id) + '">İşleme al</button>' : '')
+          + '<button class="linkbtn" data-wact="paid" data-id="' + esc(x.id) + '">Ödendi</button><button class="linkbtn" data-wact="failed" data-id="' + esc(x.id) + '" style="color:var(--danger)">Başarısız / iade</button>' : '—') + '</td></tr>';
+    }).join('') : '<tr><td colspan="8" style="color:var(--muted)">Para çekme talebi yok.</td></tr>';
+  }catch(e){ tb.innerHTML = '<tr><td colspan="8" style="color:var(--danger)">' + esc(e.message) + '</td></tr>'; }
+}
+$('walletWithdrawRefresh').addEventListener('click', loadDriverWithdrawals);
+$('walletWithdrawRows').addEventListener('click', async function(e){
+  var b = e.target.closest('button[data-wact]'); if(!b) return;
+  var id = b.dataset.id, action = b.dataset.wact;
+  try{
+    if(action === 'processing') await apost('/api/admin/driver-withdrawal/processing', {id:id});
+    if(action === 'paid'){
+      var ref = prompt('Banka transfer referansını / dekont numarasını gir');
+      if(ref === null) return;
+      await apost('/api/admin/driver-withdrawal/paid', {id:id, bank_ref:ref});
+    }
+    if(action === 'failed'){
+      var reason = prompt('Transfer neden başarısız? Tutar sürücünün cüzdanına iade edilir.');
+      if(reason === null) return;
+      await apost('/api/admin/driver-withdrawal/failed', {id:id, reason:reason});
+    }
+    await loadDriverWithdrawals();
+  }catch(err){ alert(err.message); }
+});
 async function loadPayouts(){
   var q = [];
   if($('pfStatus').value) q.push('status=' + $('pfStatus').value);
@@ -1214,6 +1264,7 @@ async function loadPayouts(){
   fillPayCfg(d.config);
   if(!PAY.holLoaded){ PAY.holLoaded = true; loadHolidays(); }
   renderPayList();
+  loadDriverWithdrawals();
 }
 function renderPayList(){
   var q = ($('pfQ').value || '').toLowerCase();
