@@ -265,6 +265,10 @@ async function ensureFull(env) {
     )`
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_vehicles_driver ON vehicles(driver_id)').run();
+  for (const col of ["approval_status TEXT DEFAULT 'onayli'", "review_note TEXT DEFAULT ''", "reviewed_at INTEGER"]) {
+    try { await env.DB.prepare('ALTER TABLE vehicles ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
+  }
+  await env.DB.prepare("UPDATE vehicles SET approval_status = 'onayli' WHERE approval_status IS NULL OR approval_status = ''").run();
   await env.DB.prepare(
     `CREATE TABLE IF NOT EXISTS documents (
       id TEXT PRIMARY KEY,
@@ -4871,6 +4875,66 @@ async function api(request, env, url, ctx) {
     });
   }
 
+  // --- sürücünün araçları ve araç belgeleri ---
+  if (path === '/api/driver/vehicles' && method === 'GET') {
+    const drv = await checkDriver(env, driverTokenOf(request, {}));
+    if (!drv) return jsonC({ ok:false, error:'Sürücü girişi gerekli' }, 401, origin);
+    const vehicles = await env.DB.prepare(`SELECT id, plate, brand, model, color, year, class, active, approval_status, review_note, created, updated
+      FROM vehicles WHERE driver_id = ? ORDER BY active DESC, created DESC`).bind(drv.id).all();
+    const docs = await env.DB.prepare(`SELECT id, vehicle_id, kind, name, mime, size, expires, created
+      FROM documents WHERE driver_id = ? ORDER BY created DESC`).bind(drv.id).all();
+    return json({ ok:true, vehicles:vehicles.results || [], documents:docs.results || [] });
+  }
+  if (path === '/api/driver/vehicle' && method === 'POST') {
+    const drv = await checkDriver(env, driverTokenOf(request, body));
+    if (!drv) return jsonC({ ok:false, error:'Sürücü girişi gerekli' }, 401, origin);
+    const plate = str(body.plate, 16).toUpperCase().replace(/\\s+/g, ' ').trim();
+    if (!/^\\d{2} ?[A-Z]{1,3} ?\\d{2,4}$/.test(plate)) return json({ ok:false, error:'Plaka 34 ABC 123 biçiminde olmalı' }, 400);
+    const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM vehicles WHERE driver_id = ?').bind(drv.id).first();
+    if (num(count && count.n) >= 3) return json({ ok:false, error:'En fazla 3 araç kaydedebilirsin.' }, 409);
+    const duplicate = await env.DB.prepare("SELECT id FROM vehicles WHERE driver_id = ? AND REPLACE(upper(plate),' ','') = ?")
+      .bind(drv.id, plateKey(plate)).first();
+    if (duplicate) return json({ ok:false, error:'Bu araç zaten hesabında kayıtlı.' }, 409);
+    const id = crypto.randomUUID(), now = Date.now();
+    await env.DB.prepare(`INSERT INTO vehicles
+      (id, driver_id, plate, brand, model, color, year, class, active, approval_status, review_note, created, updated)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 'bekliyor', '', ?, ?)`)
+      .bind(id, drv.id, plate, str(body.brand,30), str(body.model,30), str(body.color,20),
+        clampInt(body.year, 0, 2100, 0), VEHICLE_CLASSES.includes(body.class) ? body.class : 'standart', now, now).run();
+    return json({ ok:true, id, status:'bekliyor', message:'Araç kaydın alındı. Belgeleri yükledikten sonra yönetim onayına gönderilecek.' });
+  }
+  if (path === '/api/driver/document' && method === 'POST') {
+    const drv = await checkDriver(env, driverTokenOf(request, body));
+    if (!drv) return jsonC({ ok:false, error:'Sürücü girişi gerekli' }, 401, origin);
+    const vehicleId = str(body.vehicle_id, 60);
+    const vehicle = await env.DB.prepare('SELECT id, approval_status FROM vehicles WHERE id = ? AND driver_id = ?').bind(vehicleId, drv.id).first();
+    if (!vehicle) return json({ ok:false, error:'Araç kaydı bulunamadı.' }, 404);
+    if (vehicle.approval_status === 'reddedildi') return json({ ok:false, error:'Reddedilen araç için belge yüklenemez.' }, 409);
+    const data = String(body.data || ''), mime = str(body.mime,60);
+    if (!/^(image\\/(jpeg|png|webp)|application\\/pdf)$/.test(mime)) return json({ ok:false, error:'Yalnızca JPG, PNG, WEBP ya da PDF yüklenebilir.' }, 400);
+    if (!data || data.length > DOC_MAX || !/^[A-Za-z0-9+/=]+$/.test(data)) return json({ ok:false, error:'Dosya en fazla yaklaşık 1 MB olabilir.' }, 400);
+    const kind = DOC_KINDS.includes(body.kind) ? body.kind : 'diger';
+    const id = crypto.randomUUID(), now = Date.now();
+    await env.DB.prepare(`INSERT INTO documents (id, driver_id, vehicle_id, kind, name, mime, size, expires, data, created)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(id, drv.id, vehicleId, kind, str(body.name,120), mime, Math.round(data.length * 3 / 4), str(body.expires,10), data, now).run();
+    return json({ ok:true, id });
+  }
+  if (path === '/api/driver/vehicle/activate' && method === 'POST') {
+    const drv = await checkDriver(env, driverTokenOf(request, body));
+    if (!drv) return jsonC({ ok:false, error:'Sürücü girişi gerekli' }, 401, origin);
+    if (await hasActiveRide(env, drv.id)) return json({ ok:false, error:'Devam eden yolculuk varken araç değiştirilemez.' }, 409);
+    const id = str(body.id,60);
+    const v = await env.DB.prepare("SELECT id FROM vehicles WHERE id = ? AND driver_id = ? AND approval_status = 'onayli'").bind(id, drv.id).first();
+    if (!v) return json({ ok:false, error:'Yalnızca yönetim tarafından onaylanan araç seçilebilir.' }, 409);
+    await env.DB.batch([
+      env.DB.prepare('UPDATE vehicles SET active = 0, updated = ? WHERE driver_id = ?').bind(Date.now(), drv.id),
+      env.DB.prepare("UPDATE vehicles SET active = 1, updated = ? WHERE id = ? AND driver_id = ? AND approval_status = 'onayli'").bind(Date.now(), id, drv.id)
+    ]);
+    const active = await activeVehicle(env, drv.id);
+    return json({ ok:true, vehicle:active ? { id:active.id, plate:active.plate, car:vehicleLabel(active), class:active.class } : null });
+  }
+
   // --- sürücü: e-posta, telefon ve plaka güncelle ---
   // E-posta giriş bilgisi olduğu için değiştirilirken mevcut şifre istenir.
   // Plaka değişikliği aktif aracı günceller ve yöneticinin görmesi için sürücü notuna yazılır.
@@ -6156,6 +6220,36 @@ async function api(request, env, url, ctx) {
         ).bind(id, driverId, plate, str(body.brand, 30), str(body.model, 30), str(body.color, 20), year, cls, active, now, now).run();
       }
       return jsonC({ ok: true, id }, 200, origin);
+    }
+
+    if (path === '/api/admin/vehicle-applications' && method === 'GET') {
+      const rows = await env.DB.prepare(`SELECT v.*, d.name AS driver_name, d.email AS driver_email, d.phone AS driver_phone
+        FROM vehicles v JOIN drivers d ON d.id = v.driver_id WHERE v.approval_status = 'bekliyor'
+        ORDER BY v.created ASC LIMIT 300`).all();
+      const docs = await env.DB.prepare(`SELECT id, driver_id, vehicle_id, kind, name, mime, size, expires, created
+        FROM documents WHERE vehicle_id IN (SELECT id FROM vehicles WHERE approval_status = 'bekliyor') ORDER BY created ASC`).all();
+      return jsonC({ ok:true, vehicles:rows.results || [], documents:docs.results || [] }, 200, origin);
+    }
+    if (path === '/api/admin/vehicle/review' && method === 'POST') {
+      const id = str(body.id,60), decision = body.decision === 'approve' ? 'onayli' : body.decision === 'reject' ? 'reddedildi' : '';
+      if (!decision) return jsonC({ ok:false, error:'Onay veya ret seçilmeli.' }, 400, origin);
+      const v = await env.DB.prepare("SELECT * FROM vehicles WHERE id = ? AND approval_status = 'bekliyor'").bind(id).first();
+      if (!v) return jsonC({ ok:false, error:'Bekleyen araç başvurusu bulunamadı.' }, 404, origin);
+      const now = Date.now(), note = str(body.note,240);
+      if (decision === 'onayli') {
+        const current = await activeVehicle(env, v.driver_id);
+        await env.DB.prepare(`UPDATE vehicles SET approval_status='onayli', review_note=?, reviewed_at=?, active=?, updated=?
+          WHERE id=? AND approval_status='bekliyor'`)
+          .bind(note, now, current ? 0 : 1, now, id).run();
+      } else {
+        await env.DB.prepare(`UPDATE vehicles SET approval_status='reddedildi', review_note=?, reviewed_at=?, active=0, updated=?
+          WHERE id=? AND approval_status='bekliyor'`).bind(note, now, id).run();
+      }
+      await env.DB.prepare(`INSERT INTO notifications (id, uid, sender, sender_name, reason, title, body, created)
+        VALUES (?, ?, 'system', 'HeroTaksi', 'arac', ?, ?, ?)`)
+        .bind(crypto.randomUUID(), v.driver_id, decision === 'onayli' ? 'Yeni aracın onaylandı' : 'Araç başvurun reddedildi',
+          decision === 'onayli' ? v.plate + ' plakalı aracın onaylandı. Araçlarım bölümünden aktif edebilirsin.' : v.plate + ' plakalı araç başvurun reddedildi. ' + note, now).run();
+      return jsonC({ ok:true, status:decision }, 200, origin);
     }
 
     if (path === '/api/admin/vehicle/delete' && method === 'POST') {
