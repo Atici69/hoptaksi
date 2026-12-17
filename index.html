@@ -1034,6 +1034,36 @@ details.kp-how[open]{box-shadow:0 8px 22px rgba(40,35,25,.08)}
 @media (hover:hover){.card:hover{box-shadow:0 10px 24px rgba(40,35,25,.10)}}
 @media(prefers-reduced-motion:reduce){.btn[data-act="order"],.card,.veh,.kp-chip,.kp-home,details.kp-how{transition:none}}
 </style>
+
+<style id="herotaksi-passenger-typography-contrast-v1">
+/* Yolcu ekranlarında ortak tipografi ve okunabilir kontrast. Bileşenlerin işlevsel renkleri korunur. */
+#sheet,#sheet *:not(svg):not(path),#chatOv,#chatOv *:not(svg):not(path),#kvkkBox,#kvkkBox *:not(svg):not(path){font-family:Nunito,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif!important;-webkit-font-smoothing:antialiased}
+#sheet{color:#34332F!important}
+#sheet h1,#sheet h2,#sheet h3,#sheet .h1,#sheet .h2,#sheet .big,#sheet .section-title,#sheet .herohead p strong{color:#34332F!important;font-family:Nunito,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif!important;font-weight:800!important;letter-spacing:-.2px!important}
+#sheet p,#sheet label,#sheet .muted,#sheet .rmain small,#sheet .dn small,#sheet .veh .vm small,#sheet .veh .vp small,#sheet .trip small,#sheet .route .txt small,#sheet .payrow small,#sheet .wallet-caption,#sheet .wallet-eyebrow,#sheet .wallet-bank,#sheet .wallet-list-meta,#sheet .wallet-empty,#sheet .sheetnote{color:#6E6A61!important;opacity:1!important}
+#sheet .rmain b,#sheet .dn b,#sheet .veh .vm b,#sheet .payrow b,#sheet .trip b,#sheet .wallet-section-title,#sheet .wallet-details summary,#sheet .krow,#sheet .krow.total{color:#34332F!important}
+#sheet .card,#sheet .receipt,#sheet .driver,#sheet .veh,#sheet .payrow,#sheet .wallet-details,#sheet .wallet-list{color:#34332F!important}
+#sheet .tag,#sheet .chip,#sheet .pill{font-family:inherit!important;font-weight:750!important;letter-spacing:0!important}
+#sheet .tag{color:#514F49!important}
+#sheet .pill.lime,#sheet .chip.on{background:#FFF0C2!important;color:#604500!important;border-color:#E6CB77!important}
+#sheet .pill.red{background:#FCEDEA!important;color:#A9443F!important;border-color:#EBD1CD!important}
+#sheet .btn{font-family:inherit!important;font-weight:800!important;letter-spacing:0!important}
+#sheet .btn.ghost{background:#F8F6F1!important;color:#514F49!important;border:1px solid #E3DED4!important}
+#sheet .btn.red{background:#FBF0EE!important;color:#A9443F!important;border:1px solid #EBD1CD!important}
+#sheet .btn[data-act="order"]{background:#E8553B!important;color:#FFFFFF!important}
+#sheet input,#sheet select,#sheet textarea,#chatOv input,#chatOv textarea{font-family:inherit!important;color:#34332F!important;background:#FFFEFB!important;border-color:#DCD6CB!important}
+#sheet input::placeholder,#sheet textarea::placeholder,#chatOv input::placeholder,#chatOv textarea::placeholder{color:#8A857B!important;opacity:1!important}
+#sheet .codebox{background:#FFF5D1!important;color:#34332F!important;border-color:#E7D9A8!important}
+#sheet .codebox small{color:#6E6A61!important}
+#sheet .codebox b,#sheet .wallet-amount{color:#34332F!important}
+#chatOv{color:#34332F!important}
+#chatOv .cb,#chatOv .cmsg,#chatOv .ctr,#chatOv .cempty{color:#34332F!important}
+#chatOv .cmsg small{color:#6E6A61!important}
+#kvkkBox{color:#34332F!important}
+#kvkkBox h1,#kvkkBox h2,#kvkkBox p,#kvkkBox li,#kvkkBox td,#kvkkBox th{color:#34332F!important}
+#kvkkBox p,#kvkkBox li{line-height:1.6!important}
+@media(prefers-reduced-motion:reduce){#sheet *{scroll-behavior:auto!important;transition-duration:.01ms!important}}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" aria-label="Hero Taksi Yolcu Paneli açılıyor">
