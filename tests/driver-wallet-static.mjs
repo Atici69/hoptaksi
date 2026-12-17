@@ -24,7 +24,7 @@ check('Başarısız banka transferinde cüzdan iadesi ve ledger kaydı vardır',
   worker.includes('withdrawal-refund:') && worker.includes('withdrawal_refund'));
 check('Hero Cüzdan yalnızca sürücü uygulamasında görünür',
   driver.includes('Hero Cüzdan') && driver.includes('/driver/wallet') &&
-  !readFileSync(new URL('../index.html', import.meta.url), 'utf8').includes('/p/wallet'));
+  !readFileSync(new URL('../index.html', import.meta.url), 'utf8').includes('/driver/wallet'));
 check('Yönetim panelinde çekim kuyruğu ve transfer referansı girişi bulunur',
   admin.includes('walletWithdrawRows') && admin.includes('/api/admin/driver-withdrawal/paid') &&
   admin.includes('/api/admin/driver-withdrawal/failed'));
