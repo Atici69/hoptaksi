@@ -2753,8 +2753,8 @@ function driverWithdrawalDueAt(cfg, now) {
 // Günlük kapanış güvenli biçimde yeniden çalıştırılabilir: dönem ve payout kimliği başına tek cüzdan kaydı.
 async function autoPayoutDrafts(env) {
   const cfg = await payoutCfg(env);
-  if (cfg.period !== 'gunluk') return { skipped: 'dönem günlük değil' };
-  const period = prevPeriod(cfg, periodOf(cfg, Date.now()));
+  const dailyCfg = Object.assign({}, cfg, { period: 'gunluk' });
+  const period = prevPeriod(dailyCfg, periodOf(dailyCfg, Date.now()));
   await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)')
     .bind('oto-hakedis-' + period.start, Date.now()).run();
   const drivers = (await env.DB.prepare('SELECT * FROM drivers ORDER BY name ASC').all()).results || [];
@@ -2767,9 +2767,9 @@ async function autoPayoutDrafts(env) {
     let id = null;
     if (draft) {
       if (num(draft.period_start) !== period.start || num(draft.period_end) !== period.end) { skipped++; continue; }
-      id = await buildPayout(env, d, cfg, period, { id: draft.id, cutoff: period.end, adjust: num(draft.adjust), adjust_note: draft.adjust_note || '' });
+      id = await buildPayout(env, d, dailyCfg, period, { id: draft.id, cutoff: period.end, adjust: num(draft.adjust), adjust_note: draft.adjust_note || '' });
     } else {
-      id = await buildPayout(env, d, cfg, period, { cutoff: period.end });
+      id = await buildPayout(env, d, dailyCfg, period, { cutoff: period.end });
     }
     if (!id) continue;
     created++;
@@ -5898,10 +5898,9 @@ async function api(request, env, url, ctx) {
     }
     if (path === '/api/admin/payouts/config' && method === 'POST') {
       const cur = await payoutCfg(env);
-      if (body.period != null && body.period !== 'gunluk') return jsonC({ ok: false, error: 'Hero Cüzdan iş kuralı gereği hakediş dönemi günlük 03:00 olmalıdır.' }, 400, origin);
       const n = (v, lo, hi, def) => { const x = Number(v); return v == null || v === '' || !Number.isFinite(x) ? def : Math.min(hi, Math.max(lo, x)); };
       const c = {
-        period: 'gunluk',
+        period: PAYOUT_PERIODS.includes(body.period) ? body.period : cur.period,
         pay_weekday: body.pay_weekday != null ? clampInt(body.pay_weekday, 0, 6, cur.pay_weekday) : cur.pay_weekday,
         pay_day: body.pay_day != null ? clampInt(body.pay_day, 1, 28, cur.pay_day) : cur.pay_day,
         min_payout: n(body.min_payout, 0, 100000, cur.min_payout),
