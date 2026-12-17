@@ -5944,7 +5944,7 @@ async function api(request, env, url, ctx) {
            COUNT(CASE WHEN status = 'onaylandi' THEN 1 END) AS toPayN,
            COUNT(CASE WHEN status = 'taslak' THEN 1 END) AS drafts,
            COUNT(CASE WHEN status = 'onaylandi' AND due_date < ? THEN 1 END) AS overdue,
-           COALESCE(SUM(CASE WHEN status = 'odendi' AND paid_at >= ? THEN net END), 0) AS paidMonth,
+           COALESCE(SUM(CASE WHEN status = 'odendi' AND pay_method = 'cuzdan' AND paid_at >= ? THEN net END), 0) AS paidMonth,
            COALESCE(SUM(CASE WHEN status IN ('onaylandi','odendi','devredildi','tahsil_edildi') AND COALESCE(paid_at, approved_at) >= ? THEN stopaj END), 0) AS stopajMonth
          FROM payouts`
       ).bind(now - DAY, monthStart, monthStart).first();
