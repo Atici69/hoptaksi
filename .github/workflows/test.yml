@@ -72,6 +72,9 @@ jobs:
       - name: Sürücü çoklu araç ve belge onayı
         if: ${{ success() && !cancelled() }}
         run: node --check tests/vehicles.mjs && node tests/vehicles.mjs
+      - name: Hero Cüzdan para çekme ve iade
+        if: ${{ success() && !cancelled() }}
+        run: node --check tests/driver-wallet.mjs && node tests/driver-wallet.mjs && node --check tests/driver-wallet-static.mjs && node tests/driver-wallet-static.mjs
       - name: iOS arka plan çağrı ve konum güvenliği
         if: ${{ success() && !cancelled() }}
         run: node --check tests/ios-background-static.mjs && node tests/ios-background-static.mjs
