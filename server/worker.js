@@ -6107,6 +6107,12 @@ async function api(request, env, url, ctx) {
       const rows = await env.DB.prepare(sql).bind(...args).all();
       return jsonC({ ok: true, withdrawals: rows.results || [] }, 200, origin);
     }
+    if (path === '/api/admin/driver-withdrawal/processing' && method === 'POST') {
+      const id = str(body.id, 60), now = Date.now();
+      const r = await env.DB.prepare("UPDATE driver_withdrawals SET status = 'processing', updated = ? WHERE id = ? AND status = 'pending'").bind(now, id).run();
+      if (!r.meta || !r.meta.changes) return jsonC({ ok: false, error: 'Talep bulunamadı veya artık beklemede değil.' }, 409, origin);
+      return jsonC({ ok: true, status: 'processing' }, 200, origin);
+    }
     if (path === '/api/admin/driver-withdrawal/paid' && method === 'POST') {
       const id = str(body.id, 60), ref = str(body.bank_ref, 100);
       const w = await env.DB.prepare('SELECT * FROM driver_withdrawals WHERE id = ?').bind(id).first();
