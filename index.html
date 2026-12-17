@@ -3976,3 +3976,31 @@ body.riding #tabbar{display:none!important}
 
 </body>
 </html>
+<style id="herotaksi-passenger-header-contrast-and-spacing-v1">
+/* No header band: preserve the transparent fixed header and improve logo contrast/control spacing. */
+#kpHead{right:22px!important;left:14px!important;gap:10px!important;background:transparent!important;border:0!important;box-shadow:none!important}
+#kpHead>.hiro-brand{display:flex!important;align-items:center!important;gap:7px!important;margin:0 auto 0 0!important;
+ max-width:calc(100vw - 170px)!important;min-width:0!important;pointer-events:none!important}
+#kpHead>.hiro-brand .hiro-mark{width:34px!important;height:34px!important;flex:none!important;fill:#FFC928!important;
+ filter:drop-shadow(0 1px 2px rgba(20,38,70,.22))!important}
+#kpHead>.hiro-brand .hiro-word{display:block!important;color:#14213D!important;font-size:18px!important;
+ font-weight:900!important;letter-spacing:-.35px!important;white-space:nowrap!important;
+ text-shadow:0 1px 2px rgba(255,255,255,.85)!important}
+#kpHead>.kp-me{width:50px!important;height:50px!important;min-width:50px!important;flex:none!important;
+ padding:3px!important;margin:0!important}
+#kpHead>.kp-me #kpAva{width:42px!important;height:42px!important;min-width:42px!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;border-radius:50%!important;
+ overflow:hidden!important;font-size:16px!important}
+#kpHead>.kp-me #kpAva img{width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}
+#kpHead>.kp-menu{width:46px!important;height:46px!important;min-width:46px!important;flex:none!important;margin:0!important}
+#kpHead>.kp-menu svg{width:22px!important;height:22px!important}
+@media(max-width:380px){
+ #kpHead{left:10px!important;right:18px!important;gap:7px!important}
+ #kpHead>.hiro-brand{max-width:calc(100vw - 158px)!important}
+ #kpHead>.hiro-brand .hiro-word{font-size:16px!important}
+ #kpHead>.hiro-brand .hiro-mark{width:30px!important;height:30px!important}
+ #kpHead>.kp-me{width:46px!important;height:46px!important;min-width:46px!important}
+ #kpHead>.kp-me #kpAva{width:38px!important;height:38px!important;min-width:38px!important}
+ #kpHead>.kp-menu{width:42px!important;height:42px!important;min-width:42px!important}
+}
+</style>
