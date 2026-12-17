@@ -149,7 +149,6 @@ public class Main extends Activity {
         @JavascriptInterface
         public void setOnline(boolean b){
             p().edit().putBoolean("online", b).apply();
-            if (!b) Bubble.hide(ctx);
             updateService(ctx);
         }
         @JavascriptInterface
@@ -213,20 +212,6 @@ public class Main extends Activity {
         /* Yüzen logo: uygulama arka plandayken (ör. navigasyonda) HeroTaksi logosu ekranda yüzer */
         @JavascriptInterface
         public void clearNotifications(){ CallWatcherService.clearCalls(ctx); }
-        @JavascriptInterface
-        public boolean bubbleAllowed(){ return Bubble.allowed(ctx); }
-        @JavascriptInterface
-        public boolean bubbleEnabled(){ return Bubble.enabled(ctx); }
-        @JavascriptInterface
-        public void setBubble(boolean b){ p().edit().putBoolean("bubble", b).apply(); if (!b) Bubble.hide(ctx); }
-        @JavascriptInterface
-        public void openBubbleSettings(){
-            try {
-                Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.getPackageName()));
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(i);
-            } catch (Exception ignored) {}
-        }
         /* Pil optimizasyonu kapalı mı (uygulama arka planda serbestçe çalışabilir mi) */
         @JavascriptInterface
         public boolean batteryOk(){
@@ -599,17 +584,11 @@ public class Main extends Activity {
             return true;
         }
         if (keyCode == KeyEvent.KEYCODE_BACK) {
-            // Ana sayfada geri: uygulamayı kapatma, arka plana al (çevrimiçiyse yüzen logo görünür)
+            // Ana sayfada geri: uygulamayı kapatma, arka plana al.
             moveTaskToBack(true);
             return true;
         }
         return super.onKeyDown(keyCode, event);
-    }
-
-    @Override
-    protected void onStart() {
-        super.onStart();
-        Bubble.hide(this);
     }
 
     @Override
@@ -627,12 +606,6 @@ public class Main extends Activity {
     protected void onPause() {
         super.onPause();
         visible = false;
-    }
-
-    @Override
-    protected void onStop() {
-        super.onStop();
-        if (!isFinishing()) Bubble.showIfNeeded(this);
     }
 
     @Override
