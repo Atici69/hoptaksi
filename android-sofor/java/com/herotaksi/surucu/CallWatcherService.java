@@ -44,7 +44,6 @@ public class CallWatcherService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && "STOP".equals(intent.getAction())) {
-            Bubble.hide(this);
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
             return START_NOT_STICKY;
@@ -250,7 +249,7 @@ public class CallWatcherService extends Service {
                 String pickup = rd.optString("pickup", "-");
                 String dest = rd.optString("dest_label", "-");
                 int fare = rd.optInt("fare", 0);
-                if (notifyCall(id, pickup, dest, fare, muted)) { rememberCall(id); markShown(this, id); Bubble.alert(this); }
+                if (notifyCall(id, pickup, dest, fare, muted)) { rememberCall(id); markShown(this, id); }
             }
         } catch (Exception ignored) {
         } finally {
