@@ -1144,10 +1144,9 @@ header .brand .wm{display:block!important;width:auto!important;height:34px!impor
 </style>
 </head>
 <body>
-<div id="heroSplash" class="wait" role="img" aria-label="Herotaksi açılıyor">
-<div class="sp-logo"><svg class="sp-h" viewBox="-110 -95 220 190" aria-hidden="true"><path class="s1" d="M-62 -78 L-30 -84 L-44 84 L-78 78Z"/><path class="s2" d="M44 -84 L78 -78 L62 84 L30 78Z"/><path class="s3" d="M-96 6 C-40 -14 40 -16 104 -4 L96 22 C40 10 -36 12 -100 32Z"/></svg><div class="sp-word"><img src="brand/hero-word-koyu.svg" alt=""></div></div>
-<div class="sp-slogan"></div>
-<div class="sp-wheel" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#1F1B2E" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 12v8"/></svg></div><div class="sp-road" aria-hidden="true"><i></i></div>
+<div id="heroSplash" class="wait" aria-label="Hero Taksi Sürücü Paneli açılıyor">
+  <div class="sp-logo"><svg class="sp-h" viewBox="-110 -95 220 190" aria-hidden="true"><path d="M-62 -78 L-30 -84 L-44 84 L-78 78Z"/><path d="M44 -84 L78 -78 L62 84 L30 78Z"/><path d="M-96 6 C-40 -14 40 -16 104 -4 L96 22 C40 10 -36 12 -100 32Z"/></svg><div class="sp-word"><img src="brand/hero-word-koyu.svg" alt="Hero Taksi"></div></div>
+  <div class="sp-role">Sürücü Paneli</div>
 </div>
 <script>
 (function(){
@@ -1159,7 +1158,7 @@ header .brand .wm{display:block!important;width:auto!important;height:34px!impor
   /* Animasyon sayfa tamamen yüklenince başlar: APK'nın yerel açılış perdesi o ana kadar önünde durur,
      önceden başlarsa perdenin arkasında oynayıp biterdi. */
   var started = false;
-  var go = function(){ if(started || !sp) return; started = true; sp.classList.remove('wait'); setTimeout(bye, quick ? 700 : 2600); };
+  var go = function(){ if(started || !sp) return; started = true; sp.classList.remove('wait'); setTimeout(bye, quick ? 1100 : 1500); };
   /* APK'da yerel perdeyi kaldırmasını sayfa kendisi ister (eski sürümler haritanın eski karolarını bekliyordu),
      perde kaybolurken animasyon başlar. Tarayıcıda hemen başlar. */
   var ready = function(){
@@ -2277,20 +2276,6 @@ document.addEventListener('click', function(e){
     else { toast('Bu özellik uygulama içinde çalışır'); }
   }
   else if(act === 'refresh'){ loadStats(); loadTrips(); toast('Güncellendi'); }
-  else if(act === 'bubble'){
-    if(!bubbleSupported()){ toast('Yüzen logo için uygulamanın yeni sürümünü yükle'); return; }
-    var allowed = false; try{ allowed = HopNative.bubbleAllowed(); }catch(e){}
-    if(!allowed){
-      if(confirm('Yüzen logo, navigasyon gibi başka bir uygulamadayken HeroTaksi logosunu ekranda gösterir. Dokununca uygulamaya dönersin. Açmak için bir sonraki ekranda "Diğer uygulamaların üzerinde göster" iznini ver.')){
-        try{ HopNative.setBubble(true); HopNative.openBubbleSettings(); }catch(e){}
-      }
-      merkezOpen(false); return;
-    }
-    var on = !bubbleOn();
-    try{ HopNative.setBubble(on); }catch(e){}
-    toast(on ? 'Yüzen logo açık · uygulamadan çıkınca görünür' : 'Yüzen logo kapalı');
-    merkezOpen(false); merkezOpen(true);
-  }
   else if(act === 'sound'){
     S.sound = !S.sound;
     store.set('sound', S.sound);
@@ -2738,7 +2723,6 @@ function merkezHtml(){
     + grp([
         row('tab','hist','Geçmiş','hist',''),
         row('tab','acc','Hesap','acc','<span translate="no">' + esc(ME.plate || '') + '</span>'),
-        bubbleSupported() ? row('bubble','','Yüzen logo','bubble', bubbleOn() ? 'Açık' : 'Kapalı') : '',
         row('logout','','Çıkış','out','')
       ])
     + '<button class="mk-close" data-act="merkez"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>Kapat</span></button>'
@@ -2806,8 +2790,6 @@ window.addEventListener('popstate', function(e){
   }
   if(changed) render();
 });
-function bubbleSupported(){ return !!(window.HopNative && typeof HopNative.bubbleAllowed === 'function'); }
-function bubbleOn(){ try{ return HopNative.bubbleAllowed() && HopNative.bubbleEnabled(); }catch(e){ return false; } }
 function identText(id){
   if(!id || !id.valid_until) return '';
   var left = Math.max(0, Number(id.valid_until) - Date.now()), d = Math.floor(left / 86400000), h = Math.floor(left % 86400000 / 3600000);
@@ -3696,4 +3678,42 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
 @media(max-height:700px){
  #app>main .map:not(.ride-map){height:clamp(300px,calc(100dvh - 250px),520px)!important;min-height:280px!important}
 }
+</style>
+
+<style id="herotaksi-20261217-soft-driver-ui">
+:root{--ink:#34332F!important;--text:#34332F!important;--muted:#77766F!important;--bg:#F3F0E9!important;--surf:#FFFEFB!important;--surf2:#ECE8E0!important;--line:#E3DED4!important;--lime:#F2C94C!important;--lime-ink:#5B4818!important;--danger:#C94D4D!important;--coral-ink:#C94D4D!important;color-scheme:light!important}
+html,body,#app{background:#F3F0E9!important;color:#34332F!important;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif!important}
+#app>header{background:transparent!important;color:#34332F!important;border:0!important;border-radius:0!important;box-shadow:none!important;min-height:62px!important}
+#app>header>.brand .hiro-word{color:#34332F!important;font-family:inherit!important;font-size:17px!important;font-weight:700!important;letter-spacing:-.25px!important}
+#app>header>.kp-me,#app>header>.kp-menu,#app>header>.kp-sos{background:#FFFEFB!important;color:#34332F!important;border:1px solid #E3DED4!important;box-shadow:0 2px 8px rgba(45,40,30,.06)!important}
+#app>header>#onlineBox:not([hidden]){background:#FFFEFB!important;color:#34332F!important;border-color:#E3DED4!important;box-shadow:0 2px 8px rgba(45,40,30,.06)!important}
+#app>main{background:transparent!important}
+#app .h1,#app .h2{font-family:inherit!important;font-size:18px!important;font-weight:650!important;letter-spacing:-.2px!important;line-height:1.3!important;color:#34332F!important}
+#app .card,#app .stat,#app .req,#app .rescard{background:#FFFEFB!important;color:#34332F!important;border:1px solid #E6E0D6!important;border-radius:18px!important;box-shadow:0 3px 12px rgba(48,43,34,.045)!important}
+#app .req{background:#FFFEFB!important;border-color:#E8DDBB!important}
+#app .big,#app .price,#app .stat b{font-family:inherit!important;font-weight:700!important;letter-spacing:-.35px!important}
+#app .big{font-size:27px!important}
+#app .btn{font-family:inherit!important;font-size:14px!important;font-weight:650!important;border-radius:14px!important;min-height:46px!important;padding:12px 15px!important;box-shadow:none!important}
+#app .btn.lime{background:#F2C94C!important;color:#40330F!important}
+#app .btn.ghost{background:#F8F6F1!important;color:#514F49!important;border:1px solid #E3DED4!important}
+#app .btn.red{background:#FBF0EE!important;color:#A9443F!important;border:1px solid #EBD1CD!important}
+#app .pill{font-size:10.5px!important;font-weight:650!important;letter-spacing:.35px!important}
+#app .krow{font-size:13.5px!important;font-weight:500!important}#app .krow .v{font-weight:650!important}
+#app .muted{color:#77766F!important}#app input,#app select,#app textarea{font-family:inherit!important;font-weight:500!important}
+#app .inp{background:#F8F6F1!important;border-color:#E3DED4!important;color:#34332F!important}
+#app>nav#nav{background:rgba(255,254,251,.97)!important;border-top:1px solid #E3DED4!important;box-shadow:0 -3px 12px rgba(48,43,34,.05)!important;backdrop-filter:blur(14px)!important}
+#app>nav#nav button{color:#77766F!important;font-size:10.5px!important;font-weight:600!important}
+#app>nav#nav button.on{color:#5B4818!important;background:#F8F0D8!important}
+#app .mk-panel{background:#FFFEFB!important;color:#34332F!important}#app .mk-hero{background:#F5F1E8!important;color:#34332F!important}
+#app .mk-row{color:#34332F!important;font-size:13.5px!important;font-weight:600!important}
+#app .mk-ri{background:#F1EDE4!important;color:#66521E!important}#app .mk-grp{border-color:#E6E0D6!important}
+#heroSplash{background:#F3F0E9!important;color:#34332F!important}
+#heroSplash .sp-logo{align-items:center!important;transform:none!important;animation:heroSoftIn .42s ease both!important}
+#heroSplash .sp-h{width:58px!important;height:58px!important;animation:none!important}
+#heroSplash .sp-h path{fill:#FFC928!important;animation:none!important;transform:none!important}
+#heroSplash .sp-word{height:38px!important;max-width:160px!important;margin:0 0 0 3px!important;animation:none!important}
+#heroSplash .sp-word img{height:38px!important;width:auto!important}
+#heroSplash .sp-role{margin-top:16px!important;color:#6E6A61!important;font:600 13px/1.3 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;letter-spacing:.2px!important;animation:heroSoftIn .5s ease .08s both!important}
+#heroSplash .sp-wheel,#heroSplash .sp-road,#heroSplash .sp-slogan{display:none!important}
+@keyframes heroSoftIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 </style>
