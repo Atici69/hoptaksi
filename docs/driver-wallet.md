@@ -38,7 +38,7 @@ Talep oluşturulunca toplam tutar cüzdanın kullanılabilir bakiyesinden hemen 
 
 Tüm kazanç ve çekim hareketleri driver_wallet_tx içinde tutulur. Günlük hakediş kredisi, çekim rezervasyonu ve başarısız çekim iadesi idempotency anahtarıyla tekilleştirilir. Sürücü cüzdanı eksiye düşürülemez.
 
-Mevcut, daha önce onaylanmış fakat henüz ödenmemiş eski banka hakedişleri otomatik olarak cüzdana taşınmaz. Çifte ödeme riskini önlemek için bu kayıtlar yayın öncesi muhasebe mutabakatıyla ayrı değerlendirilmelidir.
+Mevcut, daha önce onaylanmış fakat henüz ödenmemiş eski banka hakedişleri otomatik olarak cüzdana taşınmaz. Çifte ödeme riskini önlemek için bu kayıtlar yayın öncesi muhasebe mutabakatıyla ayrı değerlendirilmelidir. Aynı sürücüde farklı bir döneme ait açık eski taslak hakediş varsa günlük cüzdan kapanışı o sürücüyü atlar; taslak önce yönetim tarafından mutabık hale getirilmelidir. Bu koruma, aynı yolculukların hem eski banka hakedişine hem Hero Cüzdanına yazılmasını önler.
 
 ## API
 
