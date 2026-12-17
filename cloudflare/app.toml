@@ -29,6 +29,6 @@ binding = "DB"
 database_name = "herotaksi-db"
 database_id = "D1_ID_PLACEHOLDER"
 
-# Günlük hakediş: 00:05 UTC = 03:05 İstanbul — 03:00'te kapanan dilim için taslak hakedişler kesilir
+# Günlük hakediş: 00:00 UTC = 03:00 İstanbul — 03:00'te kapanan dilim için taslak hakedişler kesilir
 [triggers]
-crons = ["*/5 * * * *", "5 0 * * *"]
+crons = ["*/5 * * * *", "0 0 * * *"]
