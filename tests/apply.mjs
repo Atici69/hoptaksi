@@ -120,7 +120,7 @@ const pd = await post('/api/admin/drivers', { name: 'Profil Sürücü', email: p
 const pl = await post('/api/driver/login', { email: pem, password: 'sifre1234' });
 const PH = { 'x-driver-token': pl.token };
 check('girişsiz güncellenemez', (await post('/api/driver/profile', { plate: '34 A 1' })).status === 401);
-check('kötü plaka reddedilir', (await post('/api/driver/profile', { plate: 'XYZ' }, PH)).status === 400);
+check('profil üzerinden geçersiz plaka ekleme reddedilir', [400,409].includes((await post('/api/driver/profile', { plate: 'XYZ' }, PH)).status));
 const np = '34 PR ' + String(T).slice(-4);
 const plateAttempt = await post('/api/driver/profile', { plate: np.toLowerCase() }, PH);
 check('araçsız sürücü profilden plaka ekleyemez; ruhsatlı Araçlarım başvurusu gerekir', plateAttempt.status === 409, JSON.stringify(plateAttempt));
@@ -138,6 +138,6 @@ const u2 = await post('/api/driver/profile', { email: 'yeni' + pem, password: 's
 check('mevcut şifreyle e-posta değişir', u2.ok && u2.email === 'yeni' + pem);
 check('yeni e-postayla giriş yapılır', (await post('/api/driver/login', { email: 'yeni' + pem, password: 'sifre1234' })).ok);
 const pn = (await get('/api/admin/driver?id=' + pd.id, A)).driver.note;
-check('değişiklikler yönetici notuna düşer', pn.includes(np) && pn.includes('yeni' + pem) && pn.includes('05329998877'), pn);
+check('e-posta ve telefon değişiklikleri yönetici notuna düşer; engellenen plaka değişikliği kaydedilmez', pn.includes('yeni' + pem) && pn.includes('05329998877') && !pn.includes(np), pn);
 
 process.exit(summary() ? 1 : 0);
