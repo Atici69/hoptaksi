@@ -3662,6 +3662,21 @@ export default {
     const path = url.pathname;
 
     try {
+      if (path === '/api/maps-config') {
+        if (request.method !== 'GET') return json({ ok: false, error: 'method not allowed' }, 405);
+        const origin = request.headers.get('Origin');
+        const fetchSite = request.headers.get('Sec-Fetch-Site');
+        if (origin && origin !== 'null') {
+          let parsed;
+          try { parsed = new URL(origin); } catch (e) { return json({ ok: false, error: 'origin denied' }, 403); }
+          if (parsed.origin !== url.origin) return json({ ok: false, error: 'origin denied' }, 403);
+          if (fetchSite === 'same-origin' && parsed.origin !== url.origin) return json({ ok: false, error: 'origin denied' }, 403);
+        } else if (fetchSite === 'same-origin') {
+          // Same-origin WebView/fetch requests may legitimately omit Origin or send Origin: null.
+        }
+        if (!env.GOOGLE_MAPS_API_KEY) return json({ ok: false, code: 'MAPS_NOT_CONFIGURED', error: 'Google Maps anahtarı sunucuda tanımlı değil.' }, 503);
+        return json({ ok: true, key: String(env.GOOGLE_MAPS_API_KEY) });
+      }
       if (path.startsWith('/api/')) {
         if (request.method === 'OPTIONS') {
           return new Response(null, { status: 204, headers: corsHeaders(request.headers.get('Origin')) });
@@ -4871,11 +4886,22 @@ async function api(request, env, url, ctx) {
     ).bind(lat, lon, now, d.id).run();
     // Sürücü binme noktasına ARRIVE_M metre yaklaşınca yolculuk kendiliğinden "geldi" olur (sürücü uygulamasında ayrı adım yok);
     // yolcu "Kahramanın geldi" görür, "yolcu gelmedi" iptali ve yolcu iptal ücreti bu andan sayılır.
-    const near = await env.DB.prepare("SELECT id, pickup_lat, pickup_lon FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving') LIMIT 1").bind(d.id).first();
-    if (near && near.pickup_lat != null && haversineKm(lat, lon, near.pickup_lat, near.pickup_lon) * 1000 <= ARRIVE_M) {
-      const arrived = await env.DB.prepare("UPDATE rides SET status = 'arrived', arrived_at = ?, updated = ? WHERE id = ? AND status IN ('accepted', 'arriving')")
-        .bind(now, now, near.id).run();
-      if (arrived.meta && arrived.meta.changes) queuePassengerPush(ctx, env, near.id, 'arrived');
+    const near = await env.DB.prepare("SELECT id, status, pickup_lat, pickup_lon FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving') LIMIT 1").bind(d.id).first();
+    // Diagnostik yalnız izole CI test sunucusunda döner; gerçek sürücü/yolcu koordinatları
+    // veya yolculuk kimliği yanıta/loga eklenmez.
+    let arrivalDebug = { matched: !!near, status: near ? String(near.status || '') : null,
+      pickupPresent: !!near && near.pickup_lat != null && near.pickup_lon != null,
+      distanceM: null, withinThreshold: false, updateChanges: 0 };
+    if (near && near.pickup_lat != null && near.pickup_lon != null) {
+      const distanceM = Math.round(haversineKm(lat, lon, Number(near.pickup_lat), Number(near.pickup_lon)) * 1000);
+      arrivalDebug.distanceM = Number.isFinite(distanceM) ? distanceM : null;
+      arrivalDebug.withinThreshold = Number.isFinite(distanceM) && distanceM <= ARRIVE_M;
+      if (arrivalDebug.withinThreshold) {
+        const arrived = await env.DB.prepare("UPDATE rides SET status = 'arrived', arrived_at = ?, updated = ? WHERE id = ? AND status IN ('accepted', 'arriving')")
+          .bind(now, now, near.id).run();
+        arrivalDebug.updateChanges = Number(arrived.meta && arrived.meta.changes || 0);
+        if (arrivalDebug.updateChanges) queuePassengerPush(ctx, env, near.id, 'arrived');
+      }
     }
     // kabulde konum yoksa ilk konum başlangıç sayılır (yolcu iptal ücreti yüzdesi için)
     const ar = await env.DB.prepare("SELECT id, pickup_lat, pickup_lon FROM rides WHERE driver_id = ? AND status IN ('accepted', 'arriving') AND accept_dist IS NULL LIMIT 1").bind(d.id).first();
@@ -4883,11 +4909,27 @@ async function api(request, env, url, ctx) {
       await env.DB.prepare('UPDATE rides SET accept_lat = ?, accept_lon = ?, accept_dist = ? WHERE id = ? AND accept_dist IS NULL')
         .bind(lat, lon, Math.round(haversineKm(lat, lon, ar.pickup_lat, ar.pickup_lon) * 1000), ar.id).run();
     }
+    let tripDebug = { matched: false, boardPresent: false, pointsBefore: 0, pointsAfter: 0, dtSec: null, distanceM: null, speedKmh: null, stepAccepted: false };
     if (!(acc > 80)) { // 80 m'den kötü doğruluktaki konum ölçüme katılmaz
       const tr = await env.DB.prepare(`SELECT * FROM rides WHERE driver_id = ? AND status = 'riding' LIMIT 1`).bind(d.id).first();
-      if (tr && tr.board_at) await saveTripStep(env, tr, lat, lon, clockOf(env, body), true);
+      if (tr) {
+        const tripNow = clockOf(env, body);
+        const dtSec = tr.trip_at == null ? null : (tripNow - tr.trip_at) / 1000;
+        const distanceM = tr.trip_lat == null || tr.trip_lon == null ? null : Math.round(haversineKm(tr.trip_lat, tr.trip_lon, lat, lon) * 1000);
+        const speedKmh = dtSec > 0 && distanceM != null ? distanceM / 1000 / (dtSec / 3600) : null;
+        const step = tr.board_at ? tripStep(tr, lat, lon, tripNow) : null;
+        tripDebug = { matched: true, boardPresent: !!tr.board_at, pointsBefore: Number(tr.trip_pts || 0),
+          pointsAfter: Number(tr.trip_pts || 0), dtSec: Number.isFinite(dtSec) ? Math.round(dtSec * 100) / 100 : null,
+          distanceM, speedKmh: Number.isFinite(speedKmh) ? Math.round(speedKmh * 100) / 100 : null, stepAccepted: !!step };
+        if (step) {
+          await saveTripStep(env, tr, lat, lon, tripNow, true);
+          const after = await env.DB.prepare('SELECT trip_pts FROM rides WHERE id = ?').bind(tr.id).first();
+          tripDebug.pointsAfter = Number(after && after.trip_pts || 0);
+        }
+      }
     }
-    return json({ ok: true });
+    if (env.TRIP_TEST === '1') console.info('[TRIP_TEST] trip_debug', JSON.stringify(tripDebug));
+    return json(env.TRIP_TEST === '1' ? { ok: true, arrival_debug: arrivalDebug, trip_debug: tripDebug } : { ok: true });
   }
 
   // --- yolcu ↔ sürücü mesajları ---

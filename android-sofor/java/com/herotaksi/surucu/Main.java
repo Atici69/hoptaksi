@@ -53,10 +53,10 @@ public class Main extends Activity {
 
     private static final String MAP_POLL_JS =
             "(function(){var n=0;var t=setInterval(function(){n++;"
-          + "var c=document.querySelectorAll('.leaflet-tile-loaded').length"
-          + "+(document.querySelector('.maplibregl-canvas,#heroSplash')?6:0);"
-          + "var has=!!document.querySelector('.leaflet-container');"
-          + "if(has && (c>=6 || n>48)){clearInterval(t);"
+          + "var map=document.getElementById('map')||document.getElementById('lmap');"
+          + "var has=!!(map&&map.querySelector('.gm-style'));"
+          + "var drawn=!!(map&&map.querySelector('canvas,img,[class*=tile]'));"
+          + "if(has && (drawn || n>40)){clearInterval(t);"
           + "try{window.HopTaksi.mapReady();}catch(e){}}"
           + "},250);})();";
 

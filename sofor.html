@@ -416,7 +416,7 @@ nav button.on svg{background:#FFE9A8}
 #chatOv .cmsg small,#chatOv .ctr,#chatOv .cempty,#chatOv .cnote{color:var(--muted)}
 #chatOv .cquick button{border:0;background:var(--surf2);color:var(--ink)}
 #chatOv .cform input{border:1.5px solid var(--line)}
-/* harita katmanları (Leaflet z-index 400+) kendi kutusunda kalsın: giriş ekranının ve alt menünün üstüne çıkmasın */
+/* harita katmanları (Google Maps overlay layer) kendi kutusunda kalsın: giriş ekranının ve alt menünün üstüne çıkmasın */
 .map{isolation:isolate}
 /* üst şerit: logo, SÜRÜCÜ ve durum anahtarı tek satıra sığar */
 header{gap:8px}
@@ -427,66 +427,9 @@ header{gap:8px}
 .online .lab{font-size:13.5px;font-weight:800}
 @media (max-width:374px){.sub{display:none}}
 </style>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script>
-/* Taban harita: OpenFreeMap "Positron" vektör harita (her yakınlaştırmada keskin, ücretsiz, anahtarsız).
-   Leaflet'in altına MapLibre ile çizilir; Leaflet işaretleri ve rotalar üstünde kalır.
-   WebGL yoksa ya da harita 8 sn içinde yüklenemezse eski OpenStreetMap karolarına döner. */
-var HERO_STYLE = 'https://tiles.openfreemap.org/styles/positron';
-function heroWebGL(){ try{ var c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl'))); }catch(e){ return false; } }
-function heroOsm(){ return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'&copy; OpenStreetMap katkıcıları' }); }
-var HeroVector = (window.L && L.Layer) ? L.Layer.extend({
-  getAttribution: function(){ return '&copy; OpenFreeMap &copy; OpenMapTiles &copy; OpenStreetMap'; },
-  onAdd: function(map){
-    var self = this, s = map.getSize(), c = this._c = L.DomUtil.create('div', 'hero-vbase');
-    c.style.cssText = 'position:absolute;left:0;top:0;width:' + s.x + 'px;height:' + s.y + 'px;pointer-events:none';
-    map.getPane('tilePane').appendChild(c);
-    var ct = map.getCenter();
-    this._gl = new maplibregl.Map({ container: c, style: HERO_STYLE, interactive: false, attributionControl: false,
-      center: [ct.lng, ct.lat], zoom: Math.max(0, map.getZoom() - 1), fadeDuration: 0 });
-    this._ok = false;
-    this._gl.once('load', function(){ self._ok = true; });
-    this._gl.on('error', function(){ if(!self._ok) self._fail(); });
-    this._timer = setTimeout(function(){ if(!self._ok) self._fail(); }, 8000);
-    map.on('move zoom zoomend viewreset', this._sync, this);
-    map.on('resize', this._resize, this);
-    this._sync();
-  },
-  onRemove: function(map){
-    clearTimeout(this._timer);
-    map.off('move zoom zoomend viewreset', this._sync, this);
-    map.off('resize', this._resize, this);
-    try{ this._gl.remove(); }catch(e){}
-    L.DomUtil.remove(this._c);
-  },
-  _sync: function(){
-    var m = this._map; if(!m || !this._gl) return;
-    L.DomUtil.setPosition(this._c, m.containerPointToLayerPoint([0, 0]));
-    var ct = m.getCenter();
-    this._gl.jumpTo({ center: [ct.lng, ct.lat], zoom: Math.max(0, m.getZoom() - 1) }); // Leaflet 256 px, MapLibre 512 px karo
-  },
-  _resize: function(){
-    var s = this._map.getSize();
-    this._c.style.width = s.x + 'px'; this._c.style.height = s.y + 'px';
-    this._gl.resize(); this._sync();
-  },
-  _fail: function(){
-    var m = this._map; if(!m || this._failed) return;
-    this._failed = true;
-    m.removeLayer(this);
-    if(m.getContainer()) m.getContainer().classList.add('osm-base');
-    heroOsm().addTo(m);
-  }
-}) : null;
-function heroBaseLayer(map){
-  if(HeroVector && window.maplibregl && heroWebGL()){ new HeroVector().addTo(map); }
-  else { map.getContainer().classList.add('osm-base'); heroOsm().addTo(map); }
-}
-</script>
-<style>.map .lmap{position:absolute;inset:0;z-index:0}.map .badge{z-index:500}.leaflet-container{background:#EEF0EA;font-family:inherit}</style>
+<script src="brand/google-maps-loader.js"></script>
+<script src="brand/google-maps-compat.js"></script>
+<style>.map .lmap{position:absolute;inset:0;z-index:0}.map .badge{z-index:500}.map .gm-style{background:#EEF0EA;font-family:inherit}</style>
 <style id="driver-soft-refresh">
 /* HERO TAKSI DRIVER — soft UI refresh based on the supplied driver screens */
 :root{
@@ -1014,9 +957,7 @@ button.btn.ghost,.btn.ghost{background:#18345F!important;color:#F4F7FC!important
 .mk-ri,.mk-x,.mk-grp{background:#18345F!important;color:#DCE5F2!important;border-color:#36547D!important}
 .mk-lv{color:#FFC928!important}
 input,select,textarea{background:#10264B!important;color:#F4F7FC!important;border-color:#36547D!important}
-#map,.leaflet-container{background:#10264B!important}
-.leaflet-control,.leaflet-control a{background:#10264B!important;color:#F4F7FC!important;border-color:#36547D!important}
-.kp-goal-empty{color:#F4F7FC!important}
+#map,.kp-goal-empty{color:#F4F7FC!important}
 @media(prefers-color-scheme:light){html,body{color-scheme:dark!important}}
 </style>
 
@@ -1054,7 +995,6 @@ main>.h1{color:#F4F7FC!important;font-size:23px!important;letter-spacing:-.4px!i
  overflow:hidden!important;background:#0D1C31!important;
  box-shadow:0 14px 34px rgba(0,0,0,.25)!important
 }
-.map .leaflet-tile{filter:brightness(.76) saturate(.72) contrast(1.06)!important}
 .map .badge{background:rgba(8,20,38,.92)!important;color:#EAF1FB!important;border:1px solid #3A5270!important;box-shadow:0 5px 16px rgba(0,0,0,.24)!important}
 .map .car{background:#FFC928!important;color:#101A2B!important;box-shadow:0 0 0 5px rgba(255,201,40,.18),0 8px 20px rgba(0,0,0,.3)!important}
 .card,.stat,.rescard,.kp-status,.kp-goal,.kp-gline,.gate .box{
@@ -2486,10 +2426,10 @@ function pinIcon(color, txt){
 function initMap(){
   var box = el('lmap');
   if(LMAP){ try{ LMAP.remove(); }catch(e){} LMAP = null; LME = null; }
-  if(!box || !window.L) return;
+  if(!box) return;
+  if(!window.L){ if(!window.__heroDriverMapWait){ window.__heroDriverMapWait=true; window.addEventListener('hero-google-ready',function(){window.__heroDriverMapWait=false;initMap();},{once:true}); } return; }
   var r = S.ride || {};
   LMAP = L.map(box, { zoomControl:false, attributionControl:false, dragging:true, scrollWheelZoom:false });
-  heroBaseLayer(LMAP);
   var pts = [];
   if(r.pickup_lat != null){ L.marker([r.pickup_lat, r.pickup_lon], { icon: pinIcon('#FFD21F','A') }).addTo(LMAP); pts.push([r.pickup_lat, r.pickup_lon]); }
   (r.stops || []).forEach(function(x, i){
@@ -2901,17 +2841,14 @@ function viewReq(){
   var reservation = RES.mine.length
     ? '<button class="card" data-act="tab" data-v="res" style="display:block;width:100%;text-align:left;border:1px solid var(--line);cursor:pointer;font:inherit;color:inherit">📅 <b>Sıradaki rezervasyonun:</b> ' + esc(resWhenD(RES.mine[0].sched_at)) + '<br><span class="muted sm">' + esc(RES.mine[0].pickup) + ' → ' + esc(RES.mine[0].dest_label) + '</span></button>'
     : (RES.open.length ? '<button class="card" data-act="tab" data-v="res" style="display:block;width:100%;text-align:left;border:1px solid var(--line);cursor:pointer;font:inherit;color:inherit">📅 <b>' + RES.open.length + ' bekleyen rezervasyon var</b> · göz at ›</button>' : '');
-  if(!S.online){
-    return status + statsCard
-      + '<div class="card"><div class="krow"><span>Plaka</span><span class="v">' + esc(ME.plate) + '</span></div></div>'
-      + reservation;
-  }
   return status
     + mapHtml(null, null, 'Konumun')
     + '<div class="wait kp-wait">'
-    + (S.noVehicle ? '<div class="muted sm" style="color:var(--danger);margin-top:8px">Hesabına araç tanımlı değil; çağrı gelmez. Yöneticinden aracını eklemesini iste.</div>'
+    + (!S.online ? '<div class="muted sm" style="margin-top:8px">Çevrimdışısın · harita açık kalır; çağrı almak için çevrimiçi ol.</div>'
+       : S.noVehicle ? '<div class="muted sm" style="color:var(--danger);margin-top:8px">Hesabına araç tanımlı değil; çağrı gelmez. Yöneticinden aracını eklemesini iste.</div>'
        : S.located === false ? '<div class="muted sm" style="color:var(--coral-ink);margin-top:8px">Konumun alınamıyor. Konum iznini aç; yakınındaki çağrılar önce sana gelsin.</div>' + locBtn() : '')
     + '</div>'
+    + '<div class="card"><div class="krow"><span>Plaka</span><span class="v">' + esc(ME.plate) + '</span></div></div>'
     + reservation
     + statsCard;
 }
@@ -3632,6 +3569,9 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
 #app>nav#nav button svg{width:19px!important;height:19px!important}
 #app>main{padding-top:14px!important;padding-bottom:calc(88px + env(safe-area-inset-bottom))!important}
 @media(max-width:380px){#app>header>.brand .wm{max-width:calc(100vw - 165px)!important;height:31px!important}}
+#lmap{background:#10264B!important}
+#lmap.nomap{background:radial-gradient(circle at 40% 30%,#10264B,#081426 70%)}
+#lmap .maperr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:14px;font-weight:700;color:#F4F7FC;background:#10264B}
 </style>
 
 </body>

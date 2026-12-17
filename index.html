@@ -17,8 +17,6 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <meta name="apple-mobile-web-app-title" content="HeroTaksi"/>
 <meta name="description" content="HeroTaksi — tek dokunuşla taksi çağır, sürücünü canlı izle."/>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -32,18 +30,16 @@
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
   font-family:"Nunito",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;}
 button{font-family:inherit;border:0;background:none;color:inherit;cursor:pointer}
-svg:where(:not(.leaflet-zoom-animated)){width:20px;height:20px;fill:currentColor;flex:none}
+svg{width:20px;height:20px;fill:currentColor;flex:none}
 
 #map{position:absolute;inset:0;background:#EEF0EA;z-index:0}
 #mappin{position:absolute;left:50%;z-index:550;transform:translate(-50%,-100%);pointer-events:none;display:none;font-size:40px;line-height:1;filter:drop-shadow(0 6px 10px rgba(60,50,20,.12))}
 body.pickmap #mappin{display:block}
 body.pickmap #sheet{max-height:34vh}
 #map.nomap{background:radial-gradient(circle at 40% 30%,#F4F1EA,#E6E1D6 70%)}
-.leaflet-container{background:#EEF0EA;font-family:inherit}
-.leaflet-control-attribution{background:rgba(255,255,255,.85)!important;color:#9AA0A8!important;font-size:9px!important}
-.leaflet-control-attribution a{color:#737A85!important}
+#map .gm-style{background:#EEF0EA;font-family:inherit}
 /* yedek OSM karoları koyu temaya çevrilir; Positron vektör harita olduğu gibi (açık, sade) */
-.osm-base .leaflet-tile-pane{filter:saturate(.55) brightness(1.04) sepia(.06)}   /* WebGL yoksa yedek OSM: uyumlu açık, yumuşak ton */
+
 
 #brand{position:absolute;z-index:500;top:calc(14px + env(safe-area-inset-top));left:16px;
   display:flex;align-items:center;gap:7px;pointer-events:none}
@@ -725,7 +721,6 @@ input,select,textarea{font-size:16px}
 }
 html,body{background:#F5F7FB!important;color:#14213D!important}
 #map{background:#EAF0F7!important}
-#map .leaflet-tile{filter:none!important}
 #brand{display:none!important}
 #kpHead{
  display:flex!important;position:absolute!important;left:0!important;right:0!important;top:0!important;
@@ -803,7 +798,6 @@ body.riding #tabbar{display:none!important}
 }
 html,body{background:#F3F6FB!important;color:#14213D!important}
 #map{background:#EAF0F7!important}
-#map .leaflet-tile{filter:none!important}
 #brand{display:none!important}
 #kpHead{
  display:flex!important;position:absolute!important;left:0!important;right:0!important;top:0!important;
@@ -818,7 +812,6 @@ html,body{background:#F3F6FB!important;color:#14213D!important}
 #kpHead .kp-sos{background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.2)!important;border-radius:13px!important}
 #kpHead .kp-me{background:rgba(255,255,255,.14)!important;border:1px solid rgba(255,255,255,.26)!important;color:#fff!important}
 #map{position:absolute!important;inset:0!important;background:#EAF0F7!important}
-#map .leaflet-container{background:#EAF0F7!important}
 #tabbar{
  display:flex!important;position:absolute!important;left:0!important;right:0!important;
  bottom:0!important;height:calc(72px + env(safe-area-inset-bottom))!important;
@@ -994,63 +987,8 @@ body.riding #tabbar{display:none!important}
 <div id="toast"></div>
 <div id="noteOvBox"></div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script>
-/* Taban harita: OpenFreeMap "Positron" vektör harita (her yakınlaştırmada keskin, ücretsiz, anahtarsız).
-   Leaflet'in altına MapLibre ile çizilir; Leaflet işaretleri ve rotalar üstünde kalır.
-   WebGL yoksa ya da harita 8 sn içinde yüklenemezse eski OpenStreetMap karolarına döner. */
-var HERO_STYLE = 'https://tiles.openfreemap.org/styles/positron';
-function heroWebGL(){ try{ var c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl'))); }catch(e){ return false; } }
-function heroOsm(){ return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'&copy; OpenStreetMap katkıcıları' }); }
-var HeroVector = (window.L && L.Layer) ? L.Layer.extend({
-  getAttribution: function(){ return '&copy; OpenFreeMap &copy; OpenMapTiles &copy; OpenStreetMap'; },
-  onAdd: function(map){
-    var self = this, s = map.getSize(), c = this._c = L.DomUtil.create('div', 'hero-vbase');
-    c.style.cssText = 'position:absolute;left:0;top:0;width:' + s.x + 'px;height:' + s.y + 'px;pointer-events:none';
-    map.getPane('tilePane').appendChild(c);
-    var ct = map.getCenter();
-    this._gl = new maplibregl.Map({ container: c, style: HERO_STYLE, interactive: false, attributionControl: false,
-      center: [ct.lng, ct.lat], zoom: Math.max(0, map.getZoom() - 1), fadeDuration: 0 });
-    this._ok = false;
-    this._gl.once('load', function(){ self._ok = true; });
-    this._gl.on('error', function(){ if(!self._ok) self._fail(); });
-    this._timer = setTimeout(function(){ if(!self._ok) self._fail(); }, 8000);
-    map.on('move zoom zoomend viewreset', this._sync, this);
-    map.on('resize', this._resize, this);
-    this._sync();
-  },
-  onRemove: function(map){
-    clearTimeout(this._timer);
-    map.off('move zoom zoomend viewreset', this._sync, this);
-    map.off('resize', this._resize, this);
-    try{ this._gl.remove(); }catch(e){}
-    L.DomUtil.remove(this._c);
-  },
-  _sync: function(){
-    var m = this._map; if(!m || !this._gl) return;
-    L.DomUtil.setPosition(this._c, m.containerPointToLayerPoint([0, 0]));
-    var ct = m.getCenter();
-    this._gl.jumpTo({ center: [ct.lng, ct.lat], zoom: Math.max(0, m.getZoom() - 1) }); // Leaflet 256 px, MapLibre 512 px karo
-  },
-  _resize: function(){
-    var s = this._map.getSize();
-    this._c.style.width = s.x + 'px'; this._c.style.height = s.y + 'px';
-    this._gl.resize(); this._sync();
-  },
-  _fail: function(){
-    var m = this._map; if(!m || this._failed) return;
-    this._failed = true;
-    m.removeLayer(this);
-    if(m.getContainer()) m.getContainer().classList.add('osm-base');
-    heroOsm().addTo(m);
-  }
-}) : null;
-function heroBaseLayer(map){
-  if(HeroVector && window.maplibregl && heroWebGL()){ new HeroVector().addTo(map); }
-  else { map.getContainer().classList.add('osm-base'); heroOsm().addTo(map); }
-}
-</script>
+<script src="brand/google-maps-loader.js"></script>
+<script src="brand/google-maps-compat.js"></script>
 <script>
 (function(){
 'use strict';
@@ -1519,12 +1457,13 @@ function applyRide(ride){
 var map=null, carMarker=null, pickupMarker=null, destMarker=null, routeLine=null, animId=null, stopMarkers=[];
 
 function initMap(){
-  if(!window.L){ document.getElementById('map').classList.add('nomap'); return; }
+  if(!window.L){ if(!window.__heroPassengerMapWait){ window.__heroPassengerMapWait=true; window.addEventListener('hero-google-ready',function(){window.__heroPassengerMapWait=false;initMap();},{once:true}); } return; }
   /* konum gelene kadar İstanbul geneli gösterilir; varsayılan nokta gerçek konum gibi işaretlenmez */
   map = L.map('map',{zoomControl:false,attributionControl:true,zoomAnimation:true}).setView([41.03,28.98],10);
-  heroBaseLayer(map);
   map.attributionControl.setPrefix('');
   setTimeout(function(){ map.invalidateSize(); },300);
+  if(PICKUP && !pickupMarker) setPickup(PICKUP);
+  if(S.dest) updateRoute();
 }
 
 function dotIcon(alt){
@@ -1600,6 +1539,7 @@ function tl(n){ return n.toLocaleString('tr-TR') + ' ₺'; }
 
 /* ---------- harita çizim ---------- */
 function showRoute(){
+  try {
   if(!map) return;
   if(destMarker){ map.removeLayer(destMarker); destMarker=null; }
   if(routeLine){ map.removeLayer(routeLine); routeLine=null; }
@@ -1615,6 +1555,7 @@ function showRoute(){
     color:'#FFD21F', weight:5, opacity:.95, lineCap:'round'
   }).addTo(map);
   map.fitBounds(routeLine.getBounds(),{paddingTopLeft:[30,90],paddingBottomRight:[30,300]});
+  } catch(e) { console.error(e); toast('Rota çizilemedi'); }
 }
 function clearStopMarkers(){
   stopMarkers.forEach(function(m){ if(map) map.removeLayer(m); });
@@ -3120,20 +3061,32 @@ function updateRoute(){
   showRoute(); if(!S.midStop) render();
   var key = wp.map(function(w){ return (+w.lon).toFixed(6)+','+(+w.lat).toFixed(6); }).join(';');
   S.routeKey = key;
-  fetch('https://router.project-osrm.org/route/v1/driving/'+key+'?overview=full&geometries=geojson')
-    .then(function(r){ return r.json(); })
-    .then(function(d){
-      var rt = d.routes && d.routes[0];
-      if(!rt || S.routeKey!==key || (S.phase!=='confirm' && !S.rideId)) return;
-      S.routePts = rt.geometry.coordinates.map(function(c){ return {lat:c[1], lon:c[0]}; });
-      S.dist = rt.distance/1000;
-      S.dur = Math.max(3, rt.duration/60*1.25) + S.stops.length*STOP_WAIT_MIN;
+  if(window.google && google.maps && google.maps.importLibrary){
+    google.maps.importLibrary('routes').then(function(lib){
+      return lib.Route.computeRoutes({
+        origin:{lat:PICKUP.lat,lng:PICKUP.lon},
+        destination:{lat:S.dest.lat,lng:S.dest.lon},
+        intermediates:S.stops.map(function(st){return {location:{lat:st.lat,lng:st.lon}};}),
+        travelMode:'DRIVE',
+        routingPreference:'TRAFFIC_AWARE',
+        fields:['path','distanceMeters','durationMillis']
+      });
+    }).then(function(result){
+      var rt=result && result.routes && result.routes[0];
+      if(!rt || !rt.path || S.routeKey!==key || (S.phase!=='confirm' && !S.rideId)) return;
+      S.routePts=rt.path.map(function(q){
+        return {lat:typeof q.lat==='function'?q.lat():q.lat,lon:typeof q.lng==='function'?q.lng():q.lng};
+      });
+      if(rt.distanceMeters>0) S.dist=rt.distanceMeters/1000;
+      if(rt.durationMillis>0) S.dur=Math.max(3,rt.durationMillis/60000*1.25)+S.stops.length*STOP_WAIT_MIN;
       showRoute(); if(!S.midStop) render();
-    }).catch(function(){});
+    }).catch(function(err){ console.warn('Google Routes hesaplanamadı',err); });
+  }
 }
 
 /* ---------- konum ---------- */
 function setPickup(p){
+  try {
   PICKUP = p;
   S.locHelp = null;
   if(map){
@@ -3141,6 +3094,7 @@ function setPickup(p){
     else pickupMarker = L.marker([p.lat,p.lon],{icon:dotIcon(false)}).addTo(map).bindTooltip('Alınış noktası',{direction:'top'});
     if(!S.dest) map.setView([p.lat,p.lon],15,{animate:true});
   }
+  } catch(e) { console.error(e); toast('Harita işaretçisi çizilemedi'); }
 }
 /* Android uygulamasında window.HeroLoc: izin durumu, izin isteme, ayarları açma */
 function nativeLoc(){ try{ return window.HeroLoc || null; }catch(e){ return null; } }
@@ -3215,10 +3169,56 @@ function startMapPick(forWhat){
   }, 60);
   map.on('moveend', onPickMove);
 }
+function mapPointAtPin(){
+  function coordinates(value){
+    if(!value) return null;
+    var lat=value.lat, lon=value.lng!=null?value.lng:value.lon;
+    try{if(typeof lat==='function')lat=lat.call(value);}catch(e){lat=null;}
+    try{if(typeof lon==='function')lon=lon.call(value);}catch(e){lon=null;}
+    lat=Number(lat);lon=Number(lon);
+    return Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180?{lat:lat,lon:lon}:null;
+  }
+  if(map){
+    var ll=null,point=null,p=null;
+    try{p=pinPoint();}catch(e){p=null;}
+    if(p&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y))){
+      try{if(typeof map.containerPointToLatLng==='function')ll=map.containerPointToLatLng([p.x,p.y]);}catch(e){ll=null;}
+      point=coordinates(ll);
+      if(point)return point;
+    }
+    /* Projection can be unavailable during the first Google Maps idle cycle.
+       A deliberate map-pick may safely use the visible map center as its coordinate. */
+    try{ll=typeof map.getCenter==='function'?map.getCenter():null;}catch(e){ll=null;}
+    point=coordinates(ll);
+    if(point)return point;
+    try{ll=map.gmap&&typeof map.gmap.getCenter==='function'?map.gmap.getCenter():null;}catch(e){ll=null;}
+    point=coordinates(ll);
+    if(point)return point;
+  }
+  /* Google Maps projection can be unavailable during the first render. Prefer the
+     adapter's last known center, then a genuine GPS fix, and finally the map's
+     documented Istanbul startup center. A deliberate map pick must never stall
+     solely because the first projection/idle callback has not fired yet. */
+  if(map){
+    point=coordinates(map._center);
+    if(point)return point;
+    try{
+      ll=map.gmap&&typeof map.gmap.getCenter==='function'?map.gmap.getCenter():null;
+    }catch(e){ll=null;}
+    point=coordinates(ll);
+    if(point)return point;
+  }
+  if(PICKUP&&PICKUP.real){
+    point=coordinates(PICKUP);
+    if(point)return point;
+  }
+  return {lat:41.03,lon:28.98};
+}
 function onPickMove(){
   if(S.phase!=='pickmap') return;
-  var p = pinPoint(), ll = map.containerPointToLatLng([p.x, p.y]);
-  S.pickAt = {lat: ll.lat, lon: ll.lng};
+  var ll = mapPointAtPin();
+  if(!ll) return;
+  S.pickAt = ll;
   S.pickLabel = 'Adres bulunuyor…';
   var el=document.getElementById('pickLabel'); if(el) el.textContent=S.pickLabel;
   clearTimeout(pickTimer);
@@ -3237,7 +3237,10 @@ function endMapPick(){
   if(pickupMarker) pickupMarker.setOpacity(1);
 }
 function confirmMapPick(){
-  var at = S.pickAt; if(!at) return;
+  var at = S.pickAt;
+  /* İlk Google Maps projection/idle olayı gecikirse koordinatı yeniden al; projection hazır değilse harita merkezini kullan. */
+  if(!at || !Number.isFinite(Number(at.lat)) || !Number.isFinite(Number(at.lon))) at = mapPointAtPin();
+  if(!at) { toast('Harita konumu henüz hazır değil · biraz bekleyip tekrar dene'); return; }
   var label = (S.pickLabel && S.pickLabel.indexOf('…')<0) ? S.pickLabel : 'İşaretlenen nokta';
   endMapPick();
   S.searchFor = 'dest';
@@ -3935,6 +3938,7 @@ body.riding #tabbar{display:none!important}
  color:#A6B3C6!important;font-size:11px!important;font-weight:800!important;background:transparent!important}
 #tabbar button.on{color:#FFD65A!important;background:rgba(255,214,90,.1)!important}
 #sheet{padding-top:calc(78px + env(safe-area-inset-top))!important;padding-bottom:calc(78px + env(safe-area-inset-bottom))!important}
+#map .maperr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:14px;font-weight:700;color:#1F1B2E;background:#F4F1EA}
 </style>
 
 </body>
