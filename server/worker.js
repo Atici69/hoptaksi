@@ -7949,8 +7949,8 @@ async function api(request, env, url, ctx) {
     if (!drv) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
     const amount = r2(Number(body.amount));
     if (!Number.isFinite(amount) || amount <= 10 || amount > 100000) return json({ok:false,error:'Çekim tutarı 10 TL üzerinde ve 100.000 TL altında olmalı.'},400);
-    const to = payTo(drv), iban = String(to.account || '').replace(/\s/g,'');
-    if (to.method !== 'iban' || !/^TR[0-9A-Z]{24}$/.test(iban)) return json({ok:false,error:'Para çekebilmek için yönetim panelinde doğrulanmış bir IBAN tanımlanmalı.'},400);
+    const to = payTo(drv), iban = String(to.account || '').trim().toUpperCase().replace(/\s/g,'');
+    if (to.method !== 'iban' || !/^TR[0-9]{24}$/.test(iban)) return json({ok:false,error:'Para çekebilmek için yönetim panelinde doğrulanmış bir IBAN tanımlanmalı.'},400);
     await ensureDriverWallet(env, drv.id);
     const cfg = await payoutCfg(env), now = Date.now(), processAfter = withdrawalProcessAt(cfg, now);
     const id = crypto.randomUUID(), fee = 10, net = r2(amount-fee);
