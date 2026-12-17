@@ -5929,8 +5929,8 @@ async function api(request, env, url, ctx) {
            COUNT(CASE WHEN status = 'onaylandi' THEN 1 END) AS toPayN,
            COUNT(CASE WHEN status = 'taslak' THEN 1 END) AS drafts,
            COUNT(CASE WHEN status = 'onaylandi' AND due_date < ? THEN 1 END) AS overdue,
-           COALESCE(SUM(CASE WHEN status = 'odendi' AND paid_at >= ? THEN net END), 0) AS paidMonth,
-           COALESCE(SUM(CASE WHEN status IN ('onaylandi','odendi','devredildi','tahsil_edildi') AND COALESCE(paid_at, approved_at) >= ? THEN stopaj END), 0) AS stopajMonth
+           COALESCE(SUM(CASE WHEN status IN ('odendi','cuzdana_aktarildi') AND COALESCE(paid_at,approved_at) >= ? THEN net END), 0) AS paidMonth,
+           COALESCE(SUM(CASE WHEN status IN ('onaylandi','cuzdana_aktarildi','odendi','devredildi','tahsil_edildi') AND COALESCE(paid_at, approved_at) >= ? THEN stopaj END), 0) AS stopajMonth
          FROM payouts`
       ).bind(now - DAY, monthStart, monthStart).first();
       const { holidays: _h, ...cfgOut } = cfg;
@@ -6210,15 +6210,15 @@ async function api(request, env, url, ctx) {
       }
       if (id) {
         await env.DB.prepare(
-          `UPDATE vehicles SET plate = ?, brand = ?, model = ?, color = ?, year = ?, class = ?, active = ?, updated = ?
+          `UPDATE vehicles SET plate = ?, brand = ?, model = ?, color = ?, year = ?, class = ?, active = ?, approval_status = 'onayli', review_note = '', reviewed_at = ?, updated = ?
            WHERE id = ? AND driver_id = ?`
-        ).bind(plate, str(body.brand, 30), str(body.model, 30), str(body.color, 20), year, cls, active, now, id, driverId).run();
+        ).bind(plate, str(body.brand, 30), str(body.model, 30), str(body.color, 20), year, cls, active, now, now, id, driverId).run();
       } else {
         id = crypto.randomUUID();
         await env.DB.prepare(
-          `INSERT INTO vehicles (id, driver_id, plate, brand, model, color, year, class, active, created, updated)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).bind(id, driverId, plate, str(body.brand, 30), str(body.model, 30), str(body.color, 20), year, cls, active, now, now).run();
+          `INSERT INTO vehicles (id, driver_id, plate, brand, model, color, year, class, active, approval_status, reviewed_at, created, updated)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'onayli', ?, ?, ?)`
+        ).bind(id, driverId, plate, str(body.brand, 30), str(body.model, 30), str(body.color, 20), year, cls, active, now, now, now).run();
       }
       return jsonC({ ok: true, id }, 200, origin);
     }
