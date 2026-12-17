@@ -6098,6 +6098,69 @@ async function api(request, env, url, ctx) {
         filename: 'herotaksi-stopaj-' + m[1] + '-' + m[2] + '.csv' }, 200, origin);
     }
 
+    if (path === '/api/admin/driver-withdrawals' && method === 'GET') {
+      const status = str(url.searchParams.get('status'), 20);
+      let sql = "SELECT w.*, d.name AS driver_name, d.phone AS driver_phone FROM driver_withdrawals w JOIN drivers d ON d.id = w.driver_id";
+      const args = [];
+      if (['pending','processing','paid','failed'].includes(status)) { sql += ' WHERE w.status = ?'; args.push(status); }
+      sql += ' ORDER BY CASE WHEN w.status IN (\'pending\',\'processing\') THEN 0 ELSE 1 END, w.due_at ASC, w.created DESC LIMIT 200';
+      const rows = await env.DB.prepare(sql).bind(...args).all();
+      return jsonC({ ok: true, withdrawals: rows.results || [] }, 200, origin);
+    }
+    if (path === '/api/admin/driver-withdrawal/paid' && method === 'POST') {
+      const id = str(body.id, 60), ref = str(body.bank_ref, 100);
+      const w = await env.DB.prepare('SELECT * FROM driver_withdrawals WHERE id = ?').bind(id).first();
+      if (!w) return jsonC({ ok: false, error: 'Para çekme talebi bulunamadı.' }, 404, origin);
+      if (!['pending','processing'].includes(w.status)) return jsonC({ ok: false, error: 'Bu talep artık ödenebilir durumda değil.' }, 409, origin);
+      if (ref.length < 2) return jsonC({ ok: false, error: 'Banka işlem referansını gir.' }, 400, origin);
+      const now = Date.now();
+      const r = await env.DB.prepare("UPDATE driver_withdrawals SET status = 'paid', bank_ref = ?, updated = ?, processed_at = ? WHERE id = ? AND status IN ('pending','processing')")
+        .bind(ref, now, now, id).run();
+      if (!r.meta || !r.meta.changes) return jsonC({ ok: false, error: 'Talep başka bir işlem tarafından güncellendi.' }, 409, origin);
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO notifications (id, uid, role, sender, sender_name, reason, title, body, created) VALUES (?, ?, 'd', 'admin', 'HeroTaksi', 'withdrawal', ?, ?, ?)"
+      ).bind('withdrawal-paid:' + id, w.driver_id, 'Para çekme talebin tamamlandı',
+        tlFmt(w.transfer_amount) + ' banka hesabına gönderildi. Banka referansı: ' + ref + '.', now).run();
+      return jsonC({ ok: true, status: 'paid' }, 200, origin);
+    }
+    if (path === '/api/admin/driver-withdrawal/failed' && method === 'POST') {
+      const id = str(body.id, 60), reason = str(body.reason, 500);
+      if (reason.length < 3) return jsonC({ ok: false, error: 'Başarısız işlem nedenini yaz.' }, 400, origin);
+      const w = await env.DB.prepare('SELECT * FROM driver_withdrawals WHERE id = ?').bind(id).first();
+      if (!w) return jsonC({ ok: false, error: 'Para çekme talebi bulunamadı.' }, 404, origin);
+      if (!['pending','processing'].includes(w.status)) return jsonC({ ok: false, error: 'Bu talep artık başarısız olarak işaretlenemez.' }, 409, origin);
+      const now = Date.now(), key = 'withdrawal-refund:' + id;
+      await env.DB.prepare('INSERT OR IGNORE INTO driver_wallets (driver_id, balance, updated) VALUES (?, 0, ?)').bind(w.driver_id, now).run();
+      await env.DB.batch([
+        env.DB.prepare("UPDATE driver_withdrawals SET status = 'failed', failure_reason = ?, updated = ?, processed_at = ? WHERE id = ? AND status IN ('pending','processing')")
+          .bind(reason, now, now, id),
+        env.DB.prepare('UPDATE driver_wallets SET balance = balance + ?, updated = ? WHERE driver_id = ? AND changes() > 0 AND NOT EXISTS (SELECT 1 FROM driver_wallet_tx WHERE idempotency_key = ?)')
+          .bind(w.request_amount, now, w.driver_id, key),
+        env.DB.prepare("INSERT OR IGNORE INTO driver_wallet_tx (id, driver_id, kind, delta, balance_after, source_type, source_id, idempotency_key, note, created) SELECT ?, ?, 'withdrawal_refund', ?, balance, 'withdrawal', ?, ?, ?, ? FROM driver_wallets WHERE driver_id = ? AND EXISTS (SELECT 1 FROM driver_withdrawals WHERE id = ? AND status = 'failed') AND NOT EXISTS (SELECT 1 FROM driver_wallet_tx WHERE idempotency_key = ?)")
+          .bind(crypto.randomUUID(), w.driver_id, w.request_amount, id, key, 'Başarısız para çekme talebi iadesi', now, w.driver_id, id, key),
+        env.DB.prepare("INSERT OR IGNORE INTO notifications (id, uid, role, sender, sender_name, reason, title, body, created) SELECT ?, ?, 'd', 'admin', 'HeroTaksi', 'withdrawal', ?, ?, ? WHERE EXISTS (SELECT 1 FROM driver_withdrawals WHERE id = ? AND status = 'failed')")
+          .bind('withdrawal-failed:' + id, w.driver_id, 'Para çekme işlemi tamamlanamadı',
+            tlFmt(w.request_amount) + ' tutarındaki talep cüzdanına iade edildi. Neden: ' + reason, now, id)
+      ]);
+      return jsonC({ ok: true, status: 'failed', refunded: w.request_amount }, 200, origin);
+    }
+    if (path === '/api/admin/driver-wallet/adjust' && method === 'POST') {
+      const driverId = str(body.driver_id, 60), amount = Math.round(Number(body.amount) * 100) / 100, note = str(body.note, 300);
+      if (!Number.isFinite(amount) || !amount || Math.abs(amount) > 1000000 || note.length < 3) return jsonC({ ok: false, error: 'Geçerli tutar ve gerekçe gerekli.' }, 400, origin);
+      const d = await env.DB.prepare('SELECT id FROM drivers WHERE id = ?').bind(driverId).first();
+      if (!d) return jsonC({ ok: false, error: 'Sürücü bulunamadı.' }, 404, origin);
+      const now = Date.now(), key = 'admin-wallet-adjust:' + crypto.randomUUID();
+      await env.DB.prepare('INSERT OR IGNORE INTO driver_wallets (driver_id, balance, updated) VALUES (?, 0, ?)').bind(driverId, now).run();
+      const wallet = await env.DB.prepare('SELECT balance FROM driver_wallets WHERE driver_id = ?').bind(driverId).first();
+      if (num(wallet && wallet.balance) + amount < 0) return jsonC({ ok: false, error: 'Düzeltme cüzdan bakiyesini eksiye düşüremez.' }, 409, origin);
+      await env.DB.batch([
+        env.DB.prepare('UPDATE driver_wallets SET balance = balance + ?, updated = ? WHERE driver_id = ?').bind(amount, now, driverId),
+        env.DB.prepare("INSERT INTO driver_wallet_tx (id, driver_id, kind, delta, balance_after, source_type, source_id, idempotency_key, note, created) SELECT ?, ?, 'adjustment', ?, balance, 'admin', ?, ?, ?, ? FROM driver_wallets WHERE driver_id = ?")
+          .bind(crypto.randomUUID(), driverId, amount, driverId, key, note, now, driverId)
+      ]);
+      return jsonC({ ok: true, balance: r2(num(wallet && wallet.balance) + amount) }, 200, origin);
+    }
+
     // --- tüm sürücülerin hesap bakiyesi ---
     if (path === '/api/admin/balances' && method === 'GET') {
       const rows = await env.DB.prepare('SELECT * FROM drivers ORDER BY name ASC').all();
@@ -7849,6 +7912,53 @@ async function api(request, env, url, ctx) {
     ).bind(stars, Date.now(), str(body.id, 60), drv.id, Date.now() - 86400000).run();
     if (!res.meta || !res.meta.changes) return json({ ok: false, error: 'Bu yolculuk puanlanamaz' }, 409);
     return json({ ok: true, stars });
+  }
+
+  // --- sürücü: Hero Cüzdan ---
+  if (path === '/api/driver/wallet' && method === 'GET') {
+    const drv = await checkDriver(env, driverTokenOf(request, {}));
+    if (!drv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const now = Date.now();
+    await env.DB.prepare('INSERT OR IGNORE INTO driver_wallets (driver_id, balance, updated) VALUES (?, 0, ?)').bind(drv.id, now).run();
+    const wallet = await env.DB.prepare('SELECT balance, updated FROM driver_wallets WHERE driver_id = ?').bind(drv.id).first();
+    const tx = await env.DB.prepare('SELECT id, kind, delta, balance_after, source_type, source_id, note, created FROM driver_wallet_tx WHERE driver_id = ? ORDER BY created DESC LIMIT 50').bind(drv.id).all();
+    const withdrawals = await env.DB.prepare('SELECT id, request_amount, fee_amount, transfer_amount, status, due_at, bank_ref, failure_reason, created, updated, processed_at FROM driver_withdrawals WHERE driver_id = ? ORDER BY created DESC LIMIT 30').bind(drv.id).all();
+    return json({ ok: true, balance: r2(num(wallet && wallet.balance)), updated: wallet && wallet.updated || 0,
+      fee: 10, withdrawals: withdrawals.results || [], transactions: tx.results || [],
+      bank_account: { method: drv.payout_method || 'iban', name: drv.payout_name || drv.name || '',
+        iban_masked: drv.iban ? '•••• ' + String(drv.iban).replace(/\s/g, '').slice(-4) : '' } });
+  }
+  if (path === '/api/driver/wallet/withdraw' && method === 'POST') {
+    const drv = await checkDriver(env, driverTokenOf(request, body));
+    if (!drv) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
+    const amount = Math.round(Number(body.amount) * 100) / 100, fee = 10;
+    if (!Number.isFinite(amount) || amount <= fee || amount > 1000000) return jsonC({ ok: false, error: 'Çekim tutarı 10 TL masraftan büyük olmalı.' }, 400, origin);
+    const iban = String(drv.iban || '').replace(/\s/g, '').toUpperCase();
+    if ((drv.payout_method || 'iban') !== 'iban' || !/^TR\d{24}$/.test(iban)) return jsonC({ ok: false, error: 'Para çekmeden önce geçerli IBAN bilgini yöneticiye doğrulatmalısın.' }, 409, origin);
+    const key = str(body.idempotency_key, 100);
+    if (key.length < 12) return jsonC({ ok: false, error: 'İşlem güvenliği için istek anahtarı eksik.' }, 400, origin);
+    const existing = await env.DB.prepare('SELECT * FROM driver_withdrawals WHERE driver_id = ? AND idempotency_key = ?').bind(drv.id, key).first();
+    if (existing) return json({ ok: true, withdrawal: existing, duplicate: true });
+    const now = Date.now(), dueAt = driverWithdrawalDueAt(await payoutCfg(env), now), id = crypto.randomUUID();
+    await env.DB.prepare('INSERT OR IGNORE INTO driver_wallets (driver_id, balance, updated) VALUES (?, 0, ?)').bind(drv.id, now).run();
+    const batch = await env.DB.batch([
+      env.DB.prepare('UPDATE driver_wallets SET balance = balance - ?, updated = ? WHERE driver_id = ? AND balance >= ?')
+        .bind(amount, now, drv.id, amount),
+      env.DB.prepare(
+        "INSERT INTO driver_withdrawals (id, driver_id, request_amount, fee_amount, transfer_amount, status, due_at, iban, payee_name, idempotency_key, created, updated) SELECT ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ? WHERE changes() > 0"
+      ).bind(id, drv.id, amount, fee, r2(amount - fee), dueAt, iban, drv.payout_name || drv.name || '', key, now, now),
+      env.DB.prepare(
+        "INSERT OR IGNORE INTO driver_wallet_tx (id, driver_id, kind, delta, balance_after, source_type, source_id, idempotency_key, note, created) SELECT ?, ?, 'withdrawal_reserved', ?, balance, 'withdrawal', ?, ?, ?, ? FROM driver_wallets WHERE driver_id = ? AND EXISTS (SELECT 1 FROM driver_withdrawals WHERE id = ?)"
+      ).bind(crypto.randomUUID(), drv.id, -amount, id, 'Para çekme talebi · 10 TL banka masrafı dahil', now, drv.id, id)
+    ]);
+    if (!batch[1].meta || !batch[1].meta.changes) return jsonC({ ok: false, error: 'Cüzdan bakiyen bu çekim için yeterli değil.' }, 409, origin);
+    const current = await env.DB.prepare('SELECT balance FROM driver_wallets WHERE driver_id = ?').bind(drv.id).first();
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO notifications (id, uid, role, sender, sender_name, reason, title, body, created) VALUES (?, ?, 'd', 'system', 'HeroTaksi', 'withdrawal', ?, ?, ?)"
+    ).bind('withdrawal-request:' + id, drv.id, 'Para çekme talebin alındı',
+      tlFmt(amount - fee) + ' bankaya gönderilecek; 10 TL banka masrafı çekim tutarının içinden kesildi. Talebin en geç ' + trDate(dueAt) + ' ' + trTime(dueAt) + ' için sıraya alındı.', now).run();
+    return json({ ok: true, withdrawal: { id, request_amount: amount, fee_amount: fee, transfer_amount: r2(amount - fee), status: 'pending', due_at: dueAt },
+      balance: r2(num(current && current.balance)) });
   }
 
   // --- sürücü: hakedişlerim (kesilmiş hakedişler + açık dönemde biriken) ---
