@@ -7948,7 +7948,10 @@ async function api(request, env, url, ctx) {
     const key = str(body.idempotency_key, 100);
     if (key.length < 12) return jsonC({ ok: false, error: 'İşlem güvenliği için istek anahtarı eksik.' }, 400, origin);
     const existing = await env.DB.prepare('SELECT * FROM driver_withdrawals WHERE driver_id = ? AND idempotency_key = ?').bind(drv.id, key).first();
-    if (existing) return json({ ok: true, withdrawal: existing, duplicate: true });
+    if (existing) {
+      if (r2(num(existing.request_amount)) !== amount) return jsonC({ ok: false, error: 'Aynı işlem anahtarı farklı tutarla yeniden kullanılamaz.' }, 409, origin);
+      return json({ ok: true, withdrawal: existing, duplicate: true });
+    }
     const now = Date.now(), dueAt = driverWithdrawalDueAt(await payoutCfg(env), now), id = crypto.randomUUID();
     await env.DB.prepare('INSERT OR IGNORE INTO driver_wallets (driver_id, balance, updated) VALUES (?, 0, ?)').bind(drv.id, now).run();
     const batch = await env.DB.batch([
