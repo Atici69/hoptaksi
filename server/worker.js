@@ -1573,7 +1573,7 @@ async function erasePassenger(env, id, reason) {
   // Gizlilik metninde belirtildiği gibi mesaj içeriği ve çevirileri silinir; muhasebe için yolculuk kaydı kalır.
   await env.DB.prepare("DELETE FROM ride_msg_tr WHERE msg_id IN (SELECT id FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE passenger_id = ?))").bind(id).run();
   await env.DB.prepare("DELETE FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE passenger_id = ?)").bind(id).run();
-  await env.DB.prepare("DELETE FROM notifications WHERE uid = ? AND role = 'd'").bind(id).run();
+  await env.DB.prepare("DELETE FROM notifications WHERE uid = ? AND role = 'p'").bind(id).run();
   try { await env.DB.prepare('UPDATE pax_perks SET rides_left = 0, updated = ? WHERE passenger_id = ?').bind(now, id).run(); } catch (e) { /* yoksay */ }
   try { await env.DB.prepare("DELETE FROM resets WHERE uid = ? AND kind != 'd'").bind(id).run(); } catch (e) { /* yoksay */ }
   return (res.meta && res.meta.changes) || 0;
@@ -6238,7 +6238,7 @@ async function api(request, env, url, ctx) {
       // Sürücüye ait yolculuk mesajları ve çevirileri silinir; yolculuk/hakediş kayıtları korunur.
       await env.DB.prepare("DELETE FROM ride_msg_tr WHERE msg_id IN (SELECT id FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE driver_id = ?))").bind(id).run();
       await env.DB.prepare("DELETE FROM ride_msgs WHERE ride_id IN (SELECT id FROM rides WHERE driver_id = ?)").bind(id).run();
-      await env.DB.prepare('DELETE FROM notifications WHERE uid = ?').bind(id).run();
+      await env.DB.prepare("DELETE FROM notifications WHERE uid = ? AND role = 'd'").bind(id).run();
       await env.DB.prepare("DELETE FROM resets WHERE uid = ? AND kind = 'd'").bind(id).run();
       await env.DB.prepare('DELETE FROM documents WHERE driver_id = ?').bind(id).run();
       await env.DB.prepare('UPDATE vehicles SET active = 0 WHERE driver_id = ?').bind(id).run();
