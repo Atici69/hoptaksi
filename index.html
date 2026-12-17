@@ -976,6 +976,52 @@ body.riding #tabbar{display:none!important}
 #tabbar{height:calc(62px + env(safe-area-inset-bottom))!important}
 #tabbar button{font-size:10.5px!important;font-weight:700!important}
 </style>
+<style id="herotaksi-passenger-header-contrast-and-spacing-v1">
+/* No header band: preserve the transparent fixed header and improve logo contrast/control spacing. */
+#kpHead{right:22px!important;left:14px!important;gap:10px!important;background:transparent!important;border:0!important;box-shadow:none!important}
+#kpHead>.hiro-brand{display:flex!important;align-items:center!important;gap:7px!important;margin:0 auto 0 0!important;
+ max-width:calc(100vw - 170px)!important;min-width:0!important;pointer-events:none!important}
+#kpHead>.hiro-brand .hiro-mark{width:34px!important;height:34px!important;flex:none!important;fill:#FFC928!important;
+ filter:drop-shadow(0 1px 2px rgba(20,38,70,.22))!important}
+#kpHead>.hiro-brand .hiro-word{display:block!important;color:#14213D!important;font-size:18px!important;
+ font-weight:900!important;letter-spacing:-.35px!important;white-space:nowrap!important;
+ text-shadow:0 1px 2px rgba(255,255,255,.85)!important}
+#kpHead>.kp-me{width:50px!important;height:50px!important;min-width:50px!important;flex:none!important;
+ padding:3px!important;margin:0!important}
+#kpHead>.kp-me #kpAva{width:42px!important;height:42px!important;min-width:42px!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;border-radius:50%!important;
+ overflow:hidden!important;font-size:16px!important}
+#kpHead>.kp-me #kpAva img{width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}
+#kpHead>.kp-menu{width:46px!important;height:46px!important;min-width:46px!important;flex:none!important;margin:0!important}
+#kpHead>.kp-menu svg{width:22px!important;height:22px!important}
+@media(max-width:380px){
+ #kpHead{left:10px!important;right:18px!important;gap:7px!important}
+ #kpHead>.hiro-brand{max-width:calc(100vw - 158px)!important}
+ #kpHead>.hiro-brand .hiro-word{font-size:16px!important}
+ #kpHead>.hiro-brand .hiro-mark{width:30px!important;height:30px!important}
+ #kpHead>.kp-me{width:46px!important;height:46px!important;min-width:46px!important}
+ #kpHead>.kp-me #kpAva{width:38px!important;height:38px!important;min-width:38px!important}
+ #kpHead>.kp-menu{width:42px!important;height:42px!important;min-width:42px!important}
+}
+</style>
+
+<style id="herotaksi-20261217-soft-passenger-ui">
+html,body,#app{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif!important}
+#sheet .herohead h2,#sheet .section-title{font-family:inherit!important;font-size:18px!important;font-weight:650!important;letter-spacing:-.2px!important}
+#sheet .card,#sheet .receipt,#sheet .driver,#sheet .veh,#sheet .payrow{border-radius:17px!important;box-shadow:0 3px 12px rgba(20,33,61,.045)!important}
+#sheet .btn{font-family:inherit!important;font-size:14px!important;font-weight:650!important;border-radius:14px!important;min-height:46px!important;box-shadow:none!important}
+#sheet .krow,#sheet p,#sheet small{font-family:inherit!important;font-weight:500!important}
+#sheet .big,#sheet .kp-price b{font-family:inherit!important;font-weight:700!important;letter-spacing:-.3px!important}
+#heroSplash{background:#F3F0E9!important;color:#34332F!important}
+#heroSplash .sp-logo{align-items:center!important;transform:none!important;animation:heroPassengerIn .42s ease both!important}
+#heroSplash .sp-h{width:58px!important;height:58px!important;animation:none!important}
+#heroSplash .sp-h path{fill:#FFC928!important;animation:none!important;transform:none!important}
+#heroSplash .sp-word{height:38px!important;max-width:160px!important;margin:0 0 0 3px!important;animation:none!important}
+#heroSplash .sp-word img{height:38px!important;width:auto!important}
+#heroSplash .sp-role{margin-top:16px!important;color:#6E6A61!important;font:600 13px/1.3 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;letter-spacing:.2px!important;animation:heroPassengerIn .5s ease .08s both!important}
+#heroSplash .sp-road,#heroSplash .sp-slogan{display:none!important}
+@keyframes heroPassengerIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" aria-label="Hero Taksi Yolcu Paneli açılıyor">
@@ -3978,49 +4024,3 @@ body.riding #tabbar{display:none!important}
 
 </body>
 </html>
-<style id="herotaksi-passenger-header-contrast-and-spacing-v1">
-/* No header band: preserve the transparent fixed header and improve logo contrast/control spacing. */
-#kpHead{right:22px!important;left:14px!important;gap:10px!important;background:transparent!important;border:0!important;box-shadow:none!important}
-#kpHead>.hiro-brand{display:flex!important;align-items:center!important;gap:7px!important;margin:0 auto 0 0!important;
- max-width:calc(100vw - 170px)!important;min-width:0!important;pointer-events:none!important}
-#kpHead>.hiro-brand .hiro-mark{width:34px!important;height:34px!important;flex:none!important;fill:#FFC928!important;
- filter:drop-shadow(0 1px 2px rgba(20,38,70,.22))!important}
-#kpHead>.hiro-brand .hiro-word{display:block!important;color:#14213D!important;font-size:18px!important;
- font-weight:900!important;letter-spacing:-.35px!important;white-space:nowrap!important;
- text-shadow:0 1px 2px rgba(255,255,255,.85)!important}
-#kpHead>.kp-me{width:50px!important;height:50px!important;min-width:50px!important;flex:none!important;
- padding:3px!important;margin:0!important}
-#kpHead>.kp-me #kpAva{width:42px!important;height:42px!important;min-width:42px!important;
- display:flex!important;align-items:center!important;justify-content:center!important;border-radius:50%!important;
- overflow:hidden!important;font-size:16px!important}
-#kpHead>.kp-me #kpAva img{width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}
-#kpHead>.kp-menu{width:46px!important;height:46px!important;min-width:46px!important;flex:none!important;margin:0!important}
-#kpHead>.kp-menu svg{width:22px!important;height:22px!important}
-@media(max-width:380px){
- #kpHead{left:10px!important;right:18px!important;gap:7px!important}
- #kpHead>.hiro-brand{max-width:calc(100vw - 158px)!important}
- #kpHead>.hiro-brand .hiro-word{font-size:16px!important}
- #kpHead>.hiro-brand .hiro-mark{width:30px!important;height:30px!important}
- #kpHead>.kp-me{width:46px!important;height:46px!important;min-width:46px!important}
- #kpHead>.kp-me #kpAva{width:38px!important;height:38px!important;min-width:38px!important}
- #kpHead>.kp-menu{width:42px!important;height:42px!important;min-width:42px!important}
-}
-</style>
-
-<style id="herotaksi-20261217-soft-passenger-ui">
-html,body,#app{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif!important}
-#sheet .herohead h2,#sheet .section-title{font-family:inherit!important;font-size:18px!important;font-weight:650!important;letter-spacing:-.2px!important}
-#sheet .card,#sheet .receipt,#sheet .driver,#sheet .veh,#sheet .payrow{border-radius:17px!important;box-shadow:0 3px 12px rgba(20,33,61,.045)!important}
-#sheet .btn{font-family:inherit!important;font-size:14px!important;font-weight:650!important;border-radius:14px!important;min-height:46px!important;box-shadow:none!important}
-#sheet .krow,#sheet p,#sheet small{font-family:inherit!important;font-weight:500!important}
-#sheet .big,#sheet .kp-price b{font-family:inherit!important;font-weight:700!important;letter-spacing:-.3px!important}
-#heroSplash{background:#F3F0E9!important;color:#34332F!important}
-#heroSplash .sp-logo{align-items:center!important;transform:none!important;animation:heroPassengerIn .42s ease both!important}
-#heroSplash .sp-h{width:58px!important;height:58px!important;animation:none!important}
-#heroSplash .sp-h path{fill:#FFC928!important;animation:none!important;transform:none!important}
-#heroSplash .sp-word{height:38px!important;max-width:160px!important;margin:0 0 0 3px!important;animation:none!important}
-#heroSplash .sp-word img{height:38px!important;width:auto!important}
-#heroSplash .sp-role{margin-top:16px!important;color:#6E6A61!important;font:600 13px/1.3 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;letter-spacing:.2px!important;animation:heroPassengerIn .5s ease .08s both!important}
-#heroSplash .sp-road,#heroSplash .sp-slogan{display:none!important}
-@keyframes heroPassengerIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
-</style>
