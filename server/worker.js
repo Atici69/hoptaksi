@@ -265,9 +265,9 @@ async function ensureFull(env) {
     )`
   ).run();
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_vehicles_driver ON vehicles(driver_id)').run();
-  for (const col of ["approval_status TEXT DEFAULT 'onayli'", "review_note TEXT DEFAULT ''", "reviewed_at INTEGER"]) {
-    try { await env.DB.prepare('ALTER TABLE vehicles ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
-  }
+  try { await env.DB.prepare("ALTER TABLE vehicles ADD COLUMN approval_status TEXT DEFAULT 'onayli'").run(); } catch (e) { /* var */ }
+  try { await env.DB.prepare("ALTER TABLE vehicles ADD COLUMN review_note TEXT DEFAULT ''").run(); } catch (e) { /* var */ }
+  try { await env.DB.prepare("ALTER TABLE vehicles ADD COLUMN reviewed_at INTEGER").run(); } catch (e) { /* var */ }
   await env.DB.prepare("UPDATE vehicles SET approval_status = 'onayli' WHERE approval_status IS NULL OR approval_status = ''").run();
   await env.DB.prepare(
     `CREATE TABLE IF NOT EXISTS documents (
