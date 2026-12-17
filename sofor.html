@@ -1236,6 +1236,39 @@ html,body,#app{background:#F3F0E9!important;color:#34332F!important;font-family:
 .earnings-view .bars i.hi{background:linear-gradient(180deg,#FFD35C,#D99A00)!important}
 .earnings-view .btn.ghost{background:#F1F3F6!important;color:#262A33!important}
 </style>
+
+<style id="herotaksi-driver-three-tab-header-v1">
+/* Onaylanan sürücü ana ekranı: logo, çevrimiçi durumu, fotoğraf, menü; harita; üçlü alt bant. */
+#app>header{position:relative!important;display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:7px!important;min-height:62px!important;padding:calc(8px + env(safe-area-inset-top)) 12px 6px!important;margin:0!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important;z-index:950!important}
+#app>header>.brand{position:absolute!important;left:12px!important;top:calc(12px + env(safe-area-inset-top))!important;display:flex!important;align-items:center!important;max-width:calc(100vw - 230px)!important;min-width:0!important;visibility:visible!important;opacity:1!important;pointer-events:none!important;margin:0!important}
+#app>header>.brand .hiro-brand{display:flex!important;align-items:center!important;gap:6px!important}
+#app>header>.brand .hiro-mark{width:29px!important;height:29px!important;fill:#F2C94C!important}
+#app>header>.brand .hiro-word{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif!important;font-size:16px!important;font-weight:750!important;letter-spacing:-.3px!important;color:#34332F!important;white-space:nowrap!important}
+#app>header>#onlineBox:not([hidden]){order:1!important;display:flex!important;align-items:center!important;gap:6px!important;flex:none!important;padding:5px 8px 5px 10px!important;margin:0!important;border:1px solid #E3DED4!important;border-radius:999px!important;background:#FFFEFB!important;color:#514F49!important;box-shadow:0 2px 8px rgba(45,40,30,.06)!important}
+#app>header>#onlineBox .lab{font-size:10.5px!important;font-weight:750!important;white-space:nowrap!important;color:#514F49!important}
+#app>header>#onlineBox .switch{width:34px!important;height:21px!important;background:#E8E4DC!important;border:1px solid #D8D2C7!important}
+#app>header>#onlineBox .switch i{width:15px!important;height:15px!important;top:2px!important;left:2px!important;background:#8A877F!important}
+#app>header>#onlineBox.on{background:#F7F2E3!important;border-color:#E7D9A8!important}
+#app>header>#onlineBox.on .lab{color:#5B4818!important}
+#app>header>#onlineBox.on .switch{background:#F2C94C!important;border-color:#E4B92E!important}
+#app>header>#onlineBox.on .switch i{transform:translateX(13px)!important;background:#5B4818!important}
+#app>header>.kp-me{order:2!important;display:flex!important;align-items:center!important;justify-content:center!important;width:38px!important;height:38px!important;min-width:38px!important;padding:0!important;border:1px solid #E3DED4!important;border-radius:50%!important;background:#FFFEFB!important;color:#34332F!important;box-shadow:0 2px 8px rgba(45,40,30,.06)!important}
+#app>header>.kp-me .kp-ring,#app>header>.kp-me .kp-ringsvg{width:34px!important;height:34px!important}
+#app>header>.kp-me .kp-ph{inset:3px!important;background:#ECE8E0!important;color:#34332F!important}
+#app>header>.kp-menu{order:3!important;display:flex!important;align-items:center!important;justify-content:center!important;width:38px!important;height:38px!important;min-width:38px!important;padding:0!important;border:1px solid #E3DED4!important;border-radius:50%!important;background:#FFFEFB!important;color:#34332F!important;box-shadow:0 2px 8px rgba(45,40,30,.06)!important}
+#app>header>.kp-menu svg{width:19px!important;height:19px!important;fill:none!important;stroke:currentColor!important;stroke-width:2!important;stroke-linecap:round!important}
+#app>header>.kp-sos{display:none!important}
+#app>nav#nav{display:flex!important;position:fixed!important;left:0!important;right:0!important;bottom:0!important;z-index:980!important;height:calc(62px + env(safe-area-inset-bottom))!important;justify-content:space-around!important;align-items:center!important;gap:2px!important;padding:6px 8px calc(6px + env(safe-area-inset-bottom))!important;margin:0!important;background:rgba(255,254,251,.97)!important;border:0!important;border-top:1px solid #E3DED4!important;border-radius:0!important;box-shadow:0 -3px 12px rgba(48,43,34,.05)!important;backdrop-filter:blur(14px)!important}
+#app>nav#nav button{display:flex!important;flex:1 1 0!important;min-width:0!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;padding:5px 2px!important;border:0!important;border-radius:10px!important;background:transparent!important;color:#77766F!important;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif!important;font-size:10px!important;font-weight:700!important;line-height:1.2!important;white-space:normal!important;text-align:center!important}
+#app>nav#nav button.on{background:#F8F0D8!important;color:#5B4818!important}
+#app>nav#nav button svg{width:19px!important;height:19px!important;fill:currentColor!important}
+#app>main#view{padding:8px 12px calc(82px + env(safe-area-inset-bottom))!important;overflow-y:auto!important}
+#app>main#view .map:not(.ride-map){height:clamp(250px,calc(100dvh - 150px),620px)!important;min-height:250px!important;max-height:620px!important;margin-bottom:0!important}
+#app>main#view .driver-campaign-card{background:#FFFEFB!important;color:#34332F!important;border:1px solid #E3DED4!important}
+#app>main#view .driver-campaign-card .h2{color:#34332F!important}
+#app>main#view .driver-campaign-card .muted{color:#77766F!important}
+@media(max-width:390px){#app>header>.brand{max-width:calc(100vw - 218px)!important}#app>header>.brand .hiro-word{font-size:14px!important}#app>header>#onlineBox{gap:4px!important;padding-left:7px!important;padding-right:6px!important}#app>header>#onlineBox .lab{font-size:9.5px!important}}
+</style>
 </head>
 <body>
 <div id="heroSplash" class="wait" aria-label="Hero Taksi Sürücü Paneli açılıyor">
@@ -2316,6 +2349,7 @@ document.addEventListener('click', function(e){
   else if(act === 'destek'){ merkezOpen(false); if(window.HeroDestek) HeroDestek.open(); }
   else if(act === 'notes'){ merkezOpen(false); S.tab = 'notes'; loadDriverNotes(); render(); }
   else if(act === 'wallet'){ merkezOpen(false); S.tab = 'wallet'; loadWallet(); render(); }
+  else if(act === 'driver-campaign-open'){ if(window.HeroDavet) HeroDavet.open(); else toast('Kampanya bilgisi şu anda alınamıyor.'); }
   else if(act === 'wallet-withdraw'){
     if(S.walletBusy) return;
     var amount = Number((el('walletAmount') || {}).value || 0);
@@ -2414,6 +2448,7 @@ document.addEventListener('click', function(e){
     render();
     if(S.tab==='earn'){ loadStats(); loadTrips(); }
     if(S.tab==='res') loadRes(true);
+    if(S.tab==='campaigns' && window.HeroDavet) HeroDavet.open();
   }
   else if(act === 'resclaim'){ resAct('claim', t.getAttribute('data-id')); }
   else if(act === 'resdrop'){ resAct('release', t.getAttribute('data-id')); }
@@ -2598,6 +2633,7 @@ function ic(k){
     hist:'M4 6h16v2H4V6Zm0 5h16v2H4v-2Zm0 5h10v2H4v-2Z',
     acc:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-3.9 0-7 2.2-7 5v1h14v-1c0-2.8-3.1-5-7-5Z',
     cal:'M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7Zm-2 8h14v10H5V10Zm2 2v2h2v-2H7Zm4 0v2h2v-2h-2Z'
+    ,gift:'M20 12v9H4v-9M2 7h20v5H2zM12 7v14M12 7H8.5a2.5 2.5 0 1 1 2.5-2.5C11 6 12 7 12 7zm0 0h3.5A2.5 2.5 0 1 0 13 4.5C13 6 12 7 12 7z'
   }[k];
   return '<svg viewBox="0 0 24 24"><path d="'+p+'"/></svg>';
 }
@@ -2857,6 +2893,7 @@ function shareBadge(){ var b = el('kpShareOn'); if(b) b.hidden = !shareState(); 
 function headerBlock(){
   shareBadge();
   var on = S.online;
+  el('onlineBox').hidden = false;
   el('onlineBox').classList.toggle('on', on);
   el('onlineLab').textContent = on ? 'Çevrimiçi' : 'Çevrimdışı';
   el('onlineBox').setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -3045,8 +3082,8 @@ function driverStatusPanel(){
 function viewReq(){
   if(S.summary) return viewSummary();
   if(S.ride) return viewRide();
-  /* Boşta ana ekran: çalışma durumu, harita ve sabit alt gezinme bandı. */
-  return driverStatusPanel() + mapHtml(null, null, 'Konumun');
+  /* Ana ekran: üst başlıkta çevrimiçi/çevrimdışı kontrolü, yalnızca harita ve sabit alt menü. */
+  return mapHtml(null, null, 'Konumun');
 }
 
 /* Alış → ara duraklar → varış listesi */
@@ -3567,6 +3604,14 @@ function viewDriverVehicles(){
     + '<div class="muted sm" style="margin-top:8px">' + used + '/3 araç kaydı kullanılıyor.</div></div>';
   return h;
 }
+function viewDriverCampaigns(){
+  return '<div class="h1">Kampanyalar</div>'
+    + '<section class="card driver-campaign-card">'
+    + '<div class="h2" style="font-weight:700">Davet kampanyaları</div>'
+    + '<p class="muted sm" style="line-height:1.55;margin:7px 0 14px">Aktif sürücü ve yolcu davet ödüllerini, katılım koşullarını ve davet ettiklerinin ilerlemesini görüntüleyebilirsin.</p>'
+    + '<button class="btn lime" data-act="driver-campaign-open">Kampanyaları görüntüle</button>'
+    + '</section>';
+}
 function viewDriverNotes(){
   var notes = S.notes || [];
   return '<div class="h1">Bildirimler</div>'
@@ -3591,6 +3636,7 @@ function render(){
   else if(S.tab === 'notes') v = viewDriverNotes();
   else if(S.tab === 'vehicles') v = viewDriverVehicles();
   else if(S.tab === 'wallet') v = viewDriverWallet();
+  else if(S.tab === 'campaigns') v = viewDriverCampaigns();
   else v = viewAcc();
   if(S.tab !== 'req') v = '<button class="kp-home" data-act="tab" data-v="req"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Ana sayfa</span></button>' + v;
   el('view').innerHTML = v;
@@ -3598,8 +3644,8 @@ function render(){
   if(el('lmap')) initMap(); else if(LMAP){ try{ LMAP.remove(); }catch(e){} LMAP = null; LME = null; }
   el('nav').innerHTML = [
     {id:'res', label:'Rezervasyonlarım', ico:'cal'},
-    {id:'hist', label:'Yolculuklarım', ico:'req'},
-    {id:'earn', label:'Kazançlarım', ico:'earn'}
+    {id:'earn', label:'Kazançlarım', ico:'earn'},
+    {id:'campaigns', label:'Kampanyalar', ico:'gift'}
   ].map(function(t){
     var badge = (t.id==='res' && RES.mine.length) ? '<span class="badge-n">' + RES.mine.length + '</span>' : '';
     return '<button class="' + (S.tab===t.id?'on':'') + '" data-act="tab" data-v="' + t.id + '">'
