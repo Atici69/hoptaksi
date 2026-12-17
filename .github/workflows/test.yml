@@ -32,6 +32,8 @@ jobs:
           echo "Dağıtım yalnızca yenilenmiş GitHub Actions Secrets kullanıyor."
       - name: Google Maps geçişi statik güvenlik ve uyumluluk testleri
         run: node --check brand/google-maps-loader.js && node --check brand/google-maps-compat.js && node --check tests/google-maps-static.mjs && node --check tests/google-maps-live-smoke.mjs && node --check tests/maps-config-origin.mjs && node tests/google-maps-static.mjs && node tests/maps-config-origin.mjs
+      - name: Yolcu ve sürücü arayüz okunabilirlik regresyonu
+        run: node --check tests/ui-polish-static.mjs && node tests/ui-polish-static.mjs
       - name: Kurumsal HeroTaksi sitesi
         run: node --check tests/marketing-site-static.mjs && node tests/marketing-site-static.mjs
       - name: Natro SQLite / D1 batch atomikliği
