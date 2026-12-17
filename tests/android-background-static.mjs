@@ -43,12 +43,10 @@ check('Yolcu arka plan yolculuk izleme servisinin süresi sınırlıdır',
   passengerService.includes('onTimeout(int startId, int fgsType)'));
 check('Uygulamalar arka plan konum izni talep etmiyor; Play beyanıyla tutarlı',
   !manifest.includes('ACCESS_BACKGROUND_LOCATION') && !passengerManifest.includes('ACCESS_BACKGROUND_LOCATION'));
-const bubble = fs.readFileSync('android-sofor/java/com/herotaksi/surucu/Bubble.java', 'utf8');
-check('Yüzen logo yalnız izin varken, çevrimiçiyken ve sürücü açıksa görünür',
-  bubble.includes('Settings.canDrawOverlays(c)') && bubble.includes('getBoolean("online", false)') &&
-  bubble.includes('TYPE_APPLICATION_OVERLAY') && manifest.includes('android.permission.SYSTEM_ALERT_WINDOW'));
-check('Uygulama öne gelince yüzen logo kalkar, çevrimdışı olunca kapanır',
-  driverMain.includes('Bubble.hide(this)') && driverMain.includes('Bubble.showIfNeeded(this)') && driverMain.includes('if (!b) Bubble.hide(ctx);'));
+check('Sürücü uygulamasında yüzen logo ve ekran üstü izin altyapısı bulunmaz',
+  !manifest.includes('SYSTEM_ALERT_WINDOW') &&
+  !driverMain.includes('bubbleAllowed') && !driverMain.includes('Bubble.') &&
+  !service.includes('Bubble.'));
 check('Ana sayfada geri tuşu uygulamayı kapatmaz, arka plana alır',
   driverMain.includes('moveTaskToBack(true)'));
 check('Okunan çağrı bildirimleri silinir: uygulama açılınca, çağrı düşünce ve 2 dakika sonra',
