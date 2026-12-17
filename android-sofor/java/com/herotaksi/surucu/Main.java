@@ -42,12 +42,12 @@ public class Main extends Activity {
     private static final int INK = Color.rgb(31, 27, 46);
     private static final int MUTED = Color.rgb(107, 98, 118);
     // Açılış ekranı: koyu zemin, sarı Herotaksi logosu (marka kararı: iki uygulama da koyu açılır)
-    private static final int SPLASH_BG = Color.rgb(31, 27, 46);
-    private static final int SPLASH_MUTED = Color.rgb(185, 179, 201);
+    private static final int SPLASH_BG = Color.rgb(59, 71, 89);
+    private static final int SPLASH_MUTED = Color.rgb(231, 225, 213);
     private static final int LIME = Color.rgb(154, 106, 0);   // açık zeminde okunur koyu altın
 
     /* Açılış ekranı en az bu kadar görünür (harita daha erken hazır olsa bile). */
-    private static final int SPLASH_MIN_MS = 300;   // asıl açılış animasyonu sayfada (pelerinli taksi)
+    private static final int SPLASH_MIN_MS = 1500;  // sade logo ve panel adı 1,5 saniye görünür
     /* Harita hiç yüklenmezse bu süre sonunda yine kapanır. */
     private static final int SPLASH_MAX_MS = 9000;
 
@@ -546,13 +546,13 @@ public class Main extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
         TextView sub = new TextView(this);
-        sub.setText(Lang.t(Main.this, "sürücü paneline bağlanılıyor…", "connecting to the driver panel…", "جارٍ الاتصال بلوحة السائق…"));
+        sub.setText(Lang.t(Main.this, "Sürücü Paneli", "Driver Panel", "لوحة السائق"));
         sub.setTextColor(SPLASH_MUTED);
         sub.setTextSize(13f);
-        sub.setTypeface(Typeface.DEFAULT_BOLD);
+        sub.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         sub.setLetterSpacing(0.06f);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
-        slp.topMargin = (int) (34 * d);
+        slp.topMargin = (int) (20 * d);
         col.addView(sub, slp);
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
