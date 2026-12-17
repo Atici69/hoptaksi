@@ -1142,12 +1142,49 @@ header .brand .wm{display:block!important;width:auto!important;height:34px!impor
  #app>header>.brand .hiro-mark{width:28px!important;height:28px!important}
 }
 </style>
+<style id="herotaksi-soft-theme-v2">
+:root{--ink:#354052;--muted:#758092;--line:#E4DED2;--surf:#F4F0E7;--surf2:#ECE7DC;--card:#FBF9F4;--lime:#C4932D;--lime-ink:#8B651C;--danger:#C45E55;--ok:#39866B}
+html,body,#app{background:#F1EDE4!important;color:#354052!important;font-family:Inter,"Segoe UI",system-ui,sans-serif!important}
+body{font-size:14px!important;font-weight:400!important}
+#app>header{background:#F7F3EA!important;color:#354052!important;border-bottom:1px solid #E2DBCE!important;box-shadow:0 2px 10px rgba(62,55,42,.05)!important}
+#app>header>.brand .wm{filter:none!important;opacity:1!important}
+#app>header>.kp-me,#app>header>.kp-menu,#app>header>.kp-sos{background:#EAE4D8!important;color:#435064!important;border:1px solid #DDD5C7!important;box-shadow:0 2px 7px rgba(62,55,42,.07)!important}
+#app>main{background:#F1EDE4!important}
+.card,.rescard,.mk-panel,.mk-grp,.mk-row,.route-card,.sheet,.panel{background:#FBF9F4!important;color:#354052!important;border-color:#E3DCCE!important;box-shadow:0 5px 18px rgba(62,55,42,.045)!important}
+.card{border-radius:17px!important}
+.h1{font-size:20px!important;font-weight:600!important;letter-spacing:-.02em!important;color:#344052!important}
+.h2,.section-title,.reshead{font-size:15px!important;font-weight:600!important;color:#465266!important;letter-spacing:0!important}
+p,.muted,.sm,.mk-meta{font-weight:400!important}
+button,.btn,input,select,textarea{font-family:inherit!important}
+.btn,.mk-row{font-weight:600!important}
+#app>nav#nav{background:#E8E2D7!important;border-top:1px solid #DCD4C6!important;box-shadow:0 -5px 18px rgba(62,55,42,.07)!important}
+#app>nav#nav button{color:#6E7887!important;font-size:11px!important;font-weight:600!important}
+#app>nav#nav button.on{color:#8B651C!important;background:rgba(196,147,45,.12)!important}
+.mk-panel{background:#F8F5ED!important;border:1px solid #E2DBCE!important}
+.mk-hero{background:#F0EBDD!important;border-bottom:1px solid #E2DBCE!important}
+.mk-row{min-height:48px!important;border-radius:12px!important;font-size:13px!important}
+.mk-rl{font-weight:500!important}
+.mk-ri{background:#EEE8DC!important;color:#8B651C!important}
+.mk-rv{color:#7B8491!important;font-size:11px!important}
+.mk-close,.mk-x{color:#5B6675!important}
+input,select,textarea{background:#FFFEFA!important;border-color:#DDD6C9!important;color:#354052!important;border-radius:11px!important}
+.toast{background:#435064!important}
+#heroSplash{background:#F1EDE4!important;transition:opacity .28s ease!important}
+#heroSplash .sp-logo{transform:none!important;align-items:center!important}
+#heroSplash .sp-h{width:82px!important;height:82px!important;animation:none!important}
+#heroSplash .sp-h path{fill:#B98520!important;animation:none!important}
+#heroSplash .sp-word{height:auto!important;margin:0 0 0 -8px!important;max-width:220px!important;animation:none!important}
+#heroSplash .sp-word img{height:48px!important;width:auto!important;animation:none!important}
+#heroSplash .sp-label{margin-top:18px!important;color:#687486!important;font:500 13px/1.4 Inter,"Segoe UI",system-ui,sans-serif!important;letter-spacing:.08em!important}
+#heroSplash .sp-slogan,#heroSplash .sp-wheel,#heroSplash .sp-road{display:none!important}
+#heroSplash *{animation:none!important}
+@media(max-width:380px){#heroSplash .sp-h{width:70px!important;height:70px!important}#heroSplash .sp-word img{height:42px!important}}
+</style>
 </head>
 <body>
-<div id="heroSplash" class="wait" role="img" aria-label="Herotaksi açılıyor">
-<div class="sp-logo"><svg class="sp-h" viewBox="-110 -95 220 190" aria-hidden="true"><path class="s1" d="M-62 -78 L-30 -84 L-44 84 L-78 78Z"/><path class="s2" d="M44 -84 L78 -78 L62 84 L30 78Z"/><path class="s3" d="M-96 6 C-40 -14 40 -16 104 -4 L96 22 C40 10 -36 12 -100 32Z"/></svg><div class="sp-word"><img src="brand/hero-word-koyu.svg" alt=""></div></div>
-<div class="sp-slogan"></div>
-<div class="sp-wheel" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#1F1B2E" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 12v8"/></svg></div><div class="sp-road" aria-hidden="true"><i></i></div>
+<div id="heroSplash" class="wait" role="img" aria-label="HeroTaksi sürücü paneli açılıyor">
+<div class="sp-logo"><svg class="sp-h" viewBox="-110 -95 220 190" aria-hidden="true"><path class="s1" d="M-62 -78 L-30 -84 L-44 84 L-78 78Z"/><path class="s2" d="M44 -84 L78 -78 L62 84 L30 78Z"/><path class="s3" d="M-96 6 C-40 -14 40 -16 104 -4 L96 22 C40 10 -36 12 -100 32Z"/></svg><div class="sp-word"><img src="brand/hero-word-koyu.svg" alt="HeroTaksi"></div></div>
+<div class="sp-label">Sürücü Paneli</div>
 </div>
 <script>
 (function(){
@@ -1159,7 +1196,7 @@ header .brand .wm{display:block!important;width:auto!important;height:34px!impor
   /* Animasyon sayfa tamamen yüklenince başlar: APK'nın yerel açılış perdesi o ana kadar önünde durur,
      önceden başlarsa perdenin arkasında oynayıp biterdi. */
   var started = false;
-  var go = function(){ if(started || !sp) return; started = true; sp.classList.remove('wait'); setTimeout(bye, quick ? 700 : 2600); };
+  var go = function(){ if(started || !sp) return; started = true; sp.classList.remove('wait'); setTimeout(bye, quick ? 700 : 1500); };
   /* APK'da yerel perdeyi kaldırmasını sayfa kendisi ister (eski sürümler haritanın eski karolarını bekliyordu),
      perde kaybolurken animasyon başlar. Tarayıcıda hemen başlar. */
   var ready = function(){
@@ -1379,6 +1416,9 @@ function loadMe(){
     ME.rating = r.summary.rating || 0; ME.freeLeft = r.summary.freeLeft || 0; ME.rate = r.summary.rate || 10;
     if(window.HopNative){ try{ HopNative.setPlate(ME.plate); }catch(e){} }
     loadSafety();
+    loadDriverNotes();
+    loadVehicles();
+    try{ if(window.HopNative && HopNative.setBubble) HopNative.setBubble(false); }catch(e){}
     api('/driver/identity/status').then(function(st){
       if(st && st.ok){
         S.ident=st.identity&&st.identity.reused?st.identity:null;
@@ -1412,7 +1452,12 @@ var S = {
   meter: '',
   profileOpen: false,
   shiftRemainingMs: null,
-  shiftWarned: false
+  shiftWarned: false,
+  wallet: null,
+  vehicles: [],
+  vehicleDocs: [],
+  notes: [],
+  vehicleForm: false
 };
 /* Sürücü akışı 3 adım: Kabul et → Yolculuğu başlat → Bitir (taksimetre tutarı).
    "Yolcuya geldim" adımı yok: sürücü binme noktasına ~100 m yaklaşınca sunucu kendiliğinden "geldi" işaretler
@@ -1443,6 +1488,35 @@ function loadPayouts(){
   return api('/driver/payouts').then(function(r){
     if(r && r.ok){ S.stats.pay = r; if(S.tab==='earn') render(); }
   }).catch(function(){});
+}
+function loadDriverWallet(){
+  return api('/driver/wallet').then(function(r){
+    if(r && r.ok){ S.wallet = r; if(S.tab==='wallet') render(); }
+  }).catch(function(){});
+}
+function loadVehicles(){
+  return api('/driver/vehicles').then(function(r){
+    if(r && r.ok){
+      S.vehicles = r.vehicles || []; S.vehicleDocs = r.documents || [];
+      var active = S.vehicles.filter(function(v){ return v.active && v.approval_status === 'onayli'; })[0];
+      if(active){ ME.plate = active.plate; ME.car = [active.brand,active.model].filter(Boolean).join(' ') || ME.car; ME.hasVehicle = true; }
+      else { ME.hasVehicle = false; }
+      if(S.tab==='vehicles') render();
+    }
+  }).catch(function(){});
+}
+function loadDriverNotes(){
+  if(!DTOKEN) return Promise.resolve();
+  return api('/driver/notifications').then(function(r){
+    if(r && r.ok){ S.notes = r.notifications || []; if(S.tab==='notifications') render(); }
+  }).catch(function(){});
+}
+function readDriverNote(id){
+  api('/driver/notifications/read',{method:'POST',body:id?{id:id}:{}}).then(function(){
+    S.notes = S.notes.filter(function(n){ return id && n.id !== id; });
+    if(S.tab==='notifications') render();
+    merkezOpen(true);
+  }).catch(function(){ toast('Bildirim kaldırılamadı'); });
 }
 function loadTrips(){
   return api('/driver/trips?limit=30').then(function(r){
@@ -2223,7 +2297,41 @@ document.addEventListener('click', function(e){
     render();
     if(S.tab==='earn'){ loadStats(); loadTrips(); }
     if(S.tab==='res') loadRes(true);
+    if(S.tab==='wallet') loadDriverWallet();
+    if(S.tab==='vehicles') loadVehicles();
+    if(S.tab==='notifications') loadDriverNotes();
   }
+  else if(act === 'walletwithdraw'){
+    var wa = Number((el('walletWithdrawAmount') || {}).value || 0);
+    if(!Number.isFinite(wa) || wa <= 10){ toast('10 TL üzerinde bir tutar gir'); return; }
+    if(wa > Number((S.wallet || {}).balance || 0)){ toast('Cüzdan bakiyen yetersiz'); return; }
+    if(!confirm(tl2(wa) + ' cüzdandan düşülsün mü? Banka hesabına ' + tl2(wa - 10) + ' gönderilecek.')) return;
+    t.disabled = true;
+    api('/driver/wallet/withdraw',{method:'POST',body:{amount:wa}}).then(function(r){
+      t.disabled = false;
+      if(r && r.ok){ toast('Talebin alındı · bankaya ' + tl2(r.withdrawal.net_amount) + ' gönderilecek'); loadDriverWallet(); }
+      else toast((r && r.error) || 'Talep oluşturulamadı');
+    }).catch(function(){ t.disabled = false; toast('Bağlantı hatası'); });
+  }
+  else if(act === 'vehicleform'){ S.vehicleForm = !S.vehicleForm; render(); }
+  else if(act === 'vehicleadd'){
+    var val = function(id){ return (el(id) || {}).value || ''; };
+    var plate = val('vehPlate').trim().toUpperCase();
+    if(!plate){ toast('Araç plakasını yaz'); return; }
+    t.disabled = true;
+    api('/driver/vehicle',{method:'POST',body:{plate:plate,brand:val('vehBrand'),model:val('vehModel'),color:val('vehColor'),year:val('vehYear')}}).then(function(r){
+      t.disabled = false;
+      if(r && r.ok){ S.vehicleForm=false; toast('Araç kaydedildi · belgeleri yükle'); loadVehicles(); }
+      else toast((r && r.error) || 'Araç kaydedilemedi');
+    }).catch(function(){ t.disabled=false; toast('Bağlantı hatası'); });
+  }
+  else if(act === 'vehicleactivate'){
+    api('/driver/vehicle/activate',{method:'POST',body:{id:t.getAttribute('data-id')}}).then(function(r){
+      if(r && r.ok){ toast('Aktif aracın değiştirildi'); loadVehicles(); loadMe(); }
+      else toast((r && r.error) || 'Araç değiştirilemedi');
+    }).catch(function(){ toast('Bağlantı hatası'); });
+  }
+  else if(act === 'dr-note-read'){ readDriverNote(t.getAttribute('data-id')); }
   else if(act === 'resclaim'){ resAct('claim', t.getAttribute('data-id')); }
   else if(act === 'resdrop'){ resAct('release', t.getAttribute('data-id')); }
   else if(act === 'accept'){ if(e.detail === 0 || !t.classList.contains('kp-knob')) acceptRide(); }
@@ -2693,6 +2801,9 @@ function merkezHtml(){
   var lv = S.stats.level, g = kpGoal(), c = sosContact(), sh = shareState();
   var SV = function(d){ return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
   var IC = {
+    wallet:'<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 9h18M16 15h2"/>',
+    car:'<path d="M5 17h14l1-6-2-4H6l-2 4 1 6z"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/>',
+    bell:'<path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
     req:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
     cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
     earn:'<path d="M5 20V12M12 20V5M19 20v-9"/>',
@@ -2722,23 +2833,20 @@ function merkezHtml(){
     + '<small class="mk-meta">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + ' · <span>' + S.stats.todayTrips + '</span> <span>yolculuk bugün</span></small></div>'
     + '<button class="mk-x" data-act="merkez" aria-label="Kapat">✕</button></div>'
     + grp([
-        row('tab','req','Çağrılar','req', S.online ? 'Görevdesin' : 'Çevrimdışı'),
-        row('tab','res','Rezervasyon','cal', RES.mine.length ? '<span>' + RES.mine.length + '</span> <span>üstlendiğin</span>' : (RES.open.length ? '<span>' + RES.open.length + '</span> <span>bekleyen</span>' : '')),
-        row('tab','earn','Kazanç','earn', esc(tl(kpEarned()))),
-        row('goal','','Günlük hedef','target', g ? '<span>' + esc(tl(kpEarned())) + '</span> / <span>' + esc(tl(g)) + '</span>' : 'Koy'),
-        row('tab','earn','Seviyem','star', lv && lv.next ? '<span>' + (lv.next.tripsLeft || 0) + '</span> <span>yolculuk kaldı</span>' : (lv ? esc(normalizeDriverLevel(lv.name)) : ''))
+        row('tab','res','Rezervasyonlarım','cal', RES.mine.length ? String(RES.mine.length) : ''),
+        row('tab','hist','Yolculuklarım','hist',''),
+        row('tab','earn','Kazançlarım','earn', esc(tl(kpEarned()))),
+        row('tab','wallet','Hero Cüzdan','wallet', S.wallet ? esc(tl(S.wallet.balance)) : '')
       ])
     + grp([
-        row('davet','','Arkadaşlarını davet et','gift', '<span>250 ₺</span>'),
+        row('tab','vehicles','Araçlarım','car', S.vehicles.length ? String(S.vehicles.length) + ' araç' : ''),
+        row('tab','notifications','Bildirimler','bell', S.notes.length ? String(S.notes.length) + ' yeni' : ''),
+        row('tab','acc','Hesabım','acc','<span translate="no">' + esc(ME.plate || '') + '</span>')
+      ])
+    + grp([
         row('destek','','Hero Destek','help', S.supUnread ? '<span>' + S.supUnread + '</span> <span>yeni yanıt</span>' : 'Ara · Yaz'),
         row('share','','Konum paylaşımı','share', sh ? '<span class="mk-on">Açık</span>' : 'Kapalı'),
         row('sos','','Acil durum','sos', '', 'mk-red'),
-        row('soscontact','','Acil durum kişisi','acc', c ? '<span translate="no">' + esc(c.name) + '</span>' : 'Ekle')
-      ])
-    + grp([
-        row('tab','hist','Geçmiş','hist',''),
-        row('tab','acc','Hesap','acc','<span translate="no">' + esc(ME.plate || '') + '</span>'),
-        bubbleSupported() ? row('bubble','','Yüzen logo','bubble', bubbleOn() ? 'Açık' : 'Kapalı') : '',
         row('logout','','Çıkış','out','')
       ])
     + '<button class="mk-close" data-act="merkez"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>Kapat</span></button>'
@@ -2746,7 +2854,7 @@ function merkezHtml(){
 }
 function merkezOpen(open){
   var m = el('merkez'); if(!m) return;
-  if(open){ m.innerHTML = merkezHtml(); m.hidden = false; requestAnimationFrame(function(){ m.classList.add('on'); var x = m.querySelector('.mk-x'); if(x) x.focus(); }); }
+  if(open){ loadDriverNotes(); if(!S.wallet) loadDriverWallet(); if(!S.vehicles.length) loadVehicles(); m.innerHTML = merkezHtml(); m.hidden = false; requestAnimationFrame(function(){ m.classList.add('on'); var x = m.querySelector('.mk-x'); if(x) x.focus(); }); }
   else { m.classList.remove('on'); m.hidden = true; m.innerHTML = ''; }
   document.querySelectorAll('[data-act="merkez"][aria-controls]').forEach(function(b){ b.setAttribute('aria-expanded', open ? 'true' : 'false'); });
   navSync();
@@ -3161,8 +3269,8 @@ function viewEarn(){
   }
   if(st.pay) head += viewPayouts(st.pay);
   if(st.balance){
-    head += '<div class="card"><div class="krow"><span><b>Hesap bakiyen</b></span><span class="v" style="font-weight:700;color:' + (st.balance > 0 ? 'var(--lime)' : 'var(--danger)') + '">' + (st.balance > 0 ? '' : '−') + tl(Math.abs(st.balance)) + '</span></div>'
-      + '<div class="muted sm">' + (st.balance > 0 ? 'Uygulamadan (kart ya da Hero Cüzdan) ödenen yolculuklardan sana aktarılacak tutar (komisyon düşülmüş).' : 'Nakit yolculuklardan HeroTaksi\'ye ödenecek komisyon.') + '</div></div>';
+    head += '<div class="card"><div class="krow"><span><b>Platform cari farkı</b></span><span class="v" style="font-weight:700;color:' + (st.balance > 0 ? 'var(--lime-ink)' : 'var(--danger)') + '">' + (st.balance > 0 ? '' : '−') + tl(Math.abs(st.balance)) + '</span></div>'
+      + '<div class="muted sm">Bu tutar dönem hesabının bilgilendirme kalemidir. Çekilebilir tutar Hero Cüzdan bakiyesinde gösterilir.</div></div>';
   }
   return head
     + '<div class="card"><div class="muted sm" style="margin-bottom:4px">Bugün · brüt</div>'
@@ -3191,7 +3299,7 @@ function perLbl(a, b){
 }
 function dmy(ms){ return ms ? new Date(ms).toLocaleDateString(LOC, {day:'2-digit', month:'2-digit', year:'numeric', timeZone:'Europe/Istanbul'}) : '—'; }
 function viewPayouts(P){
-  var c = P.current || {}, ST = { onaylandi:'Ödeme bekliyor', devredildi:'Sonraki döneme devretti', odendi:'Ödendi', tahsil_edildi:'Borç kapandı' };
+  var c = P.current || {}, ST = { onaylandi:'İşlem bekliyor', cuzdan aktarildi:'Hero Cüzdan’a aktarıldı', cuzdana_aktarildi:'Hero Cüzdan’a aktarıldı', devredildi:'Sonraki döneme devretti', odendi:'Ödendi', tahsil_edildi:'Borç kapandı' };
   var PM = { iban:'IBAN', papara:'Papara', nakit:'Elden', mahsup:'Mahsup' };
   var h = '<div class="card"><span class="pill lime">Sıradaki ödeme · ' + dmy(c.due) + '</span>' + (c.due_note ? '<div class="muted sm" style="margin-top:6px">' + String(c.due_note).replace(/[<>&"]/g,'') + ' nedeniyle ödeme ilk iş gününe kaydı.</div>' : '')
     + '<div class="big" style="margin-top:8px;color:' + (c.net < 0 ? 'var(--danger)' : 'var(--ink)') + '">' + tl2(c.net) + '</div>'
@@ -3203,7 +3311,7 @@ function viewPayouts(P){
     + (c.fees ? '<div class="krow"><span>Yolcu gelmedi iptal ücretleri (' + c.fees_n + ')</span><span class="v">+' + tl2(c.fees) + '</span></div>' : '')
     + (c.fees_held ? '<div class="krow"><span>Yolcudan aldığın önceki iptal ücretleri</span><span class="v" style="color:var(--danger)">−' + tl2(c.fees_held) + '</span></div>' : '')
     + (c.carry_in ? '<div class="krow"><span>Önceki dönemden devir</span><span class="v">' + tl2(c.carry_in) + '</span></div>' : '')
-    + '<div class="muted sm" style="margin-top:8px">' + (c.net < 0 ? 'Nakit yolculukların komisyonu kart hakedişinden fazla; fark sonraki hakedişten düşülür.' : 'Dönem kapanınca kesinleşir, ' + dmy(c.due) + ' tarihinde hesabına gönderilir.') + (P.min_payout ? ' ' + tl(P.min_payout) + ' altındaki tutar sonraki döneme devreder.' : '') + '</div></div>';
+    + '<div class="muted sm" style="margin-top:8px">' + (c.net < 0 ? 'Nakit yolculukların komisyonu kart hakedişinden fazla; fark sonraki hakedişten düşülür.' : 'Dönem kapanınca kesinleşir ve saat 03:00 kapanışından sonra Hero Cüzdan bakiyene aktarılır.') + (P.min_payout ? ' ' + tl(P.min_payout) + ' altındaki tutar sonraki döneme devreder.' : '') + '</div></div>';
   var list = P.payouts || [];
   h += '<div class="card"><div class="muted sm" style="margin-bottom:4px">Hakedişlerim</div>'
     + (list.length ? list.map(function(p){
@@ -3236,6 +3344,63 @@ function last7(){
   return out;
 }
 
+function viewWallet(){
+  if(!S.wallet) loadDriverWallet();
+  var w = S.wallet || {balance:0,tx:[],withdrawals:[],withdrawal_fee:10};
+  var h = '<div class="h1">Hero Cüzdan</div>'
+    + '<div class="card"><div class="muted sm">Çekilebilir bakiye</div><div class="big" style="font-size:30px;margin:8px 0;color:#8B651C">' + tl2(w.balance || 0) + '</div>'
+    + '<div class="muted sm">Her gün saat 03:00’te kapanan 24 saatlik sürücü cari ekstren, kesintiler sonrası bu bakiyeye aktarılır.</div></div>'
+    + '<div class="card"><b>Bankaya para çek</b><div class="muted sm" style="margin:6px 0 12px">Çekmek istediğin toplam cüzdan tutarını yaz. Her işlemde 10 TL banka masrafı bu tutardan düşülür. Örneğin 1.500 TL çekimde bankana 1.490 TL gönderilir.</div>'
+    + '<label for="walletWithdrawAmount" class="muted sm">Çekim tutarı (₺)</label><input id="walletWithdrawAmount" type="number" min="10.01" max="100000" step="0.01" placeholder="Örn. 1500" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)">'
+    + '<div id="walletNetPreview" class="muted sm" style="margin:8px 0">Banka hesabına geçecek net tutar: —</div>'
+    + '<button class="btn lime" data-act="walletwithdraw" style="width:100%">Para çek</button>'
+    + '<div class="muted sm" style="margin-top:8px">Hafta içi 09:00–17:00 arasında talepler en geç 1 saat içinde işleme alınır. Mesai dışında, hafta sonu ve resmî tatilde ilk iş günü 09:00’da işleme alınır.</div></div>';
+  var ws = w.withdrawals || [];
+  h += '<div class="card"><b>Para çekme işlemlerim</b>' + (ws.length ? ws.map(function(x){
+    return '<div class="krow" style="border-top:1px solid var(--line);padding-top:10px;margin-top:8px"><span><b>' + tl2(x.amount) + '</b><small class="muted sm" style="display:block">Masraf ' + tl2(x.fee) + ' · Bankaya ' + tl2(x.net_amount) + '</small><small class="muted sm">' + new Date(x.requested_at).toLocaleString(LOC) + '</small></span><span class="v">' + esc(x.status === 'bekliyor' ? 'Sırada' : x.status === 'odendi' ? 'Gönderildi' : x.status === 'reddedildi' ? 'Reddedildi' : x.status) + '</span></div>';
+  }).join('') : '<div class="muted sm" style="margin-top:8px">Henüz para çekme talebin yok.</div>') + '</div>';
+  var tx = w.tx || [];
+  h += '<div class="card"><b>Cüzdan hareketleri</b>' + (tx.length ? tx.map(function(x){
+    var plus = Number(x.amount) > 0;
+    return '<div class="krow" style="border-top:1px solid var(--line);padding-top:10px;margin-top:8px"><span>' + esc(x.title || x.kind) + '<small class="muted sm" style="display:block">' + esc(x.note || '') + ' · ' + new Date(x.created).toLocaleDateString(LOC) + '</small></span><span class="v" style="color:' + (plus ? '#39866B' : 'var(--danger)') + '">' + (plus ? '+' : '') + tl2(x.amount) + '</span></div>';
+  }).join('') : '<div class="muted sm" style="margin-top:8px">Henüz cüzdan hareketi yok.</div>') + '</div>';
+  return h + '<button class="btn ghost" data-act="refresh">Yenile</button>';
+}
+function viewVehicles(){
+  if(!S.vehicles.length) loadVehicles();
+  var h = '<div class="h1">Araçlarım</div><div class="muted sm" style="margin:0 2px 12px">En fazla 3 araç kaydedebilirsin. Yeni araçlar, belgeleri yüklendikten ve yönetim onayından geçtikten sonra kullanılabilir.</div>';
+  if(!S.vehicles.length) h += '<div class="card muted sm">Henüz kayıtlı aracın yok.</div>';
+  h += (S.vehicles || []).map(function(v){
+    var status = v.approval_status === 'onayli' ? (v.active ? 'Aktif araç' : 'Onaylandı') : v.approval_status === 'reddedildi' ? 'Reddedildi' : 'Onay bekliyor';
+    var docs = (S.vehicleDocs || []).filter(function(d){ return d.vehicle_id === v.id; });
+    var required = [['ruhsat','Araç ruhsatı'],['ibb_taksi_ruhsati','İBB taksi çalışma ruhsatı'],['sigorta','Trafik sigortası'],['muayene','Araç muayenesi']];
+    return '<div class="card"><div class="krow"><span><b>' + esc(v.plate) + '</b><small class="muted sm" style="display:block">' + esc([v.brand,v.model,v.year].filter(Boolean).join(' ')) + '</small></span><span class="pill">' + status + '</span></div>'
+      + (v.review_note ? '<div class="muted sm" style="margin:6px 0">' + esc(v.review_note) + '</div>' : '')
+      + (v.approval_status === 'onayli' && !v.active ? '<button class="btn ghost" data-act="vehicleactivate" data-id="' + esc(v.id) + '">Bu aracı aktif et</button>' : '')
+      + (v.approval_status === 'bekliyor' ? '<div class="muted sm" style="margin:8px 0">Onay için aşağıdaki dört belgenin yüklenmesi gerekir.</div>' + required.map(function(d){
+          var done = docs.some(function(x){ return x.kind === d[0]; });
+          return '<label class="veh-doc"><span>' + d[1] + (done ? ' · yüklendi' : ' · gerekli') + '</span><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" data-vehdoc data-vehicle="' + esc(v.id) + '" data-kind="' + d[0] + '"></label>';
+        }).join('') : '')
+      + '<div class="muted sm" style="margin-top:8px">Belgeler: ' + (docs.length ? docs.map(function(x){ return esc(x.name || x.kind); }).join(' · ') : 'Henüz belge yüklenmedi') + '</div></div>';
+  }).join('');
+  if(S.vehicleForm){
+    h += '<div class="card"><b>Yeni araç ekle</b><label class="muted sm" for="vehPlate">Plaka</label><input id="vehPlate" maxlength="16" placeholder="34 ABC 123" autocapitalize="characters">'
+      + '<label class="muted sm" for="vehBrand">Marka</label><input id="vehBrand" maxlength="30" placeholder="Örn. Toyota">'
+      + '<label class="muted sm" for="vehModel">Model</label><input id="vehModel" maxlength="30" placeholder="Örn. Corolla">'
+      + '<label class="muted sm" for="vehColor">Renk</label><input id="vehColor" maxlength="20" placeholder="Örn. Beyaz">'
+      + '<label class="muted sm" for="vehYear">Model yılı</label><input id="vehYear" type="number" min="1990" max="2100" placeholder="2024">'
+      + '<button class="btn lime" data-act="vehicleadd" style="width:100%;margin-top:10px">Aracı kaydet</button>'
+      + '<button class="btn ghost" data-act="vehicleform" style="width:100%;margin-top:8px">Vazgeç</button></div>';
+  } else if(S.vehicles.length < 3) h += '<button class="btn lime" data-act="vehicleform" style="width:100%">+ Yeni araç ekle</button>';
+  return h;
+}
+function viewDriverNotifications(){
+  var list = S.notes || [];
+  return '<div class="h1">Bildirimler</div>' + (list.length ? '<div class="card">' + list.map(function(n){
+    return '<button class="note unread" data-act="dr-note-read" data-id="' + esc(n.id) + '" style="display:block;width:100%;text-align:left;padding:12px 4px;border:0;border-bottom:1px solid var(--line);background:transparent;color:inherit"><b>' + esc(n.title || 'Bildirim') + '</b><p style="margin:5px 0;font-size:13px;line-height:1.45">' + esc(n.body || '') + '</p><small class="muted">' + new Date(n.created).toLocaleString(LOC) + ' · Okunduğunda kaldırılır</small></button>';
+  }).join('') + '</div>' : '<div class="card muted sm">Yeni bildirim yok. Okunmamış bildirimler 3 gün sonra otomatik kaldırılır.</div>');
+}
+
 function viewHist(){
   if(!S.trips.length){
     return '<div class="h1">Yolculuklar</div>'
@@ -3266,6 +3431,28 @@ function pfVal(k, def){ return PF[k] != null ? PF[k] : (def || ''); }
 document.addEventListener('input', function(e){
   var map = { pfPlate:'plate', pfEmail:'email', pfPhone:'phone' };
   if(e.target && map[e.target.id]) PF[map[e.target.id]] = e.target.value;
+});
+document.addEventListener('input', function(e){
+  if(e.target && e.target.id === 'walletWithdrawAmount'){
+    var n = Number(e.target.value), p = document.getElementById('walletNetPreview');
+    if(p) p.textContent = Number.isFinite(n) && n > 10 ? 'Banka hesabına geçecek net tutar: ' + tl2(n - 10) + ' · banka masrafı 10 TL' : 'Banka hesabına geçecek net tutar: —';
+  }
+});
+document.addEventListener('change', function(e){
+  var input = e.target;
+  if(!input || !input.matches || !input.matches('[data-vehdoc]') || !input.files || !input.files[0]) return;
+  var file = input.files[0], vehicleId = input.getAttribute('data-vehicle'), kind = input.getAttribute('data-kind');
+  if(file.size > 1100000){ toast('Dosya 1 MB civarında olmalı'); input.value=''; return; }
+  var reader = new FileReader();
+  reader.onload = function(){
+    var data = String(reader.result || '').split(',')[1] || '';
+    api('/driver/document',{method:'POST',body:{vehicle_id:vehicleId,kind:kind,name:file.name,mime:file.type,data:data}}).then(function(r){
+      if(r && r.ok){ toast('Belge yüklendi'); loadVehicles(); }
+      else toast((r && r.error) || 'Belge yüklenemedi');
+    }).catch(function(){ toast('Belge yüklenemedi'); });
+  };
+  reader.onerror = function(){ toast('Dosya okunamadı'); };
+  reader.readAsDataURL(file);
 });
 function viewAcc(){
   var st = S.stats;
@@ -3369,6 +3556,9 @@ function render(){
   else if(S.tab === 'earn') v = viewEarn();
   else if(S.tab === 'hist') v = viewHist();
   else if(S.tab === 'res') v = viewRes();
+  else if(S.tab === 'wallet') v = viewWallet();
+  else if(S.tab === 'vehicles') v = viewVehicles();
+  else if(S.tab === 'notifications') v = viewDriverNotifications();
   else v = viewAcc();
   if(S.tab !== 'req') v = '<button class="kp-home" data-act="tab" data-v="req"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Ana sayfa</span></button>' + v;
   el('view').innerHTML = v;
