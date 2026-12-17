@@ -90,6 +90,9 @@ jobs:
       - name: Sürücü hakedişleri (dönem, stopaj, devir, ödeme)
         if: ${{ success() && !cancelled() }}
         run: OUTBOX="$RUNNER_TEMP/outbox.jsonl" node tests/payouts.mjs
+      - name: Hero Cüzdan, araçlar, bildirimler ve yumuşak tasarım statik kontrolleri
+        if: ${{ success() && !cancelled() }}
+        run: node --check server/worker.js && node --check tests/driver-wallet-static.mjs && node tests/driver-wallet-static.mjs
       - name: Yolcu ↔ sürücü mesajlaşma
         if: ${{ success() && !cancelled() }}
         run: node tests/chat.mjs
