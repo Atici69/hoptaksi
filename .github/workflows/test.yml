@@ -32,6 +32,8 @@ jobs:
           echo "Dağıtım yalnızca yenilenmiş GitHub Actions Secrets kullanıyor."
       - name: Google Maps geçişi statik güvenlik ve uyumluluk testleri
         run: node --check brand/google-maps-loader.js && node --check brand/google-maps-compat.js && node --check tests/google-maps-static.mjs && node --check tests/google-maps-live-smoke.mjs && node --check tests/maps-config-origin.mjs && node tests/google-maps-static.mjs && node tests/maps-config-origin.mjs
+      - name: Kurumsal HeroTaksi sitesi
+        run: node --check tests/marketing-site-static.mjs && node tests/marketing-site-static.mjs
       - name: Natro SQLite / D1 batch atomikliği
         run: node tests/natro-d1.mjs
       - name: Kuyruk çağrı tek-slot şeması (yalıtılmış SQLite)
@@ -124,7 +126,7 @@ jobs:
       - name: Yolcu yönetimi, şikâyet ve bildirim
         if: ${{ success() && !cancelled() }}
         run: node tests/members.mjs
-      - name: Kahraman seviyeleri ve yolcu puanı
+      - name: Sürücü seviyeleri ve yolcu puanı
         if: ${{ success() && !cancelled() }}
         run: node tests/levels.mjs
       - name: Ödeme (nakit · kredi kartı / Sipay)
