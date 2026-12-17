@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HeroTaksi · Yeni Tasarım Önerisi (Yolcu + Sürücü)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#EAE6DD;color:#23272F;font-family:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;padding:38px 28px 90px}
+.page{max-width:1700px;margin:0 auto}
+h1{font-family:"Baloo 2",Nunito,sans-serif;font-size:36px;line-height:1.05;margin:0 0 8px}
+.lead{color:#5B6470;max-width:820px;line-height:1.55;margin:0 0 22px;font-weight:600;font-size:15px}
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.sw{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #D9D3C6;border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:800}
+.sw i{width:15px;height:15px;border-radius:50%;display:block;border:1px solid rgba(0,0,0,.08)}
+h2{font-family:"Baloo 2",Nunito,sans-serif;font-size:27px;margin:46px 0 4px}
+.sub{color:#5B6470;font-weight:600;margin:0 0 20px;font-size:14px}
+.grid{display:flex;flex-wrap:wrap;gap:30px;align-items:flex-start}
+.fig{width:392px;max-width:100%}
+.cap{font-weight:800;font-size:15px;margin:0 0 9px;line-height:1.25}
+.cap span{display:block;font-weight:600;color:#66707C;font-size:12.5px;margin-top:3px;line-height:1.4}
+.p{width:392px;max-width:100%;border-radius:48px;padding:10px;background:#161A21;box-shadow:0 26px 60px rgba(40,32,10,.22),inset 0 0 0 1px #2c323c;
+--bg:#F7F5F0;--surf:#FFFFFF;--surf2:#F2EFE8;--line:#E7E2D8;--text:#23272F;--muted:#737A85;--yel:#FFD21F;--yink:#9A6A00;--red:#D95757;--ok:#2E9E6B;--map:#ECEAE3;--rd:#FBF9F4;--pk:#D9EDD2;--wt:#D6E8F0}
+.p.dark{--bg:#0B1322;--surf:#141F33;--surf2:#1B2A42;--line:#263852;--text:#EEF3F7;--muted:#8B99A8;--yel:#FFD21F;--yink:#FFD21F;--red:#FF7A7A;--ok:#3DDC97;--map:#0E1A2D;--rd:#1D2E46;--pk:#14332B;--wt:#10314A;background:#0c1424;box-shadow:0 26px 60px rgba(0,0,0,.4),inset 0 0 0 1px #2b3a52}
+.scr{height:820px;border-radius:38px;overflow:hidden;background:var(--bg);color:var(--text);display:flex;flex-direction:column;position:relative;font-size:14px;line-height:1.3}
+.sb{display:flex;justify-content:space-between;align-items:center;padding:13px 24px 4px;font-size:12px;font-weight:800;z-index:6;flex:none}
+.sb.ov{position:absolute;left:0;right:0;top:0}
+.sb .r{display:flex;gap:5px;align-items:center}
+.sb i{display:block;width:17px;height:9px;border-radius:2px;background:currentColor;opacity:.8}
+.mapwrap{position:relative;flex:1;min-height:0;overflow:hidden}
+.map{position:absolute;inset:0;background:radial-gradient(circle at 27% 21%,var(--pk) 0 8%,transparent 9%),radial-gradient(circle at 78% 76%,var(--wt) 0 7%,transparent 8%),repeating-linear-gradient(38deg,transparent 0 52px,var(--rd) 52px 60px),repeating-linear-gradient(-32deg,transparent 0 70px,var(--rd) 70px 77px),var(--map)}
+.rt{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.rt .base{fill:none;stroke:var(--surf);stroke-width:11;stroke-linecap:round;opacity:.95}
+.rt .ln{fill:none;stroke:var(--yel);stroke-width:5.5;stroke-linecap:round}
+.heat{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,210,31,.42),transparent 70%);z-index:2;pointer-events:none}
+.brand{position:absolute;left:18px;top:46px;display:flex;align-items:center;gap:8px;z-index:6}
+.mark{width:34px;height:34px;border-radius:11px;background:var(--yel);display:grid;place-items:center;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:19px;color:#1b1b1b;box-shadow:0 6px 14px rgba(0,0,0,.16)}
+.word{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:19px;letter-spacing:-.4px}
+.word b{color:var(--yink)}
+.ava{position:absolute;right:16px;top:44px;width:38px;height:38px;border-radius:50%;background:var(--surf);border:1px solid var(--line);display:grid;place-items:center;font-weight:800;color:var(--yink);z-index:6;box-shadow:0 4px 12px rgba(0,0,0,.1)}
+.mk{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;font-weight:800;z-index:3}
+.mk b{width:16px;height:16px;border-radius:50%;background:var(--yel);border:3px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.28);display:block}
+.mk.end b{background:#23272F;border-color:#fff;border-radius:4px;width:14px;height:14px}
+.mk.car b{width:32px;height:32px;border-radius:50%;background:var(--yel);border:0;display:grid;place-items:center;font-size:14px;box-shadow:0 6px 16px rgba(0,0,0,.3)}
+.mk span{background:var(--surf);color:var(--text);padding:3px 9px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.16);white-space:nowrap}
+.toppill{position:absolute;left:50%;top:48px;transform:translateX(-50%);z-index:6;display:inline-flex;align-items:center;gap:7px;background:var(--surf);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:12px;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:nowrap}
+.toppill i{width:8px;height:8px;border-radius:50%;background:var(--yel);display:block}
+.sheet{position:relative;z-index:5;flex:none;background:var(--surf);border-radius:28px 28px 0 0;padding:8px 18px 16px;box-shadow:0 -12px 34px rgba(0,0,0,.10);display:flex;flex-direction:column}
+.grab{width:40px;height:4px;border-radius:4px;background:var(--line);margin:4px auto 12px;flex:none}
+.h1{font-family:"Baloo 2",Nunito,sans-serif;font-size:22px;font-weight:700;margin:0 0 2px;line-height:1.15}
+.h1s{font-family:"Baloo 2",Nunito,sans-serif;font-size:23px;font-weight:700;margin:0;line-height:1.15}
+.sm{font-size:12px;color:var(--muted);font-weight:600}
+.dtop{display:flex;align-items:center;gap:10px;padding:2px 18px 12px;flex:none}
+.dtop .h1s{flex:1}
+.back{width:36px;height:36px;border-radius:50%;background:var(--surf2);border:1px solid var(--line);display:grid;place-items:center;font-size:21px;font-weight:700;flex:none;line-height:1}
+.ringbtn{width:36px;height:36px;border-radius:50%;background:var(--surf2);border:1px solid var(--line);display:grid;place-items:center;font-size:15px;flex:none}
+.ph{display:flex;align-items:center;gap:10px;padding:2px 18px 12px;flex:none}
+.srch{display:flex;align-items:center;gap:9px;background:var(--surf2);border:1px solid var(--line);border-radius:16px;padding:12px 13px;font-weight:700;font-size:14px;flex:1;min-width:0;white-space:nowrap;overflow:hidden}
+.srch em{font-style:normal;color:var(--yink);font-size:16px}
+.body{flex:1;min-height:0;padding:0 18px}
+.t{font-size:10.5px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:var(--muted);margin:14px 2px 7px}
+.li{display:flex;align-items:center;gap:12px;padding:11px 0}
+.li+.li{border-top:1px solid var(--line)}
+.ico{width:38px;height:38px;border-radius:13px;background:var(--surf2);display:grid;place-items:center;font-size:17px;flex:none}
+.li .m{flex:1;min-width:0}
+.li .m b{display:block;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .m small{display:block;font-size:11.5px;color:var(--muted);font-weight:600;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .r{text-align:right;font-weight:800;font-size:13.5px;white-space:nowrap}
+.li .r small{display:block;font-size:11px;color:var(--muted);font-weight:700;margin-top:1px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px;border-radius:999px;background:var(--yel);color:#12151A;font-weight:800;font-size:15px;box-shadow:0 8px 20px rgba(255,210,31,.22);flex:none}
+.btn.ghost{background:var(--surf2);color:var(--text);border:1px solid var(--line);box-shadow:none}
+.btn.red{background:transparent;color:var(--red);border:1px solid var(--line);box-shadow:none}
+.row{display:flex;gap:9px}
+.row .btn{padding:12px 8px;font-size:13px;flex:1}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:10.5px;font-weight:800;background:rgba(255,210,31,.18);color:var(--yink);white-space:nowrap}
+.pill.grey{background:var(--surf2);color:var(--muted)}
+.pill.ok{background:rgba(61,200,140,.16);color:var(--ok)}
+.tabs{display:flex;background:var(--surf);border-top:1px solid var(--line);padding:8px 6px 14px;flex:none;z-index:6}
+.tabs div{flex:1;text-align:center;font-size:10.5px;font-weight:700;color:var(--muted);display:flex;flex-direction:column;gap:3px;align-items:center;line-height:1.1}
+.tabs div.on{color:var(--yink)}
+.tabs em{font-style:normal;font-size:19px;line-height:1}
+.hello{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.place{flex:1;display:flex;align-items:center;gap:10px;background:var(--surf2);border:1px solid var(--line);border-radius:18px;padding:11px;min-width:0}
+.place .ico{width:34px;height:34px;border-radius:12px;background:var(--surf)}
+.place b{display:block;font-size:13.5px}
+.place small{font-size:11px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:118px}
+.route{display:flex;gap:10px}
+.rail{display:flex;flex-direction:column;align-items:center;padding-top:5px}
+.rail i{width:10px;height:10px;border-radius:50%;background:var(--yel);display:block}
+.rail i.e{background:var(--text);border-radius:3px}
+.rail u{flex:1;width:2px;background:var(--line);margin:3px 0;min-height:18px}
+.rx{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;font-size:13.5px;font-weight:800}
+.rx div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rx small{display:block;font-size:10px;color:var(--muted);font-weight:700;letter-spacing:.4px;text-transform:uppercase;margin-bottom:1px}
+.veh{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);border-radius:18px;padding:10px 12px;margin-bottom:8px;background:var(--surf)}
+.veh.on{border-color:var(--yel);background:rgba(255,210,31,.10)}
+.veh .ico{font-size:20px}
+.veh .m{flex:1}
+.veh b{display:block;font-size:14px}
+.veh small{color:var(--muted);font-size:11.5px;font-weight:600}
+.veh .pr{margin-left:auto;text-align:right;font-weight:800;font-size:15px}
+.veh .pr small{display:block}
+.payrow{display:flex;align-items:center;gap:10px;background:var(--surf2);border:1px solid var(--line);border-radius:16px;padding:11px 13px;margin-bottom:12px;font-size:12.5px;font-weight:800}
+.payrow .ch{margin-left:auto;color:var(--muted);font-weight:700}
+.prog{height:6px;border-radius:6px;background:var(--surf2);overflow:hidden;margin:8px 0}
+.prog i{display:block;height:100%;background:var(--yel);border-radius:6px}
+.eta{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.eta b{font-family:"Baloo 2",sans-serif;font-size:30px;line-height:1;letter-spacing:-.5px}
+.eta b small{font-family:"Nunito",sans-serif;font-size:12px;color:var(--muted);font-weight:700;display:block;margin-top:3px;letter-spacing:0}
+.eta .pr{text-align:right;font-weight:800;font-size:18px}
+.eta .pr small{display:block;font-size:11px;color:var(--muted);font-weight:700}
+.drv{display:flex;align-items:center;gap:12px;background:var(--surf2);border:1px solid var(--line);border-radius:20px;padding:12px}
+.dava{width:46px;height:46px;border-radius:50%;background:var(--yel);display:grid;place-items:center;font-weight:800;color:#141414;font-size:16px;flex:none}
+.drv .m{flex:1;min-width:0}
+.drv .m b{display:block;font-size:14px}
+.drv .m small{display:block;font-size:11.5px;color:var(--muted);font-weight:600;margin-top:1px}
+.plate{background:var(--yel);color:#111;border-radius:6px;padding:3px 7px;font-size:11.5px;font-weight:800;letter-spacing:.3px}
+.pinbox{display:flex;justify-content:space-between;align-items:center;background:rgba(255,210,31,.13);border:1px solid rgba(255,210,31,.35);border-radius:16px;padding:10px 14px;margin:10px 0 12px}
+.pinbox small{font-size:11.5px;font-weight:700;color:var(--muted)}
+.pinbox b{font-size:20px;letter-spacing:5px;color:var(--yink);font-weight:800}
+.check{width:58px;height:58px;border-radius:50%;background:var(--yel);display:grid;place-items:center;margin:8px auto 10px;font-size:27px;color:#111;font-weight:800}
+.rec{background:var(--surf);border:1px solid var(--line);border-radius:22px;padding:14px 16px;margin:12px 0}
+.kv{display:flex;justify-content:space-between;padding:5px 0;font-size:13px;color:var(--muted);font-weight:600}
+.kv b{color:var(--text);font-weight:800}
+.kv.tot{border-top:1px dashed var(--line);margin-top:6px;padding-top:10px;font-size:15.5px;color:var(--text);font-weight:800}
+.kv.tot b{font-size:16px}
+.stars{display:flex;justify-content:center;gap:10px;font-size:32px;color:var(--line);margin:2px 0 10px;letter-spacing:0}
+.stars .on{color:var(--yel)}
+.chips{display:flex;gap:7px;margin-bottom:12px}
+.chip{flex:1;text-align:center;padding:9px 0;border-radius:999px;border:1px solid var(--line);background:var(--surf);font-size:12px;font-weight:800;color:var(--muted);white-space:nowrap}
+.chip.on{background:var(--yel);color:#111;border-color:var(--yel)}
+.wallet{background:linear-gradient(135deg,#FFF3C4,#FFE08A);border:1px solid #F0D67C;border-radius:24px;padding:16px;color:#2A2208;margin-bottom:12px}
+.wallet small{font-size:11.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;opacity:.65}
+.wallet .amt{font-family:"Baloo 2",sans-serif;font-size:33px;font-weight:800;letter-spacing:-.5px;margin:2px 0 12px}
+.wallet .btn{background:#171B22;color:#fff;box-shadow:none;padding:11px;font-size:13px}
+.prof{display:flex;align-items:center;gap:12px;background:var(--surf);border:1px solid var(--line);border-radius:20px;padding:14px;margin-bottom:12px}
+.prof .m{flex:1;min-width:0}
+.prof .m b{display:block;font-size:15px}
+.prof .m small{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-top:1px}
+.dhead{display:flex;align-items:center;gap:9px;padding:2px 16px 10px;z-index:7;flex:none}
+.onl{display:flex;align-items:center;gap:7px;background:var(--surf);border:1px solid var(--line);border-radius:999px;padding:5px 6px 5px 12px;font-size:12px;font-weight:800}
+.onl i{width:34px;height:22px;border-radius:99px;background:var(--yel);position:relative;display:block;flex:none}
+.onl i:after{content:"";position:absolute;right:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#0B1322}
+.sos{width:38px;height:38px;border-radius:50%;background:rgba(255,107,107,.16);color:#FF9A9A;border:1px solid rgba(255,107,107,.42);display:grid;place-items:center;font-size:10.5px;font-weight:800;flex:none}
+.demand{position:absolute;left:16px;top:52px;z-index:6;display:inline-flex;align-items:center;gap:7px;background:rgba(11,19,34,.86);border:1px solid rgba(255,210,31,.4);color:#FFE28A;border-radius:999px;padding:7px 12px;font-size:11.5px;font-weight:800;backdrop-filter:blur(6px)}
+.big{font-family:"Baloo 2",sans-serif;font-size:36px;font-weight:800;letter-spacing:-1px;line-height:1.05}
+.big small{font-family:"Nunito",sans-serif;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:0;display:block;margin-top:3px}
+.mini3{display:flex;gap:8px;margin-top:12px}
+.mini3 div{flex:1;background:var(--surf2);border:1px solid var(--line);border-radius:16px;padding:9px 10px}
+.mini3 b{display:block;font-size:15.5px;font-weight:800}
+.mini3 small{display:block;font-size:10.5px;color:var(--muted);font-weight:700;margin-top:1px}
+.goal{margin-top:10px}
+.goal .lbl{display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:var(--muted)}
+.steps{display:flex;gap:6px;margin-bottom:11px}
+.steps i{flex:1;height:4px;border-radius:4px;background:var(--surf2)}
+.steps i.on{background:var(--yel)}
+.ring{width:56px;height:56px;border-radius:50%;background:conic-gradient(var(--yel) 0 65%,var(--surf2) 0);display:grid;place-items:center;flex:none}
+.ring b{width:44px;height:44px;border-radius:50%;background:var(--surf);display:grid;place-items:center;font-size:17px;font-weight:800}
+.slide{position:relative;height:54px;border-radius:999px;background:var(--yel);color:#12151A;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;margin-top:12px;flex:none}
+.knob{position:absolute;left:5px;top:5px;width:44px;height:44px;border-radius:50%;background:#0B1322;color:#fff;display:grid;place-items:center;font-size:19px}
+.skip{text-align:center;color:var(--muted);font-size:12.5px;font-weight:800;padding:11px 0 2px}
+.meter{background:var(--surf2);border:1px solid var(--line);border-radius:20px;padding:13px 15px;margin-bottom:11px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.meter b{font-family:"Baloo 2",sans-serif;font-size:30px;line-height:1;letter-spacing:-.5px}
+.meter b small{font-family:"Nunito",sans-serif;display:block;font-size:11px;color:var(--muted);font-weight:700;letter-spacing:0;margin-top:3px}
+.meter .r{text-align:right;font-size:12px;font-weight:800;color:var(--muted);line-height:1.5}
+.seg{display:flex;background:var(--surf2);border:1px solid var(--line);border-radius:999px;padding:3px;margin-bottom:12px}
+.seg span{flex:1;text-align:center;padding:8px 0;border-radius:999px;font-size:12.5px;font-weight:800;color:var(--muted)}
+.seg span.on{background:var(--yel);color:#111}
+.bars{display:flex;align-items:flex-end;gap:8px;height:88px;margin-top:8px}
+.bars div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;font-size:10px;font-weight:700;color:var(--muted)}
+.bars i{display:block;width:100%;border-radius:6px 6px 3px 3px;background:var(--surf2)}
+.bars i.hi{background:var(--yel)}
+.lvl{display:flex;align-items:center;gap:12px}
+.lvl .ico{width:50px;height:50px;border-radius:16px;background:rgba(255,210,31,.16);font-size:25px}
+.lvl b{display:block;font-size:16px}
+.lvl small{display:block;font-size:11.5px;color:var(--muted);font-weight:600;margin-top:1px}
+.bens{display:grid;gap:6px;margin-top:10px}
+.bens div{display:flex;align-items:center;gap:9px;padding:9px 11px;border:1px solid var(--line);border-radius:13px;font-size:12.5px;font-weight:700}
+.bens div i{width:18px;height:18px;border-radius:50%;background:rgba(255,210,31,.18);color:var(--yink);display:grid;place-items:center;font-size:10px;font-style:normal;font-weight:800;flex:none}
+.warn{background:rgba(255,210,31,.12);border:1px solid rgba(255,210,31,.35);border-radius:18px;padding:11px 13px;font-size:12.5px;font-weight:700;margin-bottom:12px;display:flex;gap:10px;align-items:center;line-height:1.35}
+.foot{max-width:900px;margin-top:50px;padding-top:20px;border-top:1px solid #D5CFC2;color:#6A717C;font-size:12.5px;font-weight:600;line-height:1.55}
+.mnav{display:none;position:sticky;top:8px;z-index:50;background:#fff;border:1px solid #D5CFC2;border-radius:18px;padding:8px 10px;margin:0 0 16px;box-shadow:0 8px 22px rgba(40,32,10,.14);align-items:center;gap:8px}
+.mnav button{width:40px;height:40px;border-radius:50%;background:#F2EFE8;border:1px solid #E7E2D8;font-size:20px;font-weight:800;color:#23272F;flex:none;display:grid;place-items:center;line-height:1}
+.mnav select{flex:1;min-width:0;height:40px;border-radius:12px;background:#F7F5F0;border:1px solid #E7E2D8;font-family:inherit;font-size:13px;font-weight:800;color:#23272F;padding:0 8px}
+.mnav .mc{font-size:12px;font-weight:800;color:#737A85;flex:none;min-width:44px;text-align:center}
+@media (max-width:760px){
+body{padding:16px 12px 44px}
+h1{font-size:27px}
+.lead{font-size:13.5px;margin-bottom:14px}
+.legend{display:none}
+.mnav{display:flex}
+h2{font-size:23px;margin:26px 0 4px}
+.sub{font-size:13px;margin-bottom:12px}
+.grid{gap:0}
+.fig{display:none;width:100%}
+.fig.show{display:block}
+.cap{font-size:15.5px;margin-bottom:10px}
+.p{width:100%;border-radius:40px;padding:6px}
+.scr{height:750px;border-radius:34px}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>HeroTaksi · Yeni Tasarım Önerisi</h1>
+  <p class="lead">Yolcu ve sürücü uygulaması için tüm ekranlar. Bu bir görsel taslaktır; uygulama kodu değiştirilmedi. Yolcu tarafı sıcak ve aydınlık, sürücü tarafı koyu ve sakin. İki tarafta da sarı ana eylem rengi, yuvarlak kartlar ve tek alt menü var.</p>
+  <div class="mnav" aria-label="Ekran seç">
+    <button type="button" id="mPrev" aria-label="Önceki ekran">‹</button>
+    <select id="mSel" aria-label="Ekran seç"></select>
+    <span class="mc" id="mCount"></span>
+    <button type="button" id="mNext" aria-label="Sonraki ekran">›</button>
+  </div>
+  <h2>Yolcu uygulaması</h2>
+  <p class="sub">9 ekran: ana sayfa, adres seçimi, araç seçimi, sürücü geliyor, yolculuk, yolculuk sonu, yolculuklar, cüzdan, hesap.</p>
+  <div class="grid">
+    <div class="fig"><p class="cap">Y1 · Ana sayfa<span>Harita tam ekran. Altta tek kart: selamlama, büyük arama, Ev ve İş kısayolları, son yolculuklar.</span></p></div>
+    <div class="fig"><p class="cap">Y2 · Adres seçimi<span>Üstte arama, ortada harita ve sabit pin, altta öneriler. Tek dokunuşla biniş noktası seçilir.</span></p></div>
+    <div class="fig"><p class="cap">Y3 · Araç ve fiyat seçimi<span>Rota özeti, tek sütun araç listesi, ödeme satırı ve tek ana buton. Seçili kart sarı çerçeveli.</span></p></div>
+    <div class="fig"><p class="cap">Y4 · Sürücü geliyor<span>Büyük kalan süre ve ilerleme çubuğu, sürücü kartı, Ara ve Mesaj butonları, PIN kutusu.</span></p></div>
+    <div class="fig"><p class="cap">Y5 · Yolculuk sırasında<span>Harita odakta. Altta tahmini varış, tutar, rota ve üç hızlı işlem: SOS, Paylaş, Sürücü.</span></p></div>
+    <div class="fig"><p class="cap">Y6 · Yolculuk sonu<span>Net tutar ve şeffaf döküm, puanlama, tek satır bahşiş ve tek ana buton.</span></p></div>
+    <div class="fig"><p class="cap">Y7 · Yolculuklar<span>Ay özeti ve tarih gruplarına ayrılmış liste. Her satırda rota, saat, tutar ve durum.</span></p></div>
+    <div class="fig"><p class="cap">Y8 · Hero Cüzdan<span>Sarı bakiye kartı, hızlı yükleme tutarları ve son işlemler.</span></p></div>
+    <div class="fig"><p class="cap">Y9 · Hesap<span>Profil kartı ve tek sütun menü. Bildirim, dil, ödeme, kampanya, destek ve çıkış.</span></p></div>
+  </div>
+  <h2>Sürücü uygulaması</h2>
+  <p class="sub">9 ekran: ana sayfa, çağrı kartı, binişe gidiş, aktif yolculuk, seviye ve hedef, kazanç, ödeme, geçmiş, hesap ve belgeler.</p>
+  <div class="grid">
+    <div class="fig"><p class="cap">S1 · Ana sayfa<span>Koyu harita ve yoğunluk bölgeleri. Üstte çevrimiçi anahtarı ve SOS. Altta günlük kazanç, hedef çubuğu ve üç özet.</span></p></div>
+    <div class="fig"><p class="cap">S2 · Çağrı kartı<span>Tek ekranda çağrı: geri sayım halkası, büyük ücret, rota, mesafe ve nakit bilgisi. Kabul için sağa kaydırma, Geç ayrık ve küçük.</span></p></div>
+    <div class="fig"><p class="cap">S3 · Binişe gidiş<span>Adım çubuğu "Yola çık"ta. Kalan süre, yolcu adı ve PIN. Tek ana buton: Yolcuyu aldım · Başlat.</span></p></div>
+    <div class="fig"><p class="cap">S4 · Aktif yolculuk<span>Adım çubuğu "Biniş"te. Taksimetre kutusu sabit ve büyük. Tek ana buton: Yolculuğu bitir.</span></p></div>
+    <div class="fig"><p class="cap">S5 · Seviye ve hedef<span>Seviye kartı ve günlük hedef tek yerde. Avantajlar kısa liste, ilerleme çubukları net.</span></p></div>
+    <div class="fig"><p class="cap">S6 · Kazanç<span>Dönem sekmeleri, net kazanç, brüt/komisyon dökümü ve 7 günlük çubuk grafik.</span></p></div>
+    <div class="fig"><p class="cap">S7 · Ödeme<span>Çekilebilir bakiye, banka hesabı, tek ödeme butonu, süre notu ve son ödemeler.</span></p></div>
+    <div class="fig"><p class="cap">S8 · Geçmiş<span>Yolculuklar tarih gruplarına ayrılır. Satırda rota, saat, mesafe ve tutar var. Şikâyet detayda.</span></p></div>
+    <div class="fig"><p class="cap">S9 · Hesap ve belgeler<span>Profil kartı, süresi yaklaşan belge uyarısı ve tek sütun menü.</span></p></div>
+  </div>
+  <p class="foot">Not: Bu sayfa yalnızca tasarım önerisidir. Uygulama kodları, HTML dosyaları ve sunucu değiştirilmedi. Örnek isimler, tutarlar ve adresler temsilidir. Tam görsel önizleme: https://hoptaksi-tasar-m-nwoyfs-preview.freebuff.site/</p>
+</div>
+</body>
+</html>
