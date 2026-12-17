@@ -10,10 +10,12 @@ check('Sürücü cüzdanı ayrı ledger ve çekim kuyruğu tabloları kullanır'
   worker.includes('CREATE TABLE IF NOT EXISTS driver_withdrawals'));
 check('Günlük 03:00 kapanışı hakedişi cüzdana idempotent aktarır',
   worker.includes('async function creditPayoutToWallet') &&
+  worker.includes("const dailyCfg = Object.assign({}, cfg, { period: 'gunluk' })") &&
   worker.includes("idempotency_key = ?") &&
   worker.includes("pay_method = 'cuzdan'") &&
   worker.includes("event.cron !== '0 0 * * *'") &&
-  worker.includes('autoPayoutDrafts(env)'));
+  worker.includes('autoPayoutDrafts(env)') &&
+  cron.includes('crons = ["*/5 * * * *", "0 0 * * *"]'));
 check('Para çekmede 10 TL kesilir ve bankaya net tutar hesaplanır',
   worker.includes('const amount = Math.round(Number(body.amount) * 100) / 100, fee = 10') &&
   worker.includes('r2(amount - fee)'));
