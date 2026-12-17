@@ -1457,7 +1457,8 @@ var S = {
   vehicles: [],
   vehicleDocs: [],
   notes: [],
-  vehicleForm: false
+  vehicleForm: false,
+  vehiclesLoaded: false
 };
 /* Sürücü akışı 3 adım: Kabul et → Yolculuğu başlat → Bitir (taksimetre tutarı).
    "Yolcuya geldim" adımı yok: sürücü binme noktasına ~100 m yaklaşınca sunucu kendiliğinden "geldi" işaretler
@@ -1497,11 +1498,12 @@ function loadDriverWallet(){
 function loadVehicles(){
   return api('/driver/vehicles').then(function(r){
     if(r && r.ok){
-      S.vehicles = r.vehicles || []; S.vehicleDocs = r.documents || [];
+      S.vehicles = r.vehicles || []; S.vehicleDocs = r.documents || []; S.vehiclesLoaded = true;
       var active = S.vehicles.filter(function(v){ return v.active && v.approval_status === 'onayli'; })[0];
       if(active){ ME.plate = active.plate; ME.car = [active.brand,active.model].filter(Boolean).join(' ') || ME.car; ME.hasVehicle = true; }
-      else { ME.hasVehicle = false; }
+      else { ME.hasVehicle = false; ME.plate = ''; ME.car = ''; }
       if(S.tab==='vehicles') render();
+      if(el('merkez') && !el('merkez').hidden) el('merkez').innerHTML = merkezHtml();
     }
   }).catch(function(){});
 }
@@ -1515,7 +1517,7 @@ function readDriverNote(id){
   api('/driver/notifications/read',{method:'POST',body:id?{id:id}:{}}).then(function(){
     S.notes = S.notes.filter(function(n){ return id && n.id !== id; });
     if(S.tab==='notifications') render();
-    merkezOpen(true);
+    if(el('merkez') && !el('merkez').hidden) el('merkez').innerHTML = merkezHtml();
   }).catch(function(){ toast('Bildirim kaldırılamadı'); });
 }
 function loadTrips(){
@@ -2321,13 +2323,13 @@ document.addEventListener('click', function(e){
     t.disabled = true;
     api('/driver/vehicle',{method:'POST',body:{plate:plate,brand:val('vehBrand'),model:val('vehModel'),color:val('vehColor'),year:val('vehYear')}}).then(function(r){
       t.disabled = false;
-      if(r && r.ok){ S.vehicleForm=false; toast('Araç kaydedildi · belgeleri yükle'); loadVehicles(); }
+      if(r && r.ok){ S.vehicleForm=false; S.vehiclesLoaded=false; toast('Araç kaydedildi · belgeleri yükle'); loadVehicles(); }
       else toast((r && r.error) || 'Araç kaydedilemedi');
     }).catch(function(){ t.disabled=false; toast('Bağlantı hatası'); });
   }
   else if(act === 'vehicleactivate'){
     api('/driver/vehicle/activate',{method:'POST',body:{id:t.getAttribute('data-id')}}).then(function(r){
-      if(r && r.ok){ toast('Aktif aracın değiştirildi'); loadVehicles(); loadMe(); }
+      if(r && r.ok){ toast('Aktif aracın değiştirildi'); S.vehiclesLoaded=false; loadVehicles(); loadMe(); }
       else toast((r && r.error) || 'Araç değiştirilemedi');
     }).catch(function(){ toast('Bağlantı hatası'); });
   }
@@ -3367,7 +3369,7 @@ function viewWallet(){
   return h + '<button class="btn ghost" data-act="refresh">Yenile</button>';
 }
 function viewVehicles(){
-  if(!S.vehicles.length) loadVehicles();
+  if(!S.vehiclesLoaded) loadVehicles();
   var h = '<div class="h1">Araçlarım</div><div class="muted sm" style="margin:0 2px 12px">En fazla 3 araç kaydedebilirsin. Yeni araçlar, belgeleri yüklendikten ve yönetim onayından geçtikten sonra kullanılabilir.</div>';
   if(!S.vehicles.length) h += '<div class="card muted sm">Henüz kayıtlı aracın yok.</div>';
   h += (S.vehicles || []).map(function(v){
