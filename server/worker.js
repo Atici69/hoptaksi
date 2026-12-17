@@ -88,7 +88,7 @@ let schemaReady = false, schemaRun = null;
 // bir sonraki istek yine baştan başlar (2026-12-14 kesintisi). Bu yüzden: tam kurulum dağıtım başına bir kez yapılır, bittiğinde
 // migrations tablosuna sürüm yazılır; sonraki istekler tek sorguyla geçer. Kurulum ctx.waitUntil ile istemciden bağımsız sürer.
 // ŞEMAYA (ensureFull, ensureWallet, ensureReferral) SÜTUN / TABLO EKLEYİNCE BU SÜRÜMÜ DEĞİŞTİR.
-const SCHEMA_VERSION = 'sema-2026-12-16-queue1';
+const SCHEMA_VERSION = 'sema-2026-12-17-notifications1';
 async function ensure(env, ctx) {
   if (schemaReady) return;
   try {
