@@ -2893,7 +2893,8 @@ function shareBadge(){ var b = el('kpShareOn'); if(b) b.hidden = !shareState(); 
 function headerBlock(){
   shareBadge();
   var on = S.online;
-  el('onlineBox').hidden = false;
+  /* Çalışma durumu ana ekranda profilin hemen altında iki yatay düğme olarak gösterilir. */
+  el('onlineBox').hidden = true;
   el('onlineBox').classList.toggle('on', on);
   el('onlineLab').textContent = on ? 'Çevrimiçi' : 'Çevrimdışı';
   el('onlineBox').setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -3083,7 +3084,7 @@ function viewReq(){
   if(S.summary) return viewSummary();
   if(S.ride) return viewRide();
   /* Ana ekran: üst başlıkta çevrimiçi/çevrimdışı kontrolü, yalnızca harita ve sabit alt menü. */
-  return mapHtml(null, null, 'Konumun');
+  return driverStatusPanel() + mapHtml(null, null, 'Konumun');
 }
 
 /* Alış → ara duraklar → varış listesi */
@@ -3466,7 +3467,7 @@ document.addEventListener('input', function(e){
 function viewAcc(){
   var st = S.stats;
   var PAYN = { iban:'Banka havalesi (IBAN)', papara:'Papara', nakit:'Elden nakit' };
-  return '<div class="h1">Hesap</div>'
+  return '<div class="h1 driver-account-title">Hesap</div>'
     + '<div class="card" style="display:flex;gap:14px;align-items:center">'
     + '<div style="width:64px;height:64px;border-radius:50%;overflow:hidden;background:var(--surf2);display:grid;place-items:center;font-size:26px;flex:none">'
     + (ME.photo ? '<img src="' + esc(ME.photo) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : '🙂') + '</div>'
@@ -3971,4 +3972,39 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
 @media(max-height:700px){
  #app>main .map:not(.ride-map){height:clamp(300px,calc(100dvh - 250px),520px)!important;min-height:280px!important}
 }
+</style>
+
+<style id="herotaksi-driver-account-readable-v1">
+/* Hesap ekranı: tüm metinler açık kart üzerinde yeterli kontrastla okunur. */
+#app>main#view .driver-account-title{color:#1F1B2E!important}
+#app>main#view:has(.driver-account-title){color:#1F1B2E!important}
+#app>main#view:has(.driver-account-title) .card,
+#app>main#view:has(.driver-account-title) .card.pf{background:#FFFEFB!important;color:#34332F!important;border:1px solid #E3DED4!important}
+#app>main#view:has(.driver-account-title) .card b,
+#app>main#view:has(.driver-account-title) .card .v,
+#app>main#view:has(.driver-account-title) .card .h2{color:#34332F!important}
+#app>main#view:has(.driver-account-title) .muted,
+#app>main#view:has(.driver-account-title) label,
+#app>main#view:has(.driver-account-title) .sm{color:#6E6A61!important;opacity:1!important}
+#app>main#view:has(.driver-account-title) .krow{color:#514F49!important;border-color:#E3DED4!important}
+#app>main#view:has(.driver-account-title) input,
+#app>main#view:has(.driver-account-title) select,
+#app>main#view:has(.driver-account-title) textarea{background:#F8F6F1!important;color:#34332F!important;border:1px solid #D8D1C5!important}
+#app>main#view:has(.driver-account-title) input::placeholder{color:#777269!important;opacity:1!important}
+#app>main#view:has(.driver-account-title) a{color:#66521E!important}
+</style>
+
+<style id="herotaksi-driver-status-under-profile-v1">
+/* Profil fotoğrafının hemen altında, yan yana ve kolay seçilen çevrimiçi/çevrimdışı düğmeleri. */
+#app .kp-status-compact{width:min(270px,78vw)!important;margin:0 0 10px auto!important;padding:6px!important;
+ background:#FFFDF8!important;border:1px solid #E8DFC9!important;border-radius:15px!important;
+ box-shadow:0 3px 12px rgba(31,27,46,.08)!important}
+#app .kp-status-compact .kp-status-actions{display:grid!important;grid-template-columns:1fr 1fr!important;gap:6px!important}
+#app .kp-status-compact .kp-status-btn{min-height:40px!important;border-radius:11px!important;font-size:13px!important;font-weight:900!important}
+#app .kp-status-compact .kp-status-btn.is-online{background:#F8D65B!important;color:#342A0A!important;border:1px solid #E5BD36!important}
+#app .kp-status-compact .kp-status-btn.is-offline{background:#F4F1EA!important;color:#514F49!important;border:1px solid #DED8CC!important}
+#app>header>.brand .hiro-mark{width:38px!important;height:38px!important;shape-rendering:geometricPrecision!important;
+ transform:translateZ(0)!important;filter:drop-shadow(0 1px 2px rgba(20,38,70,.2))!important}
+#app>header>.brand .hiro-word{font-size:19px!important;font-weight:900!important;-webkit-font-smoothing:antialiased!important}
+@media(max-width:380px){#app>header>.brand .hiro-mark{width:34px!important;height:34px!important}#app>header>.brand .hiro-word{font-size:16px!important}}
 </style>
