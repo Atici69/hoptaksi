@@ -102,10 +102,11 @@ check('Sürücü uygulaması gerçek kamera görüntüsü alır ve selfie API yo
   driverApp.includes("api('/driver/identity/selfie'") &&
   driverApp.includes("api('/driver/shift/start'") &&
   driverApp.includes("api('/driver/shift/end'"));
-check('Sürücü profilinde yalnız yönetici tarafından tanımlanan fotoğraf gösterilir; sürücü yükleme/değiştirme alanı yoktur',
+check('Sürücü profil fotoğrafını yalnız yönetici yönetir; ruhsat dosyaları ayrı Araçlarım akışından yüklenir',
   driverApp.includes('Profil fotoğrafın yönetici tarafından tanımlandı.') &&
   driverApp.includes('Fotoğrafını yönetici eklemelidir.') &&
-  !/input[^>]+type=["']file/i.test(driverApp));
+  !/input[^>]+id=["']pfPhoto["'][^>]*type=["']file/i.test(driverApp) &&
+  driverApp.includes('id="vRuhsat"') && driverApp.includes('data-act="vehicle-submit"'));
 check('Profil fotoğrafı eksik sürücüye selfie kamerası açılmadan önce yönetici uyarısı verilir',
   // Profil bilgisi gelmemişse önce sunucudan yeniden sorulur, sonra uyarı verilir (fotoğraf varken yanlış uyarıyı önler)
   /async function startDriverShift\(\)\{[\s\S]{0,300}if\(!ME\.photo\)\{try\{await loadMe\(\);\}catch\(e\)\{\}\}\s*if\(!ME\.photo\)\{/.test(driverApp) &&
