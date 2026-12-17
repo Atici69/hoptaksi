@@ -2496,7 +2496,7 @@ async function priorityDriverNear(env, r, minLevel, km) {
     `SELECT d.id, d.last_lat, d.last_lon FROM drivers d
      WHERE d.status = 'active' AND COALESCE(d.level_idx, 0) >= ? AND d.last_at > ?
        AND d.last_lat BETWEEN ? AND ? AND d.last_lon BETWEEN ? AND ?
-       AND EXISTS (SELECT 1 FROM vehicles v WHERE v.driver_id = d.id AND v.active = 1 AND v.class = ?)
+       AND EXISTS (SELECT 1 FROM vehicles v WHERE v.driver_id = d.id AND v.active = 1 AND v.approval_status = 'approved' AND v.class = ?)
        AND NOT EXISTS (SELECT 1 FROM rides x WHERE x.driver_id = d.id AND x.status IN ('accepted', 'arriving', 'arrived', 'riding'))
      LIMIT 20`
   ).bind(minLevel, Date.now() - 90000, r.pickup_lat - dLat, r.pickup_lat + dLat, r.pickup_lon - dLon, r.pickup_lon + dLon, r.vehicle || 'standart').all()).results || [];
@@ -3937,7 +3937,7 @@ export default {
      `SELECT DISTINCT p.device_token, p.bundle_id, p.lang FROM push_devices p
       JOIN drivers d ON d.id = p.uid AND d.status = 'active'
       JOIN driver_shifts s ON s.driver_id = d.id AND s.status = 'active'
-      JOIN vehicles v ON v.id = s.vehicle_id AND v.active = 1
+      JOIN vehicles v ON v.id = s.vehicle_id AND v.active = 1 AND v.approval_status = 'approved'
       WHERE p.role = 'driver' AND p.platform = 'ios' AND v.class = ? LIMIT 100`
    ).bind(ride.vehicle).all();
    const devices = rows.results || [];
@@ -5375,7 +5375,7 @@ async function api(request, env, url, ctx) {
     if (!a.vehicle_status) return jsonC({ ok: false, error: 'Araç durumunu seç' }, 400, origin);
     if (a.vehicle_status !== 'yok' && !/^\d{2} ?[A-Z]{1,3} ?\d{2,4}$/.test(a.plate)) return jsonC({ ok: false, error: 'Plaka 34 T 1234 biçiminde olmalı' }, 400, origin);
     if (a.vehicle_status !== 'yok') {
-      const assigned = await env.DB.prepare("SELECT COUNT(DISTINCT driver_id) AS n FROM vehicles WHERE REPLACE(upper(plate),' ','')=? AND active=1")
+      const assigned = await env.DB.prepare("SELECT COUNT(DISTINCT driver_id) AS n FROM vehicles WHERE REPLACE(upper(plate),' ','')=? AND approval_status IN ('pending','approved')")
         .bind(plateKey(a.plate)).first();
       if (num(assigned && assigned.n) >= 2) return jsonC({ok:false,error:'Bu plakada zaten iki sürücü kayıtlı. Farklı bir plaka veya araç sahibiyle görüş.'},409,origin);
     }
@@ -5525,7 +5525,7 @@ async function api(request, env, url, ctx) {
     if (path === '/api/admin/driver/identity-checks' && method === 'GET') {
       await env.DB.prepare('DELETE FROM driver_identity_checks WHERE created < ?').bind(Date.now()-7*86400000).run();
       const rows=await env.DB.prepare(`SELECT c.id,c.driver_id,c.status,c.created,c.face_dist,c.face_flag,c.auto,d.name,d.email,
-        (SELECT plate FROM vehicles v WHERE v.driver_id=d.id AND v.active=1 ORDER BY v.updated DESC LIMIT 1) AS plate
+        (SELECT plate FROM vehicles v WHERE v.driver_id=d.id AND v.active=1 AND v.approval_status='approved' ORDER BY v.updated DESC LIMIT 1) AS plate
         FROM driver_identity_checks c JOIN drivers d ON d.id=c.driver_id
         WHERE c.status='pending' ORDER BY c.created ASC LIMIT 100`).all();
       // Son 7 günün otomatik onayları: sürücüyü bekletmeden sonradan denetim için
@@ -5623,7 +5623,7 @@ async function api(request, env, url, ctx) {
     if (path === '/api/admin/drivers' && method === 'GET') {
       const rows = await env.DB.prepare(
         `SELECT d.id, d.name, d.email, d.phone, d.status, d.created, d.last_at,
-           (SELECT plate FROM vehicles v WHERE v.driver_id = d.id AND v.active = 1 ORDER BY v.updated DESC LIMIT 1) AS plate,
+           (SELECT plate FROM vehicles v WHERE v.driver_id = d.id AND v.active = 1 AND v.approval_status = 'approved' ORDER BY v.updated DESC LIMIT 1) AS plate,
            (SELECT COUNT(*) FROM rides r WHERE r.driver_id = d.id AND r.status = 'done') AS trips,
            (SELECT COALESCE(SUM(fare + tip), 0) FROM rides r WHERE r.driver_id = d.id AND r.status = 'done') AS earnings,
            (SELECT COALESCE(AVG(CASE WHEN stars > 0 THEN stars END), 0) FROM rides r WHERE r.driver_id = d.id AND r.status = 'done') AS rating,
@@ -6241,7 +6241,7 @@ async function api(request, env, url, ctx) {
       const active = body.active === false ? 0 : 1;
       let id = str(body.id, 60);
       if (active) {
-        const shared = await env.DB.prepare("SELECT COUNT(DISTINCT driver_id) AS n FROM vehicles WHERE REPLACE(upper(plate),' ','')=? AND driver_id != ? AND active=1")
+        const shared = await env.DB.prepare("SELECT COUNT(DISTINCT driver_id) AS n FROM vehicles WHERE REPLACE(upper(plate),' ','')=? AND driver_id != ? AND approval_status IN ('pending','approved')")
           .bind(plateKey(plate),driverId).first();
         if (num(shared && shared.n) >= 2) return jsonC({ok:false,error:'Bu plakada zaten iki sürücü kayıtlı. Üçüncü sürücü eklenemez.'},409,origin);
         const current = await activeVehicle(env,driverId);
@@ -6378,7 +6378,7 @@ async function api(request, env, url, ctx) {
         return jsonC({ ok: false, error: 'Bu e-postayla kayıtlı bir sürücü var' }, 409, origin);
       }
       if (a.vehicle_status !== 'yok' && a.plate) {
-        const occupied = await env.DB.prepare("SELECT COUNT(DISTINCT driver_id) AS n FROM vehicles WHERE REPLACE(upper(plate),' ','')=? AND active=1")
+        const occupied = await env.DB.prepare("SELECT COUNT(DISTINCT driver_id) AS n FROM vehicles WHERE REPLACE(upper(plate),' ','')=? AND approval_status IN ('pending','approved')")
           .bind(plateKey(a.plate)).first();
         if (num(occupied && occupied.n) >= 2) return jsonC({ok:false,error:'Bu plakada zaten iki sürücü kayıtlı. Başvuruyu onaylamadan önce araç kaydını kontrol et.'},409,origin);
       }
