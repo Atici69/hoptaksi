@@ -1270,7 +1270,7 @@ function renderPayList(){
       + '<td><b>' + esc(p.no) + '</b></td><td>' + esc(p.driver_name) + '</td><td>' + pPeriod(p) + '</td>'
       + '<td class="num">' + num(p.trips) + '</td><td class="num">' + tl(p.card) + '</td><td class="num">' + tl(p.commission) + '</td><td class="num">' + tl(p.stopaj) + '</td>'
       + '<td class="num"><b' + (p.net < 0 ? ' style="color:var(--danger)"' : '') + '>' + tl(p.net) + '</b></td>'
-      + '<td style="white-space:nowrap">' + (p.paid_at ? pDate(p.paid_at) + ' <small style="color:var(--ok)">✓</small>' : pDate(p.due_date)) + '</td><td>' + pStatus(p) + '</td></tr>';
+      + '<td style="white-space:nowrap">' + (p.status === 'cuzdana_aktarildi' ? pDate(p.approved_at || p.updated) + ' <small style="color:var(--ok)">cüzdana</small>' : p.paid_at ? pDate(p.paid_at) + ' <small style="color:var(--ok)">✓</small>' : pDate(p.due_date)) + '</td><td>' + pStatus(p) + '</td></tr>';
   }).join('');
 }
 function selIds(){ return Array.prototype.map.call(document.querySelectorAll('#tblPay .psel:checked'), function(x){ return x.value; }); }
