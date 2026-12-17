@@ -4888,8 +4888,8 @@ async function api(request, env, url, ctx) {
   if (path === '/api/driver/vehicle' && method === 'POST') {
     const drv = await checkDriver(env, driverTokenOf(request, body));
     if (!drv) return jsonC({ ok:false, error:'Sürücü girişi gerekli' }, 401, origin);
-    const plate = str(body.plate, 16).toUpperCase().replace(/\\s+/g, ' ').trim();
-    if (!/^\\d{2} ?[A-Z]{1,3} ?\\d{2,4}$/.test(plate)) return json({ ok:false, error:'Plaka 34 ABC 123 biçiminde olmalı' }, 400);
+    const plate = str(body.plate, 16).toUpperCase().replace(/\s+/g, ' ').trim();
+    if (!/^\d{2} ?[A-Z]{1,3} ?\d{2,4}$/.test(plate)) return json({ ok:false, error:'Plaka 34 ABC 123 biçiminde olmalı' }, 400);
     const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM vehicles WHERE driver_id = ?').bind(drv.id).first();
     if (num(count && count.n) >= 3) return json({ ok:false, error:'En fazla 3 araç kaydedebilirsin.' }, 409);
     const duplicate = await env.DB.prepare("SELECT id FROM vehicles WHERE driver_id = ? AND REPLACE(upper(plate),' ','') = ?")
@@ -4911,7 +4911,7 @@ async function api(request, env, url, ctx) {
     if (!vehicle) return json({ ok:false, error:'Araç kaydı bulunamadı.' }, 404);
     if (vehicle.approval_status === 'reddedildi') return json({ ok:false, error:'Reddedilen araç için belge yüklenemez.' }, 409);
     const data = String(body.data || ''), mime = str(body.mime,60);
-    if (!/^(image\\/(jpeg|png|webp)|application\\/pdf)$/.test(mime)) return json({ ok:false, error:'Yalnızca JPG, PNG, WEBP ya da PDF yüklenebilir.' }, 400);
+    if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(mime)) return json({ ok:false, error:'Yalnızca JPG, PNG, WEBP ya da PDF yüklenebilir.' }, 400);
     if (!data || data.length > DOC_MAX || !/^[A-Za-z0-9+/=]+$/.test(data)) return json({ ok:false, error:'Dosya en fazla yaklaşık 1 MB olabilir.' }, 400);
     const kind = DOC_KINDS.includes(body.kind) ? body.kind : 'diger';
     const id = crypto.randomUUID(), now = Date.now();
