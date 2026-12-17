@@ -3619,3 +3619,34 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
 
 </body>
 </html>
+
+<style id="herotaksi-driver-logo-contrast-and-home-stats-v1">
+/* Keep the existing header unbanded; ensure the complete logo reads on the light header. */
+#app>header{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+#app>header>.brand .hiro-brand{display:flex!important;align-items:center!important;gap:7px!important}
+#app>header>.brand .hiro-mark{width:34px!important;height:34px!important;flex:none!important;fill:#FFC928!important;
+ filter:drop-shadow(0 1px 2px rgba(20,38,70,.14))!important}
+#app>header>.brand .hiro-word{color:#14213D!important;font-size:18px!important;font-weight:900!important;
+ letter-spacing:-.35px!important;white-space:nowrap!important;text-shadow:none!important}
+/* Existing live values, presented as a clear two-cell lower information band on the home screen. */
+#app .kp-home-stats{
+ display:grid!important;grid-template-columns:1fr 1fr!important;gap:0!important;
+ margin:14px 0 12px!important;padding:0!important;overflow:hidden!important;
+ background:#101A2B!important;border:1px solid #293951!important;border-radius:18px!important;
+ box-shadow:0 6px 18px rgba(16,26,43,.12)!important
+}
+#app .kp-home-stats .krow{
+ display:flex!important;flex-direction:column!important;align-items:flex-start!important;
+ justify-content:center!important;gap:5px!important;min-width:0!important;
+ padding:13px 15px!important;border:0!important;color:#C6D0DF!important;font-size:12px!important;
+ font-weight:700!important
+}
+#app .kp-home-stats .krow+.krow{border-left:1px solid #34445D!important}
+#app .kp-home-stats .krow .v{font-family:"Baloo 2","Nunito",sans-serif!important;
+ color:#FFD65A!important;font-size:23px!important;font-weight:900!important;line-height:1.1!important}
+@media(max-width:380px){
+ #app>header>.brand .hiro-word{font-size:16px!important}
+ #app>header>.brand .hiro-mark{width:30px!important;height:30px!important}
+ #app .kp-home-stats .krow{padding:12px 11px!important}
+}
+</style>
