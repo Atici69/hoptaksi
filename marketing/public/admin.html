@@ -1266,7 +1266,8 @@ function renderPayList(){
   $('paySelAll').checked = false; updSel();
   if(!rows.length){ tb.innerHTML = '<tr><td colspan="11" style="color:var(--muted)">' + (PAY.list.length ? 'Aramaya uyan hakediş yok.' : 'Hakediş yok. Günlük dönem 03:00 kapanışında otomatik kesilir.') + '</td></tr>'; return; }
   tb.innerHTML = rows.map(function(p){
-    return '<tr data-id="' + esc(p.id) + '"><td>' + (p.status === 'taslak' ? '<input type="checkbox" class="psel" value="' + esc(p.id) + '" aria-label="Seç">' : '') + '</td>'
+    var dailyWallet = Number(p.period_end) - Number(p.period_start) === 86400000;
+    return '<tr data-id="' + esc(p.id) + '"><td>' + (p.status === 'taslak' && !dailyWallet ? '<input type="checkbox" class="psel" value="' + esc(p.id) + '" aria-label="Seç">' : '') + '</td>'
       + '<td><b>' + esc(p.no) + '</b></td><td>' + esc(p.driver_name) + '</td><td>' + pPeriod(p) + '</td>'
       + '<td class="num">' + num(p.trips) + '</td><td class="num">' + tl(p.card) + '</td><td class="num">' + tl(p.commission) + '</td><td class="num">' + tl(p.stopaj) + '</td>'
       + '<td class="num"><b' + (p.net < 0 ? ' style="color:var(--danger)"' : '') + '>' + tl(p.net) + '</b></td>'
@@ -1302,7 +1303,7 @@ $('genBtn').addEventListener('click', async function(){
   try{
     var r = await apost('/api/admin/payouts/generate', { period_start: ps, early: early });
     $('genMsg').style.color = 'var(--ok)';
-    $('genMsg').textContent = r.created + ' taslak oluşturuldu' + (r.skipped.length ? ' · ' + r.skipped.length + ' sürücüde bekleyen taslak var, atlandı' : '') + (r.created ? '. Kontrol edip onayla.' : ' (bu dönemde hakedişe girecek yolculuk yok).');
+    $('genMsg').textContent = r.created + ' taslak oluşturuldu' + (r.skipped.length ? ' · ' + r.skipped.length + ' sürücüde bekleyen taslak var, atlandı' : '') + (r.created ? '. Günlük dönemse 03:00 kapanışında Hero Cüzdan’a aktarılır; eski dönemler için onay akışı korunur.' : ' (bu dönemde hakedişe girecek yolculuk yok).');
     $('pfStatus').value = r.created ? 'taslak' : ''; loadPayouts();
   }catch(err){ $('genMsg').style.color = 'var(--danger)'; $('genMsg').textContent = err.message; }
 });
