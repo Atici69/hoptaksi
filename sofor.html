@@ -2707,13 +2707,6 @@ function merkezHtml(){
     + '<small class="mk-meta">★ ' + (S.stats.rating ? S.stats.rating.toFixed(2) : '—') + ' · <span>' + S.stats.todayTrips + '</span> <span>yolculuk bugün</span></small></div>'
     + '<button class="mk-x" data-act="merkez" aria-label="Kapat">✕</button></div>'
     + grp([
-        row('tab','req','Çağrılar','req', S.online ? 'Görevdesin' : 'Çevrimdışı'),
-        row('tab','res','Rezervasyon','cal', RES.mine.length ? '<span>' + RES.mine.length + '</span> <span>üstlendiğin</span>' : (RES.open.length ? '<span>' + RES.open.length + '</span> <span>bekleyen</span>' : '')),
-        row('tab','earn','Kazanç','earn', esc(tl(kpEarned()))),
-        row('goal','','Günlük hedef','target', g ? '<span>' + esc(tl(kpEarned())) + '</span> / <span>' + esc(tl(g)) + '</span>' : 'Koy'),
-        row('tab','earn','Seviyem','star', lv && lv.next ? '<span>' + (lv.next.tripsLeft || 0) + '</span> <span>yolculuk kaldı</span>' : (lv ? esc(normalizeDriverLevel(lv.name)) : ''))
-      ])
-    + grp([
         row('davet','','Arkadaşlarını davet et','gift', '<span>250 ₺</span>'),
         row('destek','','Hero Destek','help', S.supUnread ? '<span>' + S.supUnread + '</span> <span>yeni yanıt</span>' : 'Ara · Yaz'),
         row('share','','Konum paylaşımı','share', sh ? '<span class="mk-on">Açık</span>' : 'Kapalı'),
@@ -2721,7 +2714,6 @@ function merkezHtml(){
         row('soscontact','','Acil durum kişisi','acc', c ? '<span translate="no">' + esc(c.name) + '</span>' : 'Ekle')
       ])
     + grp([
-        row('tab','hist','Geçmiş','hist',''),
         row('tab','acc','Hesap','acc','<span translate="no">' + esc(ME.plate || '') + '</span>'),
         row('logout','','Çıkış','out','')
       ])
@@ -3704,7 +3696,21 @@ html,body,#app{background:#F3F0E9!important;color:#34332F!important;font-family:
 #app>nav#nav{background:rgba(255,254,251,.97)!important;border-top:1px solid #E3DED4!important;box-shadow:0 -3px 12px rgba(48,43,34,.05)!important;backdrop-filter:blur(14px)!important}
 #app>nav#nav button{color:#77766F!important;font-size:10.5px!important;font-weight:600!important}
 #app>nav#nav button.on{color:#5B4818!important;background:#F8F0D8!important}
-#app .mk-panel{background:#FFFEFB!important;color:#34332F!important}#app .mk-hero{background:#F5F1E8!important;color:#34332F!important}
+#app .mk-back{background:rgba(38,35,29,.30)!important}
+#app .mk-panel{background:#FFFEFB!important;color:#34332F!important;border-color:#E6E0D6!important;box-shadow:0 12px 40px rgba(48,43,34,.14)!important}
+#app .mk-hero{background:#F5F1E8!important;color:#34332F!important}
+#app .mk-who b,#app .mk-meta,#app .mk-lv{color:#34332F!important}
+#app .mk-row:active{background:#F7F4ED!important}
+#app .kp-home-stats{background:#FFFEFB!important;border:1px solid #E6E0D6!important;box-shadow:0 3px 12px rgba(48,43,34,.045)!important}
+#app .kp-home-stats .krow{color:#77766F!important}
+#app .kp-home-stats .krow .v{font-family:inherit!important;color:#5B4818!important;font-size:22px!important;font-weight:700!important}
+#app .kp-home-stats .krow+.krow{border-left:1px solid #E6E0D6!important}
+#app .kp-status-compact{background:#FFFEFB!important;border:1px solid #E6E0D6!important;box-shadow:0 3px 12px rgba(48,43,34,.045)!important}
+#app .kp-status-compact .kp-status-btn.is-online{background:#F2C94C!important;color:#40330F!important}
+#app .kp-status-compact .kp-status-btn.is-offline{background:#F8F6F1!important;color:#514F49!important;border:1px solid #E3DED4!important}
+#lmap,#lmap.nomap{background:#EAE6DE!important}
+#app .map-nav{background:rgba(255,254,251,.94)!important;color:#514F49!important;border:1px solid #E3DED4!important;box-shadow:0 2px 8px rgba(45,40,30,.08)!important}
+
 #app .mk-row{color:#34332F!important;font-size:13.5px!important;font-weight:600!important}
 #app .mk-ri{background:#F1EDE4!important;color:#66521E!important}#app .mk-grp{border-color:#E6E0D6!important}
 #heroSplash{background:#F3F0E9!important;color:#34332F!important}
