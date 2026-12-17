@@ -1,5 +1,8 @@
 # Sürücü ödemeleri (hakediş)
 
+> **Güncel sürücü ödeme modeli:** Günlük 03:00 kapanışında pozitif net hakediş doğrudan sürücünün Hero Cüzdanına aktarılır. Sürücü istediği tutarı cüzdanından banka çekimi olarak talep eder; her çekimde 10 TL masraf, girilen toplam tutardan düşülür. Banka transferi bu sürümde yönetim tarafından bankacılık kanalında yapılır ve panelden kapatılır. Güncel işleyiş için [Hero Cüzdan belgesine](hero-wallet.md) bakın. Aşağıdaki eski manuel hakediş onayı ve banka CSV akışı, arşiv/legacy rapor işleyişini açıklar; günlük cüzdan aktarımının yerine geçmez.
+
+
 Yönetim paneli › **Sürücü ödemeleri**. BiTaksi gibi platformlardaki dönemlik ödeme düzeni esas alındı: sürücü kartla ödenen
 yolculukların parasını her yolculukta değil, dönem kapanınca tek seferde alır.
 
