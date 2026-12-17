@@ -625,7 +625,7 @@
           </div>
           <form class="panel fgrid" id="fPayout" autocomplete="off">
             <h3 class="full" style="margin:0">Ödeme ve vergi ayarları</h3>
-            <label>Ödeme dönemi<select name="period"><option value="gunluk">Günlük (03:00–03:00, Hero Cüzdan aktarımı)</option></select></label>
+            <label>Ödeme dönemi<select name="period"><option value="gunluk">Günlük (03:00–03:00, ertesi gün ödeme)</option><option value="haftalik">Haftalık (pazartesi–pazar)</option><option value="iki_haftalik">İki haftada bir</option><option value="aylik">Aylık</option></select></label>
             <label class="pw-week">Ödeme günü (dönem bitince)<select name="pay_weekday"><option value="0">Pazartesi</option><option value="1">Salı</option><option value="2">Çarşamba</option><option value="3">Perşembe</option><option value="4">Cuma</option><option value="5">Cumartesi</option><option value="6">Pazar</option></select></label>
             <label class="pw-month">Ödeme günü (sonraki ayın)<input name="pay_day" type="number" min="1" max="28"></label>
             <div class="full hint pw-day">Günlük: İstanbul saatiyle 03:00'te önceki 24 saatlik dönem kapanır ve netleşen tutar sürücünün Hero Cüzdanına aktarılır. Bankaya otomatik gönderim yapılmaz; sürücü istediği tutarda para çekme talebi açar. Her çekim tutarından 10 TL banka masrafı kesilir. Hafta içi mesai saatlerinde hedef en geç 1 saat; mesai dışında, hafta sonu ve resmî tatilde ilk iş günü 09:00'dır.</div>
