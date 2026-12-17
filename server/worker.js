@@ -2705,7 +2705,8 @@ function periodLabel(p) {
 // Kapanan son dönem için tüm sürücülere taslak hakediş keser (zamanlayıcı her çalıştığında; aynı dönem bir kez)
 async function autoPayoutDrafts(env) {
   const cfg = await payoutCfg(env);
-  if (cfg.period !== 'gunluk') return { skipped: 'dönem günlük değil' };
+  // Hero Cüzdan kapanışı, yönetim panelindeki eski hakediş görünümünden bağımsız olarak her gün 03:00'te yapılır.
+  cfg.period = 'gunluk';
   const period = prevPeriod(cfg, periodOf(cfg, Date.now()));
   const mark = await env.DB.prepare('INSERT OR IGNORE INTO migrations (name, at) VALUES (?, ?)').bind('oto-hakedis-' + period.start, Date.now()).run();
   if (!(mark.meta && mark.meta.changes)) return { skipped: 'zaten kesildi' };
@@ -6237,6 +6238,11 @@ async function api(request, env, url, ctx) {
       if (!v) return jsonC({ ok:false, error:'Bekleyen araç başvurusu bulunamadı.' }, 404, origin);
       const now = Date.now(), note = str(body.note,240);
       if (decision === 'onayli') {
+        const requiredDocs = ['ruhsat','ibb_taksi_ruhsati','sigorta','muayene'];
+        const uploaded = (await env.DB.prepare('SELECT DISTINCT kind FROM documents WHERE vehicle_id = ?').bind(id).all()).results || [];
+        const present = new Set(uploaded.map(x => x.kind));
+        const missing = requiredDocs.filter(k => !present.has(k));
+        if (missing.length) return jsonC({ ok:false, error:'Onay için şu belgeler eksik: ' + missing.join(', ') }, 409, origin);
         const current = await activeVehicle(env, v.driver_id);
         await env.DB.prepare(`UPDATE vehicles SET approval_status='onayli', review_note=?, reviewed_at=?, active=?, updated=?
           WHERE id=? AND approval_status='bekliyor'`)
