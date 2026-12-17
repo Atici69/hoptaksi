@@ -126,7 +126,7 @@ jobs:
       - name: Yolcu yönetimi, şikâyet ve bildirim
         if: ${{ success() && !cancelled() }}
         run: node tests/members.mjs
-      - name: Kahraman seviyeleri ve yolcu puanı
+      - name: Sürücü seviyeleri ve yolcu puanı
         if: ${{ success() && !cancelled() }}
         run: node tests/levels.mjs
       - name: Ödeme (nakit · kredi kartı / Sipay)
