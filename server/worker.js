@@ -4940,7 +4940,7 @@ async function api(request, env, url, ctx) {
     return json({
       ok: true,
       driver: { id: d.id, name: d.name, email: d.email, phone: d.phone, nav: d.nav, payout_method: d.payout_method,
-        photo: d.photo ? 'data:image/jpeg;base64,' + d.photo : '' },
+        iban: d.iban || '', photo: d.photo ? 'data:image/jpeg;base64,' + d.photo : '' },
       vehicle: v ? { plate: v.plate, car: vehicleLabel(v), class: v.class } : null,
       summary: sum
     });
@@ -4954,7 +4954,18 @@ async function api(request, env, url, ctx) {
     if (!d) return jsonC({ ok: false, error: 'Sürücü girişi gerekli' }, 401, origin);
     const email = body.email != null ? normEmail(body.email) : d.email;
     const phone = body.phone != null ? normPhone(body.phone) : d.phone;
+    const iban = body.iban != null ? String(body.iban).toUpperCase().replace(/[^A-Z0-9]/g, '') : String(d.iban || '');
     if (!validEmail(email)) return json({ ok: false, error: 'Geçerli bir e-posta yaz' }, 400);
+    if (body.iban != null && iban) {
+      if (!/^TR\d{24}$/.test(iban)) return json({ ok: false, error: 'IBAN TR ile başlamalı ve 26 karakter olmalı.' }, 400);
+      const rearranged = iban.slice(4) + iban.slice(0, 4);
+      let remainder = 0;
+      for (const ch of rearranged) {
+        const digits = ch >= 'A' && ch <= 'Z' ? String(ch.charCodeAt(0) - 55) : ch;
+        for (const digit of digits) remainder = (remainder * 10 + Number(digit)) % 97;
+      }
+      if (remainder !== 1) return json({ ok: false, error: 'IBAN kontrolü başarısız. Lütfen IBAN numaranı kontrol et.' }, 400);
+    }
     if (body.phone != null && !phone) return json({ ok: false, error: 'Geçerli bir cep telefonu yaz (05xx xxx xx xx)' }, 400);
     if (email !== d.email) {
       if (!(await verifyPassword(String(body.password || ''), d.pw))) return json({ ok: false, error: 'E-postayı değiştirmek için mevcut şifreni yaz' }, 400);
@@ -4998,13 +5009,16 @@ async function api(request, env, url, ctx) {
     }
     if (email !== d.email) notes.push('e-posta ' + d.email + ' → ' + email);
     if (phone !== d.phone) notes.push('telefon ' + (d.phone || '(yok)') + ' → ' + phone);
+    if (iban !== String(d.iban || '')) notes.push('IBAN güncellendi');
     if (notes.length) {
       const stamp = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
       const note = (String(d.note || '') + '\n' + stamp + ' sürücü değiştirdi: ' + notes.join(', ')).trim().slice(-1000);
-      await env.DB.prepare('UPDATE drivers SET email = ?, phone = ?, note = ?, updated = ? WHERE id = ?')
-        .bind(email, phone, note, Date.now(), d.id).run();
+      await env.DB.prepare('UPDATE drivers SET email = ?, phone = ?, iban = ?, note = ?, updated = ? WHERE id = ?')
+        .bind(email, phone, iban, note, Date.now(), d.id).run();
+    } else if (body.iban != null && iban !== String(d.iban || '')) {
+      await env.DB.prepare('UPDATE drivers SET iban = ?, updated = ? WHERE id = ?').bind(iban, Date.now(), d.id).run();
     }
-    return json({ ok: true, email, phone, plate, changed: notes.length });
+    return json({ ok: true, email, phone, iban, plate, changed: notes.length });
   }
 
   // --- sürücü: şifre değiştir ---

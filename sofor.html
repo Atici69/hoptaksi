@@ -1550,13 +1550,13 @@ function stopRing(){
 }
 
 /* ================= sürücü ================= */
-var ME = { name:'', plate:'', car:'', rating:0, nav:'google', email:'', freeLeft:0, rate:10, hasVehicle:false };
+var ME = { name:'', plate:'', car:'', rating:0, nav:'google', email:'', iban:'', freeLeft:0, rate:10, hasVehicle:false };
 function loadMe(){
   if(!DTOKEN) return Promise.resolve();
   return api('/driver/me').then(function(r){
     if(r && r.__status === 401){ needLogin(); return; }
     if(!r || !r.ok) return;
-    ME.name = r.driver.name; ME.email = r.driver.email; ME.phone = r.driver.phone || ''; ME.photo = r.driver.photo || ''; ME.nav = r.driver.nav || 'google'; ME.payout = r.driver.payout_method;
+    ME.name = r.driver.name; ME.email = r.driver.email; ME.phone = r.driver.phone || ''; ME.iban = r.driver.iban || ''; ME.photo = r.driver.photo || ''; ME.nav = r.driver.nav || 'google'; ME.payout = r.driver.payout_method;
     ME.hasVehicle = !!r.vehicle;
     ME.plate = r.vehicle ? r.vehicle.plate : ''; ME.car = r.vehicle ? r.vehicle.car : '';
     ME.rating = r.summary.rating || 0; ME.freeLeft = r.summary.freeLeft || 0; ME.rate = r.summary.rate || 10;
@@ -2535,11 +2535,11 @@ document.addEventListener('click', function(e){
     var pv = function(id){ return (el(id) || {}).value || ''; };
     var m = el('pfMsg'); if(m){ m.style.color = 'var(--muted)'; m.textContent = 'Kaydediliyor…'; }
     t.disabled = true;
-    api('/driver/profile', { method:'POST', body:{ email: pv('pfEmail').trim(), phone: pv('pfPhone'), password: pv('pfPw') } }).then(function(r){
+    api('/driver/profile', { method:'POST', body:{ email: pv('pfEmail').trim(), phone: pv('pfPhone'), iban: pv('pfIban'), password: pv('pfPw') } }).then(function(r){
       t.disabled = false;
       if(r && r.__status === 401){ needLogin(); return; }
       if(r && r.ok){
-        ME.email = r.email; ME.phone = r.phone; ME.plate = r.plate; PF = {};
+        ME.email = r.email; ME.phone = r.phone; ME.iban = r.iban || ''; ME.plate = r.plate; PF = {};
         if(window.HopNative){ try{ HopNative.setPlate(ME.plate); }catch(e){} }
         toast(r.changed ? 'Bilgilerin güncellendi' : 'Değişiklik yok');
         loadMe();
@@ -3517,7 +3517,7 @@ function viewHist(){
 var PF = {};
 function pfVal(k, def){ return PF[k] != null ? PF[k] : (def || ''); }
 document.addEventListener('input', function(e){
-  var map = { pfEmail:'email', pfPhone:'phone' };
+  var map = { pfEmail:'email', pfPhone:'phone', pfIban:'iban' };
   if(e.target && map[e.target.id]) PF[map[e.target.id]] = e.target.value;
 });
 function viewAcc(){
@@ -3548,6 +3548,8 @@ function viewAcc(){
     + '<div class="muted sm">Plaka ve araç belgelerini Araçlarım bölümünden yönetebilirsin.</div>'
     + '<label for="pfEmail">E-posta (giriş için)</label><input id="pfEmail" type="email" maxlength="120" autocapitalize="off" spellcheck="false" value="' + esc(pfVal('email', ME.email)) + '">'
     + '<label for="pfPhone">Cep telefonu</label><input id="pfPhone" type="tel" maxlength="20" placeholder="05xx xxx xx xx" value="' + esc(pfVal('phone', ME.phone)) + '">'
+    + '<label for="pfIban">Banka hesabı (IBAN)</label><input id="pfIban" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="34" placeholder="TR00 0000 0000 0000 0000 0000 00" value="' + esc(pfVal('iban', ME.iban)) + '">'
+    + '<div class="muted sm">Para çekme işlemlerinde bu IBAN kullanılır. Yalnızca sana ait, TR ile başlayan geçerli IBAN gir.</div>'
     + '<label for="pfPw">Mevcut şifre <span style="font-weight:600">(yalnızca e-postayı değiştirirken)</span></label><input id="pfPw" type="password" maxlength="200" autocomplete="current-password">'
     + '<div class="muted sm" id="pfMsg" style="min-height:18px;margin-top:8px"></div>'
     + '<button class="btn lime" data-act="saveprofile" style="margin-top:4px">Kaydet</button>'
