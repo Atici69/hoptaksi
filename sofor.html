@@ -3940,6 +3940,48 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
 #lmap .maperr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:14px;font-weight:700;color:#F4F7FC;background:#10264B}
 </style>
 
+
+<style id="herotaksi-driver-contrast-audit-v1">
+/* Sürücü ekranları: koyu kartlarda metinlerin koyu tema değişkeninden miras
+   alınıp kaybolmasını önle. İş akışları ve bileşen yerleşimi değiştirilmez. */
+#app .req{color:#F4F7FC!important}
+#app .req .krow,
+#app .req .krow span,
+#app .req .krow .v,
+#app .req .route .txt div{color:#F4F7FC!important;opacity:1!important}
+#app .req .krow{border-color:#3B4B63!important}
+#app .req .price{color:#FFD65A!important}
+#app .req .price small,
+#app .req .route .txt span{color:#B8C5D8!important;opacity:1!important}
+#app .req .ring span{color:#F4F7FC!important}
+#app .req .btn.ghost{background:#263750!important;color:#F4F7FC!important;border:1px solid #52647E!important}
+#app .req .kp-slide-t{color:#DCE5F1!important;opacity:1!important}
+/* Koyu sürücü kartlarında başlık, açıklama, satır ve durum metinleri. */
+#app>main#view .card:not(:has(.driver-account-title)),
+#app>main#view .card:not(:has(.driver-account-title)) b,
+#app>main#view .card:not(:has(.driver-account-title)) .h1,
+#app>main#view .card:not(:has(.driver-account-title)) .h2,
+#app>main#view .card:not(:has(.driver-account-title)) .krow,
+#app>main#view .card:not(:has(.driver-account-title)) .krow .v{color:#F4F7FC}
+#app>main#view .card:not(:has(.driver-account-title)) .muted,
+#app>main#view .card:not(:has(.driver-account-title)) small,
+#app>main#view .card:not(:has(.driver-account-title)) label{color:#B8C5D8;opacity:1}
+#app>main#view .card:not(:has(.driver-account-title)) input,
+#app>main#view .card:not(:has(.driver-account-title)) select,
+#app>main#view .card:not(:has(.driver-account-title)) textarea{color:#F4F7FC}
+#app>main#view .card:not(:has(.driver-account-title)) input::placeholder,
+#app>main#view .card:not(:has(.driver-account-title)) textarea::placeholder{color:#AEBBD0;opacity:1}
+/* Form kontrolleri ve devre dışı durumlar da okunur kalsın. */
+#app input,#app select,#app textarea{color:#17233F}
+#app input::placeholder,#app textarea::placeholder{color:#68758A;opacity:1}
+#app button:disabled{opacity:.72}
+@media(max-width:380px){
+  #app .req{padding:14px!important}
+  #app .req .krow{font-size:13px}
+  #app .req .krow .v{overflow-wrap:anywhere;text-align:right}
+}
+</style>
+
 </body>
 </html>
 
