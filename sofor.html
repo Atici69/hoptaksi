@@ -4107,21 +4107,19 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
 <style id="herotaksi-driver-all-screen-contrast-v1">
 /* Açık kart kullanan tüm sürücü sekmeleri: çağrı, yolculuk, kazanç, geçmiş,
    rezervasyon, cüzdan, araçlar, kampanyalar, bildirimler ve hesap. */
-#app>main#view .card .krow .v,
-#app>main#view .stat b,
-#app>main#view .trip .amt,
-#app>main#view .rescard .rt b,
-#app>main#view .rescard .rr b{
+#app>main#view .card .krow .v:not([style*="color"]),
+#app>main#view .stat b:not([style*="color"]),
+#app>main#view .trip .amt:not([style*="color"]),
+#app>main#view .rescard .rt b:not([style*="color"]),
+#app>main#view .rescard .rr b:not([style*="color"]){
  color:#34332F!important;opacity:1!important
 }
 #app>main#view .rescard .earn{color:#785500!important;opacity:1!important}
-#app>main#view .card .muted,
-#app>main#view .card small,
-#app>main#view .rescard small,
+#app>main#view .card .muted:not([style*="color"]),
+#app>main#view .card small:not([style*="color"]),
+#app>main#view .rescard small:not([style*="color"]),
 #app>main#view .resinfo,
-#app>main#view .trip .amt span{
- color:#6E6A61!important;opacity:1!important
-}
+#app>main#view .trip .amt span{color:#6E6A61!important;opacity:1!important}
 #app>main#view .card .route .txt div{color:#34332F!important;opacity:1!important}
 #app>main#view .card .route .txt span{color:#6E6A61!important;opacity:1!important}
 #app>main#view .card .krow{border-color:#E3DED4!important}
