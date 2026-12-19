@@ -2,11 +2,18 @@ import { admin, mkDriver, post, get, check, summary } from './lib.mjs';
 
 const A = await admin();
 const D = await mkDriver(A, Math.floor(Date.now() % 90000), false);
-const iban = 'TR' + '0'.repeat(24);
+const iban = 'TR330006100519786457841326';
 const bank = await post('/api/admin/driver/update', {
   id: D.id, fields: { payout_method: 'iban', payout_name: 'Test Sürücü', iban: iban }
 }, A);
 check('sürücü için banka hesabı tanımlanır', bank.ok, JSON.stringify(bank));
+
+const profileSave = await post('/api/driver/profile', { iban }, D.H);
+check('sürücü kendi profilinden geçerli IBAN kaydedebilir', profileSave.ok && profileSave.iban === iban, JSON.stringify(profileSave));
+const profileMe = await get('/api/driver/me', D.H);
+check('sürücü kaydettiği IBAN bilgisini kendi profilinde tekrar görür', profileMe.ok && profileMe.driver.iban === iban);
+const invalidIban = await post('/api/driver/profile', { iban: 'TR000000000000000000000000' }, D.H);
+check('hatalı kontrol basamaklı IBAN reddedilir', invalidIban.status === 400);
 
 const adj = await post('/api/admin/driver-wallet/adjust', {
   driver_id: D.id, amount: 5000, note: 'Test cüzdan açılış bakiyesi'
