@@ -3940,6 +3940,44 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
 #lmap .maperr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:14px;font-weight:700;color:#F4F7FC;background:#10264B}
 </style>
 
+
+<style id="herotaksi-driver-contrast-audit-v1">
+/* Incoming request card uses a light surface in the active driver theme. */
+#app .req{color:#202B3C!important}
+#app .req .krow,
+#app .req .krow span,
+#app .req .krow .v,
+#app .req .route .txt div{color:#202B3C!important;opacity:1!important}
+#app .req .krow{border-color:#D8DEE8!important}
+#app .req .price{color:#785500!important}
+#app .req .price small,
+#app .req .route .txt span{color:#586579!important;opacity:1!important}
+#app .req .ring span{color:#202B3C!important}
+#app .req .btn.ghost{background:#EEF2F7!important;color:#202B3C!important;border:1px solid #AAB6C7!important}
+#app .req .kp-slide-t{color:#35445A!important;opacity:1!important}
+/* Driver content cards: clear text hierarchy without changing layout. */
+#app>main#view .card:not(:has(.driver-account-title)),
+#app>main#view .card:not(:has(.driver-account-title)) b,
+#app>main#view .card:not(:has(.driver-account-title)) .h1,
+#app>main#view .card:not(:has(.driver-account-title)) .h2,
+#app>main#view .card:not(:has(.driver-account-title)) .krow,
+#app>main#view .card:not(:has(.driver-account-title)) .krow .v{color:#F4F7FC}
+#app>main#view .card:not(:has(.driver-account-title)) .muted,
+#app>main#view .card:not(:has(.driver-account-title)) small,
+#app>main#view .card:not(:has(.driver-account-title)) label{color:#B8C5D8;opacity:1}
+#app>main#view .card:not(:has(.driver-account-title)) input,
+#app>main#view .card:not(:has(.driver-account-title)) select,
+#app>main#view .card:not(:has(.driver-account-title)) textarea{color:#F4F7FC}
+#app>main#view .card:not(:has(.driver-account-title)) input::placeholder,
+#app>main#view .card:not(:has(.driver-account-title)) textarea::placeholder{color:#AEBBD0;opacity:1}
+#app button:disabled{opacity:.72}
+@media(max-width:380px){
+  #app .req{padding:14px!important}
+  #app .req .krow{font-size:13px}
+  #app .req .krow .v{overflow-wrap:anywhere;text-align:right}
+}
+</style>
+
 </body>
 </html>
 
@@ -4063,4 +4101,33 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
  transform:translateZ(0)!important;filter:drop-shadow(0 1px 2px rgba(20,38,70,.2))!important}
 #app>header>.brand .hiro-word{font-size:19px!important;font-weight:900!important;-webkit-font-smoothing:antialiased!important}
 @media(max-width:380px){#app>header>.brand .hiro-mark{width:34px!important;height:34px!important}#app>header>.brand .hiro-word{font-size:16px!important}}
+</style>
+
+
+<style id="herotaksi-driver-all-screen-contrast-v1">
+/* Açık kart kullanan tüm sürücü sekmeleri: çağrı, yolculuk, kazanç, geçmiş,
+   rezervasyon, cüzdan, araçlar, kampanyalar, bildirimler ve hesap. */
+#app>main#view .card .krow .v:not([style*="color"]),
+#app>main#view .stat b:not([style*="color"]),
+#app>main#view .trip .amt:not([style*="color"]),
+#app>main#view .rescard .rt b:not([style*="color"]),
+#app>main#view .rescard .rr b:not([style*="color"]){
+ color:#34332F!important;opacity:1!important
+}
+#app>main#view .rescard .earn{color:#785500!important;opacity:1!important}
+#app>main#view .card .muted:not([style*="color"]),
+#app>main#view .card small:not([style*="color"]),
+#app>main#view .rescard small:not([style*="color"]),
+#app>main#view .resinfo,
+#app>main#view .trip .amt span{color:#6E6A61!important;opacity:1!important}
+#app>main#view .card .route .txt div{color:#34332F!important;opacity:1!important}
+#app>main#view .card .route .txt span{color:#6E6A61!important;opacity:1!important}
+#app>main#view .card .krow{border-color:#E3DED4!important}
+#app>main#view .card input,
+#app>main#view .card select,
+#app>main#view .card textarea{
+ background:#F8F6F1!important;color:#34332F!important;border-color:#D8D1C5!important
+}
+#app>main#view .card input::placeholder,
+#app>main#view .card textarea::placeholder{color:#777269!important;opacity:1!important}
 </style>
