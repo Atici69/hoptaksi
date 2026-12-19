@@ -4957,7 +4957,7 @@ async function api(request, env, url, ctx) {
     const iban = body.iban != null ? String(body.iban).toUpperCase().replace(/[^A-Z0-9]/g, '') : String(d.iban || '');
     if (!validEmail(email)) return json({ ok: false, error: 'Geçerli bir e-posta yaz' }, 400);
     if (body.iban != null && iban) {
-      if (!/^TR\\d{24}$/.test(iban)) return json({ ok: false, error: 'IBAN TR ile başlamalı ve 26 karakter olmalı.' }, 400);
+      if (!/^TR\d{24}$/.test(iban)) return json({ ok: false, error: 'IBAN TR ile başlamalı ve 26 karakter olmalı.' }, 400);
       const rearranged = iban.slice(4) + iban.slice(0, 4);
       let remainder = 0;
       for (const ch of rearranged) {
