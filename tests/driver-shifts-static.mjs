@@ -30,7 +30,8 @@ check('Selfie yüklemesinde JPEG imzası da doğrulanır',
 check('Selfie yüklemesinde boyut ve MIME doğrulanır',
   /data\.length > 300000/.test(worker) && /body\.mime !== 'image\/jpeg'/.test(worker));
 check('Selfie verisi için yedi günlük saklama temizliği korunur',
-  (worker.match(/7\*86400000/g)||[]).length >= 3);
+  // Bakım turu (Cron), selfie gönderimi ve yönetici listesi eski kayıtları siler
+  (worker.match(/DELETE FROM driver_identity_checks WHERE created < \?/g)||[]).length >= 3);
 check('Selfie onayı yedi gün geçerlidir ve vardiyalar arasında tüketilmez',
   worker.includes("status IN ('approved','consumed')") && worker.includes('now-7*86400000') &&
   !/UPDATE driver_identity_checks SET status='consumed'/.test(worker) &&
@@ -109,17 +110,33 @@ check('Sürücü profil fotoğrafını yalnız yönetici yönetir; ruhsat dosyal
   driverApp.includes('id="vRuhsat"') && driverApp.includes('data-act="vehicle-submit"'));
 check('Profil fotoğrafı eksik sürücüye selfie kamerası açılmadan önce yönetici uyarısı verilir',
   // Profil bilgisi gelmemişse önce sunucudan yeniden sorulur, sonra uyarı verilir (fotoğraf varken yanlış uyarıyı önler)
-  /async function startDriverShift\(\)\{[\s\S]{0,300}if\(!ME\.photo\)\{try\{await loadMe\(\);\}catch\(e\)\{\}\}\s*if\(!ME\.photo\)\{/.test(driverApp) &&
+  /if\(r && r\.code==='identity_required'\)\{[\s\S]{0,300}if\(!ME\.photo\)\{try\{await loadMe\(\);\}catch\(e\)\{\}\}\s*if\(!ME\.photo\)\{/.test(driverApp) &&
   driverApp.includes('yönetici profil fotoğrafını hesabına eklemelidir.'));
 check('Daha önce rıza vermiş sürücüde selfie ekranında tekrar kutucuk gösterilmez',
   driverApp.includes('SELFIE_FACE.auto&&(SELFIE_FACE.consent||!!(cb&&cb.checked))') &&
-  driverApp.includes('SELFIE_FACE.auto&&!SELFIE_FACE.consent?'));
+  driverApp.includes('var needConsent=SELFIE_FACE.auto&&!SELFIE_FACE.consent;') &&
+  driverApp.includes("(needConsent?'<label class=\"hs-consent\">"));
+check('Otomatik doğrulamada elle gönderme düğmesi baştan gösterilmez; yalnız rıza verilmezse ya da iki deneme tamamlanamazsa açılır',
+  !/hs-box[\s\S]{0,1200}Selfie çek ve gönder/.test(driverApp.slice(driverApp.indexOf('async function beginSelfieCapture'))) &&
+  driverApp.includes("SELFIE_FAILS>=2?'<button type=\"button\" class=\"hs-link\" id=\"heroSelfieManual\">") &&
+  driverApp.includes('Rıza vermeden selfieyi yönetici onayına gönder'));
+check('Selfie, sunucunun verdiği tek kullanımlık oturumla gönderilir ve ilerleme adımları gösterilir',
+  driverApp.includes("api('/driver/identity/session'") &&
+  driverApp.includes('consent:true,session:session}') &&
+  driverApp.includes('onProgress:function(n)') &&
+  driverApp.includes('class="hs-steps"'));
 check('Eski yüz vektörü 7 gün sonra yeniden doğrulamayı engellemez; tekrar koruması 10 dakikayla sınırlıdır',
   worker.includes('created > ? ORDER BY created DESC LIMIT 20') && worker.includes('Date.now()-10*60000'));
 check('Sürücü uygulaması çevrimiçi durumunu sunucu vardiyasına bağlar',
   driverApp.includes("store.get('online', false)") &&
-  driverApp.includes("api('/driver/identity/status')") &&
+  driverApp.includes("api('/driver/identity/status',{timeout:15000})") &&
   driverApp.includes("if(S.online) endDriverShift();"));
+check('Çevrimiçi/çevrimdışı tek dokunuşta: işlem sürerken yeni dokunuş yok sayılır, düğme bekleme durumunu gösterir, istek zaman aşımına düşer',
+  driverApp.includes('if(SHIFT_BUSY) return;') && driverApp.includes("shiftBusy('on');") && driverApp.includes("shiftBusy('off');") &&
+  driverApp.includes('Bağlanıyor…') && driverApp.includes("api('/driver/shift/start',{method:'POST',body:{},timeout:15000})") &&
+  driverApp.includes('ctl.abort()'));
+check('Aynı ekran yeniden çizilmez; harita yalnız ekran değişince kurulur (dokunuş kaybı ve açılış tutukluğu)',
+  driverApp.includes('sameView = viewEl.__html === v') && driverApp.includes('if(!sameView){ if(el(\'lmap\')) initMap();'));
 check('Dinlenme zorunluluğu yalnız dağıtım değişkeni 0 iken pasif; varsayılan olarak etkin kalır',
   /env\.DRIVER_REST_ENFORCED === '0' \? 0 : clampInt\(r && r\.shift_rest_minutes, 0, 1440, 480\)/.test(worker) &&
   appToml.includes('DRIVER_REST_ENFORCED = "0"'));

@@ -4,7 +4,7 @@
 <meta charset="utf-8"/>
 <script src="brand/i18n.js?v=5"></script>
 <script src="brand/hero-call.js?v=1"></script>
-<script src="brand/hero-destek.js?v=1"></script>
+<script src="brand/hero-destek.js?v=2"></script>
 <script src="brand/hero-davet.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"/>
 <meta name="theme-color" content="#0B1322"/>
@@ -4132,4 +4132,26 @@ body.riding #tabbar{display:none!important}
 #sheet input::placeholder,#sheet textarea::placeholder{color:#777269!important;opacity:1!important}
 #sheet .btn.ghost:not([style*="color"]){background:#F1EEE7!important;color:#34332F!important;border:1px solid #D8D1C5!important}
 #sheet .pill.lime,#sheet .chip.on{background:#FFF0C2!important;color:#604500!important;border-color:#E6CB77!important}
+</style>
+<style id="herotaksi-denetim-20261220-yolcu">
+/* 20 Aralık 2026 görsel denetimi: yolculuk ekranlarında koyu zemin üstünde koyu yazılar okunmuyordu.
+   Yolculuk ekranları da onay ekranı gibi açık zemine alındı; ölçülen düşük kontrastlar giderildi. */
+body.riding #sheet{background:#FFFDF8!important;border:1px solid #E3DED4!important;border-bottom:0!important;box-shadow:0 -10px 30px rgba(31,27,46,.14)!important;color:#2A2721!important}
+#sheet .big,#sheet h1,#sheet h2,#sheet h3{color:#1F1C17!important;opacity:1!important}
+#sheet .muted,#sheet .muted.sm,#sheet .sheetnote,#sheet .sm.muted,#sheet small{color:#5B574F!important;opacity:1!important}
+#sheet .tag{background:#F3F0E9!important;color:#2F2C26!important;border:1px solid #DED8CC!important;opacity:1!important}
+#sheet [style*="font-size:26px"],#sheet [style*="font-size:30px"],#sheet [style*="font-size:17px"]{color:#1F1C17!important}
+#sheet .ch{color:#7A4E00!important;opacity:1!important}
+#sheet details summary,#sheet .kp-how summary{color:#3F3B34!important;opacity:1!important}
+#sheet .kp-call,#sheet .btn.kp-call{background:#C2410C!important;color:#FFFFFF!important;border-color:#C2410C!important}
+#sheet .btn.ghost[disabled],#sheet .btn.ghost:disabled{color:#5B574F!important;opacity:1!important}
+.sh-btn.red,.kp-sheetw .sh-btn.red{background:#B42318!important;color:#FFFFFF!important;border-color:#B42318!important}
+.sh-btn.red b,.kp-sheetw .sh-btn.red b{color:#FFFFFF!important}
+.sh-btn.red small,.kp-sheetw .sh-btn.red small{color:#FFE9E3!important}
+.sh-btn.red .sh-n{background:rgba(255,255,255,.2)!important;color:#FFFFFF!important}
+/* Profil menüsü üst başlığın ve alt menünün altında kalıyordu (ad soyad görünmüyordu) */
+.merkez{z-index:970!important}
+.merkez .mk-hero .mk-who b{color:#FFFFFF!important}
+.merkez .mk-rv,.merkez .mk-row small{color:#4A4F5C!important}
+#sheet .kp-price .kp-pm,#sheet .kp-price .kp-pm span{color:#4F4B44!important;opacity:1!important}
 </style>

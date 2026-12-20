@@ -29,11 +29,23 @@
     if (loading) return loading;
     loading = loadScript(BASE + 'face-api.js').then(function () {
       var f = root.faceapi;
-      return Promise.all([
-        f.nets.tinyFaceDetector.loadFromUri(BASE),
-        f.nets.faceLandmark68Net.loadFromUri(BASE),
-        f.nets.faceRecognitionNet.loadFromUri(BASE)
-      ]).then(function () { return f.tf && f.tf.ready ? f.tf.ready() : null; });
+      // Hesaplama altyapısı modeller yüklenmeden önce seçilir. WebGL'i olmayan ya da kapalı olan telefonlarda
+      // (bazı Android WebView'ları) kütüphane 'wasm' altyapısını seçip dışarıdan dosya indirmeye çalışıyor ve yüz
+      // motoru hiç açılmıyordu. Dış dosya gerektirmeyen sırayla denenir: önce WebGL (hızlı), olmazsa işlemci (cpu).
+      function pick(list) {
+        if (!list.length) return Promise.reject(new Error('Yüz motoru bu cihazda başlatılamadı'));
+        var b = list[0];
+        return Promise.resolve().then(function () { return f.tf.setBackend(b); })
+          .then(function (ok) { return ok ? f.tf.ready().then(function () { if (f.tf.getBackend() !== b) throw new Error(b); }) : Promise.reject(new Error(b)); })
+          .catch(function () { return pick(list.slice(1)); });
+      }
+      return (f.tf && f.tf.setBackend ? pick(['webgl', 'cpu']) : Promise.resolve()).then(function () {
+        return Promise.all([
+          f.nets.tinyFaceDetector.loadFromUri(BASE),
+          f.nets.faceLandmark68Net.loadFromUri(BASE),
+          f.nets.faceRecognitionNet.loadFromUri(BASE)
+        ]);
+      });
     }).catch(function (e) { loading = null; throw e; });
     return loading;
   }
@@ -102,7 +114,29 @@
     o = o || {};
     var timeoutMs = o.timeoutMs || 30000, stopped = false;
     var t0 = Date.now(), lastFace = 0, step = 0, frontal = 0, turned = 0, side = 0, lostGaps = 0;
-    function say(m) { try { onStep && onStep(m); } catch (e) {} }
+    // Neden başarısız olduğunu sürücüye anlatabilmek için sayaçlar
+    var seen = 0, darkHits = 0, brightHits = 0, smallHits = 0, offHits = 0, lastLight = 0, lastSaid = '';
+    function say(m) { if (m === lastSaid) return; lastSaid = m; try { onStep && onStep(m); } catch (e) {} }
+    function progress() { try { o.onProgress && o.onProgress(step); } catch (e) {} }
+    // Işık ölçümü: kareyi 24×24'e küçültüp ortalama parlaklığa bakar (yüz yoksa da çalışır)
+    var lc = null;
+    function light() {
+      try {
+        lc = lc || document.createElement('canvas'); lc.width = 24; lc.height = 24;
+        var x = lc.getContext('2d', { willReadFrequently: true }); x.drawImage(video, 0, 0, 24, 24);
+        var d = x.getImageData(0, 0, 24, 24).data, s2 = 0;
+        for (var i = 0; i < d.length; i += 4) s2 += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        return s2 / (d.length / 4);
+      } catch (e) { return 128; }
+    }
+    function reasonOf() {
+      if (darkHits > 4) return 'karanlik';
+      if (brightHits > 4) return 'parlak';
+      if (!seen) return 'yuz_yok';
+      if (smallHits > seen / 2) return 'uzak';
+      if (step === 1) return 'donus_yok';
+      return 'zaman_asimi';
+    }
     function grab() {
       var w = video.videoWidth, h = video.videoHeight, sc = Math.min(1, 720 / Math.max(w, h));
       canvas.width = Math.max(1, Math.round(w * sc)); canvas.height = Math.max(1, Math.round(h * sc));
@@ -115,7 +149,7 @@
     };
     api.done = load().then(function () {
       var f = root.faceapi;
-      say('Yüzünü çerçevenin ortasına getir ve kameraya bak.');
+      say('Yüzünü dairenin içine getir ve kameraya bak.'); progress();
       return new Promise(function (resolve) {
         var settled = false;
         function finish(res) { stopped = true; if (!settled) { settled = true; resolve(res); } }
@@ -125,36 +159,48 @@
           if (stopped) return;
           if (Date.now() - t0 > timeoutMs) {
             grab();
-            return finish({ live: false, descriptor: null, reason: 'zaman_asimi' });
+            return finish({ live: false, descriptor: null, reason: reasonOf() });
           }
           if (video.readyState < 2 || !video.videoWidth) return setTimeout(tick, 150);
+          if (Date.now() - lastLight > 900) {
+            lastLight = Date.now();
+            var lv = light();
+            if (lv < 42) { darkHits++; say('Ortam çok karanlık. Işığa dön ya da aydınlık bir yere geç.'); }
+            else if (lv > 232) { brightHits++; say('Işık çok parlak. Güneşi ya da lambayı arkana alma.'); }
+          }
           f.detectAllFaces(video, opts(224)).withFaceLandmarks().then(function (list) {
             if (stopped) return;
             var now = Date.now();
             if (!list || !list.length) {
-              if (lastFace && now - lastFace > 1500) { lostGaps++; if (step > 0) { step = 0; frontal = 0; turned = 0; say('Yüzün görünmüyor. Baştan başlayalım: kameraya bak.'); } }
+              if (lastFace && now - lastFace > 1500) { lostGaps++; if (step > 0) { step = 0; frontal = 0; turned = 0; progress(); say('Yüzün görünmüyor. Baştan başlayalım: kameraya bak.'); } }
+              else if (!lastFace && now - t0 > 2500) say('Yüzünü dairenin içine getir.');
               return setTimeout(tick, 120);
             }
             var sig = significant(list);
             if (sig.length > 1) { say('Kadrajda yalnızca sen olmalısın.'); return setTimeout(tick, 200); }
-            lastFace = now;
+            lastFace = now; seen++;
             var one = sig[0], box = one.detection.box;
-            if (box.width < video.videoWidth * 0.18) { say('Telefonu biraz yaklaştır.'); return setTimeout(tick, 120); }
+            if (box.width < video.videoWidth * 0.18) { smallHits++; say('Telefonu biraz yaklaştır.'); return setTimeout(tick, 120); }
+            // Yüz dairenin ortasında olmalı (kenarlarda baş çevirme ölçümü güvenilmez)
+            var cx = (box.x + box.width / 2) / video.videoWidth, cy = (box.y + box.height / 2) / video.videoHeight;
+            if (Math.abs(cx - 0.5) > 0.22 || Math.abs(cy - 0.5) > 0.25) { offHits++; say('Yüzünü dairenin ortasına getir.'); return setTimeout(tick, 120); }
             var y = yawOf(one.landmarks), ay = Math.abs(y);
             if (step === 0) {
               frontal = ay < 0.07 ? frontal + 1 : 0;
-              if (frontal >= 3) { step = 1; turned = 0; say('Şimdi başını yavaşça sağa ya da sola çevir.'); }
+              if (frontal >= 3) { step = 1; turned = 0; progress(); say('Şimdi başını yavaşça sağa ya da sola çevir.'); }
+              else if (frontal === 0 && step === 0) say('Kameraya düz bak.');
             } else if (step === 1) {
               turned = ay > 0.16 ? turned + 1 : 0;
-              if (turned >= 2) { side = y > 0 ? 1 : -1; step = 2; frontal = 0; say('Güzel. Şimdi tekrar kameraya bak.'); }
+              if (turned >= 2) { side = y > 0 ? 1 : -1; step = 2; frontal = 0; progress(); say('Güzel. Şimdi tekrar kameraya bak.'); }
             } else if (step === 2) {
               frontal = ay < 0.07 ? frontal + 1 : 0;
               if (frontal >= 2) {
                 grab();
+                step = 3; progress();
                 say('Doğrulanıyor…');
                 return describe(canvas).then(function (r) {
-                  if (!r) { step = 0; frontal = 0; say('Yüz net alınamadı. Tekrar kameraya bak.'); return setTimeout(tick, 150); }
-                  if (r.faces > 1) { step = 0; frontal = 0; say('Kadrajda yalnızca sen olmalısın.'); return setTimeout(tick, 200); }
+                  if (!r) { step = 0; frontal = 0; progress(); say('Görüntü bulanık. Telefonu sabit tut ve tekrar kameraya bak.'); return setTimeout(tick, 150); }
+                  if (r.faces > 1) { step = 0; frontal = 0; progress(); say('Kadrajda yalnızca sen olmalısın.'); return setTimeout(tick, 200); }
                   finish({ live: true, descriptor: r.descriptor, reason: '', side: side, gaps: lostGaps });
                 });
               }
@@ -168,5 +214,6 @@
     return api;
   }
 
-  root.HeroYuz = { load: load, describe: describe, imageFromSrc: imageFromSrc, distance: distance, liveness: liveness, yawOf: yawOf };
+  function backend() { try { return root.faceapi && root.faceapi.tf.getBackend(); } catch (e) { return ''; } }
+  root.HeroYuz = { backend: backend, load: load, describe: describe, imageFromSrc: imageFromSrc, distance: distance, liveness: liveness, yawOf: yawOf };
 })(window);
