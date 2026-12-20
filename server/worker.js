@@ -88,7 +88,7 @@ let schemaReady = false, schemaRun = null;
 // bir sonraki istek yine baştan başlar (2026-12-14 kesintisi). Bu yüzden: tam kurulum dağıtım başına bir kez yapılır, bittiğinde
 // migrations tablosuna sürüm yazılır; sonraki istekler tek sorguyla geçer. Kurulum ctx.waitUntil ile istemciden bağımsız sürer.
 // ŞEMAYA (ensureFull, ensureWallet, ensureReferral) SÜTUN / TABLO EKLEYİNCE BU SÜRÜMÜ DEĞİŞTİR.
-const SCHEMA_VERSION = 'sema-2026-12-17-driver-wallet2';
+const SCHEMA_VERSION = 'sema-2026-12-20-face-session';
 async function ensure(env, ctx) {
   if (schemaReady) return;
   try {
@@ -459,6 +459,12 @@ async function ensureFull(env) {
   for (const col of ['face_auto INTEGER DEFAULT 1', 'face_threshold REAL DEFAULT 0.5', 'face_reject REAL DEFAULT 0.65']) {
     try { await env.DB.prepare('ALTER TABLE settings ADD COLUMN ' + col).run(); } catch (e) { /* var */ }
   }
+  // Selfie oturumu: sunucunun verdiği tek kullanımlık anahtar (kayıttan oynatmaya ve eski isteklerin tekrarına karşı)
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS driver_face_sessions (
+    id TEXT PRIMARY KEY, driver_id TEXT NOT NULL, created INTEGER NOT NULL, used_at INTEGER
+  )`).run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_face_sessions_driver ON driver_face_sessions(driver_id, created)').run();
+  try { await env.DB.prepare("ALTER TABLE driver_identity_checks ADD COLUMN face_session TEXT DEFAULT ''").run(); } catch (e) { /* var */ }
 
   // ---- sürücü güvenliği: acil durum kişisi, acil durum bildirimleri, canlı konum paylaşımı ----
   for (const col of ["sos_name TEXT DEFAULT ''", "sos_phone TEXT DEFAULT ''"]) {
@@ -2204,6 +2210,8 @@ async function faceDecision(env, d, face, cfg) {
   if (!ref) { out.flag = 'referans_yok'; return out; }
   out.dist = Math.round(faceDist(face.desc, ref) * 10000) / 10000;
   if (!face.live) { out.flag = 'canlilik'; return out; }
+  // Otomatik onay yalnızca sunucunun bu selfie için verdiği, süresi dolmamış ve kullanılmamış oturumla verilir
+  if (!face.session) { out.flag = 'oturum'; return out; }
   // Profil fotoğrafının kendisi ya da ondan üretilmiş vektör gönderildiyse canlı selfie değildir
   if (out.dist < 0.08) { out.flag = 'fazla_benzer'; return out; }
   // Aynı vektörün tekrar gönderilmesi (kayıttan oynatma) engellenir
@@ -2245,8 +2253,17 @@ function parseMotion(m) {
 const FACE_FLAG_TEXT = {
   kapali: 'Otomatik onay kapalı', riza_yok: 'Sürücü otomatik eşleştirmeye rıza vermedi', referans_yok: 'Profil fotoğrafının yüz referansı yok',
   canlilik: 'Canlılık testi geçilmedi', fazla_benzer: 'Profil fotoğrafının kendisi olabilir', tekrar: 'Daha önce gönderilmiş görüntü',
-  eslesmedi: 'Yüz eşleşmedi', belirsiz: 'Eşleşme belirsiz'
+  eslesmedi: 'Yüz eşleşmedi', belirsiz: 'Eşleşme belirsiz', oturum: 'Selfie oturumu geçersiz ya da süresi dolmuş'
 };
+// Selfie oturumu: canlılık testi en az 2 sn sürer, oturum en çok 3 dk geçerlidir ve bir kez kullanılır
+const FACE_SESSION_MIN_MS = 2000, FACE_SESSION_TTL_MS = 3 * 60000;
+async function claimFaceSession(env, driverId, sid, now) {
+  sid = String(sid || '').slice(0, 60);
+  if (!/^[0-9a-f-]{36}$/i.test(sid)) return false;
+  const r = await env.DB.prepare('UPDATE driver_face_sessions SET used_at=? WHERE id=? AND driver_id=? AND used_at IS NULL AND created<=? AND created>=?')
+    .bind(now, sid, driverId, now - FACE_SESSION_MIN_MS, now - FACE_SESSION_TTL_MS).run();
+  return !!(r.meta && r.meta.changes);
+}
 
 async function activeShift(env, driverId) {
   return env.DB.prepare("SELECT * FROM driver_shifts WHERE driver_id = ? AND status = 'active' ORDER BY started_at DESC LIMIT 1").bind(driverId).first();
@@ -4708,20 +4725,36 @@ async function api(request, env, url, ctx) {
     let face=null;
     if(body.face&&typeof body.face==='object'){
       const desc=parseFaceDesc(body.face.descriptor);
-      if(desc) face={desc,live:body.face.live===true,consent:body.face.consent===true};
+      if(desc) face={desc,live:body.face.live===true,consent:body.face.consent===true,session:false};
+      // Oturum yalnızca geçerli bir vektörle birlikte harcanır
+      if(face) face.session=await claimFaceSession(env,d.id,body.face.session,now);
     }
     if(face&&face.consent&&!d.face_consent_at) await env.DB.prepare('UPDATE drivers SET face_consent_at=? WHERE id=?').bind(now,d.id).run();
     const dec=await faceDecision(env,d,face,await faceConfig(env));
     await env.DB.prepare("UPDATE driver_identity_checks SET status='superseded' WHERE driver_id=? AND status='pending'").bind(d.id).run();
     await env.DB.prepare(`INSERT INTO driver_identity_checks
-      (id,driver_id,status,image_enc,image_iv,created,reviewed_at,reviewed_by,review_note,face_dist,face_live,face_desc,face_flag,auto,motion_speed,motion_m)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      (id,driver_id,status,image_enc,image_iv,created,reviewed_at,reviewed_by,review_note,face_dist,face_live,face_desc,face_flag,auto,motion_speed,motion_m,face_session)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(id,d.id,dec.status,encrypted.enc,encrypted.iv,now,dec.auto?now:null,dec.auto?'auto':'',dec.auto?'Otomatik yüz eşleşmesi':'',
-        dec.dist,face&&face.live?1:0,face&&face.consent?JSON.stringify(face.desc):null,dec.flag,dec.auto,motion.speed,motion.moved).run();
+        dec.dist,face&&face.live?1:0,face&&face.consent?JSON.stringify(face.desc):null,dec.flag,dec.auto,motion.speed,motion.moved,
+        face&&face.session?str(body.face.session,60):'').run();
     if(dec.auto) return json({ok:true,check_id:id,status:'approved',auto:true,message:'Kimliğin doğrulandı. Vardiyan başlatılıyor.'});
     return json({ok:true,check_id:id,status:'pending',auto:false,flag:dec.flag,
       message:dec.flag==='eslesmedi'?'Yüzün profil fotoğrafınla eşleşmedi. Selfie yönetici incelemesine gönderildi.'
+        :dec.flag==='referans_yok'?'Profil fotoğrafından yüz referansı henüz hazırlanmadı. Selfie yönetici incelemesine gönderildi.'
         :'Selfie alındı. Yönetici kimliğini doğruladıktan sonra vardiya başlatabilirsin.'});
+  }
+  // Selfie oturumu: canlılık testi başlamadan önce sunucudan tek kullanımlık anahtar alınır
+  if (path === '/api/driver/identity/session' && method === 'POST') {
+    const d=await checkDriver(env,driverTokenOf(request,body));
+    if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
+    const now=Date.now(), sid=crypto.randomUUID();
+    await env.DB.prepare('DELETE FROM driver_face_sessions WHERE created < ?').bind(now-86400000).run();
+    // Aynı sürücü için en çok 20 açık oturum (kötüye kullanıma karşı)
+    const open=await env.DB.prepare('SELECT COUNT(*) AS n FROM driver_face_sessions WHERE driver_id=? AND used_at IS NULL AND created>=?').bind(d.id,now-FACE_SESSION_TTL_MS).first();
+    if(num(open&&open.n)>=20) return json({ok:false,error:'Çok fazla deneme. Birkaç dakika sonra tekrar dene.'},429);
+    await env.DB.prepare('INSERT INTO driver_face_sessions(id,driver_id,created) VALUES(?,?,?)').bind(sid,d.id,now).run();
+    return json({ok:true,session:sid,expires_in:FACE_SESSION_TTL_MS,min_ms:FACE_SESSION_MIN_MS});
   }
   if (path === '/api/driver/identity/status' && method === 'GET') {
     await env.DB.prepare('DELETE FROM driver_identity_checks WHERE created < ?').bind(Date.now()-7*86400000).run();
@@ -4745,7 +4778,8 @@ async function api(request, env, url, ctx) {
     return json({ok:true,identity:check||testIdentity,shift:shift?{id:shift.id,started_at:shift.started_at,plate:shift.plate}:testShift,
       used_ms:used,continuous_ms:continuous,max_minutes:cfg.maxMinutes,warn_minutes:cfg.warnMinutes,remaining_ms:remaining,
       rest_minutes:cfg.restMinutes,rest_remaining_ms:restRemaining,test_bypass:env.TRIP_TEST==='1',
-      face:{auto:fcfg.auto&&!!d.face_ref,consent:!!d.face_consent_at}});
+      face:{auto:fcfg.auto&&!!d.face_ref,consent:!!d.face_consent_at,
+        ref:d.face_ref?'ok':(d.face_ref===''?'yuz_yok':(d.photo?'hazirlaniyor':'foto_yok'))}});
   }
   if (path === '/api/driver/shift/start' && method === 'POST') {
     const d=await checkDriver(env,driverTokenOf(request,body));
@@ -4774,7 +4808,8 @@ async function api(request, env, url, ctx) {
     } catch(e) {
       return json({ok:false,error:'Bu araçta başka bir vardiya başladı. Plaka devrini kontrol et.',code:'vehicle_shift_busy'},409);
     }
-    return json({ok:true,shift_id:id,started_at:now,max_minutes:cfg.maxMinutes,warn_minutes:cfg.warnMinutes});
+    return json({ok:true,shift_id:id,started_at:now,max_minutes:cfg.maxMinutes,warn_minutes:cfg.warnMinutes,
+      identity:{valid_until:ident.valid_until,auto:!!ident.auto}});
   }
   if (path === '/api/driver/shift/end' && method === 'POST') {
     const d=await checkDriver(env,driverTokenOf(request,body));

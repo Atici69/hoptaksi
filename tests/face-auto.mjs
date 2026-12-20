@@ -26,7 +26,20 @@ await post('/api/admin/driver-shift-config', { max_minutes: 600, warn_minutes: 4
 const L = await post('/api/driver/login', { email: 'yuz' + stamp + '@test.com', password: 'sifre1234' });
 const H = { 'x-driver-token': L.token };
 const STILL = () => { const t = Date.now(); return { first: { lat: 41.0, lon: 28.6, acc: 12, t: t - 5000 }, last: { lat: 41.00003, lon: 28.60002, acc: 10, t }, max_speed: 0.2, n: 4 }; };
-const selfie = (face, motion) => post('/api/driver/identity/selfie', { data: JPEG, mime: 'image/jpeg', face, motion: motion === undefined ? STILL() : motion }, H);
+// Selfie oturumu: canlılık testi öncesi sunucudan alınır, en az 2 sn sonra ve bir kez kullanılabilir
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const pool = [];
+async function sess() {
+  if (!pool.length) {
+    for (let i = 0; i < 8; i++) { const r = await post('/api/driver/identity/session', {}, H); if (r.ok) pool.push(r.session); }
+    await sleep(2100);
+  }
+  return pool.shift();
+}
+const selfie = async (face, motion) => {
+  if (face && !('session' in face)) face = Object.assign({}, face, { session: await sess() });
+  return post('/api/driver/identity/selfie', { data: JPEG, mime: 'image/jpeg', face, motion: motion === undefined ? STILL() : motion }, H);
+};
 const endShift = () => post('/api/driver/shift/end', { reason: 'driver' }, H);
 
 console.log('— Referans');
@@ -47,6 +60,27 @@ const drv = await get('/api/admin/driver?id=' + d.id, A);
 check('biyometrik vektör yönetim yanıtında açık verilmez', drv.ok !== false && !JSON.stringify(drv).includes(String(ref[0]).slice(0, 8)) && (drv.driver ? drv.driver.has_face_ref === true : true), JSON.stringify(drv).slice(0, 200));
 st = await get('/api/driver/identity/status', H);
 check('referans varken sürücüye otomatik onay sunulur', st.face && st.face.auto === true, JSON.stringify(st.face));
+
+check('durum yanıtı yüz referansının hazır olduğunu bildirir', st.face && st.face.ref === 'ok', JSON.stringify(st.face));
+
+console.log('— Selfie oturumu (tekrar oynatma koruması)');
+check('oturum sürücü girişi olmadan alınamaz', (await post('/api/driver/identity/session', {})).status === 401);
+const so1 = await post('/api/driver/identity/session', {}, H);
+check('sürücü tek kullanımlık oturum alır', so1.ok && /^[0-9a-f-]{36}$/.test(so1.session) && so1.expires_in === 180000, JSON.stringify(so1));
+let o1 = await selfie({ descriptor: near(ref, 0.07), live: true, consent: true, session: so1.session });
+check('2 sn dolmadan kullanılan oturumla otomatik onay verilmez', o1.status === 'pending' && o1.flag === 'oturum', JSON.stringify(o1));
+let o2 = await selfie({ descriptor: near(ref, 0.07), live: true, consent: true, session: null });
+check('oturumsuz selfie panele düşer', o2.status === 'pending' && o2.flag === 'oturum', JSON.stringify(o2));
+let o3 = await selfie({ descriptor: near(ref, 0.07), live: true, consent: true, session: '00000000-0000-4000-8000-000000000000' });
+check('sunucunun vermediği oturum kabul edilmez', o3.status === 'pending' && o3.flag === 'oturum', JSON.stringify(o3));
+const so2 = await post('/api/driver/identity/session', {}, H); await sleep(2100);
+let o4 = await selfie({ descriptor: near(ref, 0.07), live: true, consent: true, session: so2.session });
+check('geçerli oturumla eşleşen selfie birkaç saniyede otomatik onaylanır', o4.ok && o4.status === 'approved' && o4.auto === true, JSON.stringify(o4));
+await endShift();
+let o5 = await selfie({ descriptor: near(ref, 0.07), live: true, consent: true, session: so2.session });
+check('aynı oturum ikinci kez kullanılamaz', o5.status === 'pending' && o5.flag === 'oturum', JSON.stringify(o5));
+const flags = await get('/api/admin/driver/identity-checks', A);
+check('oturum hatası panelde anlaşılır yazılır', (flags.checks || []).some(c => c.face_flag === 'oturum' && /oturum/i.test(c.face_flag_text)), JSON.stringify((flags.checks || []).map(c => c.face_flag)));
 
 console.log('— Araç durmuş olmalı');
 const tt = Date.now();

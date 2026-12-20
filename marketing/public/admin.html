@@ -1591,7 +1591,7 @@ var FACE_ADMIN={building:false};
 function heroYuz(){
   if(window.HeroYuz)return Promise.resolve(window.HeroYuz);
   return new Promise(function(resolve,reject){
-    var s=document.createElement('script');s.src='/brand/yuz/hero-yuz.js?v=1';s.async=true;
+    var s=document.createElement('script');s.src='/brand/yuz/hero-yuz.js?v=3';s.async=true;
     s.onload=function(){window.HeroYuz?resolve(window.HeroYuz):reject(new Error('Yüz motoru yüklenemedi'));};
     s.onerror=function(){reject(new Error('Yüz motoru yüklenemedi'));};document.head.appendChild(s);
   });
@@ -1619,6 +1619,14 @@ async function buildMissingFaceRefs(){
   }catch(e){ if(info)info.textContent='Yüz referansları oluşturulamadı: '+e.message; }
   FACE_ADMIN.building=false;
 }
+// Panel herhangi bir bölümde açıkken eksik yüz referansları arka planda kendiliğinden tamamlanır;
+// böylece yeni sürücünün ilk selfiesi yönetici beklemeden otomatik onaylanabilir.
+async function ensureFaceRefsQuiet(){
+  if(!tok()||FACE_ADMIN.building)return;
+  try{ var r=await aget('/api/admin/face-config'); if(r.missing_refs) await buildMissingFaceRefs(); }catch(e){}
+}
+setTimeout(ensureFaceRefsQuiet,4000);
+setInterval(ensureFaceRefsQuiet,10*60000);
 async function loadFaceAdmin(){
   try{
     var r=await aget('/api/admin/face-config'), f=$('faceConfigForm');
