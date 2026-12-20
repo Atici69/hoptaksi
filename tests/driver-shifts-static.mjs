@@ -30,7 +30,8 @@ check('Selfie yüklemesinde JPEG imzası da doğrulanır',
 check('Selfie yüklemesinde boyut ve MIME doğrulanır',
   /data\.length > 300000/.test(worker) && /body\.mime !== 'image\/jpeg'/.test(worker));
 check('Selfie verisi için yedi günlük saklama temizliği korunur',
-  (worker.match(/7\*86400000/g)||[]).length >= 3);
+  // Bakım turu (Cron), selfie gönderimi ve yönetici listesi eski kayıtları siler
+  (worker.match(/DELETE FROM driver_identity_checks WHERE created < \?/g)||[]).length >= 3);
 check('Selfie onayı yedi gün geçerlidir ve vardiyalar arasında tüketilmez',
   worker.includes("status IN ('approved','consumed')") && worker.includes('now-7*86400000') &&
   !/UPDATE driver_identity_checks SET status='consumed'/.test(worker) &&

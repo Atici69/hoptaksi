@@ -129,7 +129,12 @@ console.log('— Sürücü uygulaması');
 }
 const D = await tab(B + '/sofor', { hop_dtok: dtok });
 console.log('  sürücü oturumu: ' + (dtok ? 'var' : 'YOK') + ' · sayfada: ' + await D.ev(`(DTOKEN||'').slice(0,12) + ' · kapı açık: ' + !!(document.getElementById('gate')&&document.getElementById('gate').classList.contains('on'))`));
+// Yerel test sunucusu (TRIP_TEST) sürücüye her zaman deneme vardiyası verdiği için çevrimdışı görünüm elle kurulur
+await D.ev(`S.online=false; render();`); await sleep(300);
 await D.shot('surucu', '03-ana-ekran-cevrimdisi');
+await D.ev(`SHIFT_BUSY='on'; render();`); await sleep(200);
+await D.shot('surucu', '03b-cevrimici-olunuyor', { wait: 300 });
+await D.ev(`SHIFT_BUSY=''; render();`);
 await D.ev(`(function(){var b=document.querySelector('[data-act="online"][data-v="online"]')||document.querySelector('[data-act="online"]'); if(b) b.click();})()`); await sleep(2500);
 await D.shot('surucu', '04-ana-ekran-cevrimici');
 await D.click('[data-act="merkez"]', 900);

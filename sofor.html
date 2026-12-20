@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="brand/i18n.js?v=5"></script>
 <script src="brand/hero-call.js?v=1"></script>
-<script src="brand/hero-destek.js?v=1"></script>
+<script src="brand/hero-destek.js?v=2"></script>
 <script src="brand/hero-davet.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#081426">
@@ -3819,6 +3819,7 @@ function render(){
   var viewEl = el('view'), sameView = viewEl.__html === v && viewEl.childNodes.length > 0;
   if(!sameView){ viewEl.innerHTML = v; viewEl.__html = v; }
   el('app').classList.toggle('has-incoming', !!(S.ride && S.ride.status === 'searching'));
+  el('app').classList.toggle('in-ride', !!(S.tab === 'req' && S.ride && S.ride.status !== 'searching' && !S.summary));
   if(!sameView){ if(el('lmap')) initMap(); else if(LMAP){ try{ LMAP.remove(); }catch(e){} LMAP = null; LME = null; } }
   var navHtml = [
     {id:'res', label:'Rezervasyonlarım', ico:'cal'},
@@ -4100,62 +4101,6 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
 }
 </style>
 
-<style id="herotaksi-driver-status-v2">
-/* Çevrimiçi / çevrimdışı: hangi durumda olunduğu ilk bakışta anlaşılsın (önceden iki durumda da sarı + lacivert görünüyordu) */
-#app .kp-status-compact.kp-status-v2{width:100%!important;margin:0 0 10px!important;padding:10px!important;background:#FFFFFF!important;
- border:1px solid #E2DDD3!important;border-radius:16px!important;box-shadow:0 3px 12px rgba(31,27,46,.07)!important}
-#app .kp-status-v2 .kp-status-line{display:flex;align-items:center;gap:8px;margin:0 2px 9px;font-size:14px;font-weight:800;color:#2A2F38}
-#app .kp-status-v2 .kp-status-line i{width:10px;height:10px;border-radius:50%;background:#8A93A3;flex:none}
-#app .kp-status-v2.st-on .kp-status-line i{background:#16A34A;box-shadow:0 0 0 4px rgba(22,163,74,.16)}
-#app .kp-status-v2 .kp-status-actions{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;margin:0!important}
-#app .kp-status-v2 .kp-status-btn{min-height:48px!important;border-radius:12px!important;font-size:15px!important;font-weight:850!important;
- background:#F6F4EF!important;color:#2A2F38!important;border:1px solid #D9D3C7!important;box-shadow:none!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important}
-#app .kp-status-v2 .kp-status-btn.is-online{background:#15803D!important;color:#FFFFFF!important;border-color:#15803D!important;box-shadow:0 6px 16px rgba(21,128,61,.22)!important}
-#app .kp-status-v2 .kp-status-btn.is-offline{background:#374151!important;color:#FFFFFF!important;border-color:#374151!important}
-#app .kp-status-v2 .kp-status-btn:disabled{opacity:1!important;cursor:progress}
-#app .kp-status-v2 .kp-spin{width:16px;height:16px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;animation:kpSpin .7s linear infinite;flex:none}
-@keyframes kpSpin{to{transform:rotate(360deg)}}
-#heroSelfieModal [hidden]{display:none!important}
-</style>
-<style id="herotaksi-selfie-v2">
-/* Canlı kimlik kontrolü: dairesel yüz çerçevesi, tarama halkası, adımlar ve tek ana işlem */
-#heroSelfieModal{position:fixed;inset:0;z-index:99999;background:#0B1626;color:#F3F6FB;display:flex;align-items:flex-start;justify-content:center;overflow:auto;
- padding:max(14px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));font-family:inherit}
-#heroSelfieModal .hs-box{width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center;gap:12px}
-#heroSelfieModal .hs-top{width:100%;display:flex;align-items:center;justify-content:space-between}
-#heroSelfieModal h2{margin:0;font-size:19px;font-weight:850;color:#fff;letter-spacing:.1px}
-#heroSelfieModal .hs-x{width:44px;height:44px;border-radius:50%;background:#1C2B42;color:#E6ECF5;font-size:26px;line-height:1;display:flex;align-items:center;justify-content:center;border:1px solid #33465F}
-#heroSelfieModal .hs-cam{position:relative;width:min(68vw,270px);aspect-ratio:1/1;margin-top:6px}
-#heroSelfieModal .hs-cam video{position:absolute;inset:7%;width:86%;height:86%;object-fit:cover;border-radius:50%;background:#16233A;transform:scaleX(-1)}
-#heroSelfieModal .hs-ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
-#heroSelfieModal .hs-ring circle{fill:none;stroke:#2B3D58;stroke-width:2.6}
-#heroSelfieModal .hs-ring .hs-scan{stroke:#FFC928;stroke-linecap:round;stroke-dasharray:60 242;opacity:0;transition:stroke-dasharray .4s,opacity .3s}
-#heroSelfieModal.scanning .hs-ring .hs-scan{opacity:1;animation:hsSpin 1.4s linear infinite}
-#heroSelfieModal[data-step="1"] .hs-ring .hs-scan{stroke-dasharray:100 202}
-#heroSelfieModal[data-step="2"] .hs-ring .hs-scan{stroke-dasharray:200 102}
-#heroSelfieModal[data-step="3"] .hs-ring .hs-scan{stroke-dasharray:302 0;opacity:1;animation:none}
-#heroSelfieModal.done-ok .hs-ring .hs-scan{stroke:#2FBF71;stroke-dasharray:302 0;opacity:1;animation:none}
-#heroSelfieModal.done-wait .hs-ring .hs-scan{stroke:#F0A43A;stroke-dasharray:302 0;opacity:1;animation:none}
-#heroSelfieModal .hs-ok{position:absolute;right:6%;bottom:6%;width:44px;height:44px;border-radius:50%;background:#2FBF71;color:#fff;font-size:24px;font-weight:900;display:none;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.3)}
-#heroSelfieModal.done-ok .hs-ok{display:flex}
-@keyframes hsSpin{to{transform:rotate(360deg)}}
-#heroSelfieModal .hs-ring .hs-scan{transform-origin:50px 50px}
-#heroSelfieModal .hs-steps{list-style:none;margin:2px 0 0;padding:0;display:flex;gap:6px;width:100%;justify-content:center}
-#heroSelfieModal .hs-steps li{flex:1;max-width:120px;text-align:center;font-size:12.5px;font-weight:750;color:#9FB0C8;padding-top:8px;border-top:3px solid #2B3D58}
-#heroSelfieModal .hs-steps li.now{color:#fff;border-top-color:#FFC928}
-#heroSelfieModal .hs-steps li.on{color:#D9F2E4;border-top-color:#2FBF71}
-#heroSelfieModal .hs-msg{min-height:44px;width:100%;text-align:center;font-size:16px;font-weight:700;line-height:1.4;color:#F3F6FB;padding:0 4px}
-#heroSelfieModal .hs-msg.err{color:#FFB4A8}
-#heroSelfieModal .hs-consent{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.45;color:#DCE4EF;background:#15243A;border:1px solid #33465F;border-radius:14px;padding:12px;width:100%}
-#heroSelfieModal .hs-consent input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:#FFC928}
-#heroSelfieModal .hs-consent b{color:#fff}
-#heroSelfieModal .hs-note{margin:0;width:100%;font-size:13.5px;line-height:1.45;color:#FFE2A8;background:#2A2416;border:1px solid #5A4A22;border-radius:12px;padding:10px 12px}
-#heroSelfieModal .hs-acts{width:100%;display:flex;flex-direction:column;gap:8px}
-#heroSelfieModal .hs-btn{width:100%;min-height:52px;border-radius:14px;background:#FFC928;color:#17243B;font-size:16px;font-weight:850;border:0}
-#heroSelfieModal .hs-btn:disabled{background:#3A4A62;color:#A9B7CB}
-#heroSelfieModal .hs-link{width:100%;min-height:44px;background:transparent;color:#C9D6E8;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px;border:0}
-#heroSelfieModal .hs-fine{margin:4px 0 0;font-size:12px;line-height:1.45;color:#8FA1BA;text-align:center}
-</style>
 </body>
 </html>
 
@@ -4308,4 +4253,79 @@ if('serviceWorker' in navigator && (location.protocol==='https:' || location.hos
 }
 #app>main#view .card input::placeholder,
 #app>main#view .card textarea::placeholder{color:#777269!important;opacity:1!important}
+</style>
+<style id="herotaksi-denetim-20261220-surucu">
+/* 20 Aralık 2026 görsel denetimi: ölçülen düşük kontrastlar ve yolculuk ekranında haritanın düğmeleri ekran dışına itmesi */
+#app.in-ride>main#view .map:not(.ride-map){height:clamp(210px,36dvh,320px)!important;min-height:210px!important;max-height:320px!important}
+#app.in-ride #nav{display:none!important}
+#app.in-ride #view{padding-bottom:calc(20px + env(safe-area-inset-bottom))!important}
+#app .pill.lime,#app .kp-status .pill.lime,#app main .pill.lime{background:#FFE08A!important;color:#3D2E00!important;border:1px solid #E2B52B!important;opacity:1!important}
+.gate .linkbtn{color:#DCE4EF!important;opacity:1!important}
+#merkez .mk-close{color:#4A463E!important;opacity:1!important}
+#app main .reshead{color:#2F2C26!important;opacity:1!important}
+#app>main#view label,#app>main#view .card label{color:#4A463E!important;opacity:1!important}
+#app>main#view .muted,#app>main#view .muted.sm,#app>main#view .card .muted{color:#4F4B44!important;opacity:1!important}
+#app>main#view .btn.ghost:disabled,#app>main#view .btn.ghost[disabled]{color:#4F4B44!important;opacity:1!important}
+#chatOv .cempty,#chatOv .cnote{color:#C8D2E0!important;opacity:1!important}
+#app>main#view .wallet-bank{color:#5B574F!important}
+#app>main#view .wallet-bank b{color:#2A2721!important}
+.sh-close{color:#D2DBE8!important}
+.sh-btn.red small{color:#FFE9E3!important}
+#app>main#view .card .krow span,#app>main#view .card .krow .v{color:#2A2721!important}
+</style>
+<style id="herotaksi-driver-status-v2">
+/* Çevrimiçi / çevrimdışı: hangi durumda olunduğu ilk bakışta anlaşılsın (önceden iki durumda da sarı + lacivert görünüyordu) */
+#app #view .kp-status-compact.kp-status-v2{width:100%!important;margin:0 0 10px!important;padding:10px!important;background:#FFFFFF!important;
+ border:1px solid #E2DDD3!important;border-radius:16px!important;box-shadow:0 3px 12px rgba(31,27,46,.07)!important}
+#app #view .kp-status-v2 .kp-status-line{display:flex;align-items:center;gap:8px;margin:0 2px 9px;font-size:14px;font-weight:800;color:#2A2F38}
+#app #view .kp-status-v2 .kp-status-line i{width:10px;height:10px;border-radius:50%;background:#8A93A3;flex:none}
+#app #view .kp-status-v2.st-on .kp-status-line i{background:#16A34A;box-shadow:0 0 0 4px rgba(22,163,74,.16)}
+#app #view .kp-status-v2 .kp-status-actions{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;margin:0!important}
+#app #view .kp-status-v2 .kp-status-btn{min-height:48px!important;border-radius:12px!important;font-size:15px!important;font-weight:850!important;
+ background:#F6F4EF!important;color:#2A2F38!important;border:1px solid #D9D3C7!important;box-shadow:none!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important}
+#app #view .kp-status-v2 .kp-status-btn.is-online{background:#15803D!important;color:#FFFFFF!important;border-color:#15803D!important;box-shadow:0 6px 16px rgba(21,128,61,.22)!important}
+#app #view .kp-status-v2 .kp-status-btn.is-offline{background:#374151!important;color:#FFFFFF!important;border-color:#374151!important}
+#app #view .kp-status-v2 .kp-status-btn:disabled{opacity:1!important;cursor:progress}
+#app #view .kp-status-v2 .kp-spin{width:16px;height:16px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;animation:kpSpin .7s linear infinite;flex:none}
+@keyframes kpSpin{to{transform:rotate(360deg)}}
+#heroSelfieModal [hidden]{display:none!important}
+</style>
+<style id="herotaksi-selfie-v2">
+/* Canlı kimlik kontrolü: dairesel yüz çerçevesi, tarama halkası, adımlar ve tek ana işlem */
+#heroSelfieModal{position:fixed;inset:0;z-index:99999;background:#0B1626;color:#F3F6FB;display:flex;align-items:flex-start;justify-content:center;overflow:auto;
+ padding:max(14px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));font-family:inherit}
+#heroSelfieModal .hs-box{width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center;gap:12px}
+#heroSelfieModal .hs-top{width:100%;display:flex;align-items:center;justify-content:space-between}
+#heroSelfieModal h2{margin:0;font-size:19px;font-weight:850;color:#fff;letter-spacing:.1px}
+#heroSelfieModal .hs-x{width:44px;height:44px;border-radius:50%;background:#1C2B42;color:#E6ECF5;font-size:26px;line-height:1;display:flex;align-items:center;justify-content:center;border:1px solid #33465F}
+#heroSelfieModal .hs-cam{position:relative;width:min(68vw,270px);aspect-ratio:1/1;margin-top:6px}
+#heroSelfieModal .hs-cam video{position:absolute;inset:7%;width:86%;height:86%;object-fit:cover;border-radius:50%;background:#16233A;transform:scaleX(-1)}
+#heroSelfieModal .hs-ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+#heroSelfieModal .hs-ring circle{fill:none;stroke:#2B3D58;stroke-width:2.6}
+#heroSelfieModal .hs-ring .hs-scan{stroke:#FFC928;stroke-linecap:round;stroke-dasharray:60 242;opacity:0;transition:stroke-dasharray .4s,opacity .3s}
+#heroSelfieModal.scanning .hs-ring .hs-scan{opacity:1;animation:hsSpin 1.4s linear infinite}
+#heroSelfieModal[data-step="1"] .hs-ring .hs-scan{stroke-dasharray:100 202}
+#heroSelfieModal[data-step="2"] .hs-ring .hs-scan{stroke-dasharray:200 102}
+#heroSelfieModal[data-step="3"] .hs-ring .hs-scan{stroke-dasharray:302 0;opacity:1;animation:none}
+#heroSelfieModal.done-ok .hs-ring .hs-scan{stroke:#2FBF71;stroke-dasharray:302 0;opacity:1;animation:none}
+#heroSelfieModal.done-wait .hs-ring .hs-scan{stroke:#F0A43A;stroke-dasharray:302 0;opacity:1;animation:none}
+#heroSelfieModal .hs-ok{position:absolute;right:6%;bottom:6%;width:44px;height:44px;border-radius:50%;background:#2FBF71;color:#fff;font-size:24px;font-weight:900;display:none;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#heroSelfieModal.done-ok .hs-ok{display:flex}
+@keyframes hsSpin{to{transform:rotate(360deg)}}
+#heroSelfieModal .hs-ring .hs-scan{transform-origin:50px 50px}
+#heroSelfieModal .hs-steps{list-style:none;margin:2px 0 0;padding:0;display:flex;gap:6px;width:100%;justify-content:center}
+#heroSelfieModal .hs-steps li{flex:1;max-width:120px;text-align:center;font-size:12.5px;font-weight:750;color:#9FB0C8;padding-top:8px;border-top:3px solid #2B3D58}
+#heroSelfieModal .hs-steps li.now{color:#fff;border-top-color:#FFC928}
+#heroSelfieModal .hs-steps li.on{color:#D9F2E4;border-top-color:#2FBF71}
+#heroSelfieModal .hs-msg{min-height:44px;width:100%;text-align:center;font-size:16px;font-weight:700;line-height:1.4;color:#F3F6FB;padding:0 4px}
+#heroSelfieModal .hs-msg.err{color:#FFB4A8}
+#heroSelfieModal .hs-consent{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.45;color:#DCE4EF;background:#15243A;border:1px solid #33465F;border-radius:14px;padding:12px;width:100%}
+#heroSelfieModal .hs-consent input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:#FFC928}
+#heroSelfieModal .hs-consent b{color:#fff}
+#heroSelfieModal .hs-note{margin:0;width:100%;font-size:13.5px;line-height:1.45;color:#FFE2A8;background:#2A2416;border:1px solid #5A4A22;border-radius:12px;padding:10px 12px}
+#heroSelfieModal .hs-acts{width:100%;display:flex;flex-direction:column;gap:8px}
+#heroSelfieModal .hs-btn{width:100%;min-height:52px;border-radius:14px;background:#FFC928;color:#17243B;font-size:16px;font-weight:850;border:0}
+#heroSelfieModal .hs-btn:disabled{background:#33435A;color:#D0DAE7}
+#heroSelfieModal .hs-link{width:100%;min-height:44px;background:transparent;color:#C9D6E8;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px;border:0}
+#heroSelfieModal .hs-fine{margin:4px 0 0;font-size:12px;line-height:1.45;color:#8FA1BA;text-align:center}
 </style>

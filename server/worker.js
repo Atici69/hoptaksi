@@ -4757,7 +4757,7 @@ async function api(request, env, url, ctx) {
     return json({ok:true,session:sid,expires_in:FACE_SESSION_TTL_MS,min_ms:FACE_SESSION_MIN_MS});
   }
   if (path === '/api/driver/identity/status' && method === 'GET') {
-    await env.DB.prepare('DELETE FROM driver_identity_checks WHERE created < ?').bind(Date.now()-7*86400000).run();
+    // Eski kayıt temizliği her durum sorgusunda değil, selfie gönderiminde yapılır (her açılışta veritabanına yazma yapılmasın)
     const d=await checkDriver(env,driverTokenOf(request,{}));
     if(!d) return jsonC({ok:false,error:'Sürücü girişi gerekli'},401,origin);
     const now=Date.now();
