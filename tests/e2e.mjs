@@ -270,10 +270,10 @@ try {
   ok('kabulden sonra tek adım: "Yolculuğu başlat"', (await D.ev(`document.querySelector('[data-act="next"]').textContent`)).includes('Yolculuğu başlat'));
   await D.click('[data-act="next"]'); await sleep(1500);
   ok('sürücü yolculuğu başlatır', (await D.ev('S.ride && S.ride.status')) === 'riding');
-  ok('aktif yolculukta tek ana işlem taksimetre tutarıyla bitirme', (await D.ev(\`document.querySelectorAll('[data-act="next"]').length===1 && document.querySelector('[data-act="next"]').textContent\`)).includes('Bitir · tutarı gönder'));
-  ok('aktif yolculuk ekranında taksimetre ve HGS alanları görünür', await D.ev(\`!!document.querySelector('#meterIn') && !!document.querySelector('#hgsIn') && !!document.querySelector('#tripLive') && !!document.querySelector('#tollLive')\`));
+  ok('aktif yolculukta tek ana işlem taksimetre tutarıyla bitirme', (await D.ev(`document.querySelectorAll('[data-act="next"]').length===1 && document.querySelector('[data-act="next"]').textContent`)).includes('Bitir · tutarı gönder'));
+  ok('aktif yolculuk ekranında taksimetre ve HGS alanları görünür', await D.ev(`!!document.querySelector('#meterIn') && !!document.querySelector('#hgsIn') && !!document.querySelector('#tripLive') && !!document.querySelector('#tollLive')`));
   const enteredFare = Math.round(Number(await D.ev('S.ride && S.ride.trip && S.ride.trip.fare || 0')));
-  const fareEntry = await D.ev(\`(function(){var i=document.querySelector('#meterIn');if(!i)return false;i.value=String(\${enteredFare});i.dispatchEvent(new Event('input',{bubbles:true}));var h=document.querySelector('#hgsIn');if(h){h.value='0';h.dispatchEvent(new Event('input',{bubbles:true}));}return S.meter===i.value && !document.querySelector('[data-act="next"]').disabled;})()\`);
+  const fareEntry = await D.ev(`(function(){var i=document.querySelector('#meterIn');if(!i)return false;i.value=String(${enteredFare});i.dispatchEvent(new Event('input',{bubbles:true}));var h=document.querySelector('#hgsIn');if(h){h.value='0';h.dispatchEvent(new Event('input',{bubbles:true}));}return S.meter===i.value && !document.querySelector('[data-act="next"]').disabled;})()`);
   ok('ölçülen aralıkta gerçek taksimetre tutarı girilince bitiş açılır', enteredFare > 0 && fareEntry, JSON.stringify({enteredFare,fareEntry,ride:await D.ev('JSON.stringify({min:S.ride.meterMin,max:S.ride.meterMax,trip:S.ride.trip})') }));
   ok('navigasyon küçük harita köşesinde', await D.ev(`!!document.querySelector('.map-nav[data-act="navgo"]')`));
   await P.send('Page.bringToFront'); await sleep(2500);
