@@ -2105,12 +2105,12 @@ function advance(){
     var meterNum = Math.round(parseFloat(String(S.meter).replace(',', '.')));
     var rg = meterRange(S.ride);
     if(!(meterNum > 0) || meterNum > 100000 || (rg.lo && meterNum < rg.lo) || (rg.hi && meterNum > rg.hi)){
-      toast('Yolculuğu bitirmek için geçerli taksimetre tutarını gir. İzin verilen aralık: ' + tl(rg.lo) + ' – ' + tl(rg.hi) + ' ₺');
+      toast('Geçerli taksimetre tutarını gir.');
       return;
     }
     S.busy = true;
     var fin = { id:id, status:'done', fare:meterNum, early: (S.early || S.ride.end_req) ? 1 : 0,
-      hgs: Math.round(parseFloat(String(S.hgs || '0').replace(',', '.')) || 0) };
+      hgs: 0 };
     /* iniş noktası: taze konum yoksa önce konumu al (en çok 8 sn) */
     var send = function(){
       if(LAST && Date.now() - lastFix < 60000 && !(LAST.acc > 80)){ fin.lat = LAST.lat; fin.lon = LAST.lon; }
@@ -3318,23 +3318,17 @@ function viewRide(){
     + '<span class="muted sm">' + (r.code ? '#' + esc(r.code) : '') + '</span></div>'
     + mapHtml(r.pickup, r.dest_label, 'Yolculuk · ' + km(r.dist), true, false)
     + '<div class="card">'
-    + '<div class="steps">' + [0,1,2].map(function(i){ return '<i class="' + (i <= step.idx ? 'on':'') + '"></i>'; }).join('') + '</div>'
-    + '<div class="muted sm" style="margin-top:8px">' + esc(hint) + '</div>'
-    + routeHtml(r)
+    + (!ridingNow ? '<div class="steps">' + [0,1,2].map(function(i){ return '<i class="' + (i <= step.idx ? 'on':'') + '"></i>'; }).join('') + '</div>'
+      + '<div class="muted sm" style="margin-top:8px">' + esc(hint) + '</div>' + routeHtml(r)
+      : '<div class="muted sm" style="margin:4px 0 12px">Varış: ' + esc(r.dest_label || 'Varış noktası') + '</div>')
     + (ridingNow
         ? '<div class="krow" style="border:0;padding-bottom:2px"><span>Taksimetre tutarı (₺)</span><span class="v">sürücü girer</span></div>'
           + '<input id="meterIn" type="number" inputmode="decimal" min="0" step="1" placeholder="0" value="' + esc(S.meter) + '"'
           + ' style="width:100%;padding:16px;margin:4px 0 6px;border-radius:22px;background:var(--bg);border:1px solid var(--line);'
           + 'color:var(--fg);font-size:30px;font-weight:700;text-align:center;letter-spacing:1px">'
-          + '<div id="meterWarn" class="sm" style="color:var(--danger);font-weight:700;margin-bottom:6px"></div>'
-          + '<div class="muted sm" style="margin-bottom:10px">Taksimetrede yazan tutarı yaz. Yolcu bu tutarı görüp ödemeyi onaylar.</div>'
-          + (r.end_req ? '<div class="card" style="border-color:var(--lime-ink);padding:10px 12px;margin-bottom:10px;font-weight:700">🙋 Yolcu burada inmek istiyor. Taksimetre tutarını yazıp yolculuğu bitir.</div>' : '')
-          + '<div id="tripLive">' + tripLiveHtml(r) + '</div>'
+          + '<div id="meterWarn" class="sm" style="color:var(--danger);font-weight:700;margin:2px 0 8px"></div>'
           + '<div id="tollLive">' + tollLiveHtml(r) + '</div>'
-          + '<label class="muted sm" style="display:block;margin:0 0 4px">Otoyol (HGS) ücreti · varsa (₺)</label>'
-          + '<input id="hgsIn" type="number" inputmode="decimal" min="0" step="1" placeholder="0" value="' + esc(S.hgs || '') + '"'
-          + ' style="width:100%;padding:12px;margin:0 0 10px;border-radius:16px;background:var(--bg);border:1px solid var(--line);color:var(--fg);font-size:18px;font-weight:700;text-align:center">'
-          + (r.end_req ? '' : '<label class="muted sm" style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" data-act="early"' + (early ? ' checked' : '') + '> Yolcu yolda indi · erken bitir (alt sınır ' + tl(r.meterFloor || 0) + ')</label>')
+          + '<div id="finishTotal" class="krow total" style="margin:8px 0 12px;padding:12px 2px;font-size:18px"><span>Toplam tutar</span><span class="v">' + tl(meterNum + (Number(r.tolls)||0) + (Number(r.res_fee)||0)) + '</span></div>'
         : '<div class="krow"><span>Yolculuk tutarı</span><span class="v">' + tl(fare) + '</span></div>'
           + '<div class="krow"><span>Elinde kalacak · ' + netNote() + '</span><span class="v" style="color:var(--lime-ink)">' + tl(net) + '</span></div>')
     + '<div class="krow"><span>Yolcu</span><span class="v">' + esc(r.client || 'Yolcu') + '</span></div>'
@@ -3348,7 +3342,7 @@ function viewRide(){
     + (pendingStop && !early ? '<button class="btn lime" data-act="stopdone" style="margin-bottom:8px"' + (S.busy ? ' disabled' : '') + '>✓ ' + pendingStop + '. durak bitti · '
         + (pendingStop < (r.stops||[]).length ? (pendingStop+1) + '. durağa geç' : 'varışa geç') + '</button>' : '')
     + '<button class="btn ' + (pendingStop && !early ? 'ghost' : 'lime') + '" data-act="next"' + (S.busy || (ridingNow && !meterOk) ? ' disabled' : '') + '>'
-      + esc(ridingNow ? (early ? 'Burada bitir · tutarı gönder' : 'Bitir · tutarı gönder') : step.label) + '</button>'
+      + esc(ridingNow ? 'Yolculuğu Bitir' : step.label) + '</button>'
     + (r.status === 'arrived' ? noshowHtml(r) : '')
     + (ridingNow ? '' : '<button class="btn ghost" data-act="dropride" style="margin-top:8px">Yolculuğu iptal et</button>')
     + '<div class="center muted sm" style="margin-top:10px">Yolcu bu ekranı canlı takip ediyor</div>';
@@ -3875,7 +3869,6 @@ el('forgotEmail').addEventListener('keydown', function(e){ if(e.key==='Enter') s
 el('gatePw').addEventListener('keydown', function(e){ if(e.key === 'Enter') doLogin(); });
 
 document.addEventListener('input', function(e){
-  if(e.target && e.target.id === 'hgsIn'){ S.hgs = e.target.value; return; }
   if(!e.target || e.target.id !== 'meterIn') return;
   S.meter = e.target.value;
   var b = document.querySelector('[data-act="next"]');
@@ -3884,16 +3877,25 @@ document.addEventListener('input', function(e){
   var ok = n > 0 && n <= 100000 && (!lo || n >= lo) && (!hi || n <= hi);
   if(b) b.disabled = !ok;
   var w = el('meterWarn');
-  if(w) w.textContent = !(n > 0) || ok ? '' : (n < lo ? 'En az ' + tl(lo) + ' girebilirsin' + (S.early || (S.ride && S.ride.end_req) ? ' (tarifenin minimum tutarı)' : ' · yolcu erken indiyse aşağıdaki kutucuğu işaretle') : 'En fazla ' + tl(hi) + ' girebilirsin');
+  if(w) w.textContent = !(n > 0) || ok ? '' : 'Taksimetre tutarını kontrol edin.';
+  updateFinishTotal();
 });
+function updateFinishTotal(){
+  var row = el('finishTotal');
+  if(!row || !S.ride) return;
+  var meter = Math.round(parseFloat(String(S.meter || '').replace(',', '.')) || 0);
+  var total = meter + (Number(S.ride.tolls)||0) + (Number(S.ride.res_fee)||0);
+  var value = row.querySelector('.v');
+  if(value) value.textContent = tl(total);
+}
 /* Sistemin ölçtüğü yolculuk ve girilebilecek en yüksek tutar */
 /* köprü / tünel geçişleri: sistem kendiliğinden ekler; komisyon alınmaz, tamamı sürücüye */
 function tollLiveHtml(r){
   var list = (r && r.toll_list) || [];
-  if(!list.length) return '<div class="muted sm" style="margin-bottom:8px">🌉 <span>Köprü ve tünel geçişleri otomatik eklenir.</span></div>';
+  if(!list.length) return '';
   return '<div class="card" style="padding:10px 12px;margin-bottom:10px">'
     + list.map(function(x){ return '<div class="krow"><span>🌉 <span>' + esc(x.name) + '</span></span><span class="v">+' + tl(x.amount) + '</span></div>'; }).join('')
-    + '<div class="muted sm" style="margin-top:4px">Geçiş ücretleri taksimetreye eklenir, yolcu öder; komisyon alınmaz.</div></div>';
+    + '</div>';
 }
 function tripLiveHtml(r){
   var rg = meterRange(r), t = r.trip;
