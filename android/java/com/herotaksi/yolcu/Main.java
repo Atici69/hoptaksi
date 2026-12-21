@@ -365,6 +365,8 @@ public class Main extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 if (offline != null) offline.setVisibility(View.GONE);
+                // Yerel native açılış ekranı kullanılır; WebView içindeki ikinci splash yalnız uygulama kabuğunda kaldırılır.
+                view.evaluateJavascript("(function(){var splash=document.getElementById('heroSplash');if(splash)splash.remove();})();", null);
                 view.evaluateJavascript(MAP_POLL_JS, null);
             }
 
