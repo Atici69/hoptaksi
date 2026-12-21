@@ -2110,7 +2110,7 @@ function advance(){
     }
     S.busy = true;
     var fin = { id:id, status:'done', fare:meterNum, early: (S.early || S.ride.end_req) ? 1 : 0,
-      hgs: Math.round(parseFloat(String(S.hgs || '0').replace(',', '.')) || 0) };
+      hgs: 0 };
     /* iniş noktası: taze konum yoksa önce konumu al (en çok 8 sn) */
     var send = function(){
       if(LAST && Date.now() - lastFix < 60000 && !(LAST.acc > 80)){ fin.lat = LAST.lat; fin.lon = LAST.lon; }
@@ -3328,10 +3328,7 @@ function viewRide(){
           + 'color:var(--fg);font-size:30px;font-weight:700;text-align:center;letter-spacing:1px">'
           + '<div id="meterWarn" class="sm" style="color:var(--danger);font-weight:700;margin:2px 0 8px"></div>'
           + '<div id="tollLive">' + tollLiveHtml(r) + '</div>'
-          + '<label class="muted sm" for="hgsIn" style="display:block;margin:8px 0 4px">HGS / Otoyol ücreti · varsa</label>'
-          + '<input id="hgsIn" type="number" inputmode="decimal" min="0" max="5000" step="1" placeholder="0 TL" value="' + esc(S.hgs || '') + '"'
-          + ' style="width:100%;padding:12px;margin:0 0 12px;border-radius:16px;background:var(--bg);border:1px solid var(--line);color:var(--fg);font-size:18px;font-weight:700;text-align:center">'
-          + '<div id="finishTotal" class="krow total" style="margin:8px 0 12px;padding:12px 2px;font-size:18px"><span>Toplam tutar</span><span class="v">' + tl(meterNum + (Number(r.tolls)||0) + (Number(S.hgs)||0) + (Number(r.res_fee)||0)) + '</span></div>'
+          + '<div id="finishTotal" class="krow total" style="margin:8px 0 12px;padding:12px 2px;font-size:18px"><span>Toplam tutar</span><span class="v">' + tl(meterNum + (Number(r.tolls)||0) + (Number(r.res_fee)||0)) + '</span></div>'
         : '<div class="krow"><span>Yolculuk tutarı</span><span class="v">' + tl(fare) + '</span></div>'
           + '<div class="krow"><span>Elinde kalacak · ' + netNote() + '</span><span class="v" style="color:var(--lime-ink)">' + tl(net) + '</span></div>')
     + '<div class="krow"><span>Yolcu</span><span class="v">' + esc(r.client || 'Yolcu') + '</span></div>'
@@ -3872,7 +3869,6 @@ el('forgotEmail').addEventListener('keydown', function(e){ if(e.key==='Enter') s
 el('gatePw').addEventListener('keydown', function(e){ if(e.key === 'Enter') doLogin(); });
 
 document.addEventListener('input', function(e){
-  if(e.target && e.target.id === 'hgsIn'){ S.hgs = e.target.value; updateFinishTotal(); return; }
   if(!e.target || e.target.id !== 'meterIn') return;
   S.meter = e.target.value;
   var b = document.querySelector('[data-act="next"]');
@@ -3888,8 +3884,7 @@ function updateFinishTotal(){
   var row = el('finishTotal');
   if(!row || !S.ride) return;
   var meter = Math.round(parseFloat(String(S.meter || '').replace(',', '.')) || 0);
-  var hgs = Math.round(parseFloat(String(S.hgs || '').replace(',', '.')) || 0);
-  var total = meter + (Number(S.ride.tolls)||0) + hgs + (Number(S.ride.res_fee)||0);
+  var total = meter + (Number(S.ride.tolls)||0) + (Number(S.ride.res_fee)||0);
   var value = row.querySelector('.v');
   if(value) value.textContent = tl(total);
 }
