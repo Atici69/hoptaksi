@@ -270,8 +270,9 @@ try {
   ok('kabulden sonra tek adım: "Yolculuğu başlat"', (await D.ev(`document.querySelector('[data-act="next"]').textContent`)).includes('Yolculuğu başlat'));
   await D.click('[data-act="next"]'); await sleep(1500);
   ok('sürücü yolculuğu başlatır', (await D.ev('S.ride && S.ride.status')) === 'riding');
-  ok('aktif yolculukta tek ana işlem taksimetre tutarıyla bitirme', (await D.ev(`document.querySelectorAll('[data-act="next"]').length===1 && document.querySelector('[data-act="next"]').textContent`)).includes('Bitir · tutarı gönder'));
+  ok('aktif yolculukta tek ana işlem taksimetre tutarıyla bitirme', (await D.ev(`document.querySelectorAll('[data-act="next"]').length===1 && document.querySelector('[data-act="next"]').textContent`)).includes('Yolculuğu Bitir'));
   ok('aktif yolculuk ekranında sade taksimetre, HGS ve toplam alanları görünür', await D.ev(`!!document.querySelector('#meterIn') && !!document.querySelector('#hgsIn') && !!document.querySelector('#tollLive') && !!document.querySelector('#finishTotal') && !document.querySelector('#tripLive') && !document.querySelector('[data-act="early"]')`));
+  ok('taksimetre ve HGS tutarları toplamı anlık hesaplanır', await D.ev(`(()=>{const m=document.querySelector('#meterIn'),h=document.querySelector('#hgsIn');m.value='650';m.dispatchEvent(new Event('input',{bubbles:true}));h.value='330';h.dispatchEvent(new Event('input',{bubbles:true}));return document.querySelector('#finishTotal .v').textContent.includes('980')})()`));
   ok('navigasyon küçük harita köşesinde', await D.ev(`!!document.querySelector('.map-nav[data-act="navgo"]')`));
   await P.send('Page.bringToFront'); await sleep(2500);
   const tripScreen = await P.text();
