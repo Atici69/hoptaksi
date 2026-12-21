@@ -2101,9 +2101,16 @@ function advance(){
   if(!step || S.busy) return;
   if(step.next === 'done'){
     var id = S.ride.id;
-    /* Ücret GPS ölçümü ve sunucu tarifesinden hesaplanır; sürücü yalnızca bitirir. */
+    /* Yolculuk yalnızca sürücünün taksimetrede gördüğü tutarla tamamlanır. */
+    var meterNum = Math.round(parseFloat(String(S.meter).replace(',', '.')));
+    var rg = meterRange(S.ride);
+    if(!(meterNum > 0) || meterNum > 100000 || (rg.lo && meterNum < rg.lo) || (rg.hi && meterNum > rg.hi)){
+      toast('Yolculuğu bitirmek için geçerli taksimetre tutarını gir. İzin verilen aralık: ' + tl(rg.lo) + ' – ' + tl(rg.hi) + ' ₺');
+      return;
+    }
     S.busy = true;
-    var fin = { id:id, status:'done', early: S.ride.end_req ? 1 : 0, hgs: 0 };
+    var fin = { id:id, status:'done', fare:meterNum, early: (S.early || S.ride.end_req) ? 1 : 0,
+      hgs: Math.round(parseFloat(String(S.hgs || '0').replace(',', '.')) || 0) };
     /* iniş noktası: taze konum yoksa önce konumu al (en çok 8 sn) */
     var send = function(){
       if(LAST && Date.now() - lastFix < 60000 && !(LAST.acc > 80)){ fin.lat = LAST.lat; fin.lon = LAST.lon; }
@@ -3301,14 +3308,7 @@ function viewRide(){
   var net = netOf(fare);
   var ridingNow = r.status === 'riding';
   var pendingStop = ridingNow && (r.stop_idx || 0) < (r.stops || []).length ? (r.stop_idx || 0) + 1 : 0;
-  /* Aktif yolculuk: harita, küçük navigasyon ve tek ana işlem. */
-  if(ridingNow){
-    return '<div class="ride-active">'
-      + mapHtml(r.pickup, r.dest_label, 'Yolculuk · ' + km(r.dist), true, true)
-      + (pendingStop ? '<button class="ride-stop-action" data-act="stopdone"' + (S.busy ? ' disabled' : '') + '>✓ ' + pendingStop + '. durağa ulaştım</button>' : '')
-      + '<button class="btn lime finish-trip" data-act="next"' + (S.busy ? ' disabled' : '') + '>YOLCULUĞU BİTİR</button>'
-      + '</div>';
-  }
+  /* Aktif yolculukta da aşağıdaki mevcut taksimetre alanı ve doğrulama gösterilir. */
   var meterNum = Math.round(parseFloat(String(S.meter).replace(',', '.')));
   var rg = meterRange(r), early = rg.early, meterLo = rg.lo, meterHi = rg.hi;
   var meterOk = meterNum > 0 && meterNum <= 100000
@@ -3347,7 +3347,7 @@ function viewRide(){
       + '<button class="btn ghost" data-act="msg">' + bic('chat') + '<span>Mesaj</span>' + chatBadge() + '</button></div>')
     + (pendingStop && !early ? '<button class="btn lime" data-act="stopdone" style="margin-bottom:8px"' + (S.busy ? ' disabled' : '') + '>✓ ' + pendingStop + '. durak bitti · '
         + (pendingStop < (r.stops||[]).length ? (pendingStop+1) + '. durağa geç' : 'varışa geç') + '</button>' : '')
-    + '<button class="btn ' + (pendingStop && !early ? 'ghost' : 'lime') + '" data-act="next"' + (S.busy || (ridingNow && !(meterNum > 0)) ? ' disabled' : '') + '>'
+    + '<button class="btn ' + (pendingStop && !early ? 'ghost' : 'lime') + '" data-act="next"' + (S.busy || (ridingNow && !meterOk) ? ' disabled' : '') + '>'
       + esc(ridingNow ? (early ? 'Burada bitir · tutarı gönder' : 'Bitir · tutarı gönder') : step.label) + '</button>'
     + (r.status === 'arrived' ? noshowHtml(r) : '')
     + (ridingNow ? '' : '<button class="btn ghost" data-act="dropride" style="margin-top:8px">Yolculuğu iptal et</button>')
@@ -3882,7 +3882,7 @@ document.addEventListener('input', function(e){
   var n = Math.round(parseFloat(String(S.meter).replace(',', '.')));
   var rg = meterRange(S.ride), lo = rg.lo, hi = rg.hi;
   var ok = n > 0 && n <= 100000 && (!lo || n >= lo) && (!hi || n <= hi);
-  if(b) b.disabled = !(n > 0);
+  if(b) b.disabled = !ok;
   var w = el('meterWarn');
   if(w) w.textContent = !(n > 0) || ok ? '' : (n < lo ? 'En az ' + tl(lo) + ' girebilirsin' + (S.early || (S.ride && S.ride.end_req) ? ' (tarifenin minimum tutarı)' : ' · yolcu erken indiyse aşağıdaki kutucuğu işaretle') : 'En fazla ' + tl(hi) + ' girebilirsin');
 });
