@@ -111,8 +111,11 @@ public final class DriverLocationService extends Service {
                 lastSentAt = now;
                 if (sender != null && !sender.isShutdown()) {
                     sending = true;
-                    try { sender.execute(() -> sendLocation(location)); }
-                    catch (Exception e) { sending = false; }
+                    try {
+                        sender.execute(new Runnable() {
+                            @Override public void run() { sendLocation(location); }
+                        });
+                    } catch (Exception e) { sending = false; }
                 }
             }
             @Override public void onProviderEnabled(String provider) { }
