@@ -270,8 +270,8 @@ try {
   ok('kabulden sonra tek adım: "Yolculuğu başlat"', (await D.ev(`document.querySelector('[data-act="next"]').textContent`)).includes('Yolculuğu başlat'));
   await D.click('[data-act="next"]'); await sleep(1500);
   ok('sürücü yolculuğu başlatır', (await D.ev('S.ride && S.ride.status')) === 'riding');
-  ok('yolculukta tek ana işlem "YOLCULUĞU BİTİR"', (await D.ev(`document.querySelectorAll('[data-act="next"]').length===1 && document.querySelector('[data-act="next"]').textContent`)).includes('YOLCULUĞU BİTİR'));
-  ok('yolculuk ekranında ücret ve HGS girişleri yok', !(await D.ev(`!!document.querySelector('#meterIn,#hgsIn,#tripLive,#tollLive')`)));
+  ok('aktif yolculukta tek ana işlem taksimetre tutarıyla bitirme', (await D.ev(`document.querySelectorAll('[data-act="next"]').length===1 && document.querySelector('[data-act="next"]').textContent`)).includes('Bitir · tutarı gönder'));
+  ok('aktif yolculuk ekranında taksimetre ve HGS alanları görünür', await D.ev(`!!document.querySelector('#meterIn') && !!document.querySelector('#hgsIn') && !!document.querySelector('#tripLive') && !!document.querySelector('#tollLive')`));
   ok('navigasyon küçük harita köşesinde', await D.ev(`!!document.querySelector('.map-nav[data-act="navgo"]')`));
   await P.send('Page.bringToFront'); await sleep(2500);
   const tripScreen = await P.text();
@@ -321,8 +321,12 @@ try {
   ok('sistem yolculuk ölçümünü arka planda toplar',
     locationSamplesSent === 3 && !!trip && trip !== 'null',
     JSON.stringify({locationSamplesSent,trip}));
+  const measuredFare = Math.round(Number(await D.ev('S.ride && S.ride.trip && S.ride.trip.fare || 0')));
+  const enteredFare = Math.max(measuredFare, Math.round(Number(await D.ev('meterRange(S.ride).lo || 0'))));
+  const fareEntry = await D.ev(`(function(){var i=document.querySelector('#meterIn');if(!i)return false;i.value=String(${enteredFare});i.dispatchEvent(new Event('input',{bubbles:true}));var h=document.querySelector('#hgsIn');if(h){h.value='0';h.dispatchEvent(new Event('input',{bubbles:true}));}return S.meter===i.value && !document.querySelector('[data-act="next"]').disabled;})()`);
+  ok('GPS ölçümü tamamlandıktan sonra geçerli taksimetre tutarı girilince bitiş açılır', enteredFare > 0 && fareEntry, JSON.stringify({enteredFare,fareEntry,ride:await D.ev('JSON.stringify({min:S.ride.meterMin,max:S.ride.meterMax,trip:S.ride.trip})') }));
   await D.click('[data-act="next"]'); await sleep(1800);
-  ok('sürücü tek dokunuşla yolculuğu bitirir', !!(await D.ev('S.summary')));
+  ok('sürücü girdiği taksimetre tutarıyla yolculuğu bitirir', !!(await D.ev('S.summary')), JSON.stringify(await D.ev('S.summary')));
   await P.send('Page.bringToFront'); await sleep(3000);
   ok('yolcu tutarı görür', (await P.text()).includes('Taksimetre tutarı'));
   await P.shot('/tmp/e2e-6-yolcu-odeme.png');

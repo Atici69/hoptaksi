@@ -7576,15 +7576,15 @@ async function api(request, env, url, ctx) {
       return json({ ok: false, error: 'Yolculuk bu duruma geçemez' }, 409);
     }
 
-    // Yolculuk tutarı sunucudaki GPS/tarife ölçümünden hesaplanır.
-    // Eski uygulamaların gönderdiği fare değeri geriye dönük uyumluluk için doğrulanır.
+    // Sürücü gerçek taksimetre tutarını göndermeden yolculuk tamamlanamaz.
+    // GPS/tarife ölçümü, girilen tutarın makul aralıkta olduğunu doğrulamaya devam eder.
     if (next === 'done') {
       const suppliedMeter = body.fare == null || body.fare === '' ? null : Math.round(num(body.fare));
-      if (suppliedMeter !== null && (!(suppliedMeter > 0) || suppliedMeter > 100000)) {
-        return json({ ok: false, error: 'Taksimetre tutarı geçersiz' }, 400);
-      }
       if (row.status !== 'riding') {
         return json({ ok: false, error: 'Yolculuk başlamadan bitirilemez' }, 409);
+      }
+      if (suppliedMeter === null || !(suppliedMeter > 0) || suppliedMeter > 100000) {
+        return json({ ok: false, error: 'Yolculuğu bitirmek için taksimetredeki gerçek tutarı gir.' }, 400);
       }
       const now = clockOf(env, body);
       let cur = row;
@@ -7594,7 +7594,7 @@ async function api(request, env, url, ctx) {
       if (hasFinal && row.board_at) cur = await saveTripStep(env, row, flat, flon, now, true);
       const early = !!(body.early || row.end_req);
       const fb = fareBounds(cur, early, now);
-      const meter = suppliedMeter === null ? Math.round(fb.measured ? fb.measured.fare : fb.est) : suppliedMeter;
+      const meter = suppliedMeter;
       if (!(meter > 0) || meter > 100000) return json({ ok:false, error:'Yolculuk tutarı hesaplanamadı; konum ve tarife bilgisini kontrol et.' }, 400);
       if (meter < fb.min || meter > fb.max) {
         const m = fb.measured;
