@@ -42,8 +42,7 @@ public class Main extends Activity {
     private static final int INK = Color.rgb(31, 27, 46);
     private static final int MUTED = Color.rgb(107, 98, 118);
     // Açılış ekranı: koyu zemin, sarı Herotaksi logosu (marka kararı: iki uygulama da koyu açılır)
-    private static final int SPLASH_BG = Color.rgb(31, 27, 46);
-    private static final int SPLASH_MUTED = Color.rgb(185, 179, 201);
+    private static final int SPLASH_BG = BG;
     private static final int LIME = Color.rgb(154, 106, 0);   // açık zeminde okunur koyu altın
 
     /* Açılış ekranı en az bu kadar görünür (harita daha erken hazır olsa bile). */
@@ -403,9 +402,10 @@ public class Main extends Activity {
         }
 
         Window w = getWindow();
-        w.setStatusBarColor(INK);   // sürücü uygulamasının koyu başlığıyla aynı
+        w.setStatusBarColor(BG);
         w.setNavigationBarColor(BG);
-        if (Build.VERSION.SDK_INT >= 26) w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        if (Build.VERSION.SDK_INT >= 23) w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            | (Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0));
 
         root = new FrameLayout(this);
         root.setBackgroundColor(BG);
@@ -536,53 +536,42 @@ public class Main extends Activity {
         root.addView(offline, new FrameLayout.LayoutParams(-1, -1));
         root.addView(splash, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
-        fitSystemBars(root, INK, BG);
+        fitSystemBars(root, BG, BG);
     }
 
     /** Ekranın ortasında HeroTaksi logosu + "harita yükleniyor" notu. */
     private View buildSplash() {
         FrameLayout holder = new FrameLayout(this);
-        holder.setBackgroundColor(SPLASH_BG);
+        holder.setBackgroundColor(BG);
 
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
 
         float d = getResources().getDisplayMetrics().density;
-        int screenW = getResources().getDisplayMetrics().widthPixels;
-        int logoW = (int) (screenW * 0.80f);
-
+        int logoSize = (int) (72 * d);
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.splash_logo);
-        logo.setAdjustViewBounds(true);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        col.addView(logo, new LinearLayout.LayoutParams(logoW,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+        row.addView(logo, new LinearLayout.LayoutParams(logoSize, logoSize));
 
-        TextView sub = new TextView(this);
-        sub.setText(Lang.t(Main.this, "sürücü paneline bağlanılıyor…", "connecting to the driver panel…", "جارٍ الاتصال بلوحة السائق…"));
-        sub.setTextColor(SPLASH_MUTED);
-        sub.setTextSize(13f);
-        sub.setTypeface(Typeface.DEFAULT_BOLD);
-        sub.setLetterSpacing(0.06f);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
-        slp.topMargin = (int) (34 * d);
-        col.addView(sub, slp);
+        TextView wordmark = new TextView(this);
+        wordmark.setText("Hero Taksi");
+        wordmark.setTextColor(INK);
+        wordmark.setTextSize(28f);
+        wordmark.setTypeface(Typeface.DEFAULT_BOLD);
+        wordmark.setIncludeFontPadding(false);
+        LinearLayout.LayoutParams wordParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        wordParams.leftMargin = (int) (9 * d);
+        row.addView(wordmark, wordParams);
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER);
-        holder.addView(col, lp);
-
-        // logo ve yazı yumuşakça belirsin
-        AnimationSet in = new AnimationSet(true);
-        AlphaAnimation alpha = new AlphaAnimation(0f, 1f);
-        alpha.setDuration(600);
-        in.addAnimation(alpha);
-        in.setInterpolator(new DecelerateInterpolator());
-        col.startAnimation(in);
-
+        holder.addView(row, lp);
         return holder;
     }
 
@@ -590,16 +579,7 @@ public class Main extends Activity {
         if (splashGone || splash == null) return;
         splashGone = true;
         ui.removeCallbacks(fadeOut);
-        AlphaAnimation fade = new AlphaAnimation(1f, 0f);
-        fade.setDuration(380);
-        fade.setAnimationListener(new Animation.AnimationListener() {
-            public void onAnimationStart(Animation a) { }
-            public void onAnimationRepeat(Animation a) { }
-            public void onAnimationEnd(Animation a) {
-                splash.setVisibility(View.GONE);
-            }
-        });
-        splash.startAnimation(fade);
+        splash.setVisibility(View.GONE);
     }
 
     private void showOffline() {
