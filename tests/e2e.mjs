@@ -271,7 +271,7 @@ try {
   await D.click('[data-act="next"]'); await sleep(1500);
   ok('sürücü yolculuğu başlatır', (await D.ev('S.ride && S.ride.status')) === 'riding');
   ok('aktif yolculukta tek ana işlem taksimetre tutarıyla bitirme', (await D.ev(`document.querySelectorAll('[data-act="next"]').length===1 && document.querySelector('[data-act="next"]').textContent`)).includes('Bitir · tutarı gönder'));
-  ok('aktif yolculuk ekranında taksimetre ve HGS alanları görünür', await D.ev(`!!document.querySelector('#meterIn') && !!document.querySelector('#hgsIn') && !!document.querySelector('#tripLive') && !!document.querySelector('#tollLive')`));
+  ok('sade aktif yolculuk ekranında yalnızca taksimetre girişi ve otomatik geçiş bilgisi görünür', await D.ev(`!!document.querySelector('#meterIn') && !document.querySelector('#hgsIn') && !document.querySelector('#tripLive') && !!document.querySelector('#tollLive')`));
   ok('navigasyon küçük harita köşesinde', await D.ev(`!!document.querySelector('.map-nav[data-act="navgo"]')`));
   await P.send('Page.bringToFront'); await sleep(2500);
   const tripScreen = await P.text();
