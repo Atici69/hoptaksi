@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { check, summary } from './lib.mjs';
 
 const html = readFileSync(new URL('../marketing/public/index.html', import.meta.url), 'utf8');
@@ -28,6 +28,11 @@ check('Kurumsal ana sayfa mobil kırılımlar ve erişilebilir gezinme içerir',
 check('Ana sayfa yalnız mevcut marka varlıklarını kullanır; harici stok fotoğraf URLsi içermez',
   !/https?:\/\/(?!((app\.)?herotaksi\.com\.tr))[^"' ]+\.(?:jpg|jpeg|png|webp)/i.test(html) &&
   html.includes('/brand/herotaksi-logo.svg'));
+check('Uygulama akışı slaytı gerçek ekran görüntülerini kullanır ve dosyaların hepsi depodadır',
+  (() => { const files = [...html.matchAll(/f:'([0-9a-z-]+)'/g)].map(m => m[1]);
+    return files.length >= 10 && files.every(f => existsSync(new URL('../marketing/public/assets/akis/' + f + '.jpg', import.meta.url))); })());
+check('Ücret aralığı hesabı yolcu uygulamasıyla aynı formülü kullanır',
+  html.includes('k * 1.05 * t.km') && html.includes('Math.round(m * 0.5) * t.perMin') && html.includes('standart: { open:71.94, km:47.92, min:230, perMin:9.98 }'));
 check('Cloudflare yayın paketi yenilenen marketing/public içeriğini site köküne kopyalar',
   workflow.includes('cp -r marketing/public/. _cf/site/'));
 check('Kurumsal site Worker alan adı ve açık site modu korunur',
