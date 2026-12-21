@@ -337,6 +337,22 @@ try {
   ok('sürücü ödeme onayını görür', (await D.text()).includes('onaylandı'));
   await D.shot('/tmp/e2e-7-surucu-ozet.png');
 
+  // Ödeme onayından sonra yolcu arayüzünün gerçek çağrı akışını kullan; doğrudan API
+  // çağrısı yapmak yerine orderRide() üyelik, alınış noktası ve oturum koşullarını da sınar.
+  await P.ev(`window.__afterPaidResult='pending'; (function(){ setPickup({lat:41.0369,lon:28.9855,label:'Gümüşsuyu',real:true}); S.dest={name:'İstanbul Havalimanı',lat:41.2753,lon:28.7519}; S.vehicle='standart'; S.dist=5; S.dur=15; S.pay='nakit'; orderRide(); return 'started'; })()`);
+  await sleep(2200);
+  const afterPaidState = await P.ev('JSON.stringify({id:S.rideId||null,phase:S.phase,hasUser:!!S.user,hasToken:!!S.ptok,pickup:!!(PICKUP&&PICKUP.real),toast:(document.querySelector("#toast")||{}).textContent||""})');
+  let afterPaid = {};
+  try { afterPaid = JSON.parse(afterPaidState); } catch(e) {}
+  const afterPaidId = afterPaid.id ? String(afterPaid.id) : '';
+  ok('ödeme sonrası gerçek yolcu akışıyla yeni çağrı oluşturulur', !!afterPaidId, afterPaidState);
+  await sleep(7000);
+  ok('ödeme sonrası özet ekranı açıkken yeni normal çağrı otomatik sürücüye gelir',
+    !!afterPaidId && (await D.ev('S.ride && S.ride.id')) === afterPaidId,
+    await D.ev('JSON.stringify({ride:S.ride&&S.ride.id,summary:!!S.summary,summaryPaid:!!(S.summary&&S.summary.paid),online:S.online})'));
+  if(afterPaidId) await P.ev(`api('/ride/cancel',{method:'POST',body:{id:${JSON.stringify(afterPaidId)}}})`);
+  await sleep(1200);
+
   console.log('— Sonrası');
   await P.click('[data-act="tab"][data-tab="trips"]');
   ok('yolculuk geçmişe düşer', (await P.text()).includes('İstanbul Havalimanı'));
