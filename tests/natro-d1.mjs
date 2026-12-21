@@ -10,6 +10,7 @@ import { check, summary } from './lib.mjs';
 const temp = mkdtempSync(path.join(os.tmpdir(), 'herotaksi-d1-'));
 copyFileSync(new URL('../natro/server.js', import.meta.url), path.join(temp, 'server.js'));
 copyFileSync(new URL('../server/worker.js', import.meta.url), path.join(temp, 'worker.js'));
+copyFileSync(new URL('../server/hero-trust-client.mjs', import.meta.url), path.join(temp, 'hero-trust-client.mjs'));
 const { d1 } = await import(pathToFileURL(path.join(temp, 'server.js')).href);
 
 const raw = new DatabaseSync(':memory:');
