@@ -3318,9 +3318,9 @@ function viewRide(){
     + '<span class="muted sm">' + (r.code ? '#' + esc(r.code) : '') + '</span></div>'
     + mapHtml(r.pickup, r.dest_label, 'Yolculuk · ' + km(r.dist), true, false)
     + '<div class="card">'
-    + '<div class="steps">' + [0,1,2].map(function(i){ return '<i class="' + (i <= step.idx ? 'on':'') + '"></i>'; }).join('') + '</div>'
-    + '<div class="muted sm" style="margin-top:8px">' + esc(hint) + '</div>'
-    + routeHtml(r)
+    + (!ridingNow ? '<div class="steps">' + [0,1,2].map(function(i){ return '<i class="' + (i <= step.idx ? 'on':'') + '"></i>'; }).join('') + '</div>'
+      + '<div class="muted sm" style="margin-top:8px">' + esc(hint) + '</div>' + routeHtml(r)
+      : '<div class="muted sm" style="margin:4px 0 12px">Varış: ' + esc(r.dest_label || 'Varış noktası') + '</div>')
     + (ridingNow
         ? '<div class="krow" style="border:0;padding-bottom:2px"><span>Taksimetre tutarı (₺)</span><span class="v">sürücü girer</span></div>'
           + '<input id="meterIn" type="number" inputmode="decimal" min="0" step="1" placeholder="0" value="' + esc(S.meter) + '"'
@@ -3345,7 +3345,7 @@ function viewRide(){
     + (pendingStop && !early ? '<button class="btn lime" data-act="stopdone" style="margin-bottom:8px"' + (S.busy ? ' disabled' : '') + '>✓ ' + pendingStop + '. durak bitti · '
         + (pendingStop < (r.stops||[]).length ? (pendingStop+1) + '. durağa geç' : 'varışa geç') + '</button>' : '')
     + '<button class="btn ' + (pendingStop && !early ? 'ghost' : 'lime') + '" data-act="next"' + (S.busy || (ridingNow && !meterOk) ? ' disabled' : '') + '>'
-      + esc(ridingNow ? (early ? 'Burada bitir · tutarı gönder' : 'Bitir · tutarı gönder') : step.label) + '</button>'
+      + esc(ridingNow ? 'Yolculuğu Bitir' : step.label) + '</button>'
     + (r.status === 'arrived' ? noshowHtml(r) : '')
     + (ridingNow ? '' : '<button class="btn ghost" data-act="dropride" style="margin-top:8px">Yolculuğu iptal et</button>')
     + '<div class="center muted sm" style="margin-top:10px">Yolcu bu ekranı canlı takip ediyor</div>';
@@ -3897,10 +3897,10 @@ function updateFinishTotal(){
 /* köprü / tünel geçişleri: sistem kendiliğinden ekler; komisyon alınmaz, tamamı sürücüye */
 function tollLiveHtml(r){
   var list = (r && r.toll_list) || [];
-  if(!list.length) return '<div class="muted sm" style="margin-bottom:8px">🌉 <span>Köprü ve tünel geçişleri otomatik eklenir.</span></div>';
+  if(!list.length) return '';
   return '<div class="card" style="padding:10px 12px;margin-bottom:10px">'
     + list.map(function(x){ return '<div class="krow"><span>🌉 <span>' + esc(x.name) + '</span></span><span class="v">+' + tl(x.amount) + '</span></div>'; }).join('')
-    + '<div class="muted sm" style="margin-top:4px">Geçiş ücretleri taksimetreye eklenir, yolcu öder; komisyon alınmaz.</div></div>';
+    + '</div>';
 }
 function tripLiveHtml(r){
   var rg = meterRange(r), t = r.trip;
