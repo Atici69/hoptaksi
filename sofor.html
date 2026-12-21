@@ -2936,6 +2936,16 @@ function locBtn(){
 window.addEventListener('herolocperm', function(){ stopGeo(); if(S.online && DTOKEN) startGeo(); render(); });
 document.addEventListener('visibilitychange', function(){ if(!document.hidden) restartGeo(); });
 window.addEventListener('focus', function(){ if(Date.now() - lastFix > 8000) restartGeo(); });
+/* Yerel konum servisini yalnızca aktif yolculukta aç/kapat.
+   Uygulama görünürken WebView konumu gönderir; arka planda yerel servis devralır. */
+var NATIVE_RIDE_ACTIVE = null;
+setInterval(function(){
+  if(!window.HopNative || typeof HopNative.setRideActive !== 'function') return;
+  var active = !!(S.online && S.ride && S.ride.status === 'riding');
+  if(active === NATIVE_RIDE_ACTIVE) return;
+  NATIVE_RIDE_ACTIVE = active;
+  try{ HopNative.setRideActive(active); }catch(e){}
+}, 1500);
 function stopGeo(){ if(GEO != null && navigator.geolocation){ navigator.geolocation.clearWatch(GEO); } GEO = null; }
 function sendLoc(force){
   if(!LAST || !DTOKEN || !S.online || locSending) return;

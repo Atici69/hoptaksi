@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 
 const service = fs.readFileSync('android-sofor/java/com/herotaksi/surucu/CallWatcherService.java', 'utf8');
+const locationService = fs.readFileSync('android-sofor/java/com/herotaksi/surucu/DriverLocationService.java', 'utf8');
 const manifest = fs.readFileSync('android-sofor/AndroidManifest.xml', 'utf8');
 const driverMain = fs.readFileSync('android-sofor/java/com/herotaksi/surucu/Main.java', 'utf8');
 const passengerManifest = fs.readFileSync('android/AndroidManifest.xml', 'utf8');
@@ -43,6 +44,22 @@ check('Yolcu arka plan yolculuk izleme servisinin süresi sınırlıdır',
   passengerService.includes('onTimeout(int startId, int fgsType)'));
 check('Uygulamalar arka plan konum izni talep etmiyor; Play beyanıyla tutarlı',
   !manifest.includes('ACCESS_BACKGROUND_LOCATION') && !passengerManifest.includes('ACCESS_BACKGROUND_LOCATION'));
+check('Sürücü aktif yolculuk konum servisi Android location foreground service olarak tanımlı',
+  manifest.includes('FOREGROUND_SERVICE_LOCATION') &&
+  manifest.includes('android:name=".DriverLocationService"') &&
+  manifest.includes('android:foregroundServiceType="location"'));
+check('Yerel GPS servisi yalnız çevrimiçi ve aktif yolculukta konum gönderir',
+  locationService.includes('getBoolean("online", false)') &&
+  locationService.includes('getBoolean("rideActive", false)') &&
+  locationService.includes('/api/driver/location'));
+check('Arka plan GPS servisi kullanıcıya görünür bildirim gösterir ve ekran açıkken çift konum göndermez',
+  locationService.includes('startForeground') &&
+  locationService.includes('Main.visible') &&
+  locationService.includes('requestLocationUpdates'));
+check('WebView aktif yolculuk durumunu yerel servise aktarır',
+  driverMain.includes('setRideActive(boolean active)') &&
+  driverMain.includes('updateLocationService(ctx)') &&
+  fs.readFileSync('sofor.html', 'utf8').includes('HopNative.setRideActive(active)'));
 check('Sürücü uygulamasında yüzen logo ve ekran üstü izin altyapısı bulunmaz',
   !manifest.includes('SYSTEM_ALERT_WINDOW') &&
   !driverMain.includes('bubbleAllowed') && !driverMain.includes('Bubble.') &&

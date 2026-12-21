@@ -148,8 +148,17 @@ public class Main extends Activity {
         private SharedPreferences p(){ return ctx.getSharedPreferences(CallWatcherService.PREFS, Context.MODE_PRIVATE); }
         @JavascriptInterface
         public void setOnline(boolean b){
-            p().edit().putBoolean("online", b).apply();
+            SharedPreferences.Editor e = p().edit().putBoolean("online", b);
+            if (!b) e.putBoolean("rideActive", false);
+            e.apply();
             updateService(ctx);
+            updateLocationService(ctx);
+        }
+        /* Konum servisi yalnızca sürücü uygulama içinden başlatılmış aktif yolculuktayken çalışır. */
+        @JavascriptInterface
+        public void setRideActive(boolean active){
+            p().edit().putBoolean("rideActive", active).apply();
+            updateLocationService(ctx);
         }
         @JavascriptInterface
         public void setLang(String l){ Lang.set(ctx, l); }
@@ -206,7 +215,7 @@ public class Main extends Activity {
         @JavascriptInterface
         public void setToken(String v){ SecurePrefs.putString(ctx, CallWatcherService.PREFS, "token", v==null?"":v); }
         @JavascriptInterface
-        public void clearToken(){ SecurePrefs.removeString(ctx, CallWatcherService.PREFS, "token"); p().edit().putBoolean("online", false).apply(); updateService(ctx); }
+        public void clearToken(){ SecurePrefs.removeString(ctx, CallWatcherService.PREFS, "token"); p().edit().putBoolean("online", false).putBoolean("rideActive", false).apply(); updateService(ctx); updateLocationService(ctx); }
         @JavascriptInterface
         public void setPlate(String v){ p().edit().putString("plate", v==null?"":v).apply(); }
         /* Yüzen logo: uygulama arka plandayken (ör. navigasyonda) HeroTaksi logosu ekranda yüzer */
@@ -238,6 +247,23 @@ public class Main extends Activity {
             if (online && bg) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i);
                 else ctx.startService(i);
+            } else {
+                ctx.stopService(i);
+            }
+        }
+        static void updateLocationServiceFromActivity(Context ctx){ updateLocationService(ctx); }
+        private static void updateLocationService(Context ctx){
+            SharedPreferences p = ctx.getSharedPreferences(CallWatcherService.PREFS, Context.MODE_PRIVATE);
+            boolean active = p.getBoolean("online", false) && p.getBoolean("rideActive", false);
+            boolean granted = Build.VERSION.SDK_INT < 23
+                || ctx.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || ctx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            Intent i = new Intent(ctx, DriverLocationService.class);
+            if (active && granted) {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i);
+                    else ctx.startService(i);
+                } catch (Exception ignored) { }
             } else {
                 ctx.stopService(i);
             }
@@ -309,9 +335,12 @@ public class Main extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == 2001 && web != null) {
-            // sayfaya haber ver: izin durumu değişti (konum yeniden istenebilir)
-            web.evaluateJavascript("try{window.dispatchEvent(new Event('herolocperm'))}catch(e){}", null);
+        if (requestCode == 2001) {
+            NativeBridge.updateLocationServiceFromActivity(this);
+            if (web != null) {
+                // sayfaya haber ver: izin durumu değişti (konum yeniden istenebilir)
+                web.evaluateJavascript("try{window.dispatchEvent(new Event('herolocperm'))}catch(e){}", null);
+            }
         }
         if (requestCode == 2001 && geoCallback != null) {
             geoCallback.invoke(geoOrigin, hasLocation(), false);
