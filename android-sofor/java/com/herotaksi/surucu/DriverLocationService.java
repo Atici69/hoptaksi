@@ -37,6 +37,7 @@ public final class DriverLocationService extends Service {
     private LocationListener listener;
     private ExecutorService sender;
     private long lastSentAt = 0L;
+    private volatile boolean sending = false;
 
     @Override
     public void onCreate() {
@@ -106,9 +107,13 @@ public final class DriverLocationService extends Service {
                 if (location == null || Main.visible || !trackingAllowed()) return;
                 if (location.hasAccuracy() && location.getAccuracy() > 80f) return;
                 long now = System.currentTimeMillis();
-                if (now - lastSentAt < 3500L) return;
+                if (now - lastSentAt < 3500L || sending) return;
                 lastSentAt = now;
-                if (sender != null && !sender.isShutdown()) sender.execute(() -> sendLocation(location));
+                if (sender != null && !sender.isShutdown()) {
+                    sending = true;
+                    try { sender.execute(() -> sendLocation(location)); }
+                    catch (Exception e) { sending = false; }
+                }
             }
             @Override public void onProviderEnabled(String provider) { }
             @Override public void onProviderDisabled(String provider) { }
@@ -156,6 +161,7 @@ public final class DriverLocationService extends Service {
             // Bir sonraki GPS örneği yeniden denenir; koordinatlar loglara yazılmaz.
         } finally {
             if (c != null) c.disconnect();
+            sending = false;
         }
     }
 
